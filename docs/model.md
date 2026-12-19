@@ -1,6 +1,6 @@
 # 数据字典与不变量
 
-[开发手册](README.md) · [数据流](flows.md) · [传输模型](api/openapi.yaml)
+[快速开始](guide/getting-started.md) · [SDK 契约](sdk.md)
 
 ## 关系与标识
 
@@ -36,7 +36,7 @@ ID 按不透明字符串处理。样例价位 ID 包含字符串 0。位置 ID �
 
 ## 布局与几何
 
-来源为 [Plan](../packages/venue-model/src/index.ts) 和 [Block、Override 与 seats](../packages/venue-placement/src/base.ts)。Viewer 的只读数据见 [VenueDocument](sdk.md)。下表按用途分组，完整必填与选填定义见 [OpenAPI](api/openapi.yaml) 的 components.schemas。
+来源为 `Plan`（`packages/venue-model/src/index.ts`）和 `Block` / `Override` / `seats`（`packages/venue-placement/src/base.ts`）。Viewer 的只读数据见 [VenueDocument](sdk.md)。下表按用途分组。
 
 |对象|字段|含义|
 |---|---|---|
@@ -61,11 +61,11 @@ ID 按不透明字符串处理。样例价位 ID 包含字符串 0。位置 ID �
 
 **展开顺序**　对 rows 和 table 调用 seats。先用 rowCount 确定每排规划座数，再按行列产生键，跳过 removed，计算展示编号、位置与朝向。单座 band 优先于 rowBands，最后回落 Block.band。整排刷区清理该排单座价位覆盖，整块刷区清理所有行和单座价位覆盖。计算可见容量用 seats 长度，不能用 rows × cols，capacity(block) 也未扣除删座。
 
-**校验边界**　[validate](../packages/venue-core/src/validate.ts) 检查图名、区域及价位区重名和同区域内分区排座号冲突。正式服务还需验证 ID 唯一性、价位引用、数值范围、特殊座位互斥、几何合法性和展开后总量上限。不要将本地校验当成服务端信任边界。
+**校验边界**　`validate`（`packages/venue-core/src/validate.ts`）检查图名、区域及价位区重名和同区域内分区排座号冲突。正式服务还需验证 ID 唯一性、价位引用、数值范围、特殊座位互斥、几何合法性和展开后总量上限。不要将本地校验当成服务端信任边界。
 
 ## 票务配置
 
-[Binding](../apps/pc/src/tickets/stock.ts) 保存 map 快照、show 配置以及可选 custom 标记。custom 标识独立编辑，用于同步前确认。[Show](../apps/pc/src/tickets/sales.ts) 的本地金额以元存储，totalCents 返回分。
+宿主层可保存 map 快照、show 配置以及可选 custom 标记。custom 标识独立编辑，用于同步前确认。金额字段建议在宿主层统一换算为最小货币单位（如分）。
 
 |字段|行为|
 |---|---|

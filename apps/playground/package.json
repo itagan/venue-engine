@@ -1,0 +1,19 @@
+{
+  "name": "@itagan/venue-engine-playground",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5190",
+    "build": "tsc --noEmit && vite build",
+    "build:pages": "tsc --noEmit && vite build --base=/venue-engine/playground/ --outDir ../../_site/playground",
+    "test": "node test.mjs"
+  },
+  "dependencies": {
+    "@itagan/venue-engine": "*"
+  },
+  "devDependencies": {
+    "playwright": "^1.51.1",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.21"
+  }
+}

@@ -1,5 +1,9 @@
 node_modules/
 dist/
+_site/
+test-results/
+docs/.vitepress/cache/
+docs/.vitepress/dist/
 *.tgz
 *.log
 .DS_Store

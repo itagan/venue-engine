@@ -1,6 +1,9 @@
 # venue-engine
 
-独立维护的场馆空间模型、几何、布局、交互与 PixiJS 渲染 SDK 仓库，对外以单包 `@itagan/venue-engine` 发布（包名暂定，发布前可按需调整）。
+独立维护的场馆空间模型、几何、布局、交互与 PixiJS 渲染引擎仓库，对外以单包 `@itagan/venue-engine` 发布。
+
+- **文档站点**：https://itagan.github.io/venue-engine/
+- **在线 Playground**：https://itagan.github.io/venue-engine/playground/
 
 ## 目录结构
 

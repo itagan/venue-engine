@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Venue Engine · Playground</title>
+  </head>
+  <body>
+    <header>
+      <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+        <rect width="36" height="36" rx="11" fill="#087764" />
+        <path
+          d="M6 10Q18 21 30 10M8 17Q18 27 28 17M11 24Q18 30 25 24"
+          stroke="white"
+          stroke-width="2.8"
+          stroke-linecap="round"
+          fill="none"
+        />
+      </svg>
+      <strong>Venue Engine</strong><span class="slash">/</span
+      ><span class="product">Playground</span>
+      <span class="live" id="live">正在启动</span>
+      <a href="../" class="docs-link" style="font-size:13px;color:#087764;text-decoration:none;font-weight:600;margin-right:8px;">← 文档</a>
+      <button id="source"><span class="mono">&lt;/&gt;</span> 接入示例</button>
+    </header>
+    <main>
+      <section class="work">
+        <div class="toolbar">
+          <div class="group">
+            <button id="view" aria-pressed="true">浏览选座</button
+            ><button id="edit" aria-pressed="false">编辑布局</button>
+          </div>
+          <select id="size" aria-label="演示场景">
+            <option value="1000">弧形剧院 · 1,000 座</option>
+            <option value="10000">万人场馆 · 10,000 座</option>
+            <option value="50000">大型场馆 · 50,000 座</option>
+            <option value="100000">超大场馆 · 100,000 座</option>
+          </select>
+          <button id="reset" title="还原当前示例" aria-label="还原当前示例">
+            ↺
+          </button>
+        </div>
+        <div class="surface">
+          <div id="map"></div>
+          <div class="zoom">
+            <button aria-label="缩小" id="minus">−</button
+            ><output id="zoom">100%</output
+            ><button aria-label="放大" id="plus">+</button
+            ><button id="fit" aria-label="适应画布">
+              <svg
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                viewBox="0 0 24 24"
+              >
+                <path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15" />
+              </svg>
+            </button>
+          </div>
+          <div id="message" role="status" hidden></div>
+        </div>
+        <div id="legend"></div>
+      </section>
+      <aside>
+        <section class="info">
+          <h2>
+            <i></i><span id="mode">座位交互</span><small id="count"></small>
+          </h2>
+          <div id="viewer">
+            <div class="line">
+              已选座位 <b id="selected">0</b
+              ><button id="clear" class="link">清空</button>
+            </div>
+            <div id="chips"></div>
+            <div class="actions">
+              <button id="focus">定位示例座位</button
+              ><button id="all">全场视图</button>
+            </div>
+          </div>
+          <div id="editor" hidden>
+            <div class="actions">
+              <button data-tool="select" aria-pressed="true">选择移动</button
+              ><button data-tool="rows">绘制座排</button
+              ><button data-tool="pan">平移</button
+              ><button data-tool="measure">测距</button>
+            </div>
+            <div class="actions">
+              <button id="undo">撤销</button><button id="redo">重做</button>
+            </div>
+          </div>
+          <p id="hint"></p>
+        </section>
+        <section class="metrics">
+          <h2><i></i>渲染性能 <small id="benchSize"></small></h2>
+          <div class="grid">
+            <div>首次显示<strong id="first">—</strong></div>
+            <div>平移帧间隔<strong id="pan">—</strong></div>
+            <div>缩放帧间隔<strong id="scale">—</strong></div>
+            <div>命中检测<strong id="pick">—</strong></div>
+          </div>
+          <button class="run" id="run">▷　运行性能测试</button>
+          <div class="line footer">
+            <button class="link" id="details">测试说明</button
+            ><button class="link" id="export" disabled>导出 JSON ↓</button>
+          </div>
+        </section>
+      </aside>
+    </main>
+    <dialog>
+      <div class="line">
+        <h2 id="caption"></h2>
+        <button class="link" id="close">关闭 ×</button>
+      </div>
+      <pre id="snippet"></pre>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

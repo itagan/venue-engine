@@ -1,0 +1,47 @@
+# 核心概念与架构边界
+
+## 引擎管什么，不管什么？
+
+- **引擎负责**：空间模型（`Plan` / `VenueDocument`）、几何与空间索引、排座/看台布局算法、手势与制图交互状态机、PixiJS 2D 渲染与编辑适配器。
+- **宿主负责**：票价、库存、锁座、订单、参会人名单、权限鉴权、撤销/历史裁决（使用 `./objects` 时）、网络请求以及 UI 框架（Vue / React / Element Plus / Vant）。
+
+## 统一坐标系与 2D/3D 换算
+
+`VenueDocument` 使用统一的米制世界坐标：
+
+- **平面**：`XZ` 为水平面，`Y` 轴向上
+- **单位**：米（`metersPerUnit`）
+- **旋转**：平面顺时针角度（度）
+
+面向 Three.js 等右手系 Y 轴向上（偏航角为弧度）的 3D 宿主，统一使用 `@itagan/venue-engine/geometry` 提供的换算函数：
+
+```ts
+import {
+  clockwiseDegToYawRad,
+  yawRadToClockwiseDeg,
+} from "@itagan/venue-engine/geometry";
+
+const yaw = clockwiseDegToYawRad(90); // -Math.PI / 2
+const deg = yawRadToClockwiseDeg(yaw); // 90
+```
+
+## 静态样式与动态状态分离
+
+- `styleId` 只表达静态分类（如价位区、桌型/席位类型）。
+- 运行期的动态状态（已售、锁定、已分配、停用等）通过 `viewer.patchSeatStates` 或 `createSeatStateStore` 增量更新，不改写 `VenueDocument`。
+- 临时文字标签、外圈高亮和角标圆点使用 `viewer.setSeatOverlays` / `patchSeatOverlays` 叠加，清空时零绘制开销。
+
+## 双编辑入口选型
+
+| 场景 | 推荐入口 | 特点 |
+| --- | --- | --- |
+| 新业务、服务端持久化、多端协作、自管历史栈 | `@itagan/venue-engine/objects` | 无状态受控适配器，仅发出 `ObjectIntent` 与 `DraftEvent` |
+| 本地离线编辑、快速原型、单机设计器 | `@itagan/venue-engine/editor` | 有状态编辑器，内置绘制工具与撤销/重做栈 |
+
+## 身份稳定性原则
+
+- 排块内部使用零基网格键 `r-c`；业务层**只能存储不透明座位 ID**（`seatId`）。
+- 禁止从座位 ID 反推排块或行列号。
+- 拆分、合并会逐行迁移显式映射 `seatIds`；复制排块/楼层会自动分配新的 `seatNamespace`。
+
+完整契约见 [SDK 设计与契约](/sdk) 与 [数据模型说明](/model)。
