@@ -55,3 +55,19 @@ npm run pack:sdk    # 生成本地 .tgz 包，便于联调验证
    npm run verify
    npm publish -w @itagan/venue-engine
    ```
+
+## 自动发包（GitHub Actions）
+
+已配置 `.github/workflows/publish.yml`。只需在 GitHub 仓库 **Settings → Secrets and variables → Actions** 添加名为 `NPM_TOKEN` 的 npm Automation / Granular Access Token（需有 `@itagan/venue-engine` 发布权限）。
+
+发版流程：
+
+```bash
+# 1. 更新 packages/venue-engine/package.json 的 version（例如 0.1.0-alpha.1 或 0.1.0）
+# 2. 提交并打 tag 推送（tag 必须与 version 一致）
+git tag v0.1.0-alpha.1
+git push origin main --tags
+```
+
+- 含 `-alpha.` / `-beta.` / `-rc.` 的版本会自动发布到对应的 dist-tag（`alpha` / `beta` / `rc`），正式版发布到 `latest`。
+- 发布前会自动运行 `typecheck`、`test:unit`、`test:pack` 全部门禁，并附带 `--provenance` 来源证明。

@@ -1,0 +1,65 @@
+name: Publish
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Verify package version matches git tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(node -p "require('./packages/venue-engine/package.json').version")"
+          echo "Tag version: $TAG_VERSION"
+          echo "Package version: $PKG_VERSION"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::Tag version ($TAG_VERSION) does not match package.json version ($PKG_VERSION)"
+            exit 1
+          fi
+
+      - name: Typecheck and build SDK
+        run: npm run typecheck
+
+      - name: Run unit tests
+        run: npm run test:unit
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Verify packed SDK tarball
+        run: npm run test:pack
+
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          PKG_VERSION="$(node -p "require('./packages/venue-engine/package.json').version")"
+          DIST_TAG="latest"
+          if echo "$PKG_VERSION" | grep -qE -- "-alpha(\.|$)"; then
+            DIST_TAG="alpha"
+          elif echo "$PKG_VERSION" | grep -qE -- "-beta(\.|$)"; then
+            DIST_TAG="beta"
+          elif echo "$PKG_VERSION" | grep -qE -- "-rc(\.|$)"; then
+            DIST_TAG="rc"
+          fi
+          echo "Publishing @itagan/venue-engine@$PKG_VERSION with dist-tag: $DIST_TAG"
+          npm publish -w @itagan/venue-engine --access public --provenance --tag "$DIST_TAG"

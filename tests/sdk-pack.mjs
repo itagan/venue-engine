@@ -34,7 +34,7 @@ try {
     pack.files.every(
       (f) =>
         f.path.startsWith("dist/") ||
-        ["README.md", "package.json"].includes(f.path),
+        ["README.md", "LICENSE", "package.json"].includes(f.path),
     ),
   );
   for (const { path } of pack.files) {
