@@ -1,0 +1,15 @@
+{
+  "name": "@ep/venue-model",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./viewer": "./src/viewer.ts",
+    "./seat-state": "./src/seat-state.ts"
+  },
+  "dependencies": {
+    "@ep/venue-geometry": "*",
+    "@ep/venue-layout": "*"
+  }
+}

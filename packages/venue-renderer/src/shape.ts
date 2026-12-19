@@ -1,0 +1,50 @@
+import type { Point } from "@ep/venue-geometry";
+
+// Structural contract shared by the live editor and the read-only projection.
+export type Palette = readonly { id: string; color: string; name?: string }[];
+export interface DrawShape {
+  b: Point & {
+    id: string;
+    kind: string;
+    name: string;
+    rotation: number;
+    w: number;
+    h: number;
+    color: string;
+    band: string;
+    polygon?: Point[];
+    mirrored?: boolean;
+    capacity?: number;
+    objectType?: string;
+    tableShape?: string;
+    parts?: { x: number; y: number; w: number; h: number }[];
+    fontSize?: number;
+    stadiumId?: string;
+    layout?: string;
+    section?: string;
+    rows?: number;
+    start?: number;
+    letters?: boolean;
+    ellipse?: object;
+    path?: Point[];
+    boundaryId?: string;
+  };
+  list: (Point & {
+    id: string;
+    key: string;
+    angle: number;
+    band: string;
+    num: number | string;
+    autoRow: string;
+    rowLabel?: string;
+    columnIndex: number;
+    accessible?: boolean;
+    companion?: boolean;
+    note?: string | boolean;
+  })[];
+  w: number;
+  h: number;
+  cy: number;
+  handle?: Point;
+  joined?: boolean;
+}

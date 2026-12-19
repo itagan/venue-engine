@@ -1,0 +1,14 @@
+{
+  "name": "@ep/venue-interaction",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./editor": "./src/editor.ts"
+  },
+  "dependencies": {
+    "@ep/venue-geometry": "*",
+    "@ep/venue-layout": "*"
+  }
+}

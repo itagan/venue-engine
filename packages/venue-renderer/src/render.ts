@@ -1,0 +1,269 @@
+import { Container, Graphics, Text } from "pixi.js";
+import { polygonPoints, world, type Point } from "@ep/venue-geometry";
+import type { DrawShape, Palette } from "./shape";
+// Pick a wide interior span so the caption stays inside sloped or concave edges.
+function caption(points: Point[], height: number) {
+  let best = { x: 0, y: 0, w: 0 },
+    score = 0;
+  for (let i = -8; i <= 8; i++) {
+    const y = (height * i) / 20;
+    const intersections: number[] = [];
+    points.forEach((a, j) => {
+      const b = points[(j + 1) % points.length];
+      if (a.y > y !== b.y > y)
+        intersections.push(a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y));
+    });
+    intersections.sort((a, b) => a - b);
+    for (let j = 1; j < intersections.length; j += 2) {
+      const w = intersections[j] - intersections[j - 1];
+      const rating = w * (1 - Math.abs(i) * 0.08);
+      if (rating > score) {
+        score = rating;
+        best = { x: intersections[j] - w / 2, y, w };
+      }
+    }
+  }
+  return best;
+}
+export function seatPath(
+  g: Graphics,
+  x: number,
+  y: number,
+  degrees: number,
+  size = 14.8,
+) {
+  if (!degrees) return g.roundRect(x - size / 2, y - size / 2, size, size, 3.6);
+  const angle = (degrees * Math.PI) / 180;
+  // Build the path in world coordinates to avoid changing Pixi's transform.
+  const c = Math.cos(angle),
+    s = Math.sin(angle),
+    r = size / 2,
+    k = r - 3;
+  const points: number[] = [];
+  for (const [a, b] of [
+    [-k, -r],
+    [k, -r],
+    [r, -k],
+    [r, k],
+    [k, r],
+    [-k, r],
+    [-r, k],
+    [-r, -k],
+  ])
+    points.push(x + a * c - b * s, y + a * s + b * c);
+  return g.poly(points);
+}
+export function paintShape(
+  o: DrawShape,
+  bands: Palette,
+  selection: Set<string>,
+  showNumbers: boolean,
+  joined = false,
+  clip?: { x: number; y: number; right: number; bottom: number },
+  hideLabels = false,
+) {
+  const { b, w, h, cy, list } = o;
+  const group = new Container();
+  group.position.set(b.x, b.y);
+  group.angle = b.rotation;
+  const g = group.addChild(new Graphics());
+  function label(
+    value: string,
+    x: number,
+    y: number,
+    color: string,
+    size = 13,
+    limit = Infinity,
+  ) {
+    if (hideLabels || !value) return;
+    const t = new Text({
+      text: value,
+      style: {
+        fontFamily: "PingFang SC, sans-serif",
+        fontSize: size,
+        fill: color,
+        fontWeight: "500",
+      },
+      resolution: 2,
+    });
+    if (
+      (b.stadiumId || b.layout === "扇形") &&
+      Math.cos((b.rotation * Math.PI) / 180) < 0
+    )
+      t.angle = 180;
+    t.anchor.set(0.5);
+    t.position.set(x, y);
+    if (t.width > limit) t.scale.set(Math.max(1, limit) / t.width);
+    group.addChild(t);
+  }
+  const colors = new Map(bands.map((v) => [v.id, v.color]));
+  const color = colors.get(b.band) || "#70817c";
+  const x = -b.w / 2,
+    y = -b.h / 2;
+  if (b.kind === "stage") {
+    if (b.objectType && b.objectType !== "舞台") {
+      const soft = ["入口", "舞池"].includes(b.objectType);
+      g.roundRect(x, y, b.w, b.h, b.objectType === "墙" ? 0 : 4).fill({
+        color: b.color,
+        alpha: soft ? 0.12 : 1,
+      });
+      if (soft) g.stroke({ color: b.color, width: 1.4 });
+      label(
+        b.name,
+        0,
+        0,
+        soft ? b.color : "#ffffff",
+        Math.min(14, b.h - 4),
+        b.w - 6,
+      );
+    } else if (b.name) {
+      const arc = Math.min(20, b.h / 4);
+      g.moveTo(x, y)
+        .lineTo(-x, y)
+        .lineTo(-x, -y - arc)
+        .quadraticCurveTo(0, -y + arc, x, -y - arc)
+        .closePath()
+        .fill(b.color);
+      g.moveTo(x + 10, -y - arc - 8)
+        .quadraticCurveTo(0, -y + arc - 8, -x - 10, -y - arc - 8)
+        .stroke({ width: 2, color: "#75d9c8" });
+      label(b.name, 0, -4, "#ffffff", 17, b.w - 12);
+    } else g.roundRect(x, y, b.w, b.h, 3).fill(b.color);
+  } else if (b.kind === "boundary") {
+    const pts = polygonPoints(b);
+    if (pts) g.poly(pts.flatMap((p) => [p.x, p.y]));
+    else g.rect(x, y, b.w, b.h);
+    g.fill({ color, alpha: 0.07 }).stroke({ color, width: 2 });
+    label(b.name, 0, y - 10, color, 12, b.w);
+  } else if (b.kind === "standing") {
+    const pts = polygonPoints(b);
+    if (pts) g.poly(pts.flatMap((p) => [p.x, p.y]));
+    else g.roundRect(x, y, b.w, b.h, 6);
+    g.fill({ color, alpha: 0.17 }).stroke({ color, width: 2 });
+    const pos = pts ? caption(pts, b.h) : { x: 0, y: 0, w: b.w };
+    label(
+      b.capacity === undefined ? b.name : b.name + " · " + b.capacity + " 人",
+      pos.x,
+      pos.y,
+      "#203636",
+      14,
+      pos.w * 0.76,
+    );
+  } else if (b.kind === "text") {
+    g.roundRect(x, y, b.w, b.h, 4)
+      .fill({ color: b.color, alpha: 0.07 })
+      .stroke({ color: b.color, width: 1, alpha: 0.45 });
+    label(b.name, 0, 0, b.color, b.fontSize || 14, b.w - 6);
+  } else if (b.kind === "table") {
+    if (b.parts?.length) {
+      for (const p of b.parts)
+        g.roundRect(
+          p.x - p.w / 2,
+          p.y - p.h / 2,
+          p.w,
+          p.h,
+          Math.min(4, p.w / 2, p.h / 2),
+        );
+    } else if (b.tableShape === "矩形") g.roundRect(x, y, b.w, b.h, 4);
+    else g.circle(0, 0, b.w / 2);
+    g.fill("#e6eeed").stroke({ color: "#9eb8b3", width: 1 });
+    const occupied =
+      b.parts?.length &&
+      list.some((s) => Math.abs(s.y) < 14 && Math.abs(s.x) < b.w / 2);
+    label(b.name, 0, occupied ? y - 10 : 0, "#284944", 12, b.w - 6);
+  }
+  if (!list.length && b.kind === "rows") {
+    g.rect(-11, -11, 22, 22).stroke({ width: 1, color: "#95aca8" });
+    label("空", 0, 0, "#51645c", 10);
+  }
+  const rows = new Set<string>();
+  for (const s of list) {
+    if (clip) {
+      const p = world(b, s);
+      if (p.x < clip.x || p.x > clip.right || p.y < clip.y || p.y > clip.bottom)
+        continue;
+    }
+    const marked = selection.has(s.id);
+    seatPath(g, s.x, s.y, s.angle).fill(colors.get(s.band) || color);
+    if (marked) {
+      seatPath(g, s.x, s.y, s.angle, 16).stroke({
+        color: "#132c37",
+        width: 2,
+      });
+      g.moveTo(s.x - 4, s.y)
+        .lineTo(s.x - 1, s.y + 3)
+        .lineTo(s.x + 4, s.y - 3)
+        .stroke({ color: "white", width: 2 });
+    } else if (s.companion) label("伴", s.x, s.y, "white", 10, 12);
+    else if (s.accessible)
+      g.circle(s.x, s.y, 3.6).stroke({ color: "white", width: 1.5 });
+    else if (showNumbers) label(String(s.num), s.x, s.y, "white", 8, 13);
+    if (s.note)
+      g.circle(s.x + 5, s.y - 5, 2.4)
+        .fill("#ffeb99")
+        .stroke({ color: "#5b4f29", width: 0.7 });
+    if (s.rowLabel) label(s.rowLabel, s.x, s.y - 10, "#173b3b", 7, 17);
+    if (
+      b.kind === "rows" &&
+      !b.stadiumId &&
+      !joined &&
+      (!clip || s.columnIndex === 0) &&
+      !rows.has(s.autoRow)
+    ) {
+      rows.add(s.autoRow);
+      const offset = b.mirrored ? 24 : -24,
+        a = b.layout === "扇形" ? (s.angle * Math.PI) / 180 : 0;
+      const labelY = s.y + offset * Math.sin(a);
+      const top = cy - h / 2;
+      label(
+        s.autoRow,
+        s.x + offset * Math.cos(a),
+        selection.has(b.id) && Math.abs(labelY - top) < 7 ? top - 8 : labelY,
+        "#536c70",
+        10,
+        17,
+      );
+    }
+  }
+  if (
+    b.kind === "rows" &&
+    !(
+      (b.layout === "扇形" || b.ellipse) &&
+      selection.has(b.id) &&
+      selection.size === 1
+    ) &&
+    (b.section || ((b.rows ?? 0) > 1 && (b.start !== 1 || !b.letters)))
+  )
+    label(b.section || b.name, 0, cy + h / 2 + 16, "#496166", 13, w);
+  if (selection.has(b.id) && b.layout !== "扇形" && !b.ellipse) {
+    if (o.handle) {
+      const { x, y } = o.handle;
+      g.moveTo(x - 16, y)
+        .lineTo(x, y)
+        .stroke({ color: "#c4610b", width: 1.6 });
+      g.circle(x, y, 7).fill("#da6813").stroke({ color: "white", width: 1.5 });
+      g.moveTo(x - 3, y + 1.2)
+        .quadraticCurveTo(x, y - 3, x + 3, y + 1.2)
+        .stroke({ color: "white", width: 1.5 });
+    }
+    const y0 = cy - h / 2;
+    g.rect(-w / 2, y0, w, h).stroke({ width: 1.7, color: "#065e58" });
+    g.moveTo(0, y0)
+      .lineTo(0, y0 - 17)
+      .stroke({ width: 1.6, color: "#065e58" });
+    g.circle(0, y0 - 19, 5)
+      .fill("#fff")
+      .stroke({ width: 1.7, color: "#065e58" });
+    for (const v of polygonPoints(b) || [])
+      g.circle(v.x, v.y, 4.4)
+        .fill("#08776d")
+        .stroke({ width: 1.5, color: "white" });
+    if (!b.path && !b.boundaryId)
+      for (const dx of [-w / 2, w / 2])
+        for (const dy of [y0, y0 + h])
+          g.rect(dx - 3, dy - 3, 6, 6)
+            .fill("white")
+            .stroke({ width: 1.5, color: "#065e58" });
+  }
+  return group;
+}

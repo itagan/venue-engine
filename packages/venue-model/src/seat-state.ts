@@ -1,0 +1,134 @@
+export interface SeatVisualState {
+  /** 颜色 key（对应 palette 中的 id）或直接 hex 色值 */
+  colorKey?: string;
+  /** 可选直接覆盖颜色（优先于 colorKey） */
+  color?: string;
+  /** 可选透明度 0..1 */
+  alpha?: number;
+  /** 业务自定义状态位标记（如 选中/禁用/已售/无障碍） */
+  flags?: number;
+}
+
+export interface SeatStateStore {
+  readonly version: number;
+  get(id: string): Readonly<SeatVisualState> | undefined;
+  /** 全量替换，返回实际发生视觉变化的脏 ID 集合 */
+  set(
+    next:
+      | ReadonlyMap<string, SeatVisualState>
+      | Record<string, SeatVisualState>,
+  ): Set<string>;
+  /** 增量合并/删除（值为 null 表示清除），返回脏 ID 集合 */
+  patch(changes: Iterable<readonly [string, SeatVisualState | null]>): Set<string>;
+  /** 清空全部状态，返回被清除的 ID 集合 */
+  clear(): Set<string>;
+  entries(): IterableIterator<[string, Readonly<SeatVisualState>]>;
+}
+
+function sameVisualState(
+  a: SeatVisualState | undefined,
+  b: SeatVisualState | undefined,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.colorKey === b.colorKey &&
+    a.color === b.color &&
+    a.alpha === b.alpha &&
+    a.flags === b.flags
+  );
+}
+
+function cloneState(s: SeatVisualState): Readonly<SeatVisualState> {
+  return Object.freeze({
+    colorKey: s.colorKey,
+    color: s.color,
+    alpha: s.alpha,
+    flags: s.flags,
+  });
+}
+
+function toEntries(
+  input:
+    | ReadonlyMap<string, SeatVisualState>
+    | Record<string, SeatVisualState>,
+): Iterable<[string, SeatVisualState]> {
+  return input instanceof Map ? input.entries() : Object.entries(input);
+}
+
+/**
+ * 纯 JS 增量座位视觉状态存储，与几何 `VenueDocument` 完全解耦。
+ * 每次 `set` / `patch` / `clear` 仅返回发生实际变化的脏 ID 集合，供渲染层按块局部重绘。
+ */
+export function createSeatStateStore(
+  initial?:
+    | ReadonlyMap<string, SeatVisualState>
+    | Record<string, SeatVisualState>,
+): SeatStateStore {
+  const map = new Map<string, Readonly<SeatVisualState>>();
+  let version = 0;
+
+  if (initial) {
+    for (const [id, state] of toEntries(initial)) {
+      map.set(id, cloneState(state));
+    }
+    if (map.size > 0) version = 1;
+  }
+
+  return {
+    get version() {
+      return version;
+    },
+    get(id: string) {
+      return map.get(id);
+    },
+    set(next) {
+      const dirty = new Set<string>();
+      const seen = new Set<string>();
+      for (const [id, state] of toEntries(next)) {
+        seen.add(id);
+        const prev = map.get(id);
+        if (!sameVisualState(prev, state)) {
+          map.set(id, cloneState(state));
+          dirty.add(id);
+        }
+      }
+      for (const id of [...map.keys()]) {
+        if (!seen.has(id)) {
+          map.delete(id);
+          dirty.add(id);
+        }
+      }
+      if (dirty.size > 0) version++;
+      return dirty;
+    },
+    patch(changes) {
+      const dirty = new Set<string>();
+      for (const [id, next] of changes) {
+        const prev = map.get(id);
+        if (next === null) {
+          if (prev !== undefined) {
+            map.delete(id);
+            dirty.add(id);
+          }
+        } else if (!sameVisualState(prev, next)) {
+          map.set(id, cloneState(next));
+          dirty.add(id);
+        }
+      }
+      if (dirty.size > 0) version++;
+      return dirty;
+    },
+    clear() {
+      const dirty = new Set<string>(map.keys());
+      if (dirty.size > 0) {
+        map.clear();
+        version++;
+      }
+      return dirty;
+    },
+    entries() {
+      return map.entries();
+    },
+  };
+}

@@ -1,0 +1,85 @@
+import { local, shapeBounds } from "@ep/venue-geometry";
+import type { VenueDocument, Position3 } from "@ep/venue-model";
+import type { DrawShape } from "./shape";
+
+// Positions are authoritative. No row generation, ID allocation or editor state.
+export function projectDocument(doc: VenueDocument) {
+  const scale = doc.presentation?.metersPerUnit ?? 0.03;
+  if (!Number.isFinite(scale) || scale <= 0)
+    throw new RangeError("展示比例无效");
+  const point = (p: Position3) => ({ x: p.x / scale, y: p.z / scale });
+  const floors = new Map(doc.floors.map((f) => [f.id, [] as DrawShape[]]));
+  const entities = new Map<string, DrawShape>();
+  for (const e of doc.entities) {
+    const v = e.appearance;
+    const b: DrawShape["b"] = {
+      ...point(e.position),
+      id: e.id,
+      kind: e.kind,
+      name: e.name,
+      rotation: e.rotation,
+      w: e.width / scale,
+      h: e.depth / scale,
+      capacity: e.capacity,
+      band: e.styleId ?? "",
+      color: v?.color ?? "#193c40",
+      tableShape: v?.tableShape,
+      parts: v?.parts?.map((r) => ({
+        x: r.x / scale,
+        y: r.z / scale,
+        w: r.width / scale,
+        h: r.depth / scale,
+      })),
+      objectType: v?.objectType,
+      fontSize: v?.fontSize,
+      mirrored: v?.mirrored,
+      section: v?.caption ?? e.section,
+      layout: v?.fan ? "扇形" : undefined,
+      stadiumId: v?.stadium ? e.id : undefined,
+    };
+    // Outlines already include mirroring. Invert it before normalizing to local units.
+    if (e.outline?.length) {
+      if (b.w <= 0 || b.h <= 0 || e.outline.length < 3)
+        throw new RangeError("空间轮廓无效");
+      b.polygon = e.outline.map((p) => {
+        const q = local(b, point(p));
+        return { x: (q.x / b.w) * (b.mirrored ? -1 : 1), y: q.y / b.h };
+      });
+    }
+    const shape: DrawShape = {
+      b,
+      w: b.w,
+      h: b.h,
+      cy: 0,
+      joined: v?.joined,
+      list: [],
+    };
+    entities.set(e.id, shape);
+    floors.get(e.floorId)!.push(shape);
+  }
+  for (const s of doc.seats) {
+    const shape = entities.get(s.entityId)!;
+    const { b } = shape;
+    shape.list.push({
+      ...local(b, point(s.position)),
+      id: s.id,
+      key: s.id,
+      angle: s.rotation - b.rotation,
+      band: s.styleId ?? b.band,
+      num: s.seatLabel,
+      autoRow: s.autoRow ?? s.rowLabel,
+      rowLabel:
+        (s.customRowLabel ??
+        (s.autoRow !== undefined && s.autoRow !== s.rowLabel))
+          ? s.rowLabel
+          : undefined,
+      columnIndex: s.columnIndex ?? 0,
+      accessible: s.accessible,
+      companion: s.companion,
+      note: s.hasNote,
+    });
+  }
+  for (const shape of entities.values())
+    Object.assign(shape, shapeBounds(shape.b, shape.list));
+  return { floors, scale };
+}

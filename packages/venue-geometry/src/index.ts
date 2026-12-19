@@ -1,0 +1,123 @@
+export * from "./ellipse";
+export * from "./hit";
+export * from "./path";
+export * from "./spatial-index";
+export { visibleSvgViewport, type Viewport } from "./fit";
+export { pointDistance } from "./measure";
+export { rulerTicks } from "./ruler";
+export {
+  fitViewport,
+  focusViewport,
+  viewportCull,
+  gridStep,
+} from "./fit";
+export {
+  pointerRotation,
+  clockwiseDegToYawRad,
+  yawRadToClockwiseDeg,
+} from "./rotation";
+export type Point = { x: number; y: number };
+export function transform(p: Point, angle: number) {
+  const a = (angle * Math.PI) / 180,
+    c = Math.cos(a),
+    s = Math.sin(a);
+  return { x: p.x * c - p.y * s, y: p.x * s + p.y * c };
+}
+export function world(b: Point & { rotation: number }, p: Point) {
+  const d = transform(p, b.rotation);
+  return { x: b.x + d.x, y: b.y + d.y };
+}
+export function local(b: Point & { rotation: number }, p: Point) {
+  return transform({ x: p.x - b.x, y: p.y - b.y }, -b.rotation);
+}
+export function polygonPoints(b: {
+  polygon?: Point[];
+  mirrored?: boolean;
+  w: number;
+  h: number;
+}) {
+  return b.polygon?.map(({ x, y }) => ({
+    x: x * b.w * (b.mirrored ? -1 : 1),
+    y: y * b.h,
+  }));
+}
+export function inside(points: Point[], p: Point) {
+  let result = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const a = points[i],
+      b = points[j];
+    if (
+      a.y > p.y !== b.y > p.y &&
+      p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x
+    )
+      result = !result;
+  }
+  return result;
+}
+export function polygonBounds(points: Point[]) {
+  if (points.length < 3) return;
+  const cross = (a: Point, b: Point, c: Point) =>
+    (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  const next = (i: number) => points[(i + 1) % points.length];
+  let area = 0;
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i],
+      b = next(i);
+    area += a.x * b.y - b.x * a.y;
+    for (let j = i + 2; j < points.length; j++) {
+      if (next(j) === a) continue;
+      const c = points[j],
+        d = next(j);
+      if (
+        Math.max(a.x, b.x) < Math.min(c.x, d.x) ||
+        Math.max(c.x, d.x) < Math.min(a.x, b.x) ||
+        Math.max(a.y, b.y) < Math.min(c.y, d.y) ||
+        Math.max(c.y, d.y) < Math.min(a.y, b.y)
+      )
+        continue;
+      if (
+        cross(a, b, c) * cross(a, b, d) <= 0 &&
+        cross(c, d, a) * cross(c, d, b) <= 0
+      )
+        return;
+    }
+  }
+  if (Math.abs(area) < 1) return;
+  const xs = points.map((p) => p.x),
+    ys = points.map((p) => p.y);
+  const w = Math.max(...xs) - Math.min(...xs),
+    h = Math.max(...ys) - Math.min(...ys);
+  const x = Math.min(...xs) + w / 2,
+    y = Math.min(...ys) + h / 2;
+  return {
+    x,
+    y,
+    w,
+    h,
+    polygon: points.map((p) => ({ x: (p.x - x) / w, y: (p.y - y) / h })),
+  };
+}
+
+// Include seat markers outside the furniture body and asymmetric rows.
+export function shapeBounds(
+  b: { kind: string; w: number; h: number; tableShape?: string },
+  list: readonly Point[],
+) {
+  let w = b.w,
+    h = b.h,
+    cy = 0;
+  if (b.kind === "rows" || b.kind === "table") {
+    let dx = b.kind === "table" ? w / 2 : 0,
+      top = b.tableShape === "矩形" ? -h / 2 : -dx,
+      bottom = -top;
+    for (const s of list) {
+      dx = Math.max(dx, Math.abs(s.x));
+      top = Math.min(top, s.y);
+      bottom = Math.max(bottom, s.y);
+    }
+    w = dx * 2 + 23;
+    h = bottom - top + 23;
+    cy = (top + bottom) / 2;
+  }
+  return { w, h, cy };
+}

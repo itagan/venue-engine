@@ -1,0 +1,120 @@
+import { createEditor, type Tool, validate } from "@ep/venue-core";
+import { toVenueDocument, type Plan, type Layout } from "@ep/venue-model";
+import { createScene } from "./index";
+export { readPlan } from "@ep/venue-model";
+export type { Plan, Layout, Tool };
+
+import type { FanSection } from "@ep/venue-core";
+export type { FanSection };
+// This facade deliberately returns snapshots, never reactive state or Pixi nodes.
+export class VenueEditor {
+  private readonly core;
+  private readonly scene;
+  readonly ready: Promise<void>;
+  private disposed = false;
+
+  constructor(options: {
+    container: HTMLElement;
+    data: Plan;
+    notify?: (text: string) => void;
+  }) {
+    this.core = createEditor(options.data, { notify: options.notify });
+    this.scene = createScene(this.core);
+    this.ready = this.scene.mount(options.container).then(() => {
+      if (!this.disposed && !this.scene.ready.value)
+        throw new Error(this.scene.tooltip.value);
+    });
+  }
+  on(
+    event: "change" | "selectionChange" | "toolChange" | "areaChange",
+    fn: () => void,
+  ) {
+    return this.core.on(event, fn);
+  }
+  exportDocument() {
+    return toVenueDocument(this.core.plan.value);
+  }
+  exportPlan() {
+    return this.core.exportPlan();
+  }
+  load(plan: Plan) {
+    this.scene.cancel();
+    this.core.open(plan);
+  }
+  get selection() {
+    return [...this.core.ids.value];
+  }
+  get stats() {
+    return this.core.stats.value;
+  }
+  get tool() {
+    return this.core.tool.value;
+  }
+  get zone() {
+    return this.core.band.value;
+  }
+  validate() {
+    return validate(this.core.plan.value);
+  }
+  setTool(tool: Tool, layout?: Layout) {
+    this.scene.cancel();
+    if (layout) this.core.layout.value = layout;
+    this.core.choose(tool);
+  }
+  setZone(id: string) {
+    if (!this.core.plan.value.bands.some((b) => b.id === id))
+      throw new RangeError("样式组不存在");
+    this.scene.clearHover();
+    this.core.band.value = id;
+    this.scene.redraw();
+  }
+  applyZone(id: string) {
+    this.setZone(id);
+    this.core.applyBand(id);
+  }
+  setBrush(range: "单座" | "整排" | "整块") {
+    this.core.brush.value = range;
+    this.setTool("brush");
+  }
+  switchArea(index: number) {
+    this.scene.cancel();
+    this.core.switchArea(index);
+  }
+  createFanSection(options: FanSection) {
+    this.scene.cancel();
+    return this.core.createFanSection(options);
+  }
+  setLayout(layout: Layout) {
+    this.core.switchLayout(layout);
+  }
+  undo() {
+    this.scene.cancel();
+    this.core.undo();
+  }
+  redo() {
+    this.scene.cancel();
+    this.core.redo();
+  }
+  focusSelection() {
+    this.scene.focusSelection();
+  }
+  get zoom() {
+    return this.scene.zoom.value;
+  }
+  scale(factor: number) {
+    if (Number.isFinite(factor) && factor > 0) this.scene.scale(factor);
+  }
+  fit() {
+    this.scene.fit();
+  }
+  cancel() {
+    this.scene.cancel();
+    this.scene.clearPolygon();
+  }
+  destroy() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.scene.destroy();
+    this.core.destroy();
+  }
+}

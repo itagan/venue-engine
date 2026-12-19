@@ -1,0 +1,129 @@
+import { Container, type DestroyOptions } from "pixi.js";
+
+/**
+ * 轻量 2D 相机容器：替代 pixi-viewport，只依赖 pixi.js 基础 Container，
+ * 提供平移、缩放、屏幕/世界坐标互转、滚轮缩放（含触控板 pinch）与变更通知。
+ * 需要惯性滑行、回弹等高级特效的宿主，可在应用层自行接入 pixi-viewport 或自定义控制器。
+ */
+export class CameraContainer extends Container {
+  private screenWidth = 1;
+  private screenHeight = 1;
+  private minScale = 0.001;
+  private maxScale = 10;
+  private wheelEnabled = true;
+  private wheelAbort?: AbortController;
+
+  readonly plugins = {
+    pause: (name: string) => {
+      if (name === "wheel") this.wheelEnabled = false;
+    },
+    resume: (name: string) => {
+      if (name === "wheel") this.wheelEnabled = true;
+    },
+  };
+
+  resize(width: number, height: number) {
+    this.screenWidth = Math.max(1, width);
+    this.screenHeight = Math.max(1, height);
+  }
+
+  get center() {
+    const s = this.scale.x || 1;
+    return {
+      x: (this.screenWidth / 2 - this.x) / s,
+      y: (this.screenHeight / 2 - this.y) / s,
+    };
+  }
+
+  clampZoom(options: { minScale?: number; maxScale?: number }) {
+    if (options.minScale !== undefined && options.minScale > 0) {
+      this.minScale = options.minScale;
+    }
+    if (options.maxScale !== undefined && options.maxScale >= this.minScale) {
+      this.maxScale = options.maxScale;
+    }
+    return this;
+  }
+
+  private clampScale(scale: number) {
+    if (!Number.isFinite(scale) || scale <= 0) return this.scale.x || 1;
+    return Math.min(this.maxScale, Math.max(this.minScale, scale));
+  }
+
+  setZoom(scale: number, center = false) {
+    const next = this.clampScale(scale);
+    const prev = this.scale.x || 1;
+    if (center) {
+      const c = this.center;
+      this.scale.set(next);
+      this.position.set(
+        this.screenWidth / 2 - c.x * next,
+        this.screenHeight / 2 - c.y * next,
+      );
+    } else {
+      this.scale.set(next);
+    }
+    if (next !== prev) this.emit("zoomed", this);
+  }
+
+  moveCenter(x: number, y: number) {
+    const s = this.scale.x || 1;
+    this.position.set(
+      this.screenWidth / 2 - x * s,
+      this.screenHeight / 2 - y * s,
+    );
+    this.emit("moved", this);
+  }
+
+  toWorld(screenX: number, screenY: number) {
+    const s = this.scale.x || 1;
+    return {
+      x: (screenX - this.x) / s,
+      y: (screenY - this.y) / s,
+    };
+  }
+
+  toScreen(worldX: number, worldY: number) {
+    const s = this.scale.x || 1;
+    return {
+      x: worldX * s + this.x,
+      y: worldY * s + this.y,
+    };
+  }
+
+  wheel(canvas: HTMLCanvasElement, options?: { trackpadPinch?: boolean }) {
+    this.wheelAbort?.abort();
+    const controller = new AbortController();
+    this.wheelAbort = controller;
+    const allowPinch = options?.trackpadPinch ?? true;
+    canvas.addEventListener(
+      "wheel",
+      (e) => {
+        if (!this.wheelEnabled) return;
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+        const anchor = this.toWorld(sx, sy);
+        const factor =
+          e.ctrlKey && allowPinch
+            ? Math.exp(-e.deltaY * 0.01)
+            : Math.pow(1.0015, -e.deltaY);
+        const prev = this.scale.x || 1;
+        const next = this.clampScale(prev * factor);
+        if (next === prev) return;
+        this.scale.set(next);
+        this.position.set(sx - anchor.x * next, sy - anchor.y * next);
+        this.emit("zoomed", this);
+      },
+      { passive: false, signal: controller.signal },
+    );
+    return this;
+  }
+
+  override destroy(options?: DestroyOptions) {
+    this.wheelAbort?.abort();
+    this.wheelAbort = undefined;
+    super.destroy(options);
+  }
+}
