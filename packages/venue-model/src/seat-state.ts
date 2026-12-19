@@ -57,6 +57,29 @@ function toEntries(
 }
 
 /**
+ * 计算两份不可变状态 Map 之间的差量变更，直接用于 `viewer.patchSeatStates`。
+ * 若两份引用相同，立即返回空数组。
+ */
+export function diffSeatStates(
+  prev: ReadonlyMap<string, SeatVisualState>,
+  next: ReadonlyMap<string, SeatVisualState>,
+): Array<[string, SeatVisualState | null]> {
+  if (prev === next) return [];
+  const changes: Array<[string, SeatVisualState | null]> = [];
+  for (const [id, state] of next) {
+    if (!sameVisualState(prev.get(id), state)) {
+      changes.push([id, state]);
+    }
+  }
+  for (const id of prev.keys()) {
+    if (!next.has(id)) {
+      changes.push([id, null]);
+    }
+  }
+  return changes;
+}
+
+/**
  * 纯 JS 增量座位视觉状态存储，与几何 `VenueDocument` 完全解耦。
  * 每次 `set` / `patch` / `clear` 仅返回发生实际变化的脏 ID 集合，供渲染层按块局部重绘。
  */

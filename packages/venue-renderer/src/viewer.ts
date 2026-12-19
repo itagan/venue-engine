@@ -624,6 +624,11 @@ export function createPixiViewer(data: VenueDocument) {
       view.moveCenter(p.x / metersPerUnit, p.z / metersPerUnit);
       redraw(true);
     },
+    moveCenter(x: number, z: number) {
+      if (!view || !Number.isFinite(x) || !Number.isFinite(z)) return;
+      view.moveCenter(x / metersPerUnit, z / metersPerUnit);
+      redraw(true);
+    },
     focusEntity(entityId: string, options?: FocusEntityOptions) {
       if (!view) throw new Error("Viewer is not mounted");
       const ref = entityIndex.get(entityId);

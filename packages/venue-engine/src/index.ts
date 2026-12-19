@@ -7,6 +7,7 @@ export {
   findStandingOverlaps,
   summarizeVenueEntities,
   createSeatStateStore,
+  diffSeatStates,
   type Plan,
   type Block,
   type VenueDocument,

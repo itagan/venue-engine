@@ -2,6 +2,7 @@ export * from "./ellipse";
 export * from "./hit";
 export * from "./path";
 export * from "./spatial-index";
+export * from "./minimap";
 export { visibleSvgViewport, type Viewport } from "./fit";
 export { pointDistance } from "./measure";
 export { rulerTicks } from "./ruler";

@@ -78,7 +78,7 @@ try {
     for (const path of ["meeting", "performance"]) {
       await assert.rejects(import("@itagan/venue-engine/" + path), {code:"ERR_PACKAGE_PATH_NOT_EXPORTED"});
     }
-    import { clockwiseDegToYawRad, yawRadToClockwiseDeg, gridStep, viewportCull } from "@itagan/venue-engine/geometry";
+    import { clockwiseDegToYawRad, yawRadToClockwiseDeg, gridStep, viewportCull, entityBounds, documentBounds, createMinimapProjection } from "@itagan/venue-engine/geometry";
     for (const deg of [-135, -90, -15, 0, 15, 45, 90, 135]) {
       assert.equal(yawRadToClockwiseDeg(clockwiseDegToYawRad(deg)), deg);
     }
@@ -86,6 +86,22 @@ try {
     assert.equal(gridStep(0.05), 2);
     assert.equal(gridStep(0.2), 5);
     assert.equal(viewportCull([{minX:0,maxX:2,minZ:0,maxZ:2},{minX:20,maxX:25,minZ:20,maxZ:25}],{x:0,z:0,width:10,depth:10}).length, 1);
+    const eb = entityBounds({ x: 10, z: 20, width: 4, depth: 2, rotation: 90 });
+    assert.ok(Math.abs(eb.width - 2) < 1e-6 && Math.abs(eb.depth - 4) < 1e-6);
+    const wb = documentBounds([{ x: 0, z: 0, width: 10, depth: 6 }], 0.1);
+    assert.ok(Math.abs(wb.width - 12) < 1e-6 && Math.abs(wb.depth - 7.2) < 1e-6);
+    const proj = createMinimapProjection(wb, 120, 72);
+    assert.equal(proj.width, 120);
+    assert.equal(proj.height, 72);
+    const pt = proj.toWorld(60, 36);
+    assert.ok(Math.abs(pt.x) < 1e-6 && Math.abs(pt.z) < 1e-6);
+    const mp = proj.toMap(0, 0);
+    assert.ok(Math.abs(mp.x - 60) < 1e-6 && Math.abs(mp.y - 36) < 1e-6);
+    assert.equal(typeof sdk.diffSeatStates, "function");
+    const prevStates = new Map([["a", { colorKey: "x" }], ["b", { colorKey: "y" }]]);
+    const nextStates = new Map([["a", { colorKey: "x" }], ["c", { colorKey: "z" }]]);
+    assert.deepEqual(sdk.diffSeatStates(prevStates, prevStates), []);
+    assert.deepEqual(sdk.diffSeatStates(prevStates, nextStates), [["c", { colorKey: "z" }], ["b", null]]);
     assert.equal(typeof sdk.validateVenueDocument, "function");
   `,
   ]);
