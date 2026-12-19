@@ -20,8 +20,9 @@ npm install pixi.js
 
 | 入口 | 运行环境 | 职责说明 |
 | --- | --- | --- |
-| `@itagan/venue-engine` | Node / 浏览器 | `Plan` / `VenueDocument` 模型、`readPlan`、`toVenueDocument`、`validateVenueDocument`、无界面 `createViewer`、`createSeatStateStore` |
-| `@itagan/venue-engine/geometry` | Node / 浏览器 | 纯数学计算、弧长采样、空间索引、`clockwiseDegToYawRad` / `yawRadToClockwiseDeg`、`viewportCull`、`gridStep` |
+| `@itagan/venue-engine` | Node / 浏览器 | `Plan` / `VenueDocument` 模型、`readPlan`、`toVenueDocument`、`validateVenueDocument`、无界面 `createViewer`、`createSeatStateStore`、`diffSeatStates` |
+| `@itagan/venue-engine/core` | Node / 浏览器 | 无界面编辑核心：`createEditor`、`createInteraction`、`validate`、`numberConflict`、`clone` |
+| `@itagan/venue-engine/geometry` | Node / 浏览器 | 纯数学计算、弧长采样、空间索引、`clockwiseDegToYawRad` / `yawRadToClockwiseDeg`、`viewportCull`、`gridStep`、`entityBounds`、`documentBounds`、`createMinimapProjection` |
 | `@itagan/venue-engine/layout` | Node / 浏览器 | 排块生成、编号、看台构建、拆分/合并、吸附避让 |
 | `@itagan/venue-engine/interaction` | Node / 浏览器 | 手势状态机、框选、对齐吸附参考线、制图工具与标签避让 |
 | `@itagan/venue-engine/viewer` | 浏览器 + PixiJS | 只读查看器（缩放/平移/点选/聚焦/增量状态着色/座位覆盖层/远景 LOD） |
