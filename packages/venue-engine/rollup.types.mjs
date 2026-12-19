@@ -1,6 +1,7 @@
 import { dts } from "rollup-plugin-dts";
 export default Object.entries({
   index: "src/index.ts",
+  core: "src/core.ts",
   interaction: "../venue-interaction/src/index.ts",
   geometry: "../venue-geometry/src/index.ts",
   layout: "../venue-placement/src/index.ts",

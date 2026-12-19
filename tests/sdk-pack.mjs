@@ -66,8 +66,14 @@ try {
     import assert from "node:assert/strict";
     import { readFileSync } from "node:fs";
     const pkg = JSON.parse(readFileSync("./node_modules/@itagan/venue-engine/package.json", "utf8"));
-    assert.deepEqual(Object.keys(pkg.exports).sort(), [".", "./editor", "./geometry", "./interaction", "./layout", "./objects", "./viewer"]);
+    assert.deepEqual(Object.keys(pkg.exports).sort(), [".", "./core", "./editor", "./geometry", "./interaction", "./layout", "./objects", "./viewer"]);
     import * as sdk from "@itagan/venue-engine";
+    import * as core from "@itagan/venue-engine/core";
+    assert.equal(typeof core.createEditor, "function");
+    assert.equal(typeof core.createInteraction, "function");
+    assert.equal(typeof core.validate, "function");
+    assert.equal(typeof core.numberConflict, "function");
+    assert.equal(typeof core.clone, "function");
     assert.ok(!("sample" in sdk));
     for (const path of ["meeting", "performance"]) {
       await assert.rejects(import("@itagan/venue-engine/" + path), {code:"ERR_PACKAGE_PATH_NOT_EXPORTED"});

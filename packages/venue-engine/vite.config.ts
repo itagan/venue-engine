@@ -4,6 +4,7 @@ export default defineConfig({
     lib: {
       entry: {
         index: "src/index.ts",
+        core: "src/core.ts",
         interaction: "../venue-interaction/src/index.ts",
         geometry: "../venue-geometry/src/index.ts",
         layout: "../venue-placement/src/index.ts",
@@ -32,6 +33,7 @@ export default defineConfig({
             for (const name of [
               "objects",
               "index",
+              "core",
               "interaction",
               "geometry",
               "layout",
@@ -45,8 +47,9 @@ export default defineConfig({
                 if (!chunk || chunk.type !== "chunk") return;
                 for (const id of Object.keys(chunk.modules)) {
                   if (
-                    id.includes("/venue-core/src/editor.ts") ||
-                    id.includes("/venue-interaction/src/editor.ts") ||
+                    (name !== "core" &&
+                      (id.includes("/venue-core/src/editor.ts") ||
+                        id.includes("/venue-interaction/src/editor.ts"))) ||
                     (name !== "objects" &&
                       name !== "viewer" &&
                       /pixi|venue-renderer/.test(id)) ||
