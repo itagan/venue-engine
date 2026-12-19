@@ -444,6 +444,11 @@ export function createScene(ed: Editor) {
       );
     },
     camera,
+    moveCenter(x: number, y: number) {
+      if (!ready.value || !Number.isFinite(x) || !Number.isFinite(y)) return;
+      view.moveCenter(x, y);
+      sync();
+    },
     focusSelection,
     measurement: input.measurement,
     mount,
