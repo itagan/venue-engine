@@ -14,7 +14,7 @@ import {
   joinTargets,
   reshapeFan,
   overlapsFan,
-} from "@ep/venue-layout";
+} from "@ep/venue-placement";
 import {
   createSeatLookup,
   pointDistance,

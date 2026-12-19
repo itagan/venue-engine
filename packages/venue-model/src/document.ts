@@ -4,7 +4,7 @@ import {
   rowCount,
   geometry,
   type Kind,
-} from "@ep/venue-layout";
+} from "@ep/venue-placement";
 import { world, polygonPoints } from "@ep/venue-geometry";
 import type { Plan } from "./index";
 

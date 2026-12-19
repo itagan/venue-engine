@@ -36,7 +36,7 @@ ID 按不透明字符串处理。样例价位 ID 包含字符串 0。位置 ID �
 
 ## 布局与几何
 
-来源为 [Plan](../packages/venue-model/src/index.ts) 和 [Block、Override 与 seats](../packages/venue-layout/src/base.ts)。Viewer 的只读数据见 [VenueDocument](sdk.md)。下表按用途分组，完整必填与选填定义见 [OpenAPI](api/openapi.yaml) 的 components.schemas。
+来源为 [Plan](../packages/venue-model/src/index.ts) 和 [Block、Override 与 seats](../packages/venue-placement/src/base.ts)。Viewer 的只读数据见 [VenueDocument](sdk.md)。下表按用途分组，完整必填与选填定义见 [OpenAPI](api/openapi.yaml) 的 components.schemas。
 
 |对象|字段|含义|
 |---|---|---|

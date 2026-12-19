@@ -1,6 +1,6 @@
 export * from "@ep/venue-geometry";
-import type { Block } from "@ep/venue-layout";
-export * from "@ep/venue-layout";
+import type { Block } from "@ep/venue-placement";
+export * from "@ep/venue-placement";
 export * from "./document";
 export * from "./spatial";
 export * from "./seat-state";

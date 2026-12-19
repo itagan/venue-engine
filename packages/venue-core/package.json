@@ -6,7 +6,7 @@
   "exports": "./src/index.ts",
   "dependencies": {
     "@ep/venue-model": "*",
-    "@ep/venue-layout": "*",
+    "@ep/venue-placement": "*",
     "@ep/venue-interaction": "*"
   }
 }

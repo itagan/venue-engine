@@ -9,7 +9,7 @@ import {
   buildStands,
   ringTemplate,
   type RingOptions,
-} from "@ep/venue-layout";
+} from "@ep/venue-placement";
 import {
   uid,
   resetSeatIds,

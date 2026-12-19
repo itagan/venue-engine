@@ -9,6 +9,6 @@
   },
   "dependencies": {
     "@ep/venue-geometry": "*",
-    "@ep/venue-layout": "*"
+    "@ep/venue-placement": "*"
   }
 }

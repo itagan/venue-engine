@@ -6,7 +6,7 @@ export default defineConfig({
         index: "src/index.ts",
         interaction: "../venue-interaction/src/index.ts",
         geometry: "../venue-geometry/src/index.ts",
-        layout: "../venue-layout/src/index.ts",
+        layout: "../venue-placement/src/index.ts",
         objects: "../venue-renderer/src/objects.ts",
         editor: "../venue-renderer/src/sdk.ts",
         viewer: "../venue-renderer/src/viewer.ts",
@@ -56,7 +56,7 @@ export default defineConfig({
                       "interaction",
                       "viewer",
                     ].includes(name) &&
-                      /venue-layout|venue-core|venue-model\/src\/(document|index)\.ts/.test(
+                      /venue-placement|venue-core|venue-model\/src\/(document|index)\.ts/.test(
                         id,
                       )) ||
                     (name === "layout" && /venue-model|venue-core/.test(id))

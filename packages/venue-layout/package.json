@@ -1,10 +1,70 @@
 {
-  "name": "@ep/venue-layout",
+  "name": "@itagan/venue-layout",
   "version": "0.1.0",
-  "private": true,
+  "private": false,
   "type": "module",
-  "exports": "./src/index.ts",
-  "dependencies": {
-    "@ep/venue-geometry": "*"
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist"
+  ],
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./editor": {
+      "types": "./dist/editor.d.ts",
+      "import": "./dist/editor.js"
+    },
+    "./viewer": {
+      "types": "./dist/viewer.d.ts",
+      "import": "./dist/viewer.js"
+    },
+    "./geometry": {
+      "types": "./dist/geometry.d.ts",
+      "import": "./dist/geometry.js"
+    },
+    "./objects": {
+      "types": "./dist/objects.d.ts",
+      "import": "./dist/objects.js"
+    },
+    "./layout": {
+      "types": "./dist/layout.d.ts",
+      "import": "./dist/layout.js"
+    },
+    "./interaction": {
+      "types": "./dist/interaction.d.ts",
+      "import": "./dist/interaction.js"
+    }
+  },
+  "scripts": {
+    "build": "vite build && rollup -c rollup.types.mjs"
+  },
+  "peerDependencies": {
+    "pixi.js": ">=8.14.0 <9"
+  },
+  "peerDependenciesMeta": {
+    "pixi.js": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@ep/venue-model": "*",
+    "@ep/venue-renderer": "*",
+    "@ep/venue-geometry": "*",
+    "@ep/venue-placement": "*",
+    "@ep/venue-interaction": "*"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/itagan/venue-layout.git"
+  },
+  "homepage": "https://github.com/itagan/venue-layout#readme",
+  "bugs": {
+    "url": "https://github.com/itagan/venue-layout/issues"
   }
 }

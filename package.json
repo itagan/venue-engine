@@ -1,18 +1,18 @@
 {
-  "name": "venue-sdk-workspace",
+  "name": "venue-layout-workspace",
   "private": true,
   "type": "module",
   "workspaces": [
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build -w @ep/venue-sdk",
+    "build": "npm run build -w @itagan/venue-layout",
     "typecheck": "npm run build && tsc -p packages",
     "test:unit": "tsx tests/object-gestures.mjs && tsx tests/gestures.mjs && tsx tests/sdk.mjs",
     "test:pack": "npm run build && node tests/sdk-pack.mjs",
     "test": "npm run test:unit && npm run test:pack",
     "verify": "npm run typecheck && npm run test",
-    "pack:sdk": "npm run build && npm pack -w @ep/venue-sdk"
+    "pack:sdk": "npm run build && npm pack -w @itagan/venue-layout"
   },
   "devDependencies": {
     "playwright": "^1.51.1",

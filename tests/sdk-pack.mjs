@@ -27,7 +27,7 @@ try {
         "--pack-destination",
         cwd,
       ],
-      { cwd: resolve("packages/venue-sdk"), encoding: "utf8" },
+      { cwd: resolve("packages/venue-layout"), encoding: "utf8" },
     ),
   );
   assert.ok(
@@ -41,7 +41,7 @@ try {
     assert.doesNotMatch(path, /meeting|performance|scenarios/);
     if (/\.(js|ts)$/.test(path)) {
       assert.doesNotMatch(
-        readFileSync(resolve("packages/venue-sdk", path), "utf8"),
+        readFileSync(resolve("packages/venue-layout", path), "utf8"),
         /@ep\/scenarios|meetingDocument|MeetingScene|stageDistance|bestRun|orphanChecker|SaleGroup|findContiguousSeats|星河剧院/,
       );
     }
@@ -65,14 +65,14 @@ try {
     `
     import assert from "node:assert/strict";
     import { readFileSync } from "node:fs";
-    const pkg = JSON.parse(readFileSync("./node_modules/@ep/venue-sdk/package.json", "utf8"));
+    const pkg = JSON.parse(readFileSync("./node_modules/@itagan/venue-layout/package.json", "utf8"));
     assert.deepEqual(Object.keys(pkg.exports).sort(), [".", "./editor", "./geometry", "./interaction", "./layout", "./objects", "./viewer"]);
-    import * as sdk from "@ep/venue-sdk";
+    import * as sdk from "@itagan/venue-layout";
     assert.ok(!("sample" in sdk));
     for (const path of ["meeting", "performance"]) {
-      await assert.rejects(import("@ep/venue-sdk/" + path), {code:"ERR_PACKAGE_PATH_NOT_EXPORTED"});
+      await assert.rejects(import("@itagan/venue-layout/" + path), {code:"ERR_PACKAGE_PATH_NOT_EXPORTED"});
     }
-    import { clockwiseDegToYawRad, yawRadToClockwiseDeg, gridStep, viewportCull } from "@ep/venue-sdk/geometry";
+    import { clockwiseDegToYawRad, yawRadToClockwiseDeg, gridStep, viewportCull } from "@itagan/venue-layout/geometry";
     for (const deg of [-135, -90, -15, 0, 15, 45, 90, 135]) {
       assert.equal(yawRadToClockwiseDeg(clockwiseDegToYawRad(deg)), deg);
     }
@@ -88,7 +88,7 @@ try {
   run(process.execPath, [
     "--input-type=module",
     "-e",
-    `import {toVenueDocument,createViewer} from "@ep/venue-sdk";import {createGestures} from "@ep/venue-sdk/interaction";createGestures({camera(){}}).cancel();import {local,world} from "@ep/venue-sdk/geometry";import {block,seats,splitRows} from "@ep/venue-sdk/layout";const b=block("rows","T",2,3,"a");const pt=seats(b)[0];if(local(b,world(b,pt)).x!==pt.x||splitRows(b,4).length!==2)throw Error("layout");createViewer(toVenueDocument(${plan})).destroy()`,
+    `import {toVenueDocument,createViewer} from "@itagan/venue-layout";import {createGestures} from "@itagan/venue-layout/interaction";createGestures({camera(){}}).cancel();import {local,world} from "@itagan/venue-layout/geometry";import {block,seats,splitRows} from "@itagan/venue-layout/layout";const b=block("rows","T",2,3,"a");const pt=seats(b)[0];if(local(b,world(b,pt)).x!==pt.x||splitRows(b,4).length!==2)throw Error("layout");createViewer(toVenueDocument(${plan})).destroy()`,
   ]);
   // Simulate a browser host providing the single optional peerDependency (pixi.js).
   symlinkSync(
@@ -103,11 +103,11 @@ try {
   writeFileSync(
     join(cwd, "main.ts"),
     `
- import {toVenueDocument,validateVenueDocument,type VenueDocument,type VenueRoomBounds,type VenueSpatialFeature,type Plan} from "@ep/venue-sdk";
- import {block} from "@ep/venue-sdk/layout";
- import {createPixiViewer} from "@ep/venue-sdk/viewer";
- import {mountObjectEditor} from "@ep/venue-sdk/objects";
- import {VenueEditor} from "@ep/venue-sdk/editor";
+ import {toVenueDocument,validateVenueDocument,type VenueDocument,type VenueRoomBounds,type VenueSpatialFeature,type Plan} from "@itagan/venue-layout";
+ import {block} from "@itagan/venue-layout/layout";
+ import {createPixiViewer} from "@itagan/venue-layout/viewer";
+ import {mountObjectEditor} from "@itagan/venue-layout/objects";
+ import {VenueEditor} from "@itagan/venue-layout/editor";
  async function test(){
  const container=document.querySelector("main")!;
  const b=block("rows","T",2,3,"a");
@@ -178,10 +178,10 @@ try {
     optimizeDeps: {
       include: ["pixi.js"],
       exclude: [
-        "@ep/venue-sdk",
-        "@ep/venue-sdk/editor",
-        "@ep/venue-sdk/viewer",
-        "@ep/venue-sdk/objects",
+        "@itagan/venue-layout",
+        "@itagan/venue-layout/editor",
+        "@itagan/venue-layout/viewer",
+        "@itagan/venue-layout/objects",
       ],
     },
   });

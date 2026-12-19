@@ -110,7 +110,7 @@ console.log(
 
 import { projectDocument } from "../packages/venue-renderer/src/project.ts";
 import { polygonPoints, createSeatLookup } from "@ep/venue-geometry";
-import { geometry, buildStands } from "@ep/venue-layout";
+import { geometry, buildStands } from "@ep/venue-placement";
 
 const preview = sample();
 preview.metersPerUnit = 0.042;

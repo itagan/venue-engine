@@ -3,7 +3,7 @@ export default Object.entries({
   index: "src/index.ts",
   interaction: "../venue-interaction/src/index.ts",
   geometry: "../venue-geometry/src/index.ts",
-  layout: "../venue-layout/src/index.ts",
+  layout: "../venue-placement/src/index.ts",
   objects: "../venue-renderer/src/objects.ts",
   editor: "../venue-renderer/src/sdk.ts",
   viewer: "../venue-renderer/src/viewer.ts",
