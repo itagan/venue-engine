@@ -1,17 +1,17 @@
 # 会场 SDK 与独立 Viewer
 
-[开发手册](README.md) · [接入示例](../packages/venue-layout/README.md) · [数据模型](model.md)
+[开发手册](README.md) · [接入示例](../packages/venue-engine/README.md) · [数据模型](model.md)
 
-工作区内用 npm workspaces。对外候选包为 `@itagan/venue-layout`，保留 private，构建时打入共享内部模块。应用可以只引入需要的入口。生成目录不提交。Vue、Element Plus、Vant、路由、网络、人员、库存和订单都由宿主提供。
+工作区内用 npm workspaces。对外候选包为 `@itagan/venue-engine`，保留 private，构建时打入共享内部模块。应用可以只引入需要的入口。生成目录不提交。Vue、Element Plus、Vant、路由、网络、人员、库存和订单都由宿主提供。
 
 |入口|输入|输出与边界|
 |---|---|---|
-|`@itagan/venue-layout`|Plan 或 VenueDocument|toVenueDocument 生成空间快照。createViewer 接受空间快照，提供按 ID 查询、跨层聚焦、选择及 onChange 订阅。纯 TS，无 DOM。|
-|`@itagan/venue-layout/editor`|Plan、HTMLElement|VenueEditor 提供绘制、修改、历史、区域、事件与导出。旧 Vue 2.7 单文件构建继续保留。|
-|`@itagan/venue-layout/viewer`|VenueDocument、HTMLElement|createPixiViewer 只读展示、聚焦、缩放、平移、命中和样式映射。没有编辑器、撤销栈或画布写命令。|
-| `@itagan/venue-layout/geometry` |点、轮廓、位姿、视口|纯数学计算、弧长采样、形状包围框、命中索引。|
-| `@itagan/venue-layout/layout` |Block 和布局参数|座位生成、编号、看台、拆分与合并、吸附、避让、边界填充。|
-| `@itagan/venue-layout/interaction` |指针事件、回调|手势状态机、框选、对齐和吸附参考线。无需 DOM 或渲染器。|
+|`@itagan/venue-engine`|Plan 或 VenueDocument|toVenueDocument 生成空间快照。createViewer 接受空间快照，提供按 ID 查询、跨层聚焦、选择及 onChange 订阅。纯 TS，无 DOM。|
+|`@itagan/venue-engine/editor`|Plan、HTMLElement|VenueEditor 提供绘制、修改、历史、区域、事件与导出。旧 Vue 2.7 单文件构建继续保留。|
+|`@itagan/venue-engine/viewer`|VenueDocument、HTMLElement|createPixiViewer 只读展示、聚焦、缩放、平移、命中和样式映射。没有编辑器、撤销栈或画布写命令。|
+| `@itagan/venue-engine/geometry` |点、轮廓、位姿、视口|纯数学计算、弧长采样、形状包围框、命中索引。|
+| `@itagan/venue-engine/layout` |Block 和布局参数|座位生成、编号、看台、拆分与合并、吸附、避让、边界填充。|
+| `@itagan/venue-engine/interaction` |指针事件、回调|手势状态机、框选、对齐和吸附参考线。无需 DOM 或渲染器。|
 
 [Playground、触摸协议与性能测试](playground.md) · Viewer 的 onPick 订阅返回取消订阅函数。仅在单击命中座位或站区时触发。panBy 接受 CSS 像素偏移，zoom 为相对适屏倍率的百分数。
 
@@ -40,13 +40,13 @@
 
 - `npm run build:venue-sdk` 生成包含七个入口和声明的 ESM 产物。构建会检查 SDK 不引入应用源码、`@ep/scenarios` 或 UI/JS 框架（`vue`、`react`、`element-plus`、`vant`），纯入口不引入渲染器，Viewer 与 Objects 不引入编辑器、Plan 投影和布局生成模块。浏览器渲染入口仅将 `pixi.js` 声明为单一可选 `peerDependency`（已移除 `pixi-viewport`，内置轻量 `CameraContainer`；需要惯性/回弹等特效时由应用层自行接入）。
 - **双编辑入口选型**：
-  - `@itagan/venue-layout/objects`（`mountObjectEditor`）：无状态受控适配器，只发出 `ObjectIntent` / `DraftEvent`，历史与裁决由宿主或服务端掌握，**推荐所有新业务与多端协作场景使用**。
-  - `@itagan/venue-layout/editor`（`VenueEditor`）：有状态离线编辑器（内置工具与撤销栈），供 PC 及 Vue 2.7 等本地编辑宿主封装使用。
-- **通用空间扩展与旋转换算**：`VenueDocument` 支持可选的 `room?: VenueRoomBounds`（场地边界与原点声明）与 `features?: VenueSpatialFeature[]`（`boundary`/`zone`/`obstacle`/`corridor`/`entrance`/`exit` 通用空间语义）。右手系 Y 轴向上偏航角（弧度）与平面顺时针角度（度）之间的换算统一使用 `@itagan/venue-layout/geometry` 导出的 `clockwiseDegToYawRad` / `yawRadToClockwiseDeg`。
+  - `@itagan/venue-engine/objects`（`mountObjectEditor`）：无状态受控适配器，只发出 `ObjectIntent` / `DraftEvent`，历史与裁决由宿主或服务端掌握，**推荐所有新业务与多端协作场景使用**。
+  - `@itagan/venue-engine/editor`（`VenueEditor`）：有状态离线编辑器（内置工具与撤销栈），供 PC 及 Vue 2.7 等本地编辑宿主封装使用。
+- **通用空间扩展与旋转换算**：`VenueDocument` 支持可选的 `room?: VenueRoomBounds`（场地边界与原点声明）与 `features?: VenueSpatialFeature[]`（`boundary`/`zone`/`obstacle`/`corridor`/`entrance`/`exit` 通用空间语义）。右手系 Y 轴向上偏航角（弧度）与平面顺时针角度（度）之间的换算统一使用 `@itagan/venue-engine/geometry` 导出的 `clockwiseDegToYawRad` / `yawRadToClockwiseDeg`。
 - **静态样式与动态状态分离**：`styleId` 仅用于表达静态分类（如价位区、桌型/席位样式）；运行期动态状态（已售、锁定、已分配、停用等）应通过 `viewer.patchSeatStates` / `createSeatStateStore` 增量着色，避免改写文档或滥用 `styleId`。
 - **通用文档校验与座位覆盖层**：非 `Plan` 宿主直接构造 `VenueDocument` 时可调用根入口 `validateVenueDocument(doc)` 校验版本号、坐标系、楼层/对象/座位/要素 ID 唯一性、场地边界及引用完整性（返回首个错误文案或 `undefined`）。Viewer 提供 `setSeatOverlays` / `patchSeatOverlays`（`SeatOverlay`: `label`、`labelColor`、`ringColor`、`badgeColor`），在不改写 `VenueDocument` 或占用 `styleId` 的前提下叠加短标签、外圈高亮与角标圆点（放大后显示标签，带 quantized 视口剔除，清空时零绘制开销）。
-- **视口剔除与自适应网格**：`@itagan/venue-layout/geometry` 导出 `viewportCull(objects, view, marginFraction?)` 与 `gridStep(worldPerPixel, minPixels?)`，供不同渲染宿主共享纯数学裁剪与网格步进逻辑。
-- **外部宿主从 `/meeting` 迁移**：将 `meetingColors`、`meetingDocument`、`meetingLayout` 迁入宿主自身适配器目录，仅依赖 `@itagan/venue-layout` 类型、`@itagan/venue-layout/geometry`、`@itagan/venue-layout/viewer` 与 `@itagan/venue-layout/objects`；动态四态改为通过 `viewer.patchSeatStates` 驱动。
+- **视口剔除与自适应网格**：`@itagan/venue-engine/geometry` 导出 `viewportCull(objects, view, marginFraction?)` 与 `gridStep(worldPerPixel, minPixels?)`，供不同渲染宿主共享纯数学裁剪与网格步进逻辑。
+- **外部宿主从 `/meeting` 迁移**：将 `meetingColors`、`meetingDocument`、`meetingLayout` 迁入宿主自身适配器目录，仅依赖 `@itagan/venue-engine` 类型、`@itagan/venue-engine/geometry`、`@itagan/venue-engine/viewer` 与 `@itagan/venue-engine/objects`；动态四态改为通过 `viewer.patchSeatStates` 驱动。
 - `npm run test:sdk` 跑身份与快照回归，再通过 npm pack、临时离线安装、Node 导入、独立 TS 编译和 Chrome 挂载验证实际包。依赖本机 Chrome。临时目录自动清理。
 - `npm run verify` 包含上述检查、PC、接口和 Vue 2.7 回归。原 `npm run build:sdk` 仍用于 Vue 2.7 编辑器单文件示例。
 - 发布前单独确认包名、访问范围、版本、第三方许可与 Registry。当前不发布，未提供 CJS。
@@ -59,9 +59,9 @@
 
 ## 二维对象编辑
 
-`@itagan/venue-layout/interaction` 的 objectGesture 接收同一平面内的对象投影与屏幕缩放，复用 box、bounds 和 align。返回的函数只计算预览，调用方丢弃即可取消。选框按中心纳入，Shift、Ctrl 或 Command 增减选择，整组选中含锁定对象时禁止变换。拖动阈值 3 像素，边缘与中心吸附容差 6 像素，旋转增量吸附 15°，按住 Alt 临时关闭。
+`@itagan/venue-engine/interaction` 的 objectGesture 接收同一平面内的对象投影与屏幕缩放，复用 box、bounds 和 align。返回的函数只计算预览，调用方丢弃即可取消。选框按中心纳入，Shift、Ctrl 或 Command 增减选择，整组选中含锁定对象时禁止变换。拖动阈值 3 像素，边缘与中心吸附容差 6 像素，旋转增量吸附 15°，按住 Alt 临时关闭。
 
-从 `@itagan/venue-layout/objects` 调用 `await mountObjectEditor(host, snapshot, options)`。snapshot 包含 document、draftId、revision、selection、locked 和可选 floorId。提供 enabled、snap、select、commit 回调。适用于桌椅、座排、舞台的平面位姿编辑，复用 Viewer 的投影、图层与缓存。多选旋转以各对象自身中心为轴。commit 仅发出一次包含原草稿、修订、ids、米制 dx/dz、顺时针 degrees 的意图。Y 轴向上的右手系宿主应对角度取负。宿主按权限、版本及边界检查后提交一条业务命令，确认或撤销后用 update 传入新快照。selection 单独变更可用 select，切换工具前 cancel，卸载时 destroy。SDK 无写接口和第二份撤销栈，Viewer 入口仍只读。
+从 `@itagan/venue-engine/objects` 调用 `await mountObjectEditor(host, snapshot, options)`。snapshot 包含 document、draftId、revision、selection、locked 和可选 floorId。提供 enabled、snap、select、commit 回调。适用于桌椅、座排、舞台的平面位姿编辑，复用 Viewer 的投影、图层与缓存。多选旋转以各对象自身中心为轴。commit 仅发出一次包含原草稿、修订、ids、米制 dx/dz、顺时针 degrees 的意图。Y 轴向上的右手系宿主应对角度取负。宿主按权限、版本及边界检查后提交一条业务命令，确认或撤销后用 update 传入新快照。selection 单独变更可用 select，切换工具前 cancel，卸载时 destroy。SDK 无写接口和第二份撤销栈，Viewer 入口仍只读。
 
 对象编辑器用滚轮围绕指针缩放、中键拖动视口。单层至少有 300 个图形且缩放小于 0.42 时，静止桌椅与座排按席位颜色合成最长边不超过 3072 像素的远景纹理，隐藏微小文字。移动对象、选框和引导线单独绘制。放大后恢复矢量图层。命中始终使用几何投影。可选 onRender 回调记录 CPU 绘制提交耗时与是否存在变换预览，不代表显卡完成呈现的时间。
 
@@ -72,7 +72,7 @@
 - room、features 和 preset 使用房间左上角为原点的 XZ 米制坐标，矩形位置为中心。edgeOnly 仅在边框附近命中，wall 将入口中心约束在最近墙面内侧。locked 使底图或单个要素穿透，仍可吸附。拖框可反向绘制，裁到房间内，宽深至少 0.1 米。
 - draft 事件包含 draftId、revision 与 select、move、place 或 draw。move 和 select 携带要素 ID，除 select 外都携带 rect。宿主校验当前修订、工具、权限及锁，再决定回填表单还是提交。测距、标尺、网格和标签仅在屏幕上绘制。
 - 画布聚焦时方向键每次 0.1 米，Shift 为 1 米，长按固定首键步长，匹配的松键只提交一次。失焦、切换选择或 Esc 丢弃预览。拖动时可见边界和对象共同提供中心线、边线与相邻净距。Alt 仅暂停辅助吸附，保留房间和贴墙约束。
-- `@itagan/venue-layout/interaction` 导出 featureAt、constrainFeature、drawFeature、nudgeDelta 和 placeCaptions。标签使用屏幕像素，优先保留强制显示项，自动模式按优先级尝试备用位置，避开已放文字和其他座位。自动标签上限默认 512，强制显示可能重叠。远景合成时省略未选桌椅的小字。米制 rulerTicks 和 pointDistance 继续由 geometry 提供。
+- `@itagan/venue-engine/interaction` 导出 featureAt、constrainFeature、drawFeature、nudgeDelta 和 placeCaptions。标签使用屏幕像素，优先保留强制显示项，自动模式按优先级尝试备用位置，避开已放文字和其他座位。自动标签上限默认 512，强制显示可能重叠。远景合成时省略未选桌椅的小字。米制 rulerTicks 和 pointDistance 继续由 geometry 提供。
 
 ## 读取历史设计图
 

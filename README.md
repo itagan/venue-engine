@@ -1,10 +1,10 @@
-# venue-layout
+# venue-engine
 
-独立维护的场馆空间模型、几何、布局、交互与 PixiJS 渲染 SDK 仓库，对外以单包 `@itagan/venue-layout` 发布（包名暂定，发布前可按需调整）。
+独立维护的场馆空间模型、几何、布局、交互与 PixiJS 渲染 SDK 仓库，对外以单包 `@itagan/venue-engine` 发布（包名暂定，发布前可按需调整）。
 
 ## 目录结构
 
-- `packages/venue-layout`：对外发布的聚合包，构建产出 7 个 ESM 入口与 `.d.ts` 类型声明。
+- `packages/venue-engine`：对外发布的聚合包，构建产出 7 个 ESM 入口与 `.d.ts` 类型声明。
   - `.`：纯数据模型、校验与无界面 Viewer（无 DOM、无 PixiJS）
   - `./geometry`：纯数学计算、旋转换算、视口裁剪与空间索引
   - `./layout`：座位生成、排块拆分/合并、看台与边界填充
@@ -26,7 +26,7 @@ npm run verify      # 构建 SDK + tsc 类型检查 + 单元测试 + npm pack �
 单独运行：
 
 ```bash
-npm run build       # 构建 packages/venue-layout/dist
+npm run build       # 构建 packages/venue-engine/dist
 npm run typecheck   # 构建 + packages 目录严格类型检查
 npm run test:unit   # 运行纯 Node 单元测试
 npm run test:pack   # 打包并在临时目录离线安装验证 exports、TS 与 Chrome 挂载
@@ -45,7 +45,7 @@ npm run pack:sdk    # 生成本地 .tgz 包，便于联调验证
    git remote add origin <your-repo-url>
    git push -u origin main
    ```
-2. 发布前确认 `packages/venue-layout/package.json` 中的：
+2. 发布前确认 `packages/venue-engine/package.json` 中的：
    - `name`（最终 scope 与包名）
    - `version`
    - `publishConfig`（若发布到 GitHub Packages 或私有源，请修改 `registry` 与 `access`）
@@ -53,5 +53,5 @@ npm run pack:sdk    # 生成本地 .tgz 包，便于联调验证
 3. 执行发包前门禁并发布：
    ```bash
    npm run verify
-   npm publish -w @itagan/venue-layout
+   npm publish -w @itagan/venue-engine
    ```

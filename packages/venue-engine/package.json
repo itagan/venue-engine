@@ -1,5 +1,5 @@
 {
-  "name": "@itagan/venue-layout",
+  "name": "@itagan/venue-engine",
   "version": "0.1.0",
   "private": false,
   "type": "module",
@@ -61,10 +61,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/itagan/venue-layout.git"
+    "url": "git+https://github.com/itagan/venue-engine.git"
   },
-  "homepage": "https://github.com/itagan/venue-layout#readme",
+  "homepage": "https://github.com/itagan/venue-engine#readme",
   "bugs": {
-    "url": "https://github.com/itagan/venue-layout/issues"
+    "url": "https://github.com/itagan/venue-engine/issues"
   }
 }

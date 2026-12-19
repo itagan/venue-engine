@@ -27,7 +27,7 @@ try {
         "--pack-destination",
         cwd,
       ],
-      { cwd: resolve("packages/venue-layout"), encoding: "utf8" },
+      { cwd: resolve("packages/venue-engine"), encoding: "utf8" },
     ),
   );
   assert.ok(
@@ -41,7 +41,7 @@ try {
     assert.doesNotMatch(path, /meeting|performance|scenarios/);
     if (/\.(js|ts)$/.test(path)) {
       assert.doesNotMatch(
-        readFileSync(resolve("packages/venue-layout", path), "utf8"),
+        readFileSync(resolve("packages/venue-engine", path), "utf8"),
         /@ep\/scenarios|meetingDocument|MeetingScene|stageDistance|bestRun|orphanChecker|SaleGroup|findContiguousSeats|星河剧院/,
       );
     }
@@ -65,14 +65,14 @@ try {
     `
     import assert from "node:assert/strict";
     import { readFileSync } from "node:fs";
-    const pkg = JSON.parse(readFileSync("./node_modules/@itagan/venue-layout/package.json", "utf8"));
+    const pkg = JSON.parse(readFileSync("./node_modules/@itagan/venue-engine/package.json", "utf8"));
     assert.deepEqual(Object.keys(pkg.exports).sort(), [".", "./editor", "./geometry", "./interaction", "./layout", "./objects", "./viewer"]);
-    import * as sdk from "@itagan/venue-layout";
+    import * as sdk from "@itagan/venue-engine";
     assert.ok(!("sample" in sdk));
     for (const path of ["meeting", "performance"]) {
-      await assert.rejects(import("@itagan/venue-layout/" + path), {code:"ERR_PACKAGE_PATH_NOT_EXPORTED"});
+      await assert.rejects(import("@itagan/venue-engine/" + path), {code:"ERR_PACKAGE_PATH_NOT_EXPORTED"});
     }
-    import { clockwiseDegToYawRad, yawRadToClockwiseDeg, gridStep, viewportCull } from "@itagan/venue-layout/geometry";
+    import { clockwiseDegToYawRad, yawRadToClockwiseDeg, gridStep, viewportCull } from "@itagan/venue-engine/geometry";
     for (const deg of [-135, -90, -15, 0, 15, 45, 90, 135]) {
       assert.equal(yawRadToClockwiseDeg(clockwiseDegToYawRad(deg)), deg);
     }
@@ -88,7 +88,7 @@ try {
   run(process.execPath, [
     "--input-type=module",
     "-e",
-    `import {toVenueDocument,createViewer} from "@itagan/venue-layout";import {createGestures} from "@itagan/venue-layout/interaction";createGestures({camera(){}}).cancel();import {local,world} from "@itagan/venue-layout/geometry";import {block,seats,splitRows} from "@itagan/venue-layout/layout";const b=block("rows","T",2,3,"a");const pt=seats(b)[0];if(local(b,world(b,pt)).x!==pt.x||splitRows(b,4).length!==2)throw Error("layout");createViewer(toVenueDocument(${plan})).destroy()`,
+    `import {toVenueDocument,createViewer} from "@itagan/venue-engine";import {createGestures} from "@itagan/venue-engine/interaction";createGestures({camera(){}}).cancel();import {local,world} from "@itagan/venue-engine/geometry";import {block,seats,splitRows} from "@itagan/venue-engine/layout";const b=block("rows","T",2,3,"a");const pt=seats(b)[0];if(local(b,world(b,pt)).x!==pt.x||splitRows(b,4).length!==2)throw Error("layout");createViewer(toVenueDocument(${plan})).destroy()`,
   ]);
   // Simulate a browser host providing the single optional peerDependency (pixi.js).
   symlinkSync(
@@ -103,11 +103,11 @@ try {
   writeFileSync(
     join(cwd, "main.ts"),
     `
- import {toVenueDocument,validateVenueDocument,type VenueDocument,type VenueRoomBounds,type VenueSpatialFeature,type Plan} from "@itagan/venue-layout";
- import {block} from "@itagan/venue-layout/layout";
- import {createPixiViewer} from "@itagan/venue-layout/viewer";
- import {mountObjectEditor} from "@itagan/venue-layout/objects";
- import {VenueEditor} from "@itagan/venue-layout/editor";
+ import {toVenueDocument,validateVenueDocument,type VenueDocument,type VenueRoomBounds,type VenueSpatialFeature,type Plan} from "@itagan/venue-engine";
+ import {block} from "@itagan/venue-engine/layout";
+ import {createPixiViewer} from "@itagan/venue-engine/viewer";
+ import {mountObjectEditor} from "@itagan/venue-engine/objects";
+ import {VenueEditor} from "@itagan/venue-engine/editor";
  async function test(){
  const container=document.querySelector("main")!;
  const b=block("rows","T",2,3,"a");
@@ -178,10 +178,10 @@ try {
     optimizeDeps: {
       include: ["pixi.js"],
       exclude: [
-        "@itagan/venue-layout",
-        "@itagan/venue-layout/editor",
-        "@itagan/venue-layout/viewer",
-        "@itagan/venue-layout/objects",
+        "@itagan/venue-engine",
+        "@itagan/venue-engine/editor",
+        "@itagan/venue-engine/viewer",
+        "@itagan/venue-engine/objects",
       ],
     },
   });
