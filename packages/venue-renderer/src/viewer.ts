@@ -282,6 +282,7 @@ export function createPixiViewer(
   const lodOverviewMinSeats = options.lod?.overviewMinSeats ?? 2000;
   const lodOverviewMaxScale = options.lod?.overviewMaxScale ?? 0.42;
   const lodDetailLabelMinScale = options.lod?.detailLabelMinScale ?? 1.65;
+  const lodOverlayLabelMinScale = options.lod?.overlayLabelMinScale ?? 0.85;
   const lodRasterMaxScale = options.lod?.rasterMaxScale ?? 4;
   const customLayer = new Container();
   let showGrid = !!options.grid;
@@ -425,6 +426,7 @@ export function createPixiViewer(
       routeVersion,
       metersPerUnit,
       renderedRouteKey,
+      theme.routeColor,
     );
   }
 
@@ -444,6 +446,7 @@ export function createPixiViewer(
       model.getSeat,
       theme,
       renderedOverlayKey,
+      lodOverlayLabelMinScale,
     );
   }
 
@@ -465,7 +468,7 @@ export function createPixiViewer(
   }
   function refreshOverview() {
     const index = drawIndices.get(floor);
-    const version = JSON.stringify([floor, paletteVersion]);
+    const version = JSON.stringify([floor, paletteVersion, themeVersion]);
     if (
       atlasFloor === floor &&
       atlasChanges.size &&
@@ -478,7 +481,7 @@ export function createPixiViewer(
         ))
     )
       overview.invalidate();
-    overview.draw(shapes, colors, new Set(), version);
+    overview.draw(shapes, colors, new Set(), version, theme);
     atlasFloor = floor;
     atlasChanges.clear();
   }

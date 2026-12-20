@@ -13,6 +13,7 @@ import {
 } from "@itagan/venue-core";
 import { drawFan } from "./fan";
 import { seatPath, paintShape } from "./render";
+import { drawBlockSelection } from "./editor-handles";
 import { createOverview } from "./overview";
 
 export function createScene(ed: Editor) {
@@ -38,7 +39,7 @@ export function createScene(ed: Editor) {
   const { shapes, preview, chosen, plan } = ed;
   const layer = new Container(),
     overlay = new Graphics();
-  const painted = createLayer(layer);
+  const painted = createLayer(layer, undefined, false, drawBlockSelection);
   const overview = createOverview();
   let overviewVersion = 0;
   let draftNode: Container | undefined;

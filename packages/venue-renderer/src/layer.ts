@@ -1,5 +1,5 @@
 import { rowRaster } from "./row-raster";
-import type { Application, Container } from "pixi.js";
+import type { Application, Container, Graphics } from "pixi.js";
 import type { CameraContainer } from "./camera";
 import { world, fitViewport } from "@itagan/venue-geometry";
 import { shouldFlipLabels, type DrawShape, type Palette } from "./shape";
@@ -14,6 +14,13 @@ export function createLayer(
   layer: Container,
   onPaint?: (id: string, count: number) => void,
   compact = false,
+  drawBlockSelection?: (
+    g: Graphics,
+    o: DrawShape,
+    w: number,
+    h: number,
+    cy: number,
+  ) => void,
 ) {
   const overscan = compact ? 96 : 192;
   const raster = rowRaster(compact ? 4 : 6);
@@ -154,6 +161,7 @@ export function createLayer(
             theme,
             labels,
             hooks,
+            drawBlockSelection,
           );
         if (!reuse) layer.addChildAt(node, visibleIndex);
         entry = { node, shape: o, key, revision: o.visualRevision };

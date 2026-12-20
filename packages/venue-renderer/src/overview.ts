@@ -10,6 +10,7 @@ import { isObjectLikeKind } from "@itagan/venue-model/viewer";
 import { uploadTiles, type PixelRect } from "./upload";
 import { Sprite, Texture, type Renderer } from "pixi.js";
 import type { DrawShape, Palette } from "./shape";
+import type { ViewerTheme } from "./theme";
 
 /** One bounded texture for stationary shapes at overview scale. Selected objects
  * stay in the normal vector layer during movement. Picking always uses geometry. */
@@ -20,6 +21,7 @@ export function createOverview(maxSide = 3072, compact = false) {
   const context = image.getContext("2d", { willReadFrequently: compact })!;
   sprite.visible = false;
   let key: string | undefined;
+  let currentTheme: ViewerTheme | undefined;
   let cached:
     | { x: number; y: number; k: number; colors: Map<string, string> }
     | undefined;
@@ -176,7 +178,9 @@ export function createOverview(maxSide = 3072, compact = false) {
     palette: Palette,
     exclude: Set<string>,
     versionKey?: string,
+    theme?: ViewerTheme,
   ) {
+    currentTheme = theme;
     const id =
       versionKey !== undefined
         ? `${versionKey}|${exclude.size ? [...exclude].sort().join(",") : ""}`
@@ -249,7 +253,7 @@ export function createOverview(maxSide = 3072, compact = false) {
       ctx.translate(b.x, b.y);
       ctx.rotate((b.rotation * Math.PI) / 180);
       if (!stamp && isObjectLikeKind(b.kind)) {
-        ctx.fillStyle = b.color || "#1f2937";
+        ctx.fillStyle = b.color || currentTheme?.fallbackColor || "#1f2937";
         const points = polygonPoints(b);
         const holes = polygonHolePoints(b);
         if (points) {
@@ -282,7 +286,7 @@ export function createOverview(maxSide = 3072, compact = false) {
         ctx.lineWidth = Math.max(2, 1.5 / k);
         ctx.stroke();
       } else if (!stamp && b.kind === "table") {
-        ctx.fillStyle = "#c7d9de";
+        ctx.fillStyle = currentTheme?.tableFill ?? "#c7d9de";
         if (b.parts?.length)
           for (const p of b.parts)
             ctx.fillRect(p.x - p.w / 2, p.y - p.h / 2, p.w, p.h);
@@ -306,7 +310,11 @@ export function createOverview(maxSide = 3072, compact = false) {
         const p = xy ? undefined : b.rotation || dirty ? world(b, seat) : seat;
         if (dirty && p && !dirty(p)) continue;
         const opacity = seat.opacity ?? 1,
-          color = seat.tint ?? colors.get(seat.band) ?? "#138576";
+          color =
+            seat.tint ??
+            colors.get(seat.band) ??
+            currentTheme?.fallbackColor ??
+            "#138576";
         if (opacity !== lastOpacity) ctx.globalAlpha = lastOpacity = opacity;
         if (color !== lastColor) ctx.fillStyle = lastColor = color;
         if (xy) ctx.fillRect(xy[offset++] - 7, xy[offset++] - 7, 14, 14);
