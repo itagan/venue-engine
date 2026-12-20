@@ -63,3 +63,169 @@ export function isPickable(policy: SpatialPolicy): boolean {
 export function blocksSight(policy: SpatialPolicy): boolean {
   return policy.blocksSight ?? (policy.occupiesSpace ?? true);
 }
+
+export interface SightlinePoint {
+  x: number;
+  y?: number;
+  z: number;
+}
+
+export interface Sightline {
+  id?: string;
+  from: SightlinePoint;
+  to: SightlinePoint;
+  sourceId?: string;
+  targetId?: string;
+  floorId?: string;
+}
+
+export interface SpatialVolume {
+  id: string;
+  floorId?: string;
+  shape: Solid;
+  /** Lower elevation in world units (defaults to 0). */
+  baseY?: number;
+  /** Upper elevation in world units. */
+  topY?: number;
+  policy?: SpatialPolicy;
+}
+
+export interface OcclusionIssue {
+  sightlineId?: string;
+  sourceId?: string;
+  targetId?: string;
+  blockerId: string;
+  /** Normalized ray parameter along from -> to in (0, 1). */
+  t: number;
+  point: { x: number; y: number; z: number };
+}
+
+function segmentIntersectionT(
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  cx: number,
+  cz: number,
+  dx: number,
+  dz: number,
+): number | undefined {
+  const rx = bx - ax;
+  const rz = bz - az;
+  const sx = dx - cx;
+  const sz = dz - cz;
+  const denom = rx * sz - rz * sx;
+  if (Math.abs(denom) < 1e-12) return undefined;
+  const qpx = cx - ax;
+  const qpz = cz - az;
+  const t = (qpx * sz - qpz * sx) / denom;
+  const u = (qpx * rz - qpz * rx) / denom;
+  if (t > 1e-6 && t < 1 - 1e-6 && u >= -1e-6 && u <= 1 + 1e-6) return t;
+  return undefined;
+}
+
+function hitVolumeT(
+  from: SightlinePoint,
+  to: SightlinePoint,
+  volume: SpatialVolume,
+): number | undefined {
+  const baseY = volume.baseY ?? 0;
+    const y0 = from.y ?? 0;
+  const y1 = to.y ?? 0;
+  const hits: number[] = [];
+
+  const shape = volume.shape;
+  const effectiveTopY = volume.topY ?? baseY + shape.height;
+  if (shape.radius !== undefined) {
+    const cx = shape.center.x;
+    const cz = shape.center.z;
+    const r = shape.radius;
+    const dx = to.x - from.x;
+    const dz = to.z - from.z;
+    const fx = from.x - cx;
+    const fz = from.z - cz;
+    const a = dx * dx + dz * dz;
+    if (a > 1e-12) {
+      const b = 2 * (fx * dx + fz * dz);
+      const c = fx * fx + fz * fz - r * r;
+      const disc = b * b - 4 * a * c;
+      if (disc >= 0) {
+        const root = Math.sqrt(disc);
+        for (const t of [(-b - root) / (2 * a), (-b + root) / (2 * a)]) {
+          if (t > 1e-6 && t < 1 - 1e-6) hits.push(t);
+        }
+      }
+    }
+  } else {
+    const poly = shape.polygon;
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i];
+      const b = poly[(i + 1) % poly.length];
+      const t = segmentIntersectionT(from.x, from.z, to.x, to.z, a.x, a.z, b.x, b.z);
+      if (t !== undefined) hits.push(t);
+    }
+  }
+
+  hits.sort((u, v) => u - v);
+  for (const t of hits) {
+    const y = y0 + t * (y1 - y0);
+    if (y >= baseY - 1e-6 && y <= effectiveTopY + 1e-6) return t;
+  }
+
+  // Fallback: midpoint strictly inside solid with elevation inside [baseY, effectiveTopY]
+  const mx = (from.x + to.x) / 2;
+  const mz = (from.z + to.z) / 2;
+  const my = (y0 + y1) / 2;
+  if (my >= baseY - 1e-6 && my <= effectiveTopY + 1e-6) {
+    const inside =
+      shape.radius !== undefined
+        ? Math.hypot(mx - shape.center.x, mz - shape.center.z) <= shape.radius
+        : contains(shape.polygon, { x: mx, z: mz });
+    if (inside) return 0.5;
+  }
+  return undefined;
+}
+
+/**
+ * Evaluate explicit 2D/2.5D sightlines against spatial volumes using `blocksSight`.
+ * Returns every blocking hit ordered by ray parameter `t` per sightline.
+ */
+export function checkSightlines(
+  volumes: readonly SpatialVolume[],
+  sightlines: readonly Sightline[],
+): OcclusionIssue[] {
+  const issues: OcclusionIssue[] = [];
+  for (const line of sightlines) {
+    const y0 = line.from.y ?? 0;
+    const y1 = line.to.y ?? 0;
+    const lineIssues: OcclusionIssue[] = [];
+    for (const volume of volumes) {
+      if (volume.id === line.sourceId || volume.id === line.targetId) continue;
+      if (
+        line.floorId !== undefined &&
+        volume.floorId !== undefined &&
+        line.floorId !== volume.floorId
+      ) {
+        continue;
+      }
+      if (!blocksSight(volume.policy ?? {})) continue;
+      const t = hitVolumeT(line.from, line.to, volume);
+      if (t === undefined) continue;
+      lineIssues.push({
+        sightlineId: line.id,
+        sourceId: line.sourceId,
+        targetId: line.targetId,
+        blockerId: volume.id,
+        t,
+        point: {
+          x: line.from.x + t * (line.to.x - line.from.x),
+          y: y0 + t * (y1 - y0),
+          z: line.from.z + t * (line.to.z - line.from.z),
+        },
+      });
+    }
+    lineIssues.sort((a, b) => a.t - b.t);
+    issues.push(...lineIssues);
+  }
+  return issues;
+}

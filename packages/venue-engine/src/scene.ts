@@ -186,3 +186,17 @@ export function restoreScene(
     throw new RangeError("快照身份或修订不匹配");
   return snapshot;
 }
+
+export {
+  contactMode,
+  isProtected,
+  canStackOn,
+  isPickable,
+  blocksSight,
+  checkSightlines,
+  type ContactMode,
+  type SightlinePoint,
+  type Sightline,
+  type SpatialVolume,
+  type OcclusionIssue,
+} from "./space";
