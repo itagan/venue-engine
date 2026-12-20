@@ -137,84 +137,121 @@ export function drawViewerRoutes(
   return key;
 }
 
-export function drawViewerOverlays(
-  overlayLayer: Container,
-  overlayGfx: Graphics,
-  overlayLabels: Container,
-  view: CameraContainer | undefined,
-  overlays: ReadonlyMap<string, SeatOverlay>,
-  overlayVersion: number,
-  floor: string,
-  overscan: number,
-  screenWidth: number,
-  screenHeight: number,
+// A fixed world tile keeps the cost of a point patch independent of the hall size.
+// Keep display objects only for visible tiles. Logical records survive camera changes.
+type Tile = {
+  x: number;
+  y: number;
+  entries: Map<string, SeatOverlay>;
+  node?: Container;
+};
+const tileSize = 512;
+
+export function createOverlayTiles(
+  layer: Container,
   metersPerUnit: number,
   getSeat: (id: string) => Readonly<VenueSeat> | undefined,
-  theme: ViewerTheme,
-  prevKey: string,
-  labelMinScale = 0.85,
-): string {
-  if (!view || overlays.size === 0) {
-    overlayLayer.visible = false;
-    return "";
+) {
+  const floors = new Map<string, Map<string, Tile>>();
+  const active = new Set<Tile>();
+  const labels = new Map<string, SeatOverlay>();
+  let lastFloor: string | undefined;
+  let lastStyle = "";
+
+  function release(tile: Tile) {
+    tile.node?.destroy({ children: true });
+    tile.node = undefined;
+    active.delete(tile);
   }
-  const scaleX = view.scale.x || 1;
-  const showLabels = scaleX >= labelMinScale;
-  const unitSize = overscan / scaleX;
-  const edge = (px: number) => Math.floor(px / overscan) * unitSize;
-  const minX = edge(-view.x) - unitSize;
-  const minY = edge(-view.y) - unitSize;
-  const maxX = edge(screenWidth - view.x) + 2 * unitSize;
-  const maxY = edge(screenHeight - view.y) + 2 * unitSize;
-  const fontFamily = theme.fontFamily ?? DEFAULT_FONT_FAMILY;
-  const defaultLabelColor = theme.overlayLabelColor ?? "#17314d";
-  const key = `${floor}|${overlayVersion}|${fontFamily}|${defaultLabelColor}|${showLabels ? 1 : 0}|${minX}|${minY}|${maxX}|${maxY}`;
-  if (key === prevKey) {
-    overlayLayer.visible = true;
-    return key;
+
+  function clear() {
+    active.forEach(release);
+    floors.clear();
+    labels.clear();
   }
-  overlayLayer.visible = true;
-  overlayGfx.clear();
-  const px = 1 / scaleX;
-  const strokeW = Math.min(3, Math.max(1.2, 2 * px));
-  // Pool existing Text nodes instead of destroying/recreating on every overlay patch.
-  const pool = overlayLabels.children as Text[];
-  let used = 0;
-  for (const [id, ov] of overlays) {
-    const seat = getSeat(id);
-    if (!seat || seat.floorId !== floor) continue;
-    const sx = seat.position.x / metersPerUnit;
-    const sy = seat.position.z / metersPerUnit;
-    if (sx < minX || sx > maxX || sy < minY || sy > maxY) continue;
-    if (ov.ringColor) {
-      overlayGfx
-        .circle(sx, sy, 11)
-        .stroke({ color: ov.ringColor, width: strokeW });
-    }
-    if (ov.badgeColor) {
-      overlayGfx.circle(sx + 7, sy - 7, 3.5).fill(ov.badgeColor);
-    }
-    if (showLabels && ov.label) {
-      const fill = ov.labelColor ?? defaultLabelColor;
-      let text = pool[used];
-      if (!text) {
-        text = new Text({
-          text: ov.label,
-          style: { fontFamily, fontSize: 9, fill },
-        });
-        text.anchor.set(0.5, 0);
-        overlayLabels.addChild(text);
+
+  function patch(changes: Iterable<readonly [string, SeatOverlay | null]>) {
+    let changed = false;
+    for (const [id, ov] of changes) {
+      const seat = getSeat(id);
+      if (!seat) continue;
+      const x = Math.floor(seat.position.x / metersPerUnit / tileSize) * tileSize;
+      const y = Math.floor(seat.position.z / metersPerUnit / tileSize) * tileSize;
+      const key = x + ":" + y;
+      let tiles = floors.get(seat.floorId);
+      let tile = tiles?.get(key);
+      if (!ov) {
+        if (!tile?.entries.delete(id)) continue;
+        labels.delete(id);
+        if (!tile.entries.size) tiles!.delete(key);
       } else {
-        if (text.text !== ov.label) text.text = ov.label;
-        if (text.style.fontFamily !== fontFamily)
-          text.style.fontFamily = fontFamily;
-        if (text.style.fill !== fill) text.style.fill = fill;
-        text.visible = true;
+        if (sameOverlay(tile?.entries.get(id), ov)) continue;
+        if (!tiles) floors.set(seat.floorId, tiles = new Map());
+        if (!tile) tiles.set(key, tile = { x, y, entries: new Map() });
+        const copy = { ...ov };
+        tile.entries.set(id, copy);
+        if (ov.label) labels.set(id, copy);
+        else labels.delete(id);
       }
-      text.position.set(sx, sy + 11);
-      used++;
+      if (tile.node) release(tile);
+      changed = true;
+    }
+    return changed;
+  }
+
+  function draw(
+    view: CameraContainer, floor: string, overscan: number,
+    screenWidth: number, screenHeight: number, theme: ViewerTheme, labelMinScale: number,
+  ) {
+    const scaleX = view.scale.x || 1;
+    const showLabels = scaleX >= labelMinScale;
+    const unitSize = overscan / scaleX;
+    const edge = (px: number) => Math.floor(px / overscan) * unitSize;
+    const minX = edge(-view.x) - unitSize;
+    const minY = edge(-view.y) - unitSize;
+    const maxX = edge(screenWidth - view.x) + 2 * unitSize;
+    const maxY = edge(screenHeight - view.y) + 2 * unitSize;
+    const fontFamily = theme.fontFamily ?? DEFAULT_FONT_FAMILY;
+    const defaultLabelColor = theme.overlayLabelColor ?? "#17314d";
+    const style = JSON.stringify([scaleX, fontFamily, defaultLabelColor, showLabels]);
+    if (lastFloor !== floor || lastStyle !== style) active.forEach(release);
+    lastFloor = floor;
+    lastStyle = style;
+    const tiles = floors.get(floor);
+    if (!tiles) return;
+    for (const tile of tiles.values()) {
+      if (tile.x > maxX || tile.y > maxY || tile.x + tileSize < minX || tile.y + tileSize < minY) {
+        if (tile.node) release(tile);
+        continue;
+      }
+      if (tile.node) continue;
+      const node = tile.node = new Container();
+      const overlayGfx = new Graphics();
+      node.addChild(overlayGfx);
+      layer.addChild(node);
+      active.add(tile);
+      const strokeW = Math.min(3, Math.max(1.2, 2 / scaleX));
+      for (const [id, ov] of tile.entries) {
+        const seat = getSeat(id)!;
+        const sx = seat.position.x / metersPerUnit;
+        const sy = seat.position.z / metersPerUnit;
+        if (ov.ringColor) {
+          overlayGfx
+            .circle(sx, sy, 11)
+            .stroke({ color: ov.ringColor, width: strokeW });
+        }
+        if (ov.badgeColor) {
+          overlayGfx.circle(sx + 7, sy - 7, 3.5).fill(ov.badgeColor);
+        }
+        if (showLabels && ov.label) {
+          const fill = ov.labelColor ?? defaultLabelColor;
+          const text = new Text({ text: ov.label, style: { fontFamily, fontSize: 9, fill } });
+          text.anchor.set(0.5, 0);
+          text.position.set(sx, sy + 11);
+          node.addChild(text);
+        }
+      }
     }
   }
-  for (let i = used; i < pool.length; i++) pool[i]!.visible = false;
-  return key;
+  return { patch, clear, draw, labels, invalidate: () => active.forEach(release) };
 }

@@ -22,9 +22,8 @@ export type { VenueDocument, VenueSeat, VenueEntity } from "@itagan/venue-model"
 export type { SeatVisualState } from "@itagan/venue-model/seat-state";
 import {
   drawViewerGrid,
-  drawViewerOverlays,
+  createOverlayTiles,
   drawViewerRoutes,
-  sameOverlay,
 } from "./viewer-overlays";
 import { createViewerPointerEvents } from "./viewer-hover";
 import type { DrawShape, Palette } from "./shape";
@@ -295,14 +294,9 @@ export function createPixiViewer(
   const gridLayer = new Graphics();
   const routeLayer = new Graphics();
   const overlayLayer = new Container();
-  const overlayGfx = new Graphics();
-  const overlayLabels = new Container();
-  overlayLayer.addChild(overlayGfx, overlayLabels);
   overlayLayer.eventMode = "none";
-  overlayLayer.visible = false;
-  const overlays = new Map<string, SeatOverlay>();
-  let overlayVersion = 0;
-  let renderedOverlayKey = "";
+  const overlays = createOverlayTiles(overlayLayer, metersPerUnit,
+    id => placeOwner.has(id) ? model.getSeat(id) : undefined);
   const painted = createLayer(layer, options.onPaint, compact);
   const overview = createOverview(compact ? 1280 : 3072, compact);
   const seatAt = createSeatLookup();
@@ -432,26 +426,6 @@ export function createPixiViewer(
     );
   }
 
-  function drawOverlays() {
-    renderedOverlayKey = drawViewerOverlays(
-      overlayLayer,
-      overlayGfx,
-      overlayLabels,
-      view,
-      overlays,
-      overlayVersion,
-      floor,
-      overscan,
-      app.screen.width,
-      app.screen.height,
-      metersPerUnit,
-      model.getSeat,
-      theme,
-      renderedOverlayKey,
-      lodOverlayLabelMinScale,
-    );
-  }
-
   // Quantize like the layer overscan. Keep an extra margin for labels.
   function visibleBlocks(camera: CameraContainer, key: string) {
     const index = drawIndices.get(floor);
@@ -574,7 +548,7 @@ export function createPixiViewer(
       }
       drawGrid();
       drawRoutes();
-      drawOverlays();
+      overlays.draw(view, floor, overscan, app.screen.width, app.screen.height, theme, lodOverlayLabelMinScale);
       app.render();
       draws++;
       if (recovering) {
@@ -671,7 +645,7 @@ export function createPixiViewer(
     overview.release();
     painted.release();
     visibleCache = undefined;
-    renderedOverlayKey = "";
+    overlays.invalidate();
     lastDrawKey = "";
     redraw(true);
   }
@@ -737,7 +711,6 @@ export function createPixiViewer(
     visibleCache = undefined;
     selected.clear();
     overlays.clear();
-    renderedOverlayKey = "";
     renderedRouteKey = "";
     renderedGridKey = "";
     host = undefined;
@@ -988,28 +961,13 @@ export function createPixiViewer(
       overlays.clear();
       const entries =
         next instanceof Map ? next.entries() : Object.entries(next);
-      for (const [id, ov] of entries) {
-        if (ov && placeOwner.has(id)) overlays.set(id, { ...ov });
-      }
-      overlayVersion++;
+      overlays.patch(entries);
       redraw();
     },
     patchSeatOverlays(
       changes: Iterable<readonly [string, SeatOverlay | null]>,
     ) {
-      let changed = false;
-      for (const [id, ov] of changes) {
-        if (ov === null) {
-          if (overlays.delete(id)) changed = true;
-        } else if (placeOwner.has(id) && !sameOverlay(overlays.get(id), ov)) {
-          overlays.set(id, { ...ov });
-          changed = true;
-        }
-      }
-      if (changed) {
-        overlayVersion++;
-        redraw();
-      }
+      if (overlays.patch(changes)) redraw();
     },
     setTheme(next: ViewerTheme) {
       theme = {
@@ -1047,7 +1005,7 @@ export function createPixiViewer(
       const out: ProjectedLabel2D[] = [];
       const w = app.screen.width;
       const h = app.screen.height;
-      for (const [id, ov] of overlays) {
+      for (const [id, ov] of overlays.labels) {
         if (out.length >= limit) break;
         if (!ov.label) continue;
         const seat = model.getSeat(id);
