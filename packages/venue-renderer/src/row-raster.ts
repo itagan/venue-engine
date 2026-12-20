@@ -1,5 +1,6 @@
 import { Container, Sprite, Texture } from "pixi.js";
 import type { DrawShape, Palette } from "./shape";
+import type { ViewerLabels, ViewerTheme } from "./theme";
 
 /** Bounded, screen-resolution cache for local seat runs. Parent transforms stay on the container. */
 export function rowRaster(megapixels: number) {
@@ -17,6 +18,9 @@ export function rowRaster(megapixels: number) {
     hideLabels: boolean,
     reuse?: Container,
     paletteMap?: ReadonlyMap<string, string>,
+    theme?: ViewerTheme,
+    labels?: ViewerLabels,
+    maxScale = 4,
   ) {
     const { b, list } = shape;
     if (
@@ -25,7 +29,7 @@ export function rowRaster(megapixels: number) {
       selection.has(b.id) ||
       (shape.chunk.last &&
         (b.section || ((b.rows ?? 0) > 1 && (b.start !== 1 || !b.letters)))) ||
-      scale > 4 ||
+      scale > maxScale ||
       typeof CanvasRenderingContext2D.prototype.roundRect !== "function" ||
       list.some(
         (s) =>
@@ -77,7 +81,15 @@ export function rowRaster(megapixels: number) {
     ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
     ctx.clearRect(left, top, width / scale, height / scale);
     const palette = paletteMap ?? new Map(bands.map((band) => [band.id, band.color]));
-    ctx.font = "500 8px PingFang SC,sans-serif";
+    const fontFamily = theme?.fontFamily ?? "PingFang SC,sans-serif";
+    const seatSize = theme?.seat?.size ?? 14.8;
+    const seatRadius = theme?.seat?.radius ?? 3.6;
+    const seatShape = theme?.seat?.shape ?? "rounded-rect";
+    const fallbackColor = theme?.fallbackColor ?? "#70817c";
+    const noteFill = theme?.noteFill ?? "#ffeb99";
+    const noteStroke = theme?.noteStroke ?? "#5b4f29";
+    const companionText = labels?.companion ?? "伴";
+    ctx.font = `500 8px ${fontFamily}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     for (const s of list) {
@@ -87,9 +99,11 @@ export function rowRaster(megapixels: number) {
         palette.get(s.band) ??
         b.tint ??
         palette.get(b.band) ??
-        "#70817c";
+        fallbackColor;
       ctx.beginPath();
-      if (s.angle) {
+      if (seatShape === "circle") {
+        ctx.arc(s.x, s.y, seatSize / 2, 0, 2 * Math.PI);
+      } else if (s.angle) {
         ctx.save();
         ctx.translate(s.x, s.y);
         ctx.rotate((s.angle * Math.PI) / 180);
@@ -103,7 +117,7 @@ export function rowRaster(megapixels: number) {
         ctx.lineTo(-7.4, -4.4);
         ctx.closePath();
         ctx.restore();
-      } else ctx.roundRect(s.x - 7.4, s.y - 7.4, 14.8, 14.8, 3.6);
+      } else ctx.roundRect(s.x - seatSize / 2, s.y - seatSize / 2, seatSize, seatSize, seatRadius);
       ctx.fill();
       ctx.globalAlpha = 1;
       if (s.accessible && !s.companion) {
@@ -116,9 +130,9 @@ export function rowRaster(megapixels: number) {
       if (s.note) {
         ctx.beginPath();
         ctx.arc(s.x + 5, s.y - 5, 2.4, 0, 2 * Math.PI);
-        ctx.fillStyle = "#ffeb99";
+        ctx.fillStyle = noteFill;
         ctx.fill();
-        ctx.strokeStyle = "#5b4f29";
+        ctx.strokeStyle = noteStroke;
         ctx.lineWidth = 0.7;
         ctx.stroke();
       }
@@ -130,7 +144,7 @@ export function rowRaster(megapixels: number) {
       ctx.fillStyle = "white";
       for (const s of list) {
         if (!s.companion && (!detail || s.accessible)) continue;
-        const value = s.companion ? "伴" : String(s.num);
+        const value = s.companion ? companionText : String(s.num);
         if (!flip && !s.companion && value.length <= 2) {
           ctx.fillText(value, s.x, s.y, 13);
           continue;
@@ -138,7 +152,7 @@ export function rowRaster(megapixels: number) {
         ctx.save();
         ctx.translate(s.x, s.y);
         if (flip) ctx.rotate(Math.PI);
-        if (s.companion) ctx.font = "500 10px PingFang SC,sans-serif";
+        if (s.companion) ctx.font = `500 10px ${fontFamily}`;
         const ratio = Math.min(
           1,
           (s.companion ? 12 : 13) / ctx.measureText(value).width,

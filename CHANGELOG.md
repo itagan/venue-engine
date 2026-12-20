@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 
+- **二维查看器通用定制层（Phase 1）**：新增 `theme.ts`，扩展 `ViewerTheme`（字体、颜色、座位形态 `rounded-rect`/`circle` 与尺寸）、`ViewerLabels`（文案与 `aria-label`）、`ViewerLodOptions`（概览/标签/栅格阈值）、`ViewerRenderHooks`（`drawSeat` / `drawSelection` 自定义绘制钩子，触发时自动跳过 `rowRaster`）、`ViewerCameraOptions`（缩放范围与 `wheel`/`trackpadPinch`/`pan` 开关）、`ViewerGestureOptions`（`mouseTapSlop`/`touchTapSlop`），并新增 `onBeforePick`、`onDoubleClick`、`onContextMenu` 与 `getCustomLayer()`。新增浏览器 E2E `tests/viewer-customize-e2e.mjs` 并接入 `npm run test:viewer-e2e`。
 - **图层缓存与栅格化细节优化**：`layer.ts` 补齐 `b.holes` 引用变更时的缓存失效判断，并预构 `paletteMap` 传入 `row-raster.ts` 避免每个分块重复建 `Map`；`row-raster.ts` 用单次循环替代 `Math.min/max(...xs)` 临时数组展开。
 - **修复 Overview 缩略图遗漏自定义对象**：`overview.ts` 将 `b.kind === "stage"` 改为 `isObjectLikeKind(b.kind)`，确保 `"object"` 与 `x-*` 自定义实体（含孔洞 `evenodd`）在缩放至概览模式时正常渲染；`tests/viewer-e2e.mjs` 扩充 `x-ring` 概览模式像素断言与 200 席混合状态洪峰合批（单帧 1 draw）断言。
 - **二维查看器浏览器端 E2E 测试**：新增 `tests/viewer-e2e.mjs`（`npm run test:viewer-e2e`），在 Chrome WebGL 下实测带孔多边形 `.cut()` 像素与拾取穿透、`onHover` / `onHoverEntity` 节流去重与拖动忽略，以及视口外 `patchSeatStates` 零额外重绘。

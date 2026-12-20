@@ -4,6 +4,11 @@ import type { CameraContainer } from "./camera";
 import { world, fitViewport } from "@ep/venue-geometry";
 import type { DrawShape, Palette } from "./shape";
 import { paintShape } from "./render";
+import type {
+  ViewerLabels,
+  ViewerRenderHooks,
+  ViewerTheme,
+} from "./theme";
 
 export function createLayer(
   layer: Container,
@@ -26,6 +31,11 @@ export function createLayer(
     detail: boolean,
     sameRing?: (a: T["b"], b: T["b"]) => boolean,
     hideLabels = false,
+    theme?: ViewerTheme,
+    labels?: ViewerLabels,
+    hooks?: ViewerRenderHooks,
+    rasterMaxScale = 4,
+    themeVersion = 0,
   ) {
     const paletteKey = bands.map((b) => b.id + ":" + b.color).join(",");
     const paletteMap = new Map(bands.map((b) => [b.id, b.color]));
@@ -99,7 +109,7 @@ export function createLayer(
         ? `${clip.x},${clip.y},${clip.right},${clip.bottom},${b.x},${b.y},${b.rotation}`
         : "";
       const resolution = Math.ceil(view.scale.x * app.renderer.resolution);
-      const key = `${o.chunk ? resolution : 0}|${joined ? 1 : 0}|${detail ? 1 : 0}|${hideLabels ? 1 : 0}|${flipped ? 1 : 0}|${fanSelected ? 1 : 0}|${marked}|${clipKey}|${paletteKey}|${b.name ?? ""}|${b.color ?? ""}|${b.capacity ?? ""}|${b.band ?? ""}|${b.section ?? ""}|${b.mirrored ? 1 : 0}|${b.fontSize ?? ""}|${b.objectType ?? ""}|${b.tableShape ?? ""}`;
+      const key = `${o.chunk ? resolution : 0}|${themeVersion}|${joined ? 1 : 0}|${detail ? 1 : 0}|${hideLabels ? 1 : 0}|${flipped ? 1 : 0}|${fanSelected ? 1 : 0}|${marked}|${clipKey}|${paletteKey}|${b.name ?? ""}|${b.color ?? ""}|${b.capacity ?? ""}|${b.band ?? ""}|${b.section ?? ""}|${b.mirrored ? 1 : 0}|${b.fontSize ?? ""}|${b.objectType ?? ""}|${b.tableShape ?? ""}`;
       let entry = cache.get(cacheId);
       if (
         !entry ||
@@ -110,13 +120,15 @@ export function createLayer(
         entry.shape.b.polygon !== o.b.polygon ||
         entry.shape.b.holes !== o.b.holes
       ) {
+        const useCustom = !!(hooks?.drawSeat || hooks?.drawSelection);
         const reuse =
-          o.chunk && entry?.shape === o && entry.key === key
+          !useCustom && o.chunk && entry?.shape === o && entry.key === key
             ? entry.node
             : undefined;
         if (!reuse) entry?.node.destroy({ children: true });
         const node =
-          (o.chunk &&
+          (!useCustom &&
+            o.chunk &&
             raster(
               o,
               bands,
@@ -126,6 +138,9 @@ export function createLayer(
               hideLabels,
               reuse,
               paletteMap,
+              theme,
+              labels,
+              rasterMaxScale,
             )) ||
           paintShape(
             o,
@@ -136,6 +151,9 @@ export function createLayer(
             clip,
             hideLabels,
             reuse,
+            theme,
+            labels,
+            hooks,
           );
         if (!reuse) layer.addChildAt(node, visibleIndex);
         entry = { node, shape: o, key, revision: o.visualRevision };

@@ -13,7 +13,7 @@
     "test:pack": "npm run build && node tests/sdk-pack.mjs",
     "test": "npm run test:unit && npm run test:pack && npm run test:budgets",
     "test:budgets": "node tests/budgets.mjs",
-    "test:viewer-e2e": "node tests/viewer-e2e.mjs",
+    "test:viewer-e2e": "node tests/viewer-e2e.mjs && node tests/viewer-customize-e2e.mjs",
     "dev:playground": "npm run build && npm run dev -w @itagan/venue-engine-playground",
     "build:playground": "npm run build && npm run build -w @itagan/venue-engine-playground",
     "test:playground": "npm run build:playground && npm run test -w @itagan/venue-engine-playground",
