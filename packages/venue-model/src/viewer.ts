@@ -1,5 +1,7 @@
 const validId = (id: unknown) => typeof id === "string" && !!id.trim();
 import type { Position3, VenueDocument, VenueSeat } from "./scene";
+import { VenueError, isVenueError, type VenueErrorCode } from "./errors";
+export { VenueError, isVenueError, type VenueErrorCode };
 
 /**
  * 校验任意宿主直接构造的 VenueDocument（含可选 room/features）。
@@ -319,7 +321,7 @@ function inspectDocument(document: VenueDocument): SceneIssue | undefined {
 // Keep only an isolated query index. External selections may span multiple floors.
 export function createViewer(document: VenueDocument) {
   const error = validateVenueDocument(document);
-  if (error) throw new RangeError(error);
+  if (error) throw new VenueError("INVALID_DOCUMENT", error);
   const floors = document.floors.map((f) => f.id);
   const index = new Map<string, VenueSeat>();
   for (const s of document.seats) {
@@ -335,7 +337,7 @@ export function createViewer(document: VenueDocument) {
   const listeners = new Set<() => void>();
   const emit = () => listeners.forEach((fn) => fn());
   function switchFloor(id: string) {
-    if (!floors.includes(id)) throw new RangeError("楼层不存在");
+    if (!floors.includes(id)) throw new VenueError("UNKNOWN_FLOOR", "楼层不存在", { floorId: id });
     floorId = id;
     emit();
   }
@@ -350,14 +352,14 @@ export function createViewer(document: VenueDocument) {
       return index.get(id);
     },
     select(ids: readonly string[]) {
-      if (ids.some((id) => !index.has(id))) throw new RangeError("座位不存在");
+      if (ids.some((id) => !index.has(id))) throw new VenueError("UNKNOWN_SEAT", "座位不存在");
       selection = new Set(ids);
       emit();
     },
     switchFloor,
     focusSeat(id: string) {
       const seat = index.get(id);
-      if (!seat) throw new RangeError("座位不存在");
+      if (!seat) throw new VenueError("UNKNOWN_SEAT", "座位不存在", { seatId: id });
       switchFloor(seat.floorId);
       return { ...seat.position };
     },
@@ -383,7 +385,7 @@ export const CURRENT_SCHEMA_VERSION = 2 as const;
  */
 export function migrateVenueDocument(document: VenueDocument): VenueDocument {
   const error = validateVenueDocument(document);
-  if (error) throw new RangeError(error);
+  if (error) throw new VenueError("INVALID_DOCUMENT", error);
   const next = structuredClone(document);
   next.schemaVersion = CURRENT_SCHEMA_VERSION;
   return next;

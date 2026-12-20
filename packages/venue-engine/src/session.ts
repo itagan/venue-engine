@@ -4,7 +4,7 @@ import type {
   VenueSeat,
   SeatVisualState,
 } from "@ep/venue-model";
-import { validateVenueDocument } from "@ep/venue-model/viewer";
+import { validateVenueDocument, VenueError } from "@ep/venue-model/viewer";
 import { polygonBounds } from "@ep/venue-geometry";
 import type { VenueDocument } from "@ep/venue-model";
 export interface SceneSnapshot {
@@ -298,25 +298,25 @@ export function createSceneSession(
     if (delta.parts) {
       for (const { entityId, partId } of delta.parts)
         if (policy.lockedPart?.(entityId, partId))
-          throw new RangeError("组件已锁定");
+          throw new VenueError("PART_LOCKED", "组件已锁定", { entityId, partId });
       inverse.parts = delta.parts;
     }
     if (delta.structure) {
       for (const id of delta.structure.ids)
-        if (policy.locked?.(id)) throw new RangeError("实体已锁定");
+        if (policy.locked?.(id)) throw new VenueError("ENTITY_LOCKED", "实体已锁定", { entityId: id });
       inverse.structure = {
         items: document.entities,
         ids: delta.structure.ids,
       };
     }
     for (const [i, e] of delta.entities) {
-      if (policy.locked?.(e.id)) throw new RangeError("实体已锁定");
+      if (policy.locked?.(e.id)) throw new VenueError("ENTITY_LOCKED", "实体已锁定", { entityId: e.id });
       inverse.entities.set(i, document.entities[i]);
       next.entities[i] = immutable(e);
     }
     for (const [i, s] of delta.seats) {
       if (policy.locked?.(s.id) || policy.locked?.(s.entityId))
-        throw new RangeError("座位已锁定");
+        throw new VenueError("SEAT_LOCKED", "座位已锁定", { seatId: s.id, entityId: s.entityId });
       inverse.seats.set(i, document.seats[i]);
       next.seats[i] = immutable(s);
     }
@@ -327,7 +327,7 @@ export function createSceneSession(
     }
     if (delta.structure || delta.grouping) {
       const issue = validateVenueDocument(next);
-      if (issue) throw new RangeError(issue);
+      if (issue) throw new VenueError("INVALID_DOCUMENT", issue);
     }
     if (policy.locked && (document.groups || next.groups)) {
       const locked = policy.locked;

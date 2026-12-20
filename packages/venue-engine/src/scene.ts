@@ -14,6 +14,7 @@ export {
   type VisualBatch,
 } from "./session";
 
+import { VenueError as _VenueError } from "@ep/venue-model/viewer";
 import type {
   VenueDocument,
   VenueSeat,
@@ -39,6 +40,9 @@ export {
   parseVenueDocument,
   type SceneIssue,
   createViewer,
+  VenueError,
+  isVenueError,
+  type VenueErrorCode,
 } from "@ep/venue-model/viewer";
 export {
   createSeatStateStore,
@@ -54,7 +58,7 @@ export function compareSeats(
     before.document.id !== after.document.id ||
     before.geometryRevision >= after.geometryRevision
   )
-    throw new RangeError("场景或修订不匹配");
+    throw new _VenueError("REVISION_MISMATCH", "场景或修订不匹配");
   const old = new Set(before.document.seats.map((s) => s.id)),
     next = new Set(after.document.seats.map((s) => s.id));
   return {
@@ -82,7 +86,7 @@ export function createExtensions(plugins: readonly SceneExtension[]) {
     new Set(list.map((p) => p.key)).size !== list.length ||
     list.some((p) => !p.key.trim())
   )
-    throw new RangeError("扩展键无效或重复");
+    throw new _VenueError("EXTENSION_INVALID", "扩展键无效或重复");
   const tools = new Map<string, ObjectTool>();
   for (const p of list)
     for (const tool of p.tools ?? []) {
@@ -92,13 +96,13 @@ export function createExtensions(plugins: readonly SceneExtension[]) {
         !Number.isSafeInteger(tool.version) ||
         tool.version < 1
       )
-        throw new RangeError("绘制工具无效或重复");
+        throw new _VenueError("EXTENSION_INVALID", "绘制工具无效或重复");
       tools.set(tool.type, { ...tool, describe: tool.describe.bind(tool) });
     }
   const cleanups: (() => void)[] = [];
   let disposed = false;
   function active() {
-    if (disposed) throw new Error("扩展已释放");
+    if (disposed) throw new _VenueError("DISPOSED", "扩展已释放");
     return list;
   }
   function dispose() {
@@ -180,14 +184,14 @@ export function restoreScene(
 ) {
   const value = JSON.parse(json);
   if (value?.format !== "venue-scene" || value.version !== 1)
-    throw new RangeError("快照格式无效");
+    throw new _VenueError("SNAPSHOT_INVALID", "快照格式无效");
   const snapshot = validatedSnapshot(value.document, value.geometryRevision);
   if (
     expected &&
     (expected.documentId !== snapshot.document.id ||
       snapshot.geometryRevision < (expected.minimumRevision ?? 0))
   )
-    throw new RangeError("快照身份或修订不匹配");
+    throw new _VenueError("REVISION_MISMATCH", "快照身份或修订不匹配");
   return snapshot;
 }
 

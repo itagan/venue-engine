@@ -24,6 +24,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   validateVenueDocument,
   createSceneSession,
+  VenueError,
   type SceneSnapshot,
   type SceneCommand,
   type VenueSeat,
@@ -330,14 +331,14 @@ function build(doc: VenueDocument, options: ThreeOptions) {
     },
     switchFloor(id?: string) {
       if (id !== undefined && !visibleFloors.has(id))
-        throw new RangeError("未知楼层");
+        throw new VenueError("UNKNOWN_FLOOR", "未知楼层", { floorId: id });
       visibleFloors.forEach(
         (layer, key) => (layer.visible = id === undefined || key === id),
       );
     },
     focus(id: string) {
       const p = centers.get(id);
-      if (!p) throw new RangeError("未知对象");
+      if (!p) throw new VenueError("UNKNOWN_ENTITY", "未知对象", { id });
       group.updateWorldMatrix(true, false);
       return group.localToWorld(new Vector3(p.x, p.y, p.z));
     },
@@ -352,7 +353,7 @@ function build(doc: VenueDocument, options: ThreeOptions) {
       }
     },
     patch(changes: Iterable<readonly [string, SeatVisualState | null]>) {
-      if (disposed) throw new Error("场景已释放");
+      if (disposed) throw new VenueError("DISPOSED", "场景已释放");
       for (const [id, raw] of new Map(changes)) {
         const state = raw && (options.style?.(id, raw) ?? raw);
         for (const { mesh, index, item } of refs.get(id) ?? []) {
@@ -507,7 +508,7 @@ export function createThreeEditor(
   }
   let closed = false;
   function check() {
-    if (closed) throw new Error("编辑器已释放");
+    if (closed) throw new VenueError("DISPOSED", "编辑器已释放");
   }
   function apply(s: SceneSnapshot) {
     sync(s.document);

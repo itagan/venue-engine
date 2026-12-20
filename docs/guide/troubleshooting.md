@@ -68,3 +68,20 @@
 ## 10. `easy-events` 整库验证时 `test:docs` 和 `test:data` 失败
 
 **说明**：这两项为原 `easy-events` 仓库基线既有问题（旧 README 引用已移除的 `packages/venue-core/src/editor.ts`；PC `App.vue` 直接访问 `localStorage`），与 SDK 本身重构无直接关系，在联调文档中保留原状、未放宽断言。
+
+## 结构化错误码（`VenueError`）
+
+`@itagan/venue-engine/scene` 导出 `VenueError`（继承 `RangeError`）与类型守卫 `isVenueError(err, code?)`，宿主应优先通过 `err.code` 分流提示或映射多语言文案，避免依赖自然语言字符串匹配：
+
+| `code` | 含义 |
+|---|---|
+| `INVALID_DOCUMENT` | `VenueDocument` 校验失败（坐标系、楼层、图层、底图、实体、席位或组森林非法） |
+| `INVALID_ARGUMENT` | 传入参数越界或格式非法 |
+| `UNKNOWN_FLOOR` | 指定的 `floorId` 不存在 |
+| `UNKNOWN_ENTITY` | 指定的实体或对象 ID 不存在 |
+| `UNKNOWN_SEAT` | 指定的 `seatId` 不存在 |
+| `ENTITY_LOCKED` / `PART_LOCKED` / `SEAT_LOCKED` | 目标实体、子件或席位处于锁定状态，整笔命令拒绝 |
+| `REVISION_MISMATCH` | `documentId` 或 `geometryRevision` 不匹配 |
+| `SNAPSHOT_INVALID` | 快照 JSON 格式或版本非法 |
+| `EXTENSION_INVALID` | 扩展键或绘制工具定义重复/非法 |
+| `DISPOSED` | 实例已释放（`dispose()` 后再次调用） |
