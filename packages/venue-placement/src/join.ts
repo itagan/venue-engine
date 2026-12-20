@@ -1,4 +1,4 @@
-import { ovalRow, transform, world, type Point } from "@ep/venue-geometry";
+import { ovalRow, transform, world, type Point } from "@itagan/venue-geometry";
 import { fanMetrics, type Block } from "./base";
 import { overlapsFan } from "./stands";
 

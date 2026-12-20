@@ -1,4 +1,4 @@
-import { world, type SpatialBounds } from "@ep/venue-geometry";
+import { world, type SpatialBounds } from "@itagan/venue-geometry";
 import type { DrawShape } from "./shape";
 
 /** Only immutable viewer projections are split. Keep order and seat references for picking. */

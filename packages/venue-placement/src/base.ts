@@ -7,7 +7,7 @@ import {
   transform,
   type Point,
   type Ellipse,
-} from "@ep/venue-geometry";
+} from "@itagan/venue-geometry";
 export type Kind =
   "rows" | "table" | "standing" | "stage" | "text" | "boundary";
 export type Override = {

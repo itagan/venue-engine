@@ -1,5 +1,5 @@
 {
-  "name": "@ep/venue-renderer",
+  "name": "@itagan/venue-renderer",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -8,10 +8,10 @@
     "./viewer": "./src/viewer.ts"
   },
   "dependencies": {
-    "@ep/venue-model": "*",
-    "@ep/venue-core": "*",
+    "@itagan/venue-model": "*",
+    "@itagan/venue-core": "*",
     "pixi.js": ">=8.14.0 <9",
-    "@ep/venue-geometry": "*",
-    "@ep/venue-interaction": "*"
+    "@itagan/venue-geometry": "*",
+    "@itagan/venue-interaction": "*"
   }
 }

@@ -1,4 +1,4 @@
-import { transform, world, local } from "@ep/venue-geometry";
+import { transform, world, local } from "@itagan/venue-geometry";
 import {
   uid,
   seatId,

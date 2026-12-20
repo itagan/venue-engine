@@ -1,4 +1,4 @@
-import type { Point } from "@ep/venue-geometry";
+import type { Point } from "@itagan/venue-geometry";
 export type Size = { width: number; depth: number };
 export type FeatureBox = Size & { x: number; z: number };
 export type SpaceItem = FeatureBox & {

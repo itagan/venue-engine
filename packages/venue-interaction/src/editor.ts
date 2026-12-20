@@ -14,7 +14,7 @@ import {
   joinTargets,
   reshapeFan,
   overlapsFan,
-} from "@ep/venue-placement";
+} from "@itagan/venue-placement";
 import {
   createSeatLookup,
   pointDistance,
@@ -26,7 +26,7 @@ import {
   pointerRotation,
   type Point,
   transform,
-} from "@ep/venue-geometry";
+} from "@itagan/venue-geometry";
 import { align, bounds, box, type Guide } from "./guides";
 
 type Value<T> = { value: T };

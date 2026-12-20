@@ -5,7 +5,7 @@ import {
   fanControls,
   world,
   type Shape,
-} from "@ep/venue-model";
+} from "@itagan/venue-model";
 export function drawFan(
   g: Graphics,
   b: Shape["b"],

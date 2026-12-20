@@ -1,6 +1,6 @@
-import { local, shapeBounds } from "@ep/venue-geometry";
-import type { VenueDocument, Position3 } from "@ep/venue-model";
-import { VenueError } from "@ep/venue-model/viewer";
+import { local, shapeBounds } from "@itagan/venue-geometry";
+import type { VenueDocument, Position3 } from "@itagan/venue-model";
+import { VenueError } from "@itagan/venue-model/viewer";
 import type { DrawShape } from "./shape";
 
 // Positions are authoritative. No row generation, ID allocation or editor state.

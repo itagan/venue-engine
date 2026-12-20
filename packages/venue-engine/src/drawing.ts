@@ -1,6 +1,6 @@
-import { VenueError } from "@ep/venue-model/viewer";
-import { polygonBounds } from "@ep/venue-geometry";
-import type { VenueEntity } from "@ep/venue-model";
+import { VenueError } from "@itagan/venue-model/viewer";
+import { polygonBounds } from "@itagan/venue-geometry";
+import type { VenueEntity } from "@itagan/venue-model";
 
 type Fields = NonNullable<VenueEntity["extension"]>["fields"];
 export interface ObjectTool {

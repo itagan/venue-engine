@@ -3,10 +3,10 @@ import type {
   VenueEntity,
   VenueSeat,
   SeatVisualState,
-} from "@ep/venue-model";
-import { validateVenueDocument, VenueError, isObjectLikeKind } from "@ep/venue-model/viewer";
-import { polygonBounds } from "@ep/venue-geometry";
-import type { VenueDocument } from "@ep/venue-model";
+} from "@itagan/venue-model";
+import { validateVenueDocument, VenueError, isObjectLikeKind } from "@itagan/venue-model/viewer";
+import { polygonBounds } from "@itagan/venue-geometry";
+import type { VenueDocument } from "@itagan/venue-model";
 export interface SceneSnapshot {
   document: VenueDocument;
   geometryRevision: number;

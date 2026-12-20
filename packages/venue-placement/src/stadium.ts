@@ -1,4 +1,4 @@
-import { ovalRow, ovalPoint, transform, type Point } from "@ep/venue-geometry";
+import { ovalRow, ovalPoint, transform, type Point } from "@itagan/venue-geometry";
 import { block, uid, placeFan, capacity, type Block } from "./base";
 import { ringTemplate, buildStands, type RingOptions } from "./stands";
 export type StadiumOptions = RingOptions & {

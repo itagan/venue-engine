@@ -71,12 +71,12 @@
     }
   },
   "devDependencies": {
-    "@ep/venue-model": "*",
-    "@ep/venue-renderer": "*",
-    "@ep/venue-geometry": "*",
-    "@ep/venue-placement": "*",
-    "@ep/venue-interaction": "*",
-    "@ep/venue-core": "*"
+    "@itagan/venue-model": "*",
+    "@itagan/venue-renderer": "*",
+    "@itagan/venue-geometry": "*",
+    "@itagan/venue-placement": "*",
+    "@itagan/venue-interaction": "*",
+    "@itagan/venue-core": "*"
   },
   "repository": {
     "type": "git",

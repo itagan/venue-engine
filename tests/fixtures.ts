@@ -1,4 +1,4 @@
-import { uid, block, type Plan } from "@ep/venue-model";
+import { uid, block, type Plan } from "@itagan/venue-model";
 
 export function sample(): Plan {
   const bands = ["贵宾席", "标准席", "经济席"].map((name, i) => ({

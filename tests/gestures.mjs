@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createGestures, box } from "@ep/venue-interaction";
+import { createGestures, box } from "@itagan/venue-interaction";
 assert.equal(typeof window, "undefined");
 const sample = (pointerId, clientX, pointerType = "touch", button = 0) => ({
   pointerId,

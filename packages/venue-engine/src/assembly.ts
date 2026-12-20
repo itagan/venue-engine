@@ -1,6 +1,6 @@
-import { VenueError } from "@ep/venue-model/viewer";
-import { createSpatialIndex } from "@ep/venue-geometry";
-import type { VenueEntity, VenueSeat, Position3 } from "@ep/venue-model";
+import { VenueError } from "@itagan/venue-model/viewer";
+import { createSpatialIndex } from "@itagan/venue-geometry";
+import type { VenueEntity, VenueSeat, Position3 } from "@itagan/venue-model";
 import type { SceneCommand, SceneSnapshot } from "./session";
 
 import {rotate,footprint,bounds,overlaps,separation,type Point,type Solid} from "./solid"

@@ -20,12 +20,12 @@ export default Object.entries({
         strict: true,
         baseUrl: process.cwd(),
         paths: {
-          "@ep/venue-interaction/editor": [
+          "@itagan/venue-interaction/editor": [
             "../venue-interaction/src/editor.ts",
           ],
-          "@ep/venue-model/viewer": ["../venue-model/src/viewer.ts"],
-          "@ep/venue-model/seat-state": ["../venue-model/src/seat-state.ts"],
-          "@ep/*": ["../*/src/index.ts"],
+          "@itagan/venue-model/viewer": ["../venue-model/src/viewer.ts"],
+          "@itagan/venue-model/seat-state": ["../venue-model/src/seat-state.ts"],
+          "@itagan/*": ["../*/src/index.ts"],
         },
       },
     }),

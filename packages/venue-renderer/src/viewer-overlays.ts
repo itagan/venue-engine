@@ -1,6 +1,6 @@
 import { Container, Graphics, Text } from "pixi.js";
-import { gridStep } from "@ep/venue-geometry";
-import type { VenueSeat } from "@ep/venue-model";
+import { gridStep } from "@itagan/venue-geometry";
+import type { VenueSeat } from "@itagan/venue-model";
 import type { CameraContainer } from "./camera";
 import type { RouteOverlay, SeatOverlay } from "./viewer";
 import type { ViewerTheme } from "./theme";

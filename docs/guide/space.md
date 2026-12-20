@@ -10,7 +10,7 @@
 - `packages/venue-engine/src/space.ts`
 - `packages/venue-engine/src/solid.ts`
 
-不会引入 `@ep/venue-model`、`@ep/venue-placement`、`pixi.js` 或任何 UI 框架。
+不会引入 `@itagan/venue-model`、`@itagan/venue-placement`、`pixi.js` 或任何 UI 框架。
 
 ## 空间策略（`SpatialPolicy`）与接触模式（`contactMode`）
 

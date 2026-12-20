@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { objectGesture, objectAt, objectHandle } from "@ep/venue-interaction";
+import { objectGesture, objectAt, objectHandle } from "@itagan/venue-interaction";
 const a = { id: "a", x: 0, y: 0, w: 40, h: 20, rotation: 0 };
 const b = { ...a, id: "b", x: 100, y: 100 };
 const items = [a, b, { ...b, id: "c", x: 200, locked: true }];
@@ -39,7 +39,7 @@ import {
   featureAt,
   nudgeDelta,
   placeCaptions,
-} from "@ep/venue-interaction";
+} from "@itagan/venue-interaction";
 const room = { width: 10, depth: 8 },
   zone = { id: "zone", x: 5, z: 4, width: 6, depth: 4, edgeOnly: true };
 assert.equal(featureAt([zone], { x: 5, y: 4 }, 0.1), undefined);

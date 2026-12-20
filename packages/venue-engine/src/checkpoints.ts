@@ -1,4 +1,4 @@
-import { VenueError } from "@ep/venue-model/viewer";
+import { VenueError } from "@itagan/venue-model/viewer";
 import { sceneSnapshot, type SceneSnapshot } from "./session";
 
 /** Two confirmed revisions per document. Compare and replace in one IDB transaction. */

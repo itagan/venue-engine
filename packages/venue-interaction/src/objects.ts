@@ -1,4 +1,4 @@
-import { local, type Point } from "@ep/venue-geometry";
+import { local, type Point } from "@itagan/venue-geometry";
 import { align, box, bounds, type Guide } from "./guides";
 
 /** Flat projection, clockwise degrees. No document, DOM or history dependency. */

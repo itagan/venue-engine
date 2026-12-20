@@ -4,7 +4,7 @@ import {
   rulerTicks,
   pointDistance,
   type Point,
-} from "@ep/venue-geometry";
+} from "@itagan/venue-geometry";
 import {
   placeCaptions,
   type Caption,
@@ -12,7 +12,7 @@ import {
   type Size,
   type SpaceItem,
   type Guide,
-} from "@ep/venue-interaction";
+} from "@itagan/venue-interaction";
 import type { DrawShape } from "./shape";
 type Mode = "auto" | "full" | "hidden";
 export type DraftTools = {
