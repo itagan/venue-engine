@@ -1,13 +1,37 @@
-import type { Position3, VenueDocument, VenueSeat } from "./document";
+const validId = (id: unknown) => typeof id === "string" && !!id.trim();
+import type { Position3, VenueDocument, VenueSeat } from "./scene";
 
 /**
  * 校验任意宿主直接构造的 VenueDocument（含可选 room/features）。
  * 保持在 viewer 模块内，不依赖 Plan 投影或 venue-layout。
  * 返回首个错误原因；合法时返回 undefined。
  */
-export function validateVenueDocument(
-  document: VenueDocument,
-): string | undefined {
+export interface SceneIssue {
+  code: string;
+  path: string;
+  severity: "error";
+  entityId?: string;
+  message: string;
+}
+function issue(
+  code: string,
+  path: string,
+  message: string,
+  entityId?: string,
+): SceneIssue {
+  return { code, path, severity: "error", message, entityId };
+}
+export function validateVenueDocument(document: VenueDocument) {
+  return inspectDocument(document)?.message;
+}
+export function parseVenueDocument(value: unknown) {
+  const document = value as VenueDocument;
+  const error = inspectDocument(document);
+  return error
+    ? { ok: false as const, issues: [error] }
+    : { ok: true as const, document };
+}
+function inspectDocument(document: VenueDocument): SceneIssue | undefined {
   if (
     !document ||
     document.schemaVersion !== 1 ||
@@ -16,14 +40,38 @@ export function validateVenueDocument(
     document.coordinates.up !== "Y" ||
     document.coordinates.rotation !== "clockwise-degrees"
   )
-    return "场景版本或坐标系不支持";
+    return issue("coordinates", "coordinates", "场景版本或坐标系不支持");
 
+  if (!validId(document.id) || typeof document.name !== "string")
+    return issue("identity", "id", "场景身份无效");
+  const display = document.presentation;
+  if (
+    display !== undefined &&
+    (!display ||
+      !Number.isFinite(display.metersPerUnit) ||
+      display.metersPerUnit <= 0 ||
+      !Array.isArray(display.palette) ||
+      display.palette.some(
+        (c) => !validId(c?.id) || typeof c.color !== "string",
+      ))
+  )
+    return issue("display", "presentation", "展示比例或调色板无效");
   const floorIds = new Set<string>();
   if (!Array.isArray(document.floors) || !document.floors.length)
-    return "楼层无效";
+    return issue("floor", "floors", "楼层无效");
   for (const f of document.floors) {
-    if (!f?.id?.trim() || !Number.isFinite(f.elevation) || floorIds.has(f.id))
-      return "楼层无效";
+    if (
+      !validId(f?.id) ||
+      typeof f.name !== "string" ||
+      !Number.isFinite(f.elevation) ||
+      floorIds.has(f.id)
+    )
+      return issue(
+        "floor",
+        "floors[" + document.floors.indexOf(f) + "]",
+        "楼层无效",
+        typeof f?.id === "string" ? f.id : undefined,
+      );
     floorIds.add(f.id);
   }
 
@@ -40,11 +88,12 @@ export function validateVenueDocument(
       r.depth <= 0 ||
       (r.height !== undefined && (!Number.isFinite(r.height) || r.height < 0))
     )
-      return "场地边界无效";
+      return issue("room", "room", "场地边界无效");
   }
 
   if (document.features !== undefined) {
-    if (!Array.isArray(document.features)) return "空间要素无效";
+    if (!Array.isArray(document.features))
+      return issue("feature", "features", "空间要素无效");
     const featureIds = new Set<string>();
     const validRoles = new Set([
       "boundary",
@@ -56,7 +105,7 @@ export function validateVenueDocument(
     ]);
     for (const f of document.features) {
       if (
-        !f?.id?.trim() ||
+        !validId(f?.id) ||
         featureIds.has(f.id) ||
         !floorIds.has(f.floorId) ||
         !validRoles.has(f.role) ||
@@ -66,39 +115,98 @@ export function validateVenueDocument(
         f.depth <= 0 ||
         (f.height !== undefined && (!Number.isFinite(f.height) || f.height < 0))
       )
-        return "空间要素无效";
+        return issue(
+          "feature",
+          "features[" + document.features.indexOf(f) + "]",
+          "空间要素无效",
+          typeof f?.id === "string" ? f.id : undefined,
+        );
       featureIds.add(f.id);
     }
   }
 
   const entities = new Map<string, string>();
-  if (!Array.isArray(document.entities)) return "空间对象引用无效";
+  if (!Array.isArray(document.entities))
+    return issue("entity", "entities", "空间对象引用无效");
   for (const e of document.entities) {
+    const partIds = new Set<string>();
+    function acceptPartId(id: string) {
+      if (!validId(id) || partIds.has(id)) return false;
+      partIds.add(id);
+      return true;
+    }
     if (
-      !e?.id?.trim() ||
+      !validId(e?.id) ||
+      (e.spatial !== undefined && (!e.spatial ||Object.getPrototypeOf(e.spatial)!==Object.prototype||Object.entries(e.spatial).some(([k,v])=>!["occupiesSpace","reserveFootprint","blocksSight"].includes(k)||typeof v!=="boolean")))||
+      (e.appearance?.symbol!==undefined&&!["box","panel","zone","platform"].includes(e.appearance.symbol))||
+      (e.kind==="object"&&(!e.width||!e.depth))||
+      !["object","rows", "table", "standing", "stage", "text", "boundary"].includes(
+        e.kind,
+      ) ||
+      typeof e.name !== "string" ||
       entities.has(e.id) ||
       !floorIds.has(e.floorId) ||
       !validPoint(e.position) ||
       ![e.width, e.depth, e.height, e.rotation].every(Number.isFinite) ||
       e.width < 0 ||
       e.depth < 0 ||
+      e.height < 0 ||
+      (e.extension !== undefined &&
+        (!e.extension ||
+          typeof e.extension.type !== "string" ||
+          !e.extension.type.trim() ||
+          !Number.isSafeInteger(e.extension.version) ||
+          e.extension.version < 1 ||
+          !e.extension.fields ||
+          Object.getPrototypeOf(e.extension.fields) !== Object.prototype ||
+          Object.values(e.extension.fields).some(
+            (v) =>
+              typeof v !== "string" &&
+              typeof v !== "boolean" &&
+              !Number.isFinite(v),
+          ))) ||
+      (e.kind === "standing" &&
+        (!Number.isSafeInteger(e.capacity) || e.capacity! < 1)) ||
+      (e.outline !== undefined &&
+        (!Array.isArray(e.outline) ||
+          e.outline.length < 3 ||
+          !e.width ||
+          !e.depth)) ||
+      (e.appearance?.parts !== undefined &&
+        !Array.isArray(e.appearance.parts)) ||
       e.appearance?.parts?.some(
         (r) =>
+          !r ||
+          (r.id !== undefined && !acceptPartId(r.id)) ||
+          (r.height !== undefined &&
+            (!Number.isFinite(r.height) || r.height <= 0)) ||
           ![r.x, r.z, r.width, r.depth].every(Number.isFinite) ||
           r.width <= 0 ||
           r.depth <= 0,
       ) ||
       e.outline?.some((p) => !validPoint(p))
     )
-      return "空间对象引用无效";
+      return issue(
+        "entity",
+        "entities[" + document.entities.indexOf(e) + "]",
+        "空间对象引用无效",
+        typeof e?.id === "string" ? e.id : undefined,
+      );
     entities.set(e.id, e.floorId);
   }
 
   const seats = new Set<string>();
-  if (!Array.isArray(document.seats)) return "座位身份、坐标或所属对象无效";
-  for (const s of document.seats) {
+  if (!Array.isArray(document.seats))
+    return issue("seat", "seats", "座位身份、坐标或所属对象无效");
+  for (let index = 0; index < document.seats.length; index++) {
+    const s = document.seats[index];
     if (
-      !s?.id?.trim() ||
+      !validId(s?.id) ||
+      typeof s.rowLabel !== "string" ||
+      typeof s.seatLabel !== "string" ||
+      typeof s.accessible !== "boolean" ||
+      typeof s.companion !== "boolean" ||
+      typeof s.aisleBefore !== "boolean" ||
       entities.has(s.id) ||
       seats.has(s.id) ||
       !entities.has(s.entityId) ||
@@ -106,8 +214,53 @@ export function validateVenueDocument(
       !validPoint(s.position) ||
       !Number.isFinite(s.rotation)
     )
-      return "座位身份、坐标或所属对象无效";
+      return issue(
+        "seat",
+        "seats[" + index + "]",
+        "座位身份、坐标或所属对象无效",
+        typeof s?.id === "string" ? s.id : undefined,
+      );
     seats.add(s.id);
+  }
+  if (document.groups !== undefined) {
+    const invalid = () =>
+      issue("group", "groups", "组合身份、楼层或嵌套关系无效");
+    if (!Array.isArray(document.groups)) return invalid();
+    const parent = new Map<string, string>(),
+      remaining = new Map<string, number>();
+    for (const g of document.groups) {
+      if (
+        !validId(g?.id) ||
+        typeof g.name !== "string" ||
+        entities.has(g.id) ||
+        seats.has(g.id) ||
+        remaining.has(g.id) ||
+        !Array.isArray(g.members) ||
+        !g.members.length
+      )
+        return invalid();
+      remaining.set(g.id, g.members.length);
+      for (const id of g.members) {
+        if (!validId(id) || parent.has(id)) return invalid();
+        parent.set(id, g.id);
+      }
+    }
+    // Resolve bottom-up. Cycles and unknown leaves never reach zero.
+    const ready = [...entities.keys()];
+    for (const id of ready) {
+      const up = parent.get(id);
+      if (!up) continue;
+      const floor = entities.get(id)!;
+      if (entities.has(up) && entities.get(up) !== floor) return invalid();
+      entities.set(up, floor);
+      const n = remaining.get(up)! - 1;
+      if (n) remaining.set(up, n);
+      else {
+        remaining.delete(up);
+        ready.push(up);
+      }
+    }
+    if (remaining.size) return invalid();
   }
 }
 
@@ -120,7 +273,9 @@ export function createViewer(document: VenueDocument) {
   for (const s of document.seats) {
     index.set(
       s.id,
-      Object.freeze({ ...s, position: Object.freeze({ ...s.position }) }),
+      Object.isFrozen(s) && Object.isFrozen(s.position)
+        ? s
+        : Object.freeze({ ...s, position: Object.freeze({ ...s.position }) }),
     );
   }
   let floorId = floors[0];

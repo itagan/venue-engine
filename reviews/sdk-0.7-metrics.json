@@ -1,0 +1,1003 @@
+{
+  "baseline": [
+    {
+      "count": 50000,
+      "mobile": true,
+      "curved": true,
+      "dpr": 3,
+      "buffer": [
+        390,
+        760
+      ],
+      "uploads": 181,
+      "uploadPixels": 610448,
+      "fullPixels": 47185920,
+      "gpuDelta": 29,
+      "sourceDelta": 0,
+      "maxPixelDelta": 29,
+      "atlasDiff": 5018,
+      "atlasOps": [
+        1315,
+        3808,
+        1315,
+        3808
+      ],
+      "atlasFrameP95": 17.59999990463257,
+      "overviewUpdateP95": 137.2000002861023,
+      "heapReady": 70229453,
+      "heapEnd": 99075510,
+      "load": 61.40000009536743,
+      "patch": 20.800000190734863,
+      "repainted": 17,
+      "panP95": 21.700000286102295
+    },
+    {
+      "count": 100000,
+      "mobile": true,
+      "curved": true,
+      "dpr": 3,
+      "buffer": [
+        390,
+        760
+      ],
+      "uploads": 201,
+      "uploadPixels": 759450,
+      "fullPixels": 47185920,
+      "gpuDelta": 34,
+      "sourceDelta": 0,
+      "maxPixelDelta": 34,
+      "atlasDiff": 8272,
+      "atlasOps": [
+        1453,
+        7647,
+        1453,
+        7647
+      ],
+      "atlasFrameP95": 233.10000038146973,
+      "overviewUpdateP95": 249.5,
+      "heapReady": 77101393,
+      "heapEnd": 118083485,
+      "load": 670.3000001907349,
+      "patch": 28.800000190734863,
+      "repainted": 17,
+      "panP95": 21.300000190734863
+    },
+    {
+      "count": 100000,
+      "mobile": true,
+      "curved": true,
+      "dpr": 3,
+      "buffer": [
+        390,
+        760
+      ],
+      "uploads": 201,
+      "uploadPixels": 759450,
+      "fullPixels": 47185920,
+      "gpuDelta": 34,
+      "sourceDelta": 0,
+      "maxPixelDelta": 34,
+      "atlasDiff": 8272,
+      "atlasOps": [
+        1453,
+        7647,
+        1453,
+        7647
+      ],
+      "atlasFrameP95": 229.80000019073486,
+      "overviewUpdateP95": 235.5,
+      "heapReady": 83706497,
+      "heapEnd": 122314029,
+      "load": 673.9000000953674,
+      "patch": 25.700000286102295,
+      "repainted": 17,
+      "panP95": 22.40000009536743
+    }
+  ],
+  "v07BeforeIndex": [
+    {
+      "count": 50000,
+      "mobile": true,
+      "curved": true,
+      "budget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 0
+      },
+      "detailBudget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 16644876
+      },
+      "dpr": 3,
+      "buffer": [
+        390,
+        760
+      ],
+      "uploads": 161,
+      "uploadPixels": 595037,
+      "fullPixels": 32768000,
+      "gpuDelta": 1,
+      "sourceDelta": 0,
+      "maxPixelDelta": 1,
+      "atlasDiff": 24,
+      "atlasOps": [
+        716,
+        1387,
+        716,
+        1387
+      ],
+      "atlasFrameP95": 22,
+      "overviewUpdateP95": 34.30000019073486,
+      "heapReady": 70111560,
+      "heapEnd": 84641497,
+      "load": 58.80000019073486,
+      "patch": 20.800000190734863,
+      "repainted": 17,
+      "panP95": 21.799999713897705
+    },
+    {
+      "count": 100000,
+      "mobile": true,
+      "curved": true,
+      "budget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 0
+      },
+      "detailBudget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 16644876
+      },
+      "dpr": 3,
+      "buffer": [
+        390,
+        760
+      ],
+      "uploads": 172,
+      "uploadPixels": 641430,
+      "fullPixels": 32768000,
+      "gpuDelta": 1,
+      "sourceDelta": 0,
+      "maxPixelDelta": 1,
+      "atlasDiff": 14,
+      "atlasOps": [
+        961,
+        3178,
+        961,
+        3178
+      ],
+      "atlasFrameP95": 21.40000009536743,
+      "overviewUpdateP95": 34.30000019073486,
+      "heapReady": 84267252,
+      "heapEnd": 107559788,
+      "load": 114.30000019073486,
+      "patch": 22.699999809265137,
+      "repainted": 17,
+      "panP95": 22.5
+    }
+  ],
+  "detailLongBeforeIndex": [
+    {
+      "count": 100000,
+      "mobile": true,
+      "curved": true,
+      "budget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 0
+      },
+      "detailBudget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 16644876
+      },
+      "dpr": 3,
+      "buffer": [
+        390,
+        760
+      ],
+      "uploads": 0,
+      "uploadPixels": 0,
+      "fullPixels": 0,
+      "gpuDelta": 0,
+      "sourceDelta": 0,
+      "maxPixelDelta": 0,
+      "atlasDiff": 0,
+      "atlasOps": [],
+      "heapReady": 76984765,
+      "heapEnd": 95780240,
+      "overviewSelectP95": 34.40000009536743,
+      "load": 107.69999980926514,
+      "patch": 19.59999990463257,
+      "repainted": 17,
+      "panP95": 21,
+      "stress": {
+        "continuous": true,
+        "over20": 245,
+        "frames": 17826,
+        "batches": 17826,
+        "p95": 18.40000009536743,
+        "updateFrameP95": 18.40000009536743,
+        "max": 197
+      },
+      "cycles": {
+        "samples": [
+          34555627,
+          34030775,
+          34033931,
+          33953483,
+          34024603,
+          34089851,
+          34087071,
+          34154991,
+          34389895,
+          34368551,
+          34435207,
+          34472159
+        ],
+        "created": 1488,
+        "deleted": 1488
+      }
+    }
+  ],
+  "detail50Concurrent": [
+    {
+      "count": 50000,
+      "mobile": true,
+      "curved": true,
+      "budget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 0
+      },
+      "detailBudget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 16644876
+      },
+      "dpr": 3,
+      "buffer": [
+        390,
+        760
+      ],
+      "uploads": 0,
+      "uploadPixels": 0,
+      "fullPixels": 0,
+      "gpuDelta": 0,
+      "sourceDelta": 0,
+      "maxPixelDelta": 0,
+      "atlasDiff": 0,
+      "atlasOps": [],
+      "heapReady": 71351159,
+      "heapEnd": 54349527,
+      "overviewSelectP95": 35.19999980926514,
+      "load": 65.59999990463257,
+      "patch": 26.59999990463257,
+      "repainted": 17,
+      "panP95": 23.299999713897705,
+      "stress": {
+        "continuous": true,
+        "over20": 97,
+        "frames": 1681,
+        "batches": 1681,
+        "p95": 20.699999809265137,
+        "updateFrameP95": 20.699999809265137,
+        "max": 278.90000009536743
+      }
+    }
+  ],
+  "detail50Retry": [
+    {
+      "count": 50000,
+      "mobile": true,
+      "curved": true,
+      "budget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 0
+      },
+      "detailBudget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 16644876
+      },
+      "dpr": 3,
+      "buffer": [
+        390,
+        760
+      ],
+      "uploads": 0,
+      "uploadPixels": 0,
+      "fullPixels": 0,
+      "gpuDelta": 0,
+      "sourceDelta": 0,
+      "maxPixelDelta": 0,
+      "atlasDiff": 0,
+      "atlasOps": [],
+      "heapReady": 74741832,
+      "heapEnd": 56867828,
+      "overviewSelectP95": 33.40000009536743,
+      "load": 75.69999980926514,
+      "patch": 34.10000038146973,
+      "repainted": 17,
+      "panP95": 21.90000009536743,
+      "stress": {
+        "continuous": true,
+        "overview": false,
+        "over20": 18,
+        "frames": 1797,
+        "batches": 1797,
+        "p95": 18.600000381469727,
+        "updateFrameP95": 18.600000381469727,
+        "max": 82.89999961853027
+      }
+    }
+  ],
+  "overviewBeforeIndex": [
+    {
+      "count": 50000,
+      "mobile": true,
+      "curved": true,
+      "budget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 0
+      },
+      "detailBudget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 16644876
+      },
+      "dpr": 3,
+      "buffer": [
+        390,
+        760
+      ],
+      "uploads": 0,
+      "uploadPixels": 0,
+      "fullPixels": 0,
+      "gpuDelta": 0,
+      "sourceDelta": 0,
+      "maxPixelDelta": 0,
+      "atlasDiff": 0,
+      "atlasOps": [],
+      "heapReady": 70528727,
+      "heapEnd": 64535020,
+      "overviewSelectP95": 34.60000038146973,
+      "load": 66.40000009536743,
+      "patch": 27.799999713897705,
+      "repainted": 17,
+      "panP95": 21.799999713897705,
+      "stress": {
+        "continuous": true,
+        "overview": true,
+        "over20": 187,
+        "frames": 1800,
+        "batches": 1800,
+        "p95": 20.699999809265137,
+        "updateFrameP95": 20.699999809265137,
+        "max": 22.700000286102295
+      }
+    },
+    {
+      "count": 100000,
+      "mobile": true,
+      "curved": true,
+      "budget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 0
+      },
+      "detailBudget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 16644876
+      },
+      "dpr": 3,
+      "buffer": [
+        390,
+        760
+      ],
+      "uploads": 0,
+      "uploadPixels": 0,
+      "fullPixels": 0,
+      "gpuDelta": 0,
+      "sourceDelta": 0,
+      "maxPixelDelta": 0,
+      "atlasDiff": 0,
+      "atlasOps": [],
+      "heapReady": 76586374,
+      "heapEnd": 115301639,
+      "overviewSelectP95": 33.40000009536743,
+      "load": 104.80000019073486,
+      "patch": 21.40000009536743,
+      "repainted": 17,
+      "panP95": 23.100000381469727,
+      "stress": {
+        "continuous": true,
+        "overview": true,
+        "over20": 228,
+        "frames": 1801,
+        "batches": 1801,
+        "p95": 21.199999809265137,
+        "updateFrameP95": 21.199999809265137,
+        "max": 25.40000009536743
+      }
+    }
+  ],
+  "gridOnly": [
+    {
+      "count": 50000,
+      "mobile": true,
+      "curved": true,
+      "budget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 0
+      },
+      "detailBudget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 16644876
+      },
+      "dpr": 3,
+      "buffer": [
+        390,
+        760
+      ],
+      "uploads": 161,
+      "uploadPixels": 595037,
+      "fullPixels": 32768000,
+      "gpuDelta": 1,
+      "sourceDelta": 0,
+      "maxPixelDelta": 1,
+      "atlasDiff": 24,
+      "atlasOps": [
+        586,
+        1159,
+        586,
+        1159
+      ],
+      "atlasFrameP95": 21.5,
+      "overviewUpdateP95": 34.59999990463257,
+      "heapReady": 51345280,
+      "heapEnd": 58034076,
+      "overviewSelectP95": 166.69999980926514,
+      "load": 69.5,
+      "patch": 30.5,
+      "repainted": 17,
+      "panP95": 23,
+      "stress": {
+        "continuous": true,
+        "overview": true,
+        "over20": 79,
+        "frames": 1800,
+        "batches": 1800,
+        "p95": 19.90000009536743,
+        "updateFrameP95": 19.90000009536743,
+        "max": 57.80000019073486
+      }
+    },
+    {
+      "count": 100000,
+      "mobile": true,
+      "curved": true,
+      "budget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 0
+      },
+      "detailBudget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 16644876
+      },
+      "dpr": 3,
+      "buffer": [
+        390,
+        760
+      ],
+      "uploads": 172,
+      "uploadPixels": 641430,
+      "fullPixels": 32768000,
+      "gpuDelta": 1,
+      "sourceDelta": 0,
+      "maxPixelDelta": 1,
+      "atlasDiff": 14,
+      "atlasOps": [
+        763,
+        2518,
+        763,
+        2518
+      ],
+      "atlasFrameP95": 21,
+      "overviewUpdateP95": 34.69999980926514,
+      "heapReady": 93750055,
+      "heapEnd": 111051531,
+      "overviewSelectP95": 165.69999980926514,
+      "load": 109.90000009536743,
+      "patch": 24.300000190734863,
+      "repainted": 17,
+      "panP95": 22.200000286102295,
+      "stress": {
+        "continuous": true,
+        "overview": true,
+        "over20": 502,
+        "frames": 1799,
+        "batches": 1799,
+        "p95": 21.199999809265137,
+        "updateFrameP95": 21.199999809265137,
+        "max": 63.90000009536743
+      }
+    }
+  ],
+  "gridClips": [
+    {
+      "count": 50000,
+      "mobile": true,
+      "curved": true,
+      "budget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 0
+      },
+      "detailBudget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 16644876
+      },
+      "dpr": 3,
+      "buffer": [
+        390,
+        760
+      ],
+      "uploads": 161,
+      "uploadPixels": 595037,
+      "fullPixels": 32768000,
+      "gpuDelta": 1,
+      "sourceDelta": 0,
+      "maxPixelDelta": 1,
+      "atlasDiff": 2099,
+      "atlasOps": [
+        882,
+        797,
+        882,
+        797
+      ],
+      "atlasFrameP95": 19.5,
+      "overviewUpdateP95": 35.09999990463257,
+      "heapReady": 51336143,
+      "heapEnd": 59836023,
+      "overviewSelectP95": 164.89999961853027,
+      "load": 65.2999997138977,
+      "patch": 28.600000381469727,
+      "repainted": 17,
+      "panP95": 21.59999990463257,
+      "stress": {
+        "continuous": true,
+        "overview": true,
+        "over20": 1,
+        "frames": 1800,
+        "batches": 1800,
+        "p95": 18.5,
+        "updateFrameP95": 18.5,
+        "max": 58.700000286102295
+      }
+    },
+    {
+      "count": 100000,
+      "mobile": true,
+      "curved": true,
+      "budget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 0
+      },
+      "detailBudget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 16644876
+      },
+      "dpr": 3,
+      "buffer": [
+        390,
+        760
+      ],
+      "uploads": 172,
+      "uploadPixels": 641430,
+      "fullPixels": 32768000,
+      "gpuDelta": 1,
+      "sourceDelta": 0,
+      "maxPixelDelta": 1,
+      "atlasDiff": 1781,
+      "atlasOps": [
+        1483,
+        1431,
+        1483,
+        1431
+      ],
+      "atlasFrameP95": 21.300000190734863,
+      "overviewUpdateP95": 34.700000286102295,
+      "heapReady": 94332526,
+      "heapEnd": 83601550,
+      "overviewSelectP95": 166,
+      "load": 116.09999990463257,
+      "patch": 23.199999809265137,
+      "repainted": 17,
+      "panP95": 21.200000286102295,
+      "stress": {
+        "continuous": true,
+        "overview": true,
+        "over20": 26,
+        "frames": 1799,
+        "batches": 1799,
+        "p95": 19.299999713897705,
+        "updateFrameP95": 19.299999713897705,
+        "max": 64.30000019073486
+      }
+    }
+  ],
+  "desktop": [
+    {
+      "count": 50000,
+      "mobile": false,
+      "curved": false,
+      "budget": {
+        "compact": false,
+        "overviewBytes": 37748736,
+        "rowBytes": 0
+      },
+      "detailBudget": {
+        "compact": false,
+        "overviewBytes": 37748736,
+        "rowBytes": 11595360
+      },
+      "dpr": 1,
+      "buffer": [
+        640,
+        480
+      ],
+      "uploads": 431,
+      "uploadPixels": 1277781,
+      "fullPixels": 188743680,
+      "gpuDelta": 0,
+      "sourceDelta": 0,
+      "maxPixelDelta": 0,
+      "atlasDiff": 0,
+      "atlasOps": [
+        204,
+        657,
+        204,
+        657
+      ],
+      "atlasFrameP95": 19.5,
+      "overviewUpdateP95": 33.40000009536743,
+      "heapReady": 43900407,
+      "heapEnd": 196929047,
+      "load": 74.19999980926514,
+      "patch": 25,
+      "repainted": 17,
+      "panP95": 17.800000190734863
+    },
+    {
+      "count": 100000,
+      "mobile": false,
+      "curved": false,
+      "budget": {
+        "compact": false,
+        "overviewBytes": 37748736,
+        "rowBytes": 0
+      },
+      "detailBudget": {
+        "compact": false,
+        "overviewBytes": 37748736,
+        "rowBytes": 11595360
+      },
+      "dpr": 1,
+      "buffer": [
+        640,
+        480
+      ],
+      "uploads": 391,
+      "uploadPixels": 862085,
+      "fullPixels": 188743680,
+      "gpuDelta": 1,
+      "sourceDelta": 0,
+      "maxPixelDelta": 1,
+      "atlasDiff": 1148,
+      "atlasOps": [
+        306,
+        1066,
+        306,
+        1066
+      ],
+      "atlasFrameP95": 19.700000286102295,
+      "overviewUpdateP95": 33.40000009536743,
+      "heapReady": 76004415,
+      "heapEnd": 226789048,
+      "load": 129,
+      "patch": 26.199999809265137,
+      "repainted": 17,
+      "panP95": 17.800000190734863
+    }
+  ],
+  "pixels": [
+    {
+      "count": 50000,
+      "mobile": true,
+      "curved": true,
+      "budget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 0
+      },
+      "detailBudget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 16644876
+      },
+      "dpr": 3,
+      "buffer": [
+        390,
+        760
+      ],
+      "uploads": 161,
+      "uploadPixels": 595037,
+      "fullPixels": 32768000,
+      "gpuDelta": 1,
+      "sourceDelta": 0,
+      "maxPixelDelta": 1,
+      "atlasDiff": 24,
+      "atlasOps": [
+        716,
+        1387,
+        716,
+        1387
+      ],
+      "atlasFrameP95": 19.59999990463257,
+      "overviewUpdateP95": 33.40000009536743,
+      "heapReady": 70860754,
+      "heapEnd": 84998231,
+      "load": 58.59999990463257,
+      "patch": 23,
+      "repainted": 17,
+      "panP95": 22.5
+    },
+    {
+      "count": 100000,
+      "mobile": true,
+      "curved": true,
+      "budget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 0
+      },
+      "detailBudget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 16644876
+      },
+      "dpr": 3,
+      "buffer": [
+        390,
+        760
+      ],
+      "uploads": 172,
+      "uploadPixels": 641430,
+      "fullPixels": 32768000,
+      "gpuDelta": 1,
+      "sourceDelta": 0,
+      "maxPixelDelta": 1,
+      "atlasDiff": 14,
+      "atlasOps": [
+        961,
+        3178,
+        961,
+        3178
+      ],
+      "atlasFrameP95": 21.100000381469727,
+      "overviewUpdateP95": 35.30000019073486,
+      "heapReady": 84759129,
+      "heapEnd": 111484534,
+      "load": 106.80000019073486,
+      "patch": 31.40000009536743,
+      "repainted": 17,
+      "panP95": 21.100000381469727
+    }
+  ],
+  "final": [
+    {
+      "count": 50000,
+      "mobile": true,
+      "curved": true,
+      "budget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 0
+      },
+      "detailBudget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 16644876
+      },
+      "dpr": 3,
+      "buffer": [
+        390,
+        760
+      ],
+      "uploads": 161,
+      "uploadPixels": 595037,
+      "fullPixels": 32768000,
+      "gpuDelta": 1,
+      "sourceDelta": 0,
+      "maxPixelDelta": 1,
+      "atlasDiff": 2099,
+      "atlasOps": [
+        882,
+        797,
+        882,
+        797
+      ],
+      "atlasFrameP95": 18.700000286102295,
+      "overviewUpdateP95": 33.59999990463257,
+      "heapReady": 51065899,
+      "heapEnd": 80296684,
+      "load": 59.799999713897705,
+      "patch": 33.30000019073486,
+      "repainted": 17,
+      "panP95": 22.5
+    },
+    {
+      "count": 100000,
+      "mobile": true,
+      "curved": true,
+      "budget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 0
+      },
+      "detailBudget": {
+        "compact": true,
+        "overviewBytes": 6553600,
+        "rowBytes": 16644876
+      },
+      "dpr": 3,
+      "buffer": [
+        390,
+        760
+      ],
+      "uploads": 172,
+      "uploadPixels": 641430,
+      "fullPixels": 32768000,
+      "gpuDelta": 1,
+      "sourceDelta": 0,
+      "maxPixelDelta": 1,
+      "atlasDiff": 1781,
+      "atlasOps": [
+        1483,
+        1431,
+        1483,
+        1431
+      ],
+      "atlasFrameP95": 21.5,
+      "overviewUpdateP95": 34.09999990463257,
+      "heapReady": 93597502,
+      "heapEnd": 114436179,
+      "load": 108.89999961853027,
+      "patch": 18.59999990463257,
+      "repainted": 17,
+      "panP95": 21.399999618530273
+    }
+  ],
+  "steady": [],
+  "solver": [
+    {
+      "people": 10000,
+      "edges": 19000,
+      "locked": 1000,
+      "limits": 1000,
+      "ms": 48.256334
+    },
+    {
+      "groups": 200,
+      "people": 400,
+      "cost": 200,
+      "ms": 5.663708999999997
+    },
+    {
+      "people": 4000,
+      "edges": 136000,
+      "pairs": 6000,
+      "cost": 2000,
+      "ms": 63.281666
+    },
+    {
+      "mode": "contention",
+      "people": 4000,
+      "edges": 132000,
+      "cost": 1968,
+      "ms": 134.92225
+    }
+  ],
+  "meeting2D": {
+    "previewFrames": 57,
+    "submitP95Ms": 0.4,
+    "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+    "viewport": "1440x900",
+    "loadMs": 372,
+    "frames": 120,
+    "rafFps": 52.6,
+    "p95Ms": 16.8,
+    "ackMs": 114
+  },
+  "h5": [
+    "H5 PixiViewer Benchmark (Chrome 390x844 headless):",
+    "┌─────────┬────────┬────────────┬───────────┬─────────┬─────────────┬─────────┬──────────┐",
+    "│ (index) │ seats  │ atlasBytes │ projectMs │ mountMs │ fullStateMs │ patchMs │ selectMs │",
+    "├─────────┼────────┼────────────┼───────────┼─────────┼─────────────┼─────────┼──────────┤",
+    "│ 0       │ 500    │ 0          │ 1.6       │ 55.5    │ 15          │ 14.4    │ 0.1      │",
+    "│ 1       │ 2000   │ 2783572    │ 1.5       │ 24.4    │ 17.6        │ 17.5    │ 0        │",
+    "│ 2       │ 10000  │ 5038080    │ 5.5       │ 39.5    │ 21          │ 13.4    │ 0        │",
+    "│ 3       │ 30000  │ 3000320    │ 12.2      │ 37.5    │ 22.1        │ 9.3     │ 0        │",
+    "│ 4       │ 50000  │ 1822720    │ 14.3      │ 51.1    │ 30.4        │ 2       │ 0        │",
+    "│ 5       │ 60000  │ 1520640    │ 15.2      │ 69.8    │ 30.1        │ 1.4     │ 0        │",
+    "│ 6       │ 100000 │ 921600     │ 33.5      │ 80.1    │ 42.4        │ 1       │ 0.1      │",
+    "└─────────┴────────┴────────────┴───────────┴─────────┴─────────────┴─────────┴──────────┘",
+    "20x mount/destroy leftover canvases: 0"
+  ],
+  "checks": {
+    "admin": [
+      "run check 0",
+      "test 0",
+      "run sdk:check 0",
+      "run build 0",
+      "run test:sites 0",
+      "run build:pixi 0"
+    ],
+    "easy": [
+      "test:pc 0",
+      "typecheck 0",
+      "test:docs 1",
+      "test:data 1",
+      "test:core 0",
+      "test:scenarios 0",
+      "test:http 0",
+      "test:contract 0"
+    ]
+  },
+  "sha256": {
+    "itagan-venue-engine-0.7.0-local.0.tgz": "6c9f837310cbe13bae955f6617d10ef555fe0d8dac60815529083e889fbe65b7",
+    "itagan-venue-three-0.7.0-local.0.tgz": "7dcab6bc515bd423e51735bb1aa8a9faa9728d6a308459d329bba67025c793b9"
+  },
+  "solverFinal": [
+    {
+      "people": 10000,
+      "edges": 19000,
+      "locked": 1000,
+      "limits": 1000,
+      "ms": 44.269499999999994
+    },
+    {
+      "groups": 200,
+      "people": 400,
+      "cost": 200,
+      "ms": 4.429124999999999
+    },
+    {
+      "people": 4000,
+      "edges": 136000,
+      "pairs": 6000,
+      "cost": 2000,
+      "ms": 57.08254099999999
+    },
+    {
+      "mode": "contention",
+      "people": 4000,
+      "edges": 132000,
+      "cost": 1968,
+      "ms": 125.47304199999996
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { splitDrawShape } from "./chunks";
 import { bindPointers } from "./pointers";
 import { Application, Container, Graphics, Text } from "pixi.js";
 import { CameraContainer } from "./camera";
@@ -16,11 +17,7 @@ import {
   type SpatialIndex,
 } from "@ep/venue-geometry";
 import type { VenueDocument } from "@ep/venue-model";
-export type {
-  VenueDocument,
-  VenueSeat,
-  VenueEntity,
-} from "@ep/venue-model";
+export type { VenueDocument, VenueSeat, VenueEntity } from "@ep/venue-model";
 export type { SeatVisualState } from "@ep/venue-model/seat-state";
 import type { DrawShape, Palette } from "./shape";
 import { projectDocument } from "./project";
@@ -82,36 +79,116 @@ function shapeWorldBounds(shape: DrawShape) {
 }
 
 // This adapter has no editing tools, command history or document mutation API.
-export function createPixiViewer(data: VenueDocument) {
+export function createPixiViewer(
+  data: VenueDocument,
+  options: {
+    chunkSize?: number;
+    /** Compact caps the drawing buffer at CSS resolution and disables MSAA. */
+    renderProfile?: "auto" | "quality" | "compact";
+    /** Notify once on crossing the estimated atlas + row texture budget. */
+    textureWarningBytes?: number;
+    onTexturePressure?: (bytes: number) => void;
+    onPaint?: (entityId: string, seatCount: number) => void;
+    label?: (
+      seat: Readonly<import("@ep/venue-model").VenueSeat>,
+    ) => string | undefined;
+    validate?: (doc: VenueDocument) => readonly string[];
+    style?: (id: string, state: Readonly<SeatVisualState>) => SeatVisualState;
+  } = {},
+) {
+  const device = globalThis.navigator as Navigator & { deviceMemory?: number };
+  const compact =
+    options.renderProfile === "compact" ||
+    ((options.renderProfile ?? "auto") === "auto" &&
+      data.seats.length >= 10000 &&
+      (device?.maxTouchPoints > 0 || (device?.deviceMemory ?? Infinity) <= 4));
+  const warning =
+    options.textureWarningBytes ?? (compact ? 20 : 56) * 1024 * 1024;
+  if (!Number.isSafeInteger(warning) || warning < 1)
+    throw new RangeError("纹理告警阈值无效");
+  const overscan = compact ? 96 : 192;
+  const size = options.chunkSize ?? 256;
+  if (!Number.isSafeInteger(size) || size < 1)
+    throw new RangeError("分块大小无效");
   const model = createViewer(data);
+  const issues = options.validate?.(data);
+  if (issues?.length) throw new RangeError(issues.join(", "));
+  const drawFloors = new Map<string, DrawShape[]>();
+  const drawIndices = new Map<string, SpatialIndex<DrawShape>>();
   const { floors, scale: metersPerUnit } = projectDocument(data);
   const stateStore = createSeatStateStore();
 
   // Map seatId / standing entityId -> owning { floorId, entityId } for dirty-block patching
   // and keep original immutable base band per seat/standing so clearing state restores colorKey.
-  const placeOwner = new Map<string, { floorId: string; entityId: string }>();
+  const placeOwner = new Map<
+    string,
+    {
+      floorId: string;
+      band: string;
+      draw: DrawShape;
+      target: DrawShape["b"] | DrawShape["list"][number];
+    }
+  >();
   const entityIndex = new Map<string, EntityRef>();
   const floorSpatial = new Map<string, SpatialIndex<number>>();
-  const baseBand = new Map<string, string>();
 
   for (const [floorId, list] of floors) {
+    const blocks: DrawShape[] = [];
+    drawFloors.set(floorId, blocks);
     const entries = list.map((shape, index) => {
+      const chunks = splitDrawShape(shape, size);
+      for (const chunk of chunks) blocks.push(chunk);
       entityIndex.set(shape.b.id, { floorId, index, shape });
       if (shape.b.kind === "standing") {
-        placeOwner.set(shape.b.id, { floorId, entityId: shape.b.id });
-        baseBand.set(shape.b.id, shape.b.band);
+        placeOwner.set(shape.b.id, {
+          floorId,
+          band: shape.b.band,
+          draw: shape,
+          target: shape.b,
+        });
       }
-      for (const s of shape.list) {
-        placeOwner.set(s.id, { floorId, entityId: shape.b.id });
-        baseBand.set(s.id, s.band);
-      }
+      for (const draw of chunks)
+        for (const s of draw.list) {
+          if (options.label)
+            s.num = options.label(model.getSeat(s.id)!) ?? s.num;
+          placeOwner.set(s.id, {
+            floorId,
+            band: s.band,
+            draw,
+            target: s,
+          });
+        }
       return { bounds: shapeWorldBounds(shape), value: index };
     });
     floorSpatial.set(floorId, createSpatialIndex(entries));
+    if (blocks.length > 64)
+      drawIndices.set(
+        floorId,
+        createSpatialIndex(
+          blocks.map((value) => ({
+            value,
+            bounds: value.chunk?.bounds ?? shapeWorldBounds(value),
+          })),
+        ),
+      );
   }
 
   const app = new Application();
   const layer = new Container();
+  // Selection is independent of the low-resolution atlas: never promote an entire stand.
+  const marks = new Graphics();
+  marks.eventMode = "none";
+  let selected = new Set<string>();
+  let contentRevision = 0;
+  let lastDrawKey = "";
+  let visibleCache: { key: string; blocks: DrawShape[] } | undefined;
+  let atlasFloor: string | undefined;
+  const atlasChanges = new Map<string, { x: number; y: number }>();
+  function invalidateAtlas() {
+    atlasFloor = undefined;
+    atlasChanges.clear();
+    overview.invalidate();
+  }
   const overlayLayer = new Container();
   const overlayGfx = new Graphics();
   const overlayLabels = new Container();
@@ -121,14 +198,22 @@ export function createPixiViewer(data: VenueDocument) {
   const overlays = new Map<string, SeatOverlay>();
   let overlayVersion = 0;
   let renderedOverlayKey = "";
-  const painted = createLayer(layer);
-  const overview = createOverview();
+  const painted = createLayer(layer, options.onPaint, compact);
+  const overview = createOverview(compact ? 1280 : 3072, compact);
   const seatAt = createSeatLookup();
   let paletteVersion = 0;
 
   const picks = new Set<(id: string) => void>();
   const entityPicks = new Set<(entityId: string, kind: string) => void>();
   const viewportListeners = new Set<(state: ViewerViewportState) => void>();
+  let lost = false,
+    recovering = false,
+    losses = 0,
+    restores = 0,
+    peakBytes = 0,
+    pressure = false,
+    draws = 0;
+  const restoredListeners = new Set<() => void>();
   const contextLostListeners = new Set<() => void>();
   const errorListeners = new Set<(error: unknown) => void>();
 
@@ -146,61 +231,39 @@ export function createPixiViewer(data: VenueDocument) {
   let floor = model.floorId;
   let base = 1;
 
-  const activeShapesByFloor = new Map<string, DrawShape[]>();
-  for (const [fId, list] of floors) {
-    activeShapesByFloor.set(fId, list.slice());
-  }
-
-  function resolveColorKey(id: string): string {
-    const st = stateStore.get(id);
-    if (st?.colorKey !== undefined) return st.colorKey;
-    return baseBand.get(id) ?? "";
-  }
-
-  function rebuildShape(source: DrawShape): DrawShape {
-    let changed = false;
-    let nextB = source.b;
-    if (source.b.kind === "standing") {
-      const band = resolveColorKey(source.b.id);
-      if (band !== source.b.band) {
-        nextB = { ...source.b, band };
-        changed = true;
-      }
-    }
-    let nextList = source.list;
-    for (let i = 0; i < source.list.length; i++) {
-      const s = source.list[i];
-      const band = resolveColorKey(s.id);
-      if (band !== s.band) {
-        if (nextList === source.list) nextList = source.list.slice();
-        nextList[i] = { ...s, band };
-        changed = true;
-      }
-    }
-    return changed ? { ...source, b: nextB, list: nextList } : source;
-  }
-
+  // Only mutate our private projection. Preserve geometry and the WeakMap hit index.
   function applyDirtyPlaces(dirty: Set<string>) {
-    if (dirty.size === 0) return;
-    const dirtyEntities = new Set<string>();
+    const changed = new Set<string>();
     for (const id of dirty) {
       const owner = placeOwner.get(id);
-      if (owner) dirtyEntities.add(owner.entityId);
-    }
-    let activeChanged = false;
-    for (const entityId of dirtyEntities) {
-      const ref = entityIndex.get(entityId);
-      if (!ref) continue;
-      const floorList = activeShapesByFloor.get(ref.floorId);
-      if (!floorList) continue;
-      const updated = rebuildShape(ref.shape);
-      if (updated !== floorList[ref.index]) {
-        floorList[ref.index] = updated;
-        if (ref.floorId === floor) activeChanged = true;
+      if (!owner) continue;
+      const state = stateStore.get(id);
+      const visual = state && (options.style?.(id, state) ?? state);
+      const target = owner.target;
+      target.band = visual?.colorKey ?? owner.band;
+      target.tint =
+        visual?.color ??
+        (/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(target.band)
+          ? target.band
+          : undefined);
+      target.opacity = Number.isFinite(visual?.alpha)
+        ? Math.max(0, Math.min(1, visual!.alpha!))
+        : 1;
+      const shape = owner.draw;
+      shape.visualRevision = (shape.visualRevision ?? 0) + 1;
+      changed.add(owner.floorId);
+      if (atlasFloor === owner.floorId) {
+        if (
+          target === shape.b ||
+          atlasChanges.size >= (overview.sprite.visible ? 256 : 2048)
+        )
+          invalidateAtlas();
+        else atlasChanges.set(id, world(shape.b, target));
       }
     }
-    if (activeChanged) {
-      shapes = activeShapesByFloor.get(floor) ?? [];
+
+    if (changed.has(floor)) {
+      contentRevision++;
       redraw();
     }
   }
@@ -235,8 +298,8 @@ export function createPixiViewer(data: VenueDocument) {
     const scaleX = view.scale.x || 1;
     const showLabels = scaleX >= 0.85;
     // Quantize overscan rect so small pans don't trigger unnecessary text rebuilds.
-    const unitSize = 192 / scaleX;
-    const edge = (px: number) => Math.floor(px / 192) * unitSize;
+    const unitSize = overscan / scaleX;
+    const edge = (px: number) => Math.floor(px / overscan) * unitSize;
     const minX = edge(-view.x) - unitSize;
     const minY = edge(-view.y) - unitSize;
     const maxX = edge(app.screen.width - view.x) + 2 * unitSize;
@@ -266,9 +329,7 @@ export function createPixiViewer(data: VenueDocument) {
           .stroke({ color: ov.ringColor, width: strokeW });
       }
       if (ov.badgeColor) {
-        overlayGfx
-          .circle(sx + 7, sy - 7, 3.5)
-          .fill(ov.badgeColor);
+        overlayGfx.circle(sx + 7, sy - 7, 3.5).fill(ov.badgeColor);
       }
       if (showLabels && ov.label) {
         const text = new Text({
@@ -286,46 +347,124 @@ export function createPixiViewer(data: VenueDocument) {
     }
   }
 
+  // Quantize like the layer overscan. Keep an extra margin for labels.
+  function visibleBlocks(camera: CameraContainer, key: string) {
+    const index = drawIndices.get(floor);
+    if (!index) return drawFloors.get(floor)!;
+    const scale = camera.scale.x;
+    const edge = (px: number) => (Math.floor(px / overscan) * overscan) / scale;
+    if (visibleCache?.key === key) return visibleCache.blocks;
+    const blocks = index.queryRect({
+      minX: edge(-camera.x) - overscan / scale - 40,
+      minY: edge(-camera.y) - overscan / scale - 40,
+      maxX: edge(app.screen.width - camera.x) + (2 * overscan) / scale + 40,
+      maxY: edge(app.screen.height - camera.y) + (2 * overscan) / scale + 40,
+    });
+    visibleCache = { key, blocks };
+    return blocks;
+  }
+  function refreshOverview() {
+    const index = drawIndices.get(floor);
+    const version = JSON.stringify([floor, paletteVersion]);
+    if (
+      atlasFloor === floor &&
+      atlasChanges.size &&
+      (!index ||
+        !overview.patch(
+          atlasChanges.values(),
+          drawFloors.get(floor)!,
+          index,
+          app.renderer,
+        ))
+    )
+      overview.invalidate();
+    overview.draw(shapes, colors, new Set(), version);
+    atlasFloor = floor;
+    atlasChanges.clear();
+  }
+  /** Prepaint the CPU atlas at the end of a gesture, without changing the camera. */
+  function prepareOverview() {
+    if (
+      !view ||
+      closed ||
+      lost ||
+      document.hidden ||
+      view.scale.x < 0.42 ||
+      (floorSeatCount.get(floor) ?? 0) < 2000
+    )
+      return false;
+    refreshOverview();
+    overview.sprite.visible = false;
+    trackTextures();
+    return true;
+  }
+  function trackTextures() {
+    const bytes = (overview.pixels + painted.pixels()) * 4;
+    peakBytes = Math.max(peakBytes, bytes);
+    const notify = bytes >= warning && !pressure;
+    pressure = bytes >= warning;
+    if (notify && !closed) options.onTexturePressure?.(bytes);
+  }
   function draw() {
     frame = 0;
-    if (!closed && view) {
-      const selSet = new Set(model.selection);
-      const useOverview =
-        (floorSeatCount.get(floor) ?? 0) >= 2000 && view.scale.x < 0.42;
-      if (useOverview) {
-        const vectorBlocks: DrawShape[] = [];
-        const vectorIds = new Set<string>();
-        if (selSet.size > 0) {
-          for (const shape of shapes) {
-            if (
-              selSet.has(shape.b.id) ||
-              shape.list.some((s) => selSet.has(s.id))
-            ) {
-              vectorBlocks.push(shape);
-              vectorIds.add(shape.b.id);
-            }
+    if (!closed && view && !lost) {
+      const scale = view.scale.x;
+      const overviewMode =
+        (floorSeatCount.get(floor) ?? 0) >= 2000 && scale < 0.42;
+      const region = JSON.stringify([
+        floor,
+        scale,
+        Math.floor(-view.x / overscan),
+        Math.floor(-view.y / overscan),
+        Math.floor((app.screen.width - view.x) / overscan),
+        Math.floor((app.screen.height - view.y) / overscan),
+      ]);
+      const drawKey = region + "|" + paletteVersion + "|" + contentRevision;
+      if (drawKey !== lastDrawKey) {
+        marks.clear();
+        if (overviewMode) {
+          refreshOverview();
+          overview.sprite.visible = true;
+          if (compact && layer.visible) {
+            painted.release();
+            visibleCache = undefined;
           }
+          layer.visible = false;
+          for (const id of selected) {
+            const seat = model.getSeat(id);
+            if (!seat || seat.floorId !== floor) continue;
+            marks
+              .circle(
+                seat.position.x / metersPerUnit,
+                seat.position.z / metersPerUnit,
+                Math.max(10, 4 / scale),
+              )
+              .fill("#132c37")
+              .stroke({ color: "#ffffff", width: 1.5 / scale });
+          }
+        } else {
+          layer.visible = true;
+          overview.sprite.visible = false;
+          painted.draw(
+            app,
+            view,
+            visibleBlocks(view, region),
+            colors,
+            selected,
+            scale >= 1.65,
+          );
         }
-        overview.draw(
-          shapes,
-          colors,
-          vectorIds,
-          `${floor}|${paletteVersion}|${stateStore.version}`,
-        );
-        overview.sprite.visible = true;
-        painted.draw(app, view, vectorBlocks, colors, selSet, false, undefined, true);
-      } else {
-        overview.sprite.visible = false;
-        painted.draw(
-          app,
-          view,
-          shapes,
-          colors,
-          selSet,
-          view.scale.x >= 1.65,
-        );
+        lastDrawKey = drawKey;
       }
       drawOverlays();
+      app.render();
+      draws++;
+      if (recovering) {
+        recovering = false;
+        restores++;
+        restoredListeners.forEach((fn) => fn());
+      }
+      trackTextures();
       if (viewportDirty) {
         viewportDirty = false;
         emitViewport();
@@ -335,7 +474,8 @@ export function createPixiViewer(data: VenueDocument) {
 
   function redraw(notifyViewport = false) {
     if (notifyViewport) viewportDirty = true;
-    if (view && !closed && !frame) frame = requestAnimationFrame(draw);
+    if (view && !closed && !lost && !frame && !(compact && document.hidden))
+      frame = requestAnimationFrame(draw);
   }
 
   function fit() {
@@ -346,12 +486,14 @@ export function createPixiViewer(data: VenueDocument) {
   }
 
   function syncFloorShapes() {
-    shapes = activeShapesByFloor.get(floor) ?? [];
+    shapes = floors.get(floor) ?? [];
   }
 
   syncFloorShapes();
 
   model.onChange(() => {
+    selected = new Set(model.selection);
+    contentRevision++;
     if (floor !== model.floorId) {
       floor = model.floorId;
       syncFloorShapes();
@@ -370,7 +512,8 @@ export function createPixiViewer(data: VenueDocument) {
     const isFirst = lastWidth === 0 || lastHeight === 0;
     const prevCenter = isFirst ? undefined : view.center;
     const prevScale = view.scale.x;
-    const wasOverview = !isFirst && Math.abs(prevScale - base) / Math.max(base, 0.001) < 0.05;
+    const wasOverview =
+      !isFirst && Math.abs(prevScale - base) / Math.max(base, 0.001) < 0.05;
     lastWidth = w;
     lastHeight = h;
     app.renderer.resize(w, h);
@@ -386,21 +529,65 @@ export function createPixiViewer(data: VenueDocument) {
 
   function handleContextLost(e: Event) {
     e.preventDefault();
-    if (closed) return;
+    if (closed || lost) return;
+    lost = true;
+    losses++;
+    recovering = false;
+    cancelAnimationFrame(frame);
+    frame = 0;
+    pointers?.cancel();
     contextLostListeners.forEach((fn) => fn());
   }
 
+  function handleContextRestored() {
+    if (closed || !lost) return;
+    lost = false;
+    recovering = true;
+    pressure = false;
+    // Pixi restores its context first. Rebuild GPU-backed caches from CPU state.
+    invalidateAtlas();
+    overview.release();
+    painted.release();
+    visibleCache = undefined;
+    renderedOverlayKey = "";
+    lastDrawKey = "";
+    redraw(true);
+  }
   function emitError(error: unknown) {
     errorListeners.forEach((fn) => fn(error));
   }
 
+  function trimCaches() {
+    if (closed) return;
+    if (!layer.visible || document.hidden) {
+      painted.release();
+      visibleCache = undefined;
+    }
+    if (!overview.sprite.visible || document.hidden) {
+      invalidateAtlas();
+      overview.release();
+    }
+    lastDrawKey = "";
+  }
+  function visibility() {
+    if (document.hidden) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      trimCaches();
+    } else redraw(true);
+  }
   function destroy() {
     if (closed) return;
     closed = true;
     if (canvasEl) {
+      canvasEl.removeEventListener(
+        "webglcontextrestored",
+        handleContextRestored,
+      );
       canvasEl.removeEventListener("webglcontextlost", handleContextLost);
       canvasEl = undefined;
     }
+    document.removeEventListener("visibilitychange", visibility);
     observer?.disconnect();
     cancelAnimationFrame(frame);
     pointers?.destroy();
@@ -408,18 +595,23 @@ export function createPixiViewer(data: VenueDocument) {
     entityPicks.clear();
     viewportListeners.clear();
     contextLostListeners.clear();
+    restoredListeners.clear();
     errorListeners.clear();
     model.destroy();
+    stateStore.clear();
     painted.clear();
     overview.destroy();
     shapes = [];
     floors.clear();
+    drawFloors.clear();
+    drawIndices.clear();
     floorSeatCount.clear();
-    activeShapesByFloor.clear();
+    atlasChanges.clear();
     entityIndex.clear();
     floorSpatial.clear();
     placeOwner.clear();
-    baseBand.clear();
+    visibleCache = undefined;
+    selected.clear();
     overlays.clear();
     renderedOverlayKey = "";
     host = undefined;
@@ -435,10 +627,7 @@ export function createPixiViewer(data: VenueDocument) {
   } {
     if (!view) return {};
     const rect = app.canvas.getBoundingClientRect();
-    const p = view.toWorld(
-      event.clientX - rect.left,
-      event.clientY - rect.top,
-    );
+    const p = view.toWorld(event.clientX - rect.left, event.clientY - rect.top);
     const spatial = floorSpatial.get(floor);
     const candidates = spatial
       ? spatial.queryPoint(p.x, p.y)
@@ -456,7 +645,22 @@ export function createPixiViewer(data: VenueDocument) {
       }
       const polygon = polygonPoints(b);
       if (polygon && !inside(polygon, q)) continue;
-      const seat = seatAt(shape, q);
+      // Preserve original insertion order on overlap. Chunk lookup avoids building
+      // a second 100k-entry hit grid on the first click.
+      let seat: DrawShape["list"][number] | undefined;
+      const chunks = drawIndices.get(floor);
+      if (chunks && shape.list.length > size && b.kind === "rows") {
+        for (const chunk of chunks.queryRect({
+          minX: p.x - 13,
+          maxX: p.x + 13,
+          minY: p.y - 13,
+          maxY: p.y + 13,
+        })) {
+          if (chunk.b !== b) continue;
+          seat = seatAt(chunk, q);
+          if (seat) break;
+        }
+      } else seat = seatAt(shape, q);
       if (seat) {
         return { placeId: seat.id, entityId: b.id, kind: b.kind };
       }
@@ -475,10 +679,11 @@ export function createPixiViewer(data: VenueDocument) {
     host = element;
     try {
       await app.init({
+        autoStart: false,
         backgroundAlpha: 0,
-        antialias: true,
+        antialias: !compact,
         autoDensity: true,
-        resolution: Math.min(devicePixelRatio, 2),
+        resolution: Math.min(devicePixelRatio, compact ? 1 : 2),
         preference: "webgl",
       });
       if (closed) {
@@ -486,13 +691,16 @@ export function createPixiViewer(data: VenueDocument) {
         return;
       }
       initialized = true;
+      if (compact) document.addEventListener("visibilitychange", visibility);
       canvasEl = app.canvas;
+      canvasEl.addEventListener("webglcontextrestored", handleContextRestored);
       canvasEl.addEventListener("webglcontextlost", handleContextLost);
       host.appendChild(app.canvas);
       view = new CameraContainer();
       app.stage.addChild(view);
       view.addChild(overview.sprite);
       view.addChild(layer);
+      view.addChild(marks);
       view.addChild(overlayLayer);
       view
         .wheel(app.canvas, { trackpadPinch: true })
@@ -522,6 +730,32 @@ export function createPixiViewer(data: VenueDocument) {
   }
 
   const api = {
+    prepareOverview,
+    trimCaches,
+    /** RGBA8 base-level estimate, excluding buffers, canvas copies and driver overhead. */
+    textureBudget() {
+      return {
+        compact,
+        status: closed
+          ? "disposed"
+          : lost
+            ? "lost"
+            : recovering
+              ? "restoring"
+              : !initialized
+                ? "idle"
+                : "ready",
+        draws,
+        losses,
+        restores,
+        peakBytes,
+        warningBytes: warning,
+        canvasBytes: (canvasEl?.width ?? 0) * (canvasEl?.height ?? 0) * 4,
+        staticCanvasBytes: overview.stampPixels * 4,
+        overviewBytes: overview.pixels * 4,
+        rowBytes: painted.pixels() * 4,
+      };
+    },
     onPick(fn: (id: string) => void) {
       picks.add(fn);
       return () => {
@@ -538,6 +772,12 @@ export function createPixiViewer(data: VenueDocument) {
       viewportListeners.add(fn);
       return () => {
         viewportListeners.delete(fn);
+      };
+    },
+    onContextRestored(fn: () => void) {
+      restoredListeners.add(fn);
+      return () => {
+        restoredListeners.delete(fn);
       };
     },
     onContextLost(fn: () => void) {
@@ -573,13 +813,12 @@ export function createPixiViewer(data: VenueDocument) {
     setPalette(palette: Palette) {
       colors = palette.map((c) => ({ ...c }));
       paletteVersion++;
-      overview.invalidate();
+      invalidateAtlas();
       redraw();
     },
     setSeatStates(
       states:
-        | ReadonlyMap<string, SeatVisualState>
-        | Record<string, SeatVisualState>,
+        ReadonlyMap<string, SeatVisualState> | Record<string, SeatVisualState>,
     ) {
       applyDirtyPlaces(stateStore.set(states));
     },

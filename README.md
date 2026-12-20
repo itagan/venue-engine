@@ -1,14 +1,17 @@
 # venue-engine
 
-独立维护的场馆空间模型、几何、布局、交互与 PixiJS 渲染引擎仓库，对外以单包 `@itagan/venue-engine` 发布。
+独立维护的场馆空间模型、几何、布局、交互与 PixiJS 渲染引擎仓库，当前本地联调包为 `@itagan/venue-engine` 与独立三维适配器与编辑器 `@itagan/venue-three`。见[第七轮重构与验证](reviews/sdk-0.8.md)、[第六轮重构与验证](reviews/sdk-0.7.md)、[第五轮重构与验证](reviews/sdk-0.6.md)、[第四轮重构与验证](reviews/sdk-0.5.md)、[第三轮重构与验证](reviews/sdk-0.4.md)、[第二轮重构与验证](reviews/sdk-0.3.md)及[第一轮记录](reviews/sdk-next.md)。
 
 - **文档站点**：https://itagan.github.io/venue-engine/
 - **在线 Playground**：https://itagan.github.io/venue-engine/playground/
 
 ## 目录结构
 
-- `packages/venue-engine`：对外发布的聚合包，构建产出 7 个 ESM 入口与 `.d.ts` 类型声明。
+- `packages/venue-engine`：对外发布的聚合包，构建产出 10 个 ESM 入口与 `.d.ts` 类型声明。
   - `.`：纯数据模型、校验与无界面 Viewer（无 DOM、无 PixiJS）
+  - `./scene`：共享空间契约、不可变快照、位姿命令、状态流、自定义对象编辑历史、组件命令与插件生命周期
+  - `./seating`：连座、查座、同桌与分桌约束、桌组限额、邻座约束、独立分组求解、优先分配、Worker 与远程求解
+  - `./core`：无界面编辑与校验
   - `./geometry`：纯数学计算、旋转换算、视口裁剪与空间索引
   - `./layout`：座位生成、排块拆分/合并、看台与边界填充
   - `./interaction`：手势状态机、框选、对齐与吸附参考线
@@ -38,7 +41,8 @@ npm run pack:sdk    # 生成本地 .tgz 包，便于联调验证
 
 ## 依赖约定
 
-- 唯一的外部可选运行期依赖：`pixi.js >=8.14.0 <9`（`optional peerDependencies`），同时兼容 `easy-events`（`^8.22.0`）与 `smart-seating-platform`（`^8.14.0`）。
+- 独立 3D 包需宿主提供 Three 和同版本核心包。
+- 主包唯一的外部可选运行期依赖：`pixi.js >=8.14.0 <9`（`optional peerDependencies`），同时兼容 `easy-events`（`^8.22.0`）与 `smart-seating-platform`（`^8.14.0`）。
 - 构建时会校验边界：禁止引入业务应用代码或 UI 框架（Vue / React / Element Plus / Vant）；纯入口禁止引入 `pixi.js` 与渲染器。
 
 ## 发布到 npm / GitHub Packages

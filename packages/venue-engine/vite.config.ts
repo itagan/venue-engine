@@ -4,6 +4,9 @@ export default defineConfig({
     lib: {
       entry: {
         index: "src/index.ts",
+        space: "src/space.ts",
+        scene: "src/scene.ts",
+        seating: "src/seating.ts",
         core: "src/core.ts",
         interaction: "../venue-interaction/src/index.ts",
         geometry: "../venue-geometry/src/index.ts",
@@ -27,10 +30,15 @@ export default defineConfig({
               normalized.includes("/@ep/scenarios/") ||
               /\/node_modules\/(vue|react|element-plus|vant)\//.test(normalized)
             )
-              this.error("SDK cannot import application or UI framework modules: " + id);
+              this.error(
+                "SDK cannot import application or UI framework modules: " + id,
+              );
           },
           generateBundle(_, bundle) {
             for (const name of [
+              "space",
+              "scene",
+              "seating",
               "objects",
               "index",
               "core",
@@ -46,6 +54,7 @@ export default defineConfig({
                 const chunk = bundle[file];
                 if (!chunk || chunk.type !== "chunk") return;
                 for (const id of Object.keys(chunk.modules)) {
+                  if(name==="space" && !/\/(venue-geometry\/src\/|venue-engine\/src\/(space|solid)\.ts$)/.test(id.replaceAll("\\","/")))this.error("space must remain independent: "+id)
                   if (
                     (name !== "core" &&
                       (id.includes("/venue-core/src/editor.ts") ||
@@ -54,6 +63,9 @@ export default defineConfig({
                       name !== "viewer" &&
                       /pixi|venue-renderer/.test(id)) ||
                     ([
+                      "space",
+              "scene",
+                      "seating",
                       "objects",
                       "geometry",
                       "interaction",

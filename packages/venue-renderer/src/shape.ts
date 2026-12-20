@@ -3,6 +3,11 @@ import type { Point } from "@ep/venue-geometry";
 // Structural contract shared by the live editor and the read-only projection.
 export type Palette = readonly { id: string; color: string; name?: string }[];
 export interface DrawShape {
+  chunk?: {
+    key: symbol;
+    bounds: import("@ep/venue-geometry").SpatialBounds;
+    last: boolean;
+  };
   b: Point & {
     id: string;
     kind: string;
@@ -12,6 +17,8 @@ export interface DrawShape {
     h: number;
     color: string;
     band: string;
+    tint?: string;
+    opacity?: number;
     polygon?: Point[];
     mirrored?: boolean;
     capacity?: number;
@@ -34,17 +41,21 @@ export interface DrawShape {
     key: string;
     angle: number;
     band: string;
+    tint?: string;
+    opacity?: number;
     num: number | string;
     autoRow: string;
     rowLabel?: string;
     columnIndex: number;
     accessible?: boolean;
     companion?: boolean;
+    skipRowLabel?: boolean;
     note?: string | boolean;
   })[];
   w: number;
   h: number;
   cy: number;
   handle?: Point;
+  visualRevision?: number;
   joined?: boolean;
 }

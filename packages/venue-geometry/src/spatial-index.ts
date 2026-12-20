@@ -26,6 +26,16 @@ export function createSpatialIndex<T>(
   entries: ReadonlyArray<{ bounds: SpatialBounds; value: T }>,
   cellSize = 256,
 ): SpatialIndex<T> {
+  function check(x: number, y: number) {
+    if (!Number.isFinite(x) || !Number.isFinite(y))
+      throw new RangeError("非有限坐标");
+  }
+  function validate(b: SpatialBounds) {
+    check(b.minX, b.minY);
+    check(b.maxX, b.maxY);
+    if (b.minX > b.maxX || b.minY > b.maxY) throw new RangeError("范围无效");
+  }
+  for (const { bounds } of entries) validate(bounds);
   const items: SpatialItem<T>[] = entries.map((e, order) => ({
     bounds: e.bounds,
     value: e.value,
@@ -36,6 +46,7 @@ export function createSpatialIndex<T>(
     return {
       size: items.length,
       queryRect(rect) {
+        validate(rect);
         const out: T[] = [];
         for (const item of items) {
           const b = item.bounds;
@@ -51,6 +62,7 @@ export function createSpatialIndex<T>(
         return out;
       },
       queryPoint(x, y) {
+        check(x, y);
         const out: T[] = [];
         for (const item of items) {
           const b = item.bounds;
@@ -75,7 +87,12 @@ export function createSpatialIndex<T>(
     if (it.bounds.maxY > maxY) maxY = it.bounds.maxY;
   }
   const span = Math.max(maxX - minX, maxY - minY, 1);
-  const step = Math.max(cellSize, span / 128);
+  const step = Math.max(
+    cellSize,
+    span / 128,
+    Math.max(Math.abs(minX), Math.abs(minY), Math.abs(maxX), Math.abs(maxY)) *
+      Number.EPSILON,
+  );
   const key = (cx: number, cy: number) => cx * 100003 + cy;
   const cells = new Map<number, SpatialItem<T>[]>();
 
@@ -121,21 +138,31 @@ export function createSpatialIndex<T>(
   return {
     size: items.length,
     queryRect(rect) {
+      validate(rect);
       stamp++;
       if (stamp >= 0x7fffffff) {
         stamp = 1;
         seen.fill(0);
       }
-      const x0 = Math.floor(rect.minX / step);
-      const x1 = Math.floor(rect.maxX / step);
-      const y0 = Math.floor(rect.minY / step);
-      const y1 = Math.floor(rect.maxY / step);
+      if (
+        rect.maxX < minX ||
+        rect.maxY < minY ||
+        rect.minX > maxX ||
+        rect.minY > maxY
+      )
+        return [];
+      const x0 = Math.floor(Math.max(rect.minX, minX) / step);
+      const x1 = Math.floor(Math.min(rect.maxX, maxX) / step);
+      const y0 = Math.floor(Math.max(rect.minY, minY) / step);
+      const y1 = Math.floor(Math.min(rect.maxY, maxY) / step);
       const matched: SpatialItem<T>[] = [];
       const test = (b: SpatialBounds) =>
         b.maxX >= rect.minX &&
         b.minX <= rect.maxX &&
         b.maxY >= rect.minY &&
         b.minY <= rect.maxY;
+      if ((x1 - x0 + 1) * (y1 - y0 + 1) > items.length)
+        return items.filter((it) => test(it.bounds)).map((it) => it.value);
       for (const it of globals) collectCandidate(it, matched, test);
       for (let cx = x0; cx <= x1; cx++) {
         for (let cy = y0; cy <= y1; cy++) {
@@ -148,6 +175,7 @@ export function createSpatialIndex<T>(
       return matched.map((m) => m.value);
     },
     queryPoint(x, y) {
+      check(x, y);
       stamp++;
       if (stamp >= 0x7fffffff) {
         stamp = 1;

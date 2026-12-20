@@ -24,7 +24,7 @@ export function query(plan: Plan) {
 }
 ```
 
-编辑保存用 `editor.exportPlan()`，跨端查询用 `editor.exportDocument()`。只读查询可用 `getSeat(id)`、`select(ids)`、`focusSeat(id)`。浏览器调用 `viewer.pick(pointerEvent)` 获得座位或站区 ID，由宿主判断可选性。离开页面调用 `destroy()`。同一容器切换模式时先销毁旧实例。版本 0.1 仍为内部验证，暂未发布。
+编辑保存用 `editor.exportPlan()`，跨端查询用 `editor.exportDocument()`。只读查询可用 `getSeat(id)`、`select(ids)`、`focusSeat(id)`。浏览器调用 `viewer.pick(pointerEvent)` 获得座位或站区 ID，由宿主判断可选性。离开页面调用 `destroy()`。同一容器切换模式时先销毁旧实例。0.8.0-local.0 仅本地联调，暂未发布。
 
 旧调用方改用 `show(container, toVenueDocument(plan))`。已有快照的应用直接传入 VenueDocument，无需引入编辑器。Viewer 支持旧版 v1 快照的缺省样式。
 
@@ -48,3 +48,11 @@ const localPoint = local(rows, point)
 `@itagan/venue-engine/objects` 提供 mountObjectEditor，支持拖动、旋转、框选、增减多选与吸附。命令和历史归宿主管理。无渲染依赖的 objectGesture 从 `@itagan/venue-engine/interaction` 导入，生命周期和坐标约定见 docs/sdk.md。
 
 对象编辑器可通过 tools 与 draft 回调启用空间矩形、标尺、测量、微调、智能参考线与标签避让。纯几何命中、约束和标签排布也能从 `@itagan/venue-engine/interaction` 单独使用。详见 docs/sdk.md 的“可选制图工具”。
+
+## 场景与排座
+
+- `@itagan/venue-engine/scene` 提供场景快照、命令与历史、扩展工具、组合碰撞、状态流和 IndexedDB 确认修订。
+- `@itagan/venue-engine/seating` 提供连续窗口、邻接链、人员分配、诊断、Worker 与查座。超时与无解分开处理。
+- 三维请安装同版本独立包 `@itagan/venue-three` 及其 Three.js 对等依赖。仅使用二维或求解不需要 Three.js。
+
+在源码仓库中阅读 docs/guide/getting-started.md 和 docs/guide/api.md。示例位于 examples/docs。票价、库存、人员资料、服务端写入和权限由宿主负责。

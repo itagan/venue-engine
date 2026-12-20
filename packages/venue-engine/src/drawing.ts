@@ -1,0 +1,97 @@
+import { polygonBounds } from "@ep/venue-geometry";
+import type { VenueEntity } from "@ep/venue-model";
+
+type Fields = NonNullable<VenueEntity["extension"]>["fields"];
+export interface ObjectTool {
+  type: string;
+  version: number;
+  describe: (fields: Readonly<Fields>) => {
+    color: string;
+    height: number;
+    name: string;
+  };
+}
+
+/** 以米为单位点击 XZ 平面，完成前不修改场景。 */
+export function polygonDraft(tool: ObjectTool, active: () => void) {
+  const vertices: { x: number; z: number }[] = [];
+  let closed = false;
+  function check() {
+    active();
+    if (closed) throw new Error("绘制已结束");
+  }
+  return {
+    add(x: number, z: number) {
+      check();
+      if (vertices.length >= 512 || ![x, z].every(Number.isFinite))
+        throw new RangeError("顶点无效");
+      vertices.push({ x, z });
+    },
+    undo() {
+      check();
+      vertices.pop();
+    },
+    points() {
+      check();
+      return vertices.map((p) => ({ ...p }));
+    },
+    cancel() {
+      closed = true;
+      vertices.length = 0;
+    },
+    finish(
+      id: string,
+      floorId: string,
+      y: number,
+      fields: Fields = {},
+    ): VenueEntity {
+      check();
+      const bounds = polygonBounds(
+        vertices.map((p) => ({ x: p.x * 1000, y: p.z * 1000 })),
+      );
+      if (
+        !bounds ||
+        ![bounds.x, bounds.y, bounds.w, bounds.h, y].every(Number.isFinite) ||
+        new Set(vertices.map((p) => JSON.stringify(p))).size !==
+          vertices.length ||
+        !id.trim() ||
+        !floorId.trim()
+      )
+        throw new RangeError("对象轮廓无效");
+      const data = Object.freeze({ ...fields });
+      if (
+        Object.values(data).some(
+          (v) =>
+            typeof v !== "string" &&
+            typeof v !== "boolean" &&
+            !Number.isFinite(v),
+        )
+      )
+        throw new RangeError("对象字段无效");
+      const { height, color, name } = tool.describe(data);
+      if (
+        !Number.isFinite(height) ||
+        height < 0 ||
+        !/^#[0-9a-f]{6}$/i.test(color) ||
+        typeof name !== "string"
+      )
+        throw new RangeError("对象外观无效");
+      check();
+      closed = true;
+      return {
+        id,
+        floorId,
+        kind: "stage",
+        name,
+        rotation: 0,
+        position: { x: bounds.x / 1000, y, z: bounds.y / 1000 },
+        width: bounds.w / 1000,
+        depth: bounds.h / 1000,
+        height,
+        outline: vertices.map((p) => ({ ...p, y })),
+        appearance: { objectType: tool.type, color },
+        extension: { type: tool.type, version: tool.version, fields: data },
+      };
+    },
+  };
+}

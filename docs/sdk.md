@@ -2,12 +2,12 @@
 
 [快速开始](guide/getting-started.md) · [数据模型](model.md)
 
-工作区内用 npm workspaces。对外候选包为 `@itagan/venue-engine`，保留 private，构建时打入共享内部模块。应用可以只引入需要的入口。生成目录不提交。Vue、Element Plus、Vant、路由、网络、人员、库存和订单都由宿主提供。
+工作区内用 npm workspaces。当前两个包仅做本地联调，构建时打入共享内部模块。应用可以只引入需要的入口。生成目录不提交。Vue、Element Plus、Vant、路由、网络、人员、库存和订单都由宿主提供。
 
 |入口|输入|输出与边界|
 |---|---|---|
 |`@itagan/venue-engine`|Plan 或 VenueDocument|toVenueDocument 生成空间快照。createViewer 接受空间快照，提供按 ID 查询、跨层聚焦、选择及 onChange 订阅。纯 TS，无 DOM。|
-|`@itagan/venue-engine/editor`|Plan、HTMLElement|VenueEditor 提供绘制、修改、历史、区域、事件与导出。旧 Vue 2.7 单文件构建继续保留。|
+|`@itagan/venue-engine/editor`|Plan、HTMLElement|VenueEditor 提供绘制、修改、历史、区域、事件与导出。Vue 2.7 可直接使用 ESM 入口。|
 |`@itagan/venue-engine/viewer`|VenueDocument、HTMLElement|createPixiViewer 只读展示、聚焦、缩放、平移、命中和样式映射。没有编辑器、撤销栈或画布写命令。|
 | `@itagan/venue-engine/geometry` |点、轮廓、位姿、视口|纯数学计算、弧长采样、形状包围框、命中索引。|
 | `@itagan/venue-engine/layout` |Block 和布局参数|座位生成、编号、看台、拆分与合并、吸附、避让、边界填充。|
@@ -15,13 +15,15 @@
 
 [Playground 与性能测试](guide/playground.md) · Viewer 的 onPick 订阅返回取消订阅函数。仅在单击命中座位或站区时触发。panBy 接受 CSS 像素偏移，zoom 为相对适屏倍率的百分数。
 
+其余入口与精确签名见 [API 入口速查](guide/api.md)。
+
 ## 数据流
 
 1. 图库与场次仍持久化 Plan v1。旧图不需批量重写。编辑端调用 exportPlan 保留排块参数、边界、票价区和座位覆盖。
 2. 空间投影（`packages/venue-model/src/document.ts`）将 Plan 转为 VenueDocument v1，导出楼层、对象、可见座位和世界坐标。XZ 为平面，Y 向上，长度单位米，旋转为平面顺时针角度。水平坐标先应用排块变换再乘 metersPerUnit。高度直接相加区域标高、块标高及逐排抬升。缺失比例、非法比例或重复身份会报错。上游负责确认标定。投影不带票价、人员、库存和内部备注，不可用来回写编辑图。
 3. 无界面 Viewer（`packages/venue-model/src/viewer.ts`）使用独立索引。select 整批校验，未知座位拒绝且保持原选择。focusSeat 切换楼层并返回米制坐标。选中状态由调用方管理，不代表交易成功。
 4. Pixi Viewer（`packages/venue-renderer/src/viewer.ts`）只接收 VenueDocument。旧调用方改用 `createPixiViewer(toVenueDocument(plan))`。PC Buyer 在宿主边界转换一次，独立客户端可直接传 JSON 快照。查看端根据对象位姿将世界坐标逆变换为局部坐标，不重新生成座位。它复用无界面 Viewer，与编辑器共享命中索引、绘制缓存、视口裁剪和适屏。PC Buyer 在指针点击后通过 pick 取 ID，应用层校验票种、限购和可售状态，再用 select 和 setStyles 刷新展示。站区使用对象 ID、按数量计，不作为座位高亮。运营 Control 保留原框选和批量操作路径。
-5. 接入其他平台时先写数据适配器。可用 VenueDocument 驱动查询或自定义渲染器。会务转换由应用层实现。尚未提供三维渲染器。
+5. 接入其他平台时先写数据适配器。可用 VenueDocument 驱动查询或自定义渲染器。会务转换由应用层实现。三维见[独立适配器](guide/three.md)。
 
 ## 展示与布局边界
 
@@ -38,7 +40,7 @@
 
 ## 构建与验证
 
-- `npm run build:venue-sdk` 生成包含七个入口和声明的 ESM 产物。构建会检查 SDK 不引入应用源码、`@ep/scenarios` 或 UI/JS 框架（`vue`、`react`、`element-plus`、`vant`），纯入口不引入渲染器，Viewer 与 Objects 不引入编辑器、Plan 投影和布局生成模块。浏览器渲染入口仅将 `pixi.js` 声明为单一可选 `peerDependency`（已移除 `pixi-viewport`，内置轻量 `CameraContainer`；需要惯性/回弹等特效时由应用层自行接入）。
+- `npm run build` 生成主包的十个入口及独立三维包与声明。构建会检查 SDK 不引入应用源码、`@ep/scenarios` 或 UI/JS 框架（`vue`、`react`、`element-plus`、`vant`），纯入口不引入渲染器，Viewer 与 Objects 不引入编辑器、Plan 投影和布局生成模块。浏览器渲染入口仅将 `pixi.js` 声明为单一可选 `peerDependency`（已移除 `pixi-viewport`，内置轻量 `CameraContainer`；需要惯性/回弹等特效时由应用层自行接入）。
 - **双编辑入口选型**：
   - `@itagan/venue-engine/objects`（`mountObjectEditor`）：无状态受控适配器，只发出 `ObjectIntent` / `DraftEvent`，历史与裁决由宿主或服务端掌握，**推荐所有新业务与多端协作场景使用**。
   - `@itagan/venue-engine/editor`（`VenueEditor`）：有状态离线编辑器（内置工具与撤销栈），供 PC 及 Vue 2.7 等本地编辑宿主封装使用。
@@ -47,15 +49,12 @@
 - **通用文档校验与座位覆盖层**：非 `Plan` 宿主直接构造 `VenueDocument` 时可调用根入口 `validateVenueDocument(doc)` 校验版本号、坐标系、楼层/对象/座位/要素 ID 唯一性、场地边界及引用完整性（返回首个错误文案或 `undefined`）。Viewer 提供 `setSeatOverlays` / `patchSeatOverlays`（`SeatOverlay`: `label`、`labelColor`、`ringColor`、`badgeColor`），在不改写 `VenueDocument` 或占用 `styleId` 的前提下叠加短标签、外圈高亮与角标圆点（放大后显示标签，带 quantized 视口剔除，清空时零绘制开销）。
 - **视口剔除与自适应网格**：`@itagan/venue-engine/geometry` 导出 `viewportCull(objects, view, marginFraction?)` 与 `gridStep(worldPerPixel, minPixels?)`，供不同渲染宿主共享纯数学裁剪与网格步进逻辑。
 - **外部宿主从 `/meeting` 迁移**：将 `meetingColors`、`meetingDocument`、`meetingLayout` 迁入宿主自身适配器目录，仅依赖 `@itagan/venue-engine` 类型、`@itagan/venue-engine/geometry`、`@itagan/venue-engine/viewer` 与 `@itagan/venue-engine/objects`；动态四态改为通过 `viewer.patchSeatStates` 驱动。
-- `npm run test:sdk` 跑身份与快照回归，再通过 npm pack、临时离线安装、Node 导入、独立 TS 编译和 Chrome 挂载验证实际包。依赖本机 Chrome。临时目录自动清理。
-- `npm run verify` 包含上述检查、PC、接口和 Vue 2.7 回归。原 `npm run build:sdk` 仍用于 Vue 2.7 编辑器单文件示例。
-- 发布前单独确认包名、访问范围、版本、第三方许可与 Registry。当前不发布，未提供 CJS。
+- `npm run verify` 在 SDK 根目录执行，包含构建、类型、单元、离线安装、浏览器和 Worker 验证。平台端测试和示例检查单独执行。
+- `npm run docs:check` 见[快速开始](guide/getting-started.md)。仅本地验证，未发布。
 
 ## 会务接入验证
 
-从 `@ep/scenarios/meeting` 导入纯函数。会务宿主先用现有状态投影生成以 seatId 为键的四态 Map，只传 v2 场景的几何、展示字段和状态。调用 `meetingDocument(scene, status)` 后交给与演出端相同的 `createPixiViewer`。监听 onPick，按原 seatId 关联宿主数据，退出时 destroy。查看锁定或停用席位不会触发分座。名单、权限、冲突处理、保存与版本校验留在宿主。
-
-`meetingLayout("LONG_TABLE", { seatsA: 4, seatsB: 0, prefix: "嘉" })` 返回局部米制 slots。圆桌、长桌、课桌和沙发采用会务参数化调整公式，U 形与剧院式采用固定模板。仅用于预览，初始预设与调整公式可能不同。已保存场景总是使用原始 anchors，禁止按预览顺序重建 ID。构建 SDK 后运行 `npm run test:scenarios` 校验会务几何与状态。当前仅做本地打包验证。
+会务模板、人员与状态映射归宿主。先把局部锚点投影为世界坐标，生成独立的 VenueDocument 和状态 Map，再调用查看器或求解器。详见[数据模型](model.md)和[会务指南](guide/seating.md)。
 
 ## 二维对象编辑
 
@@ -80,16 +79,4 @@
 
 ## 业务接入迁移
 
-保留 Plan v1、bands 和座位 ID。bands 在核心中只表示样式组。旧的 SDK 子路径 /performance 和 /meeting 已移除，仓库内分别使用私有工作区 @ep/scenarios/performance 和 @ep/scenarios/meeting。外部接入方自行提供场景适配器。示例数据 sample 与场馆模板分别从 @ep/scenarios/fixtures 和 @ep/scenarios/templates 导入。Vue 2.7 宿主也需自行传入初始图。
-
-原 findContiguousSeats 已移除。演出端先按业务规则筛选与排序，再将物理排、过道和评分交给 bestRun。其他场景可直接基于空间快照实现独立策略。
-
-## 演出规则
-
-从 `@ep/scenarios/performance` 按需引入 bestRun 和 orphanChecker。输入须按物理行列排序并过滤已占用、不可售及特殊配对席。连座不跨块、物理排、价区、缺列和过道。空间快照仅提供物理排 rowIndex、局部横坐标 localX 和排距 rowSpacing。应用层按楼层计算 stageDistance，即同层最近舞台中心的水平距离（米），stageMetric 可选传入 targetIds 指定舞台对象 ID（未匹配时回退至同层全部舞台），无舞台时按排块局部中心与排深计算。同分按首座 ID 排序。孤座校验仅拦截本次新产生且同层同价区存在替代排法的孤座。
-
-### 导入和保存的校验边界
-
-`readPlan` 复制 JSON 后调用 `toVenueDocument`。直接投影、PC 保存、H5 载入和工作区 PUT 复用相同校验。楼层标高、物体坐标、旋转角、尺寸和轮廓点须为有限数值，排块的座距和排距必须大于零，每排推导座数须为正整数。JSON 中的 null 不能当作数值零。重复对象 ID 的提示包含楼层、对象名称和 ID。主图或任一场次快照无效时，服务端返回 422 VALIDATION_FAILED，事务回滚，原修订号和库存保留。旧图的未知扩展字段保持原样。
-
-执行 `npm run test:data` 验证本机保存，`npm run test:h5` 验证导入失败后仍可查看前一场次。隔离数据库的 group-http.mjs 分别提交损坏的主图和场次快照，随后读取旧配置并按原价格完成锁定与释放。
+参考[迁移清单](guide/migration.md)、[演出选座](guide/show.md)和[宿主数据示例](guide/host-model.md)。旧的业务场景入口不在公共包中。建议分别对图库导入、场次绑定、提交锁座、会务草稿和人员分配做宿主侧验收。

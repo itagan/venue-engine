@@ -1,7 +1,7 @@
 import { Application, Container, Graphics } from "pixi.js";
 import { CameraContainer } from "./camera";
 import type { VenueDocument } from "@ep/venue-model";
-import { createViewer } from "@ep/venue-model/viewer";
+import { validateVenueDocument } from "@ep/venue-model/viewer";
 import {
   objectGesture,
   align,
@@ -29,6 +29,8 @@ import { projectDocument } from "./project";
 
 export type ObjectSnapshot = {
   document: VenueDocument;
+  /** 同文档同修订必须保证几何、标签和展示配置不变。 */
+  geometryRevision?: number;
   draftId: string;
   revision: number;
   selection: readonly string[];
@@ -49,6 +51,7 @@ type Options = {
   select: (ids: string[]) => void;
   commit: (intent: ObjectIntent) => void;
   /** CPU time through Pixi command submission, not GPU presentation. */
+  onProject?: () => void;
   onRender?: (durationMs: number, dragging: boolean) => void;
   enabled: () => boolean;
   snap: () => boolean;
@@ -231,7 +234,25 @@ export async function mountObjectEditor(
   }
   function update(next: ObjectSnapshot) {
     const floor = next.floorId ?? next.document.floors[0]?.id;
+    if (
+      snapshot &&
+      next.draftId === snapshot.draftId &&
+      next.document.id === snapshot.document.id &&
+      floor === (snapshot.floorId ?? snapshot.document.floors[0]?.id) &&
+      (next.geometryRevision === undefined
+        ? next.document === snapshot.document &&
+          snapshot.revision === next.revision
+        : next.geometryRevision === snapshot.geometryRevision)
+    ) {
+      cancel();
+      const locked = new Set(next.locked);
+      for (const o of objects) o.locked = locked.has(o.id);
+      snapshot = next;
+      select(next.selection);
+      return;
+    }
     const projection = projectDocumentChecked(next.document);
+    options.onProject?.();
     const list = projection.floors.get(floor);
     if (!list) throw new RangeError("未知楼层");
     const reset =
@@ -283,7 +304,8 @@ export async function mountObjectEditor(
     if (reset) fit();
   }
   function projectDocumentChecked(doc: VenueDocument) {
-    createViewer(doc).destroy();
+    const error = validateVenueDocument(doc);
+    if (error) throw new RangeError(error);
     return projectDocument(doc);
   }
   function point(e: MouseEvent) {

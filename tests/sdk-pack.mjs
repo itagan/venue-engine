@@ -66,7 +66,7 @@ try {
     import assert from "node:assert/strict";
     import { readFileSync } from "node:fs";
     const pkg = JSON.parse(readFileSync("./node_modules/@itagan/venue-engine/package.json", "utf8"));
-    assert.deepEqual(Object.keys(pkg.exports).sort(), [".", "./core", "./editor", "./geometry", "./interaction", "./layout", "./objects", "./viewer"]);
+    assert.deepEqual(Object.keys(pkg.exports).sort(), [".", "./core", "./editor", "./geometry", "./interaction", "./layout", "./objects", "./scene", "./seating", "./space", "./viewer"]);
     import * as sdk from "@itagan/venue-engine";
     import * as core from "@itagan/venue-engine/core";
     assert.equal(typeof core.createEditor, "function");
@@ -112,6 +112,24 @@ try {
     "-e",
     `import {toVenueDocument,createViewer} from "@itagan/venue-engine";import {createGestures} from "@itagan/venue-engine/interaction";createGestures({camera(){}}).cancel();import {local,world} from "@itagan/venue-engine/geometry";import {block,seats,splitRows} from "@itagan/venue-engine/layout";const b=block("rows","T",2,3,"a");const pt=seats(b)[0];if(local(b,world(b,pt)).x!==pt.x||splitRows(b,4).length!==2)throw Error("layout");createViewer(toVenueDocument(${plan})).destroy()`,
   ]);
+  const [threePack] = JSON.parse(
+    execFileSync(
+      "npm",
+      ["pack", "--json", "--offline", "--pack-destination", cwd],
+      { cwd: resolve("packages/venue-three"), encoding: "utf8" },
+    ),
+  );
+  run("npm", [
+    "install",
+    "--offline",
+    "--ignore-scripts",
+    "--no-fund",
+    "--no-audit",
+    "--legacy-peer-deps",
+    "./" + threePack.filename,
+  ]);
+  for (const name of ["three", "@types"])
+    symlinkSync(resolve("node_modules", name), join(cwd, "node_modules", name));
   // Simulate a browser host providing the single optional peerDependency (pixi.js).
   symlinkSync(
     resolve("node_modules", "pixi.js"),
@@ -123,14 +141,28 @@ try {
     '<main style="width:640px;height:480px"></main><script type="module" src="/main.ts"></script>',
   );
   writeFileSync(
+    join(cwd, "solver.js"),
+    'import {solveWorkerJob} from "@itagan/venue-engine/seating"; self.onmessage=async e=>self.postMessage(await solveWorkerJob(e.data))',
+  );
+  writeFileSync(
     join(cwd, "main.ts"),
     `
  import {toVenueDocument,validateVenueDocument,type VenueDocument,type VenueRoomBounds,type VenueSpatialFeature,type Plan} from "@itagan/venue-engine";
  import {block} from "@itagan/venue-engine/layout";
  import {createPixiViewer} from "@itagan/venue-engine/viewer";
  import {mountObjectEditor} from "@itagan/venue-engine/objects";
+ import {createWorkerSolver} from "@itagan/venue-engine/seating";
+ import {createThreeVenue} from "@itagan/venue-three";
+ import {WebGLRenderer,Scene,PerspectiveCamera} from "three";
+ import {createExtensions,openSceneCheckpoints,sceneSnapshot} from "@itagan/venue-engine/scene";
  import {VenueEditor} from "@itagan/venue-engine/editor";
  async function test(){
+ const allocate=createWorkerSolver(()=>new Worker(new URL("./solver.js",import.meta.url),{type:"module"}));
+ const job={people:["p"],seats:["s"],candidates:[{personId:"p",seatId:"s",cost:3}],revision:"r"};
+ if((await allocate(job)).cost!==3)throw Error("Worker result mismatch");
+ const controller=new AbortController();
+ const pending=allocate(job,{signal:controller.signal});controller.abort();
+ try{await pending;throw Error("cancel lost")}catch(e){if(!(e instanceof DOMException&&e.name==="AbortError"))throw e}
  const container=document.querySelector("main")!;
  const b=block("rows","T",2,3,"a");
  const data:Plan=${plan};
@@ -159,20 +191,336 @@ try {
  const origin={x:0,y:1,z:0};
  const room:VenueRoomBounds={width:20,depth:16,height:6,origin:"northwest-floor"};
  const features:VenueSpatialFeature[]=[{id:"col-1",floorId:"f",role:"obstacle",name:"Pillar",position:{x:2,y:0,z:2},rotation:0,width:1,depth:1,locked:true}];
- const raw:VenueDocument={schemaVersion:1,id:"venue",name:"demo",coordinates:doc.coordinates,room,features,floors:[{id:"f",name:"F",elevation:1}],entities:[{id:"zone",floorId:"f",kind:"standing",name:"Z",position:origin,width:5,depth:2,height:0,rotation:30}],seats:[]};
+ const raw:VenueDocument={schemaVersion:1,id:"venue",name:"demo",coordinates:doc.coordinates,room,features,floors:[{id:"f",name:"F",elevation:1}],entities:[{id:"zone",floorId:"f",kind:"standing",capacity:12,name:"Z",position:origin,width:5,depth:2,height:0,rotation:30}],seats:[]};
  if(validateVenueDocument(raw))throw Error("valid document rejected");
  if(!validateVenueDocument({...raw,room:{width:0,depth:10}}))throw Error("invalid room accepted");
  if(!validateVenueDocument({...raw,features:[...features,features[0]]}))throw Error("duplicate feature accepted");
+ const adapter=createThreeVenue(raw);
+ const renderer=new WebGLRenderer();
+ const scene=new Scene(),camera=new PerspectiveCamera(60,1,0.1,100);
+ camera.position.set(0,8,5);camera.lookAt(adapter.focus("zone"));
+ scene.add(adapter.group);
+ renderer.setSize(128,128);
+ renderer.render(scene,camera);
+ if(renderer.info.render.calls===0)throw Error("3D scene blank");
+ adapter.dispose();renderer.dispose();
  const zone=createPixiViewer(raw);
  await zone.mount(container);
  if(zone.pick({clientX:rect.left+320,clientY:rect.top+240})!=="zone")throw Error("standalone document failed");
  zone.destroy();
+ const plugins=createExtensions([{key:"test",tools:[{type:"stand",version:1,describe:()=>({height:2,name:"Stand",color:"#223344"})}]}])
+ const draft=plugins.begin("stand");
+ for(const [x,z] of [[-2,-2],[2,-2],[2,-1],[-1,-1],[-1,2],[-2,2]])draft.add(x,z)
+ const custom=createPixiViewer({...raw,entities:[draft.finish("stand","f",1)]},plugins)
+ await custom.mount(container)
+ if(custom.pickEntity({clientX:rect.left+320,clientY:rect.top+240}))throw Error("concave picking")
+ custom.destroy();plugins.dispose()
+
+ const count=new URLSearchParams(location.search).get("size")==="100000"?100000:50000;
+ const center=count/2+125;
+ // One large entity. Selection and hit testing must keep original seat identity.
+ const large:VenueDocument={...raw,entities:[{...raw.entities[0],kind:"rows",rotation:0,width:180,depth:count===50000?150:300}],
+   seats:Array.from({length:count},(_,i)=>({...doc.seats[0],id:"s"+i,floorId:"f",entityId:"zone",
+    position:{x:(i%250-125)*.72,z:(Math.floor(i/250)-count/500)*.72,y:1},rotation:0,autoRow:"",seatLabel:String(i)}))};
+ const params=new URLSearchParams(location.search)
+ const mobile=params.has("mobile"),curved=params.has("curved")
+ if(mobile){container.style.width="390px";container.style.height="760px"}
+ if(curved){
+   const a=17*Math.PI/180,c=Math.cos(a),s=Math.sin(a)
+   const entity=large.entities[0]
+   entity.rotation=17;entity.depth+=40;entity.appearance={color:"#145448",fan:true,stadium:true}
+   large.seats.forEach((seat,i)=>{
+     const x=seat.position.x,z=seat.position.z+0.002*x*x
+     seat.position={x:c*x-s*z,y:1,z:s*x+c*z}
+     seat.rotation=17+Math.atan(.004*x)*180/Math.PI
+     seat.autoRow=String(Math.floor(i/250));seat.customRowLabel=false
+     seat.seatLabel=i%5===0?"A-"+(i%250):String(i%250)
+     seat.hasNote=i%157===0;seat.accessible=i%251===0
+   })
+ }
+ if(params.has("mixed")){
+   const e=large.entities[0]
+   const object=(id:string,kind:"stage"|"table"|"standing",x:number,z:number)=>({...e,id,kind,position:{x,y:0,z},rotation:0,width:7,depth:4,appearance:{color:"#254461"},...(kind==="standing"?{capacity:100}:{})})
+   large.entities.unshift(object("stage","stage",0,0))
+   large.entities.push(object("bar","standing",-14,-4),object("desk","table",16,5))
+   // Spread changes include s0 and clustered changes include a different block.
+   for(let i=0;i<8;i++){
+     const a=i*Math.PI/4
+     Object.assign(large.seats[i],{entityId:"desk",position:{x:16+3.8*Math.cos(a),z:5+2.3*Math.sin(a),y:1}})
+   }
+ }
+ const key="venue-"+crypto.randomUUID()
+ const aStore=await openSceneCheckpoints(key),bStore=await openSceneCheckpoints(key)
+ const grouped={...raw,groups:[{id:"child",members:["zone"],name:"舞台"},{id:"parent",name:"全场",members:["child"]}]}
+ await aStore.save(sceneSnapshot(grouped,1),null)
+ const writes=await Promise.allSettled([aStore.save(sceneSnapshot(grouped,2),1),bStore.save(sceneSnapshot(grouped,3),1)])
+ if(writes.filter(x=>x.status==="fulfilled").length!==1)throw Error("stale scene accepted")
+ aStore.close();bStore.close()
+ const reopened=await openSceneCheckpoints(key)
+ if((await reopened.load(raw.id,"previous"))?.geometryRevision!==1||(await reopened.load(raw.id))?.document.groups?.[1].members[0]!=="child")throw Error("checkpoint recovery failed")
+ reopened.close();indexedDB.deleteDatabase(key)
+ const rendered:number[]=[];
+ const started=performance.now();
+ let warnings=0
+ const big=createPixiViewer(large,{chunkSize:128,textureWarningBytes:5000000,onTexturePressure:()=>warnings++,onPaint:(_,n)=>{if(n>0&&rendered.length<200)rendered.push(n)}});
+ const frames=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ await big.mount(container);await frames();
+ const load=performance.now()-started;
+ const budget=big.textureBudget()
+ if(mobile&&(!budget.compact||budget.overviewBytes>1280*1280*4||!budget.overviewBytes))throw Error("overview budget")
+
+ big.focusSeat(("s"+center));await frames();
+ rendered.length=0;
+ const patchStart=performance.now();
+ big.patchSeatStates([[("s"+center),{color:"#ff0000"}]]);
+ await frames();
+ if(rendered.length!==1||rendered[0]>128||rendered[0]<1)throw Error("unexpected repaint: "+rendered.join(","));
+ if(big.pick({clientX:rect.left+container.clientWidth/2,clientY:rect.top+container.clientHeight/2})!==("s"+center))throw Error("chunk hit mismatch");
+ const patch=performance.now()-patchStart;
+ const detailBudget=big.textureBudget()
+ if(mobile){
+   big.trimCaches()
+   if(big.textureBudget().overviewBytes||detailBudget.rowBytes>4*1024*1024*4)throw Error("trim failed")
+ }
+ if(mobile){
+   const canvas=container.querySelector("canvas")!
+   const box=canvas.getBoundingClientRect()
+   const taps:string[]=[]
+   const stop=big.onPick(id=>taps.push(id))
+   const touch=(type:string,pointerId:number,x:number)=>canvas.dispatchEvent(new PointerEvent(type,{pointerId,pointerType:"touch",clientX:box.left+box.width/2+x,clientY:box.top+box.height/2,buttons:type==="pointerup"?0:1,bubbles:true}))
+   touch("pointerdown",1,0);touch("pointerup",1,0)
+   touch("pointerdown",2,-20);touch("pointerdown",3,20)
+   touch("pointermove",2,-50);touch("pointermove",3,50)
+   touch("pointercancel",2,-50);touch("pointerup",3,50)
+   if(taps.length!==1||taps[0]!=="s"+center)throw Error("tap or pinch cancellation mismatch")
+   stop();big.focusSeat("s"+center);await frames()
+ }
+ const heap=()=> (performance as any).memory?.usedJSHeapSize
+ const heapReady=heap()
+ if(!warnings)throw Error("missing texture warning")
+ async function recover(){
+   const canvas=container.querySelector("canvas")!
+   const gl=canvas.getContext("webgl2")!
+   const ext=gl.getExtension("WEBGL_lose_context")!
+   const prior=big.textureBudget()
+   const ready=new Promise<void>(resolve=>{const off=big.onContextRestored(()=>{off();resolve()})})
+   const lost=new Promise<void>(resolve=>{const off=big.onContextLost(()=>{off();resolve()})})
+   ext.loseContext();await lost
+   big.patchSeatStates([["s"+center,{color:"#77ff00"}]])
+   big.select(["s"+center]);await frames()
+   if(big.textureBudget().status!=="lost"||big.textureBudget().draws!==prior.draws)throw Error("rendered while lost")
+   ext.restoreContext()
+   await Promise.race([ready,new Promise((_,reject)=>setTimeout(()=>reject(Error("restore timeout")),10000))])
+   if(big.textureBudget().restores!==prior.restores+1||big.selection[0]!=="s"+center||gl.isContextLost())throw Error("lost state")
+   big.select([]);await frames()
+ }
+ if(params.has("restore")){
+    await recover();big.fit();await frames();await recover();big.focusSeat("s"+center);await frames()
+ }
+
+ const overviewUpdates:number[]=[],atlasOps:number[]=[],atlasTimes:number[]=[]
+ let atlasDiff=0, maxPixelDelta=0,gpuDelta=0,sourceDelta=0,uploadPixels=0,uploads=0,fullPixels=0
+ if(new URLSearchParams(location.search).has("atlas")){
+   big.fit();await frames();
+   const proto=CanvasRenderingContext2D.prototype
+   const glProto=WebGL2RenderingContext.prototype
+   const sub=glProto.texSubImage2D
+   let atlasGL:WebGL2RenderingContext|undefined,texture:WebGLTexture|undefined
+   glProto.texSubImage2D=function(this:WebGL2RenderingContext,...args:any[]){
+
+     if(args.length===9&&raster&&(args[8]===raster.canvas||(mobile&&args[8] instanceof Uint8Array&&args[8].length===args[4]*args[5]*4))){
+       if(!atlasGL){atlasGL=this;texture=this.getParameter(this.TEXTURE_BINDING_2D)}
+       uploadPixels+=args[4]*args[5]; uploads++
+     }
+     Reflect.apply(sub,this,args)
+   }
+   const gpuPixels=()=>{
+     const gl=atlasGL!
+     const old=gl.getParameter(gl.READ_FRAMEBUFFER_BINDING)
+     const fb=gl.createFramebuffer()
+     gl.bindFramebuffer(gl.READ_FRAMEBUFFER,fb)
+     try{
+       gl.framebufferTexture2D(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture!,0)
+       const {width,height}=raster!.canvas
+       const result=new Uint8Array(width*height*4)
+       gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,result)
+       if(gl.getError()!==gl.NO_ERROR||!result.some(Boolean))throw Error("invalid atlas framebuffer")
+       return result
+     }finally{gl.bindFramebuffer(gl.READ_FRAMEBUFFER,old);gl.deleteFramebuffer(fb)}
+   }
+   const original=proto.fillRect
+   let fills=0
+   let raster:CanvasRenderingContext2D|undefined
+   proto.fillRect=function(x,y,w,h){
+     if(w===14&&h===14){fills++;raster=this}
+     original.call(this,x,y,w,h)
+   }
+   try{
+   for(let step=0;step<20;step++){
+     fills=0
+     const start=performance.now()
+     big.patchSeatStates(Array.from({length:100},(_,i)=>["s"+(step%2?i*(count/100-1):center-50+i),{color:step%4<2?"#ffee33":"#2080ff",alpha:step%4<2?0.35:1}] as const))
+     await new Promise(resolve=>requestAnimationFrame(resolve))
+     atlasTimes.push(performance.now()-start)
+     await new Promise(resolve=>requestAnimationFrame(resolve))
+     atlasOps.push(fills)
+     overviewUpdates.push(performance.now()-start)
+   }
+   const pixels=()=>raster!.getImageData(0,0,raster!.canvas.width,raster!.canvas.height).data
+   fullPixels=20*raster!.canvas.width*raster!.canvas.height
+   if(!uploads||uploadPixels>=fullPixels/10)throw Error("unexpected texture upload "+uploads+" "+uploadPixels)
+   const gpu=gpuPixels()
+   const incremental=pixels()
+   // Compare the GPU to the very same backing canvas before triggering a new rasterization.
+   for(let i=0;i<gpu.length;i+=4){
+     const alpha=incremental[i+3]
+     sourceDelta=Math.max(sourceDelta,Math.abs(gpu[i+3]-alpha))
+     for(let c=i;c<i+3;c++)sourceDelta=Math.max(sourceDelta,Math.abs(gpu[c]-Math.round(incremental[c]*alpha/255)))
+   }
+   if(sourceDelta>1)throw Error("GPU upload differs from source: "+sourceDelta)
+   big.setPalette(large.presentation?.palette??[])
+   await frames()
+   const full=pixels()
+   const checkGPU=gpuPixels()
+   for(let i=0;i<gpu.length;i++)gpuDelta=Math.max(gpuDelta,Math.abs(gpu[i]-checkGPU[i]))
+   if((mobile||params.has("pixels"))&&gpuDelta>1){const dif=gpu.findIndex((v,i)=>Math.abs(v-checkGPU[i])===gpuDelta);throw Error("GPU texture mismatch "+[gpuDelta,Math.floor(dif/4)%raster!.canvas.width,Math.floor(dif/4/raster!.canvas.width),gpu[dif],checkGPU[dif]])}
+   for(let i=0;i<full.length;i++)if(full[i]!==incremental[i])atlasDiff++
+   if(atlasOps.some(n=>n<=0||n>=count))throw Error("expected sparse atlas updates")
+   // Canvas 裁剪边缘的预乘颜色取整允许相差一个 8 位色阶。
+   for(let i=0;i<full.length;i+=4){
+      const a=full[i+3], b=incremental[i+3]
+      maxPixelDelta=Math.max(maxPixelDelta,Math.abs(a-b))
+      for(let c=i;c<i+3;c++)maxPixelDelta=Math.max(maxPixelDelta,Math.abs(Math.round(full[c]*a/255)-Math.round(incremental[c]*b/255)))
+   }
+   if(new URLSearchParams(location.search).has("pixels")&&maxPixelDelta>1)throw Error("atlas mismatch: "+maxPixelDelta)
+   // 重置超过稀疏更新上限的座位，必须回退至全层。
+   fills=0
+   big.patchSeatStates(Array.from({length:300},(_,i)=>["s"+i,{color:"#776655"}] as const))
+   await frames()
+   if(fills!==count)throw Error("atlas fallback missed seats")
+   fills=0
+   big.patchSeatStates([["s0",null]])
+   big.patchSeatStates([["s1",null]])
+   await frames()
+   if(!fills||fills>=count)throw Error("sparse atlas did not resume")
+   }finally{proto.fillRect=original;glProto.texSubImage2D=sub}
+   big.focusSeat("s"+center);await frames()
+ }
+ const returns:number[]=[],warm:number[]=[],combined:number[]=[];let coldReturn:number|undefined
+ if(params.has("switch")){
+   big.trimCaches()
+   const cold=performance.now();big.fit();await new Promise(resolve=>requestAnimationFrame(resolve))
+   coldReturn=performance.now()-cold;await frames()
+   for(let i=0;i<24;i++){
+     big.focusSeat("s"+center);await frames()
+     big.patchSeatStates([["s"+center,{color:i%2?"#ffff00":"#000000"}]])
+     const beforeWarm=performance.now()
+     if(!big.prepareOverview())throw Error("prewarm failed")
+     const start=performance.now()
+     warm.push(start-beforeWarm)
+     big.fit();await new Promise(resolve=>requestAnimationFrame(resolve))
+     combined.push(performance.now()-beforeWarm);returns.push(performance.now()-start);await frames()
+     if(big.textureBudget().rowBytes&&mobile)throw Error("hidden rows retained")
+   }
+   big.focusSeat("s"+center);await frames()
+ }
+ const selectionFrames:number[]=[];
+ if(new URLSearchParams(location.search).has("stress")){
+  big.fit();await frames();
+  const paints=rendered.length;
+  for(let i=0;i<10;i++){
+    const t=performance.now();
+    big.select(["s"+(center+i)]);
+    await frames();
+    selectionFrames.push(performance.now()-t);
+  }
+  if(rendered.length!==paints)throw Error("overview redrew seats");
+  big.select([]);big.focusSeat("s"+center);await frames();
+ }
+ const timings:number[]=[];
+ for(let i=0;i<30;i++){
+   const start=performance.now();big.moveCenter(i*.4,0);
+   await new Promise(resolve=>requestAnimationFrame(resolve));timings.push(performance.now()-start);
+ }
+ timings.sort((a,b)=>a-b);
+ const continuous=new URLSearchParams(location.search).has("continuous")
+ const stress=new URLSearchParams(location.search).has("stress");
+ const samples:any[]=[];let minute=0;
+ const framesMs:number[]=[],batchMs:number[]=[];
+ if(stress){
+   if(params.has("overview")){big.fit();await frames()}
+   const begin=performance.now();
+   let due=begin;
+   while(performance.now()-begin<(params.has("hour")?3600000:params.has("long")?300000:params.has("soak")?120000:30000)){
+     const start=performance.now(),elapsed=start-begin;
+     if(params.has("hour")&&elapsed>=minute*60000){
+       const usage=big.textureBudget()
+       if(usage.rowBytes>16777216||usage.overviewBytes>6553600)throw Error("texture budget exceeded")
+       const sample={minute,elapsed,frames:framesMs.length,heap:heap(),...usage}
+       samples.push(sample);console.log("minute "+JSON.stringify(sample))
+       if(minute%2===1)big.fit();else big.focusSeat("s"+center)
+       minute++
+     }
+     big.moveCenter(14*Math.sin(elapsed/1600),5*Math.sin(elapsed/830));
+     const update=continuous||start>=due;
+     if(update){
+       due+=100;
+       const across=batchMs.length%2===0;
+       big.patchSeatStates(Array.from({length:100},(_,i)=>[
+         "s"+(across?i*(count/100-1):center-55+i),
+         {color:batchMs.length%4<2?"#117754":"#ff3377"}
+       ] as const));
+     }
+     await new Promise(resolve=>requestAnimationFrame(resolve));
+     const ms=performance.now()-start;
+     framesMs.push(ms);if(update)batchMs.push(ms);
+   }
+ }
+ const p95=(a:number[])=>a.sort((x,y)=>x-y)[Math.ceil(a.length*.95)-1];
+ document.body.dataset.bench=JSON.stringify({count,mobile,curved,coldReturn,warmP95:p95(warm),combinedP95:p95(combined),returnP95:p95(returns),returnMax:returns.at(-1),mixed:params.has("mixed"),samples,usage:big.textureBudget(),budget,detailBudget,dpr:devicePixelRatio,buffer:[container.querySelector("canvas")!.width,container.querySelector("canvas")!.height],uploads,uploadPixels,fullPixels,gpuDelta,sourceDelta,maxPixelDelta,atlasDiff,atlasOps:atlasOps.slice(0,4),atlasFrameP95:p95(atlasTimes),overviewUpdateP95:p95(overviewUpdates),heapReady,heapEnd:heap(),overviewSelectP95:p95(selectionFrames),load,patch,repainted:rendered[0],panP95:p95(timings),
+  stress:stress?{continuous,overview:params.has("overview"),over20:framesMs.filter(ms=>ms>=20).length,frames:framesMs.length,batches:batchMs.length,p95:p95(framesMs),updateFrameP95:p95(batchMs),max:framesMs.at(-1)}:undefined});
+ big.destroy();
+ if(big.textureBudget().rowBytes||big.textureBudget().overviewBytes)throw Error("textures retained");
+ if(new URLSearchParams(location.search).has("memory")){
+   const samples:number[]=[]
+   let created=0,deleted=0
+   const restore:(()=>void)[]=[]
+   for(const Context of [WebGLRenderingContext,WebGL2RenderingContext]){
+     const proto=Context.prototype as any
+     for(const key of ["createTexture","deleteTexture"]){
+       const original=proto[key]
+       proto[key]=function(...args:any[]){
+          const value=original.apply(this,args)
+          if(key==="createTexture"&&value)created++
+          if(key==="deleteTexture"&&args[0])deleted++
+          return value
+       }
+       restore.push(()=>proto[key]=original)
+     }
+   }
+   try{
+     for(let cycle=0;cycle<12;cycle++){
+        const instance=createPixiViewer(large,{chunkSize:128})
+        await instance.mount(container);await frames()
+        instance.focusSeat("s"+center);await frames()
+        instance.destroy();await frames()
+        if(container.querySelector("canvas"))throw Error("canvas retained")
+        ;(window as any).gc()
+        samples.push(heap())
+     }
+     document.body.dataset.bench=JSON.stringify({...JSON.parse(document.body.dataset.bench!),cycles:{samples,created,deleted}})
+   }finally{restore.reverse().forEach(fn=>fn())}
+ }
+
  const frozen=JSON.stringify(snapshot);
- const initial={document:snapshot,draftId:"venue",revision:1,selection:[],locked:[]};
+ let projections=0; const initial={geometryRevision:1,document:snapshot,draftId:"venue",revision:1,selection:[],locked:[]};
  const objects=await mountObjectEditor(container,initial,{
-   enabled:()=>true,snap:()=>true,select(){},commit(){throw Error("unexpected edit")}
+   onProject(){projections++},enabled:()=>true,snap:()=>true,select(){},commit(){throw Error("unexpected edit")}
  });
- objects.update({...initial,revision:2});
+ objects.update({...initial,revision:2,document:structuredClone(snapshot),selection:[snapshot.entities[0].id]});
+ if(projections!==1) throw Error("selection reprojected");
+ objects.update({...initial,revision:3,geometryRevision:2});
+ if(Number(projections)!==2) throw Error("geometry not updated");
  objects.fit();
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  if(!container.querySelector("canvas")||JSON.stringify(snapshot)!==frozen)throw Error("object snapshot changed");
@@ -198,7 +546,7 @@ try {
     root: cwd,
     server: { host: "127.0.0.1", port: 0 },
     optimizeDeps: {
-      include: ["pixi.js"],
+      include: ["pixi.js", "three"],
       exclude: [
         "@itagan/venue-engine",
         "@itagan/venue-engine/editor",
@@ -208,18 +556,99 @@ try {
     },
   });
   await server.listen();
-  browser = await chromium.launch({ channel: "chrome" });
-  const page = await browser.newPage();
+  browser = await chromium.launch({
+    channel: "chrome",
+    args: [
+      "--enable-unsafe-swiftshader",
+      ...(process.env.VENUE_MOBILE === "1" ? ["--use-angle=swiftshader"] : []),
+      "--enable-precise-memory-info",
+      ...(process.env.VENUE_PIXELS === "1"
+        ? ["--disable-accelerated-2d-canvas"]
+        : []),
+      ...(process.env.VENUE_MEMORY === "1" ? ["--js-flags=--expose-gc"] : []),
+    ],
+  });
+  const page = await browser.newPage(
+    process.env.VENUE_MOBILE === "1"
+      ? {
+          viewport: { width: 390, height: 844 },
+          deviceScaleFactor: 3,
+          hasTouch: true,
+        }
+      : {},
+  );
+  page.on("console", (msg) => {
+    if (msg.text().startsWith("minute ")) console.log(msg.text());
+  });
   const errors = [];
   page.on("pageerror", (error) => {
     errors.push(error.message);
     console.error(error.message);
   });
-  await page.goto(server.resolvedUrls.local[0]);
-  await page.waitForFunction(() => document.title === "passed", null, {
-    timeout: 12000,
-  });
+  const url = new URL(server.resolvedUrls.local[0]);
+  url.searchParams.set(
+    "size",
+    process.env.VENUE_SIZE === "100000" ? "100000" : "50000",
+  );
+  for (const flag of [
+    "atlas",
+    "pixels",
+    "stress",
+    "memory",
+    "continuous",
+    "mobile",
+    "curved",
+    "soak",
+    "long",
+    "overview",
+    "switch",
+    "hour",
+    "restore",
+    "mixed",
+  ]) {
+    if (process.env["VENUE_" + flag.toUpperCase()] === "1")
+      url.searchParams.set(flag, "1");
+  }
+  if (url.searchParams.has("pixels")) url.searchParams.set("atlas", "1");
+  if (url.searchParams.has("continuous")) url.searchParams.set("stress", "1");
+  await page.goto(url.href);
+  await Promise.race([
+    page.waitForFunction(() => document.title === "passed", null, {
+      timeout: url.searchParams.has("hour") ? 3900000 : 390000,
+    }),
+    page
+      .waitForEvent("pageerror", {
+        timeout: url.searchParams.has("hour") ? 3900000 : 390000,
+      })
+      .then((e) => {
+        throw e;
+      }),
+  ]);
   assert.deepEqual(errors, []);
+  const metrics = await page.evaluate(() => document.body.dataset.bench);
+  console.log("viewer metrics", metrics);
+  if (url.searchParams.has("mobile"))
+    assert.deepEqual(JSON.parse(metrics).buffer, [390, 760]);
+  if (process.env.VENUE_GATE === "1") {
+    const { stress } = JSON.parse(metrics);
+    assert.ok(
+      stress &&
+        stress.frames >=
+          (url.searchParams.has("hour")
+            ? 180000
+            : url.searchParams.has("long")
+              ? 15000
+              : url.searchParams.has("soak")
+                ? 6000
+                : 1500) &&
+        stress.batches >= (stress.continuous ? stress.frames : 299),
+      "insufficient samples",
+    );
+    assert.ok(
+      stress.p95 < 20 && stress.updateFrameP95 < 20,
+      "p95 exceeds target",
+    );
+  }
   console.log(
     "Offline npm install, Node, types, vanilla editor and viewer passed",
   );

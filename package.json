@@ -7,9 +7,9 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "npm run build -w @itagan/venue-engine",
+    "build": "npm run build -w @itagan/venue-engine && npm run build -w @itagan/venue-three",
     "typecheck": "npm run build && tsc -p packages",
-    "test:unit": "tsx tests/object-gestures.mjs && tsx tests/gestures.mjs && tsx tests/sdk.mjs",
+    "test:unit": "tsx tests/object-gestures.mjs && tsx tests/gestures.mjs && tsx tests/sdk.mjs && tsx tests/next.mjs && node tests/three.mjs && node tests/solver-limits.mjs",
     "test:pack": "npm run build && node tests/sdk-pack.mjs",
     "test": "npm run test:unit && npm run test:pack",
     "dev:playground": "npm run build && npm run dev -w @itagan/venue-engine-playground",
@@ -20,7 +20,12 @@
     "docs:preview": "vitepress preview docs",
     "build:pages": "rm -rf _site && npm run build && npm run docs:build && npm run build:pages -w @itagan/venue-engine-playground",
     "verify": "npm run typecheck && npm run test",
-    "pack:sdk": "npm run build && npm pack -w @itagan/venue-engine"
+    "pack:sdk": "npm run build && npm pack -w @itagan/venue-engine",
+    "docs:sync": "npm run build && node tests/docs-reference.mjs --write",
+    "docs:examples": "tsc -p examples/docs && node tests/docs-examples.mjs",
+    "docs:check": "npm run docs:build && npm run docs:examples",
+    "predocs:build": "npm run build && node tests/docs-reference.mjs",
+    "predocs:dev": "npm run build && node tests/docs-reference.mjs"
   },
   "devDependencies": {
     "playwright": "^1.51.1",

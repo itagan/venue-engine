@@ -1,0 +1,18 @@
+<!-- 通过 npm run docs:sync 更新 -->
+# 受控编辑器
+
+`@itagan/venue-engine/objects` · `0.9.0-local.0` · [使用指南](/guide/editing) · [入口速查](/guide/api)
+
+## 运行时导出
+
+`mountObjectEditor`
+
+## 类型导出
+
+`DraftEvent`、`DraftTools`、`ObjectIntent`、`ObjectSnapshot`
+
+## 完整声明
+
+下方包含参数、返回值、实例方法及内部辅助类型。只能直接导入上面列出的公开符号。
+
+<<< ../../packages/venue-engine/dist/objects.d.ts

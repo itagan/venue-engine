@@ -1,13 +1,20 @@
+import { rowRaster } from "./row-raster";
 import type { Application, Container } from "pixi.js";
 import type { CameraContainer } from "./camera";
 import { world, fitViewport } from "@ep/venue-geometry";
 import type { DrawShape, Palette } from "./shape";
 import { paintShape } from "./render";
 
-export function createLayer(layer: Container) {
+export function createLayer(
+  layer: Container,
+  onPaint?: (id: string, count: number) => void,
+  compact = false,
+) {
+  const overscan = compact ? 96 : 192;
+  const raster = rowRaster(compact ? 4 : 6);
   const cache = new Map<
-    string,
-    { shape: DrawShape; key: string; node: Container }
+    string | symbol,
+    { shape: DrawShape; key: string; revision?: number; node: Container }
   >();
 
   function draw<T extends DrawShape>(
@@ -22,37 +29,49 @@ export function createLayer(layer: Container) {
   ) {
     const paletteKey = bands.map((b) => b.id + ":" + b.color).join(",");
 
-    const live = new Set(blocks.map((o) => o.b.id));
+    const live = new Set(blocks.map((o) => o.chunk?.key ?? o.b.id));
     for (const [id, entry] of cache)
       if (!live.has(id)) {
         entry.node.destroy({ children: true });
         cache.delete(id);
       }
     // Quantized overscan keeps cached labels stable during small pans.
-    const unitSize = 192 / view.scale.x;
-    const edge = (px: number) => Math.floor(px / 192) * unitSize;
+    const unitSize = overscan / view.scale.x;
+    const edge = (px: number) => Math.floor(px / overscan) * unitSize;
     const visible = {
       x: edge(-view.x) - unitSize,
       y: edge(-view.y) - unitSize,
       right: edge(app.screen.width - view.x) + 2 * unitSize,
       bottom: edge(app.screen.height - view.y) + 2 * unitSize,
     };
-    const showSet = new Set<string>();
-    blocks.forEach((o, index) => {
+    const showSet = new Set<string | symbol>();
+    let visibleIndex = 0;
+    blocks.forEach((o) => {
       const b = o.b;
+      const cacheId = o.chunk?.key ?? b.id;
+      const bounds = o.chunk?.bounds;
       const extent = Math.hypot(o.w, o.h) / 2 + Math.abs(o.cy) + 40;
       if (
-        b.x + extent < visible.x ||
-        b.y + extent < visible.y ||
-        b.x - extent > visible.right ||
-        b.y - extent > visible.bottom
+        bounds
+          ? bounds.maxX + 40 < visible.x ||
+            bounds.maxY + 40 < visible.y ||
+            bounds.minX - 40 > visible.right ||
+            bounds.minY - 40 > visible.bottom
+          : b.x + extent < visible.x ||
+            b.y + extent < visible.y ||
+            b.x - extent > visible.right ||
+            b.y - extent > visible.bottom
       ) {
-        const hidden = cache.get(b.id);
-        if (hidden) hidden.node.visible = false;
+        const hidden = cache.get(cacheId);
+        if (hidden && o.chunk) {
+          hidden.node.destroy({ children: true });
+          cache.delete(cacheId);
+        } else if (hidden) hidden.node.visible = false;
         return;
       }
-      showSet.add(b.id);
+      showSet.add(cacheId);
       const clip =
+        !o.chunk &&
         o.list.length >= 1000 &&
         (detail ||
           extent * view.scale.x > Math.max(app.screen.width, app.screen.height))
@@ -63,7 +82,7 @@ export function createLayer(layer: Container) {
         : selection.size
           ? o.list
               .filter((s) => selection.has(s.id))
-              .map((s) => s.key)
+              .map((s) => JSON.stringify(s.key))
               .join(",")
           : "";
       const joined =
@@ -78,29 +97,51 @@ export function createLayer(layer: Container) {
       const clipKey = clip
         ? `${clip.x},${clip.y},${clip.right},${clip.bottom},${b.x},${b.y},${b.rotation}`
         : "";
-      const key = `${joined ? 1 : 0}|${detail ? 1 : 0}|${hideLabels ? 1 : 0}|${flipped ? 1 : 0}|${fanSelected ? 1 : 0}|${marked}|${clipKey}|${paletteKey}|${b.name ?? ""}|${b.color ?? ""}|${b.capacity ?? ""}|${b.band ?? ""}|${b.section ?? ""}|${b.mirrored ? 1 : 0}|${b.fontSize ?? ""}|${b.objectType ?? ""}|${b.tableShape ?? ""}`;
-      let entry = cache.get(b.id);
+      const resolution = Math.ceil(view.scale.x * app.renderer.resolution);
+      const key = `${o.chunk ? resolution : 0}|${joined ? 1 : 0}|${detail ? 1 : 0}|${hideLabels ? 1 : 0}|${flipped ? 1 : 0}|${fanSelected ? 1 : 0}|${marked}|${clipKey}|${paletteKey}|${b.name ?? ""}|${b.color ?? ""}|${b.capacity ?? ""}|${b.band ?? ""}|${b.section ?? ""}|${b.mirrored ? 1 : 0}|${b.fontSize ?? ""}|${b.objectType ?? ""}|${b.tableShape ?? ""}`;
+      let entry = cache.get(cacheId);
       if (
         !entry ||
         entry.shape !== o ||
         entry.key !== key ||
+        entry.revision !== o.visualRevision ||
         entry.shape.b.parts !== o.b.parts ||
         entry.shape.b.polygon !== o.b.polygon
       ) {
-        entry?.node.destroy({ children: true });
-        const node = paintShape(
-          o,
-          bands,
-          selection,
-          detail,
-          joined,
-          clip,
-          hideLabels,
-        );
-        layer.addChildAt(node, Math.min(index, layer.children.length));
-        entry = { node, shape: o, key };
-        cache.set(b.id, entry);
+        const reuse =
+          o.chunk && entry?.shape === o && entry.key === key
+            ? entry.node
+            : undefined;
+        if (!reuse) entry?.node.destroy({ children: true });
+        const node =
+          (o.chunk &&
+            raster(
+              o,
+              bands,
+              detail,
+              selection,
+              resolution,
+              hideLabels,
+              reuse,
+            )) ||
+          paintShape(
+            o,
+            bands,
+            selection,
+            detail,
+            joined,
+            clip,
+            hideLabels,
+            reuse,
+          );
+        if (!reuse) layer.addChildAt(node, visibleIndex);
+        entry = { node, shape: o, key, revision: o.visualRevision };
+        cache.set(cacheId, entry);
+        onPaint?.(b.id, o.list.length);
       }
+      if (layer.children[visibleIndex] !== entry.node)
+        layer.setChildIndex(entry.node, visibleIndex);
+      visibleIndex++;
       entry.node.visible = true;
       entry.node.position.set(b.x, b.y);
       entry.node.angle = b.rotation;
@@ -112,7 +153,16 @@ export function createLayer(layer: Container) {
       }
     }
   }
-  return { draw, clear: () => cache.clear() };
+  return {
+    draw,
+    pixels: raster.pixels,
+    clear: () => cache.clear(),
+    release() {
+      for (const entry of cache.values())
+        entry.node.destroy({ children: true });
+      cache.clear();
+    },
+  };
 }
 export function fitScene(
   app: Application,

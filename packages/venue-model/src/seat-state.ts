@@ -15,11 +15,12 @@ export interface SeatStateStore {
   /** 全量替换，返回实际发生视觉变化的脏 ID 集合 */
   set(
     next:
-      | ReadonlyMap<string, SeatVisualState>
-      | Record<string, SeatVisualState>,
+      ReadonlyMap<string, SeatVisualState> | Record<string, SeatVisualState>,
   ): Set<string>;
   /** 增量合并/删除（值为 null 表示清除），返回脏 ID 集合 */
-  patch(changes: Iterable<readonly [string, SeatVisualState | null]>): Set<string>;
+  patch(
+    changes: Iterable<readonly [string, SeatVisualState | null]>,
+  ): Set<string>;
   /** 清空全部状态，返回被清除的 ID 集合 */
   clear(): Set<string>;
   entries(): IterableIterator<[string, Readonly<SeatVisualState>]>;
@@ -49,9 +50,7 @@ function cloneState(s: SeatVisualState): Readonly<SeatVisualState> {
 }
 
 function toEntries(
-  input:
-    | ReadonlyMap<string, SeatVisualState>
-    | Record<string, SeatVisualState>,
+  input: ReadonlyMap<string, SeatVisualState> | Record<string, SeatVisualState>,
 ): Iterable<[string, SeatVisualState]> {
   return input instanceof Map ? input.entries() : Object.entries(input);
 }
@@ -85,8 +84,7 @@ export function diffSeatStates(
  */
 export function createSeatStateStore(
   initial?:
-    | ReadonlyMap<string, SeatVisualState>
-    | Record<string, SeatVisualState>,
+    ReadonlyMap<string, SeatVisualState> | Record<string, SeatVisualState>,
 ): SeatStateStore {
   const map = new Map<string, Readonly<SeatVisualState>>();
   let version = 0;
@@ -127,7 +125,7 @@ export function createSeatStateStore(
     },
     patch(changes) {
       const dirty = new Set<string>();
-      for (const [id, next] of changes) {
+      for (const [id, next] of new Map(changes)) {
         const prev = map.get(id);
         if (next === null) {
           if (prev !== undefined) {

@@ -1,3 +1,4 @@
+import { remember, restore } from "./history";
 import { bounds } from "@ep/venue-interaction";
 import {
   synchronizeFills,
@@ -293,8 +294,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
       }
     }
     if (before === snapshot()) return;
-    past.value.push(before);
-    if (past.value.length > 80) past.value.shift();
+    remember(past.value, before);
     future.value = [];
     emit("change");
   }
@@ -313,8 +313,8 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     const from = redo ? future : past,
       to = redo ? past : future;
     if (!from.value.length) return;
-    to.value.push(snapshot());
-    const r = JSON.parse(from.value.pop()!);
+    remember(to.value, snapshot());
+    const r = JSON.parse(restore(from.value));
     const previousArea = area.value.id;
     plan.value = r.plan;
     index.value = r.index;

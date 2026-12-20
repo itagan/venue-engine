@@ -1,10 +1,17 @@
-import type { VenueDocument, VenueSeat } from "./document";
+import {
+  createSpatialIndex,
+  inside,
+  world,
+  type Point,
+} from "@ep/venue-geometry";
+import type { VenueDocument, VenueSeat } from "./scene";
 
 export interface StandingOverlapIssue {
   standingEntityId: string;
   standingName: string;
   floorId: string;
   seatCount: number;
+  seatIds: string[];
   message: string;
 }
 
@@ -19,32 +26,86 @@ export interface VenueEntitySummary {
   representativePlaceId: string;
 }
 
-/**
- * Pure spatial overlap detector working on any VenueDocument.
- * Checks whether any standing entity bounding box overlaps fixed seats on the same floor.
- */
+// 轮廓点已在世界空间，矩形先变换四角。圆与边相切也算重叠。
+function touches(points: Point[], p: Point, radius: number) {
+  if (inside(points, p)) return true;
+  return points.some((a, i) => {
+    const b = points[(i + 1) % points.length],
+      dx = b.x - a.x,
+      dy = b.y - a.y;
+    const t = Math.min(
+      1,
+      Math.max(
+        0,
+        ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1),
+      ),
+    );
+    return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy) <= radius + 1e-9;
+  });
+}
+
 export function findStandingOverlaps(
   doc: VenueDocument,
   seatRadius = 0.22,
 ): StandingOverlapIssue[] {
+  if (!Number.isFinite(seatRadius) || seatRadius < 0)
+    throw new RangeError("非法座位半径");
   const issues: StandingOverlapIssue[] = [];
+  const groups = new Map<string, VenueSeat[]>();
+  for (const e of doc.entities)
+    if (e.kind === "standing") groups.set(e.floorId, []);
+  if (!groups.size) return issues;
+  for (const s of doc.seats) groups.get(s.floorId)?.push(s);
+  const indices = new Map(
+    [...groups].map(([id, seats]) => [
+      id,
+      createSpatialIndex(
+        seats.map((value) => {
+          const { x, z } = value.position;
+          return { value, bounds: { minX: x, minY: z, maxX: x, maxY: z } };
+        }),
+        2,
+      ),
+    ]),
+  );
   for (const entity of doc.entities) {
     if (entity.kind !== "standing") continue;
-    const hw = Math.max(0.1, entity.width / 2);
-    const hd = Math.max(0.1, entity.depth / 2);
-    const cx = entity.position.x;
-    const cz = entity.position.z;
-
-    let seatCount = 0;
-    for (const seat of doc.seats) {
-      if (seat.floorId !== entity.floorId) continue;
-      if (
-        Math.abs(seat.position.x - cx) <= hw + seatRadius &&
-        Math.abs(seat.position.z - cz) <= hd + seatRadius
-      ) {
-        seatCount++;
-      }
+    const center = {
+      x: entity.position.x,
+      y: entity.position.z,
+      rotation: entity.rotation,
+    };
+    const points =
+      entity.outline?.map(({ x, z }) => ({ x, y: z })) ??
+      [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ].map(([x, y]) =>
+        world(center, { x: (x * entity.width) / 2, y: (y * entity.depth) / 2 }),
+      );
+    const bounds = {
+      minX: Infinity,
+      minY: Infinity,
+      maxX: -Infinity,
+      maxY: -Infinity,
+    };
+    const r = seatRadius + 1e-9;
+    for (const { x, y } of points) {
+      bounds.minX = Math.min(bounds.minX, x - r);
+      bounds.maxX = Math.max(bounds.maxX, x + r);
+      bounds.minY = Math.min(bounds.minY, y - r);
+      bounds.maxY = Math.max(bounds.maxY, y + r);
     }
+    const seatIds = indices
+      .get(entity.floorId)!
+      .queryRect(bounds)
+      .filter(({ position: p }) =>
+        touches(points, { x: p.x, y: p.z }, seatRadius),
+      )
+      .map((s) => s.id);
+    const seatCount = seatIds.length;
     if (seatCount > 0) {
       const standingName = entity.section || entity.name || "站区";
       issues.push({
@@ -52,6 +113,7 @@ export function findStandingOverlaps(
         standingName,
         floorId: entity.floorId,
         seatCount,
+        seatIds,
         message: `站立区「${standingName}」与同楼层 ${seatCount} 个座位存在几何重叠`,
       });
     }
@@ -77,6 +139,8 @@ export function summarizeVenueEntities(
   const summaries: VenueEntitySummary[] = [];
   for (const entity of doc.entities) {
     if (entity.kind === "standing") {
+      if (!Number.isSafeInteger(entity.capacity) || entity.capacity! < 1)
+        throw new RangeError("站区容量无效");
       summaries.push({
         entityId: entity.id,
         floorId: entity.floorId,
@@ -84,7 +148,7 @@ export function summarizeVenueEntities(
         name: entity.section || entity.name || "站区",
         kind: "standing",
         styleId: entity.styleId ?? "",
-        totalCount: entity.capacity ?? 100,
+        totalCount: entity.capacity!,
         representativePlaceId: entity.id,
       });
       continue;

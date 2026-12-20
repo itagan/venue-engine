@@ -1,0 +1,124 @@
+export interface Position3 {
+  x: number;
+  y: number;
+  z: number;
+}
+export interface VenueSeat {
+  id: string;
+  entityId: string;
+  floorId: string;
+  position: Position3;
+  rotation: number;
+  rowLabel: string;
+  seatLabel: string;
+  accessible: boolean;
+  companion: boolean;
+  aisleBefore: boolean;
+  styleId?: string;
+  autoRow?: string;
+  customRowLabel?: boolean;
+  columnIndex?: number;
+  rowIndex?: number;
+  /** Horizontal offset in the entity coordinate system, in metres. */
+  localX?: number;
+  hasNote?: boolean;
+}
+export interface SpatialPolicy {
+  /** Default true for physical objects. Independent of rendering or picking. */
+  occupiesSpace?: boolean
+  /** Disallow any solid above/below this footprint on the same floor. */
+  reserveFootprint?: boolean
+  /** Default follows occupancy. Only evaluated for explicit sightlines. */
+  blocksSight?: boolean
+}
+export interface VenueEntity {
+  spatial?: SpatialPolicy
+  extension?: {
+    type: string;
+    version: number;
+    fields: Record<string, string | number | boolean>;
+  };
+  id: string;
+  floorId: string;
+  kind: "object" | "rows" | "table" | "standing" | "stage" | "text" | "boundary";
+  name: string;
+  section?: string;
+  regionId?: string;
+  position: Position3;
+  rotation: number;
+  width: number;
+  depth: number;
+  height: number;
+  outline?: Position3[];
+  styleId?: string;
+  capacity?: number;
+  rowSpacing?: number;
+  appearance?: {
+    color: string;
+    symbol?: "box" | "panel" | "zone" | "platform"
+    tableShape?: string;
+    /** 桌面子矩形，中心为物体局部米制坐标。 */
+    parts?: {
+      id?: string;
+      height?: number;
+      x: number;
+      z: number;
+      width: number;
+      depth: number;
+    }[];
+    objectType?: string;
+    fontSize?: number;
+    mirrored?: boolean;
+    fan?: boolean;
+    stadium?: boolean;
+    joined?: boolean;
+    caption?: string;
+  };
+}
+export interface VenueRoomBounds {
+  width: number;
+  depth: number;
+  height?: number;
+  origin?: "center" | "northwest-floor";
+}
+export interface VenueSpatialFeature {
+  id: string;
+  floorId: string;
+  role: "boundary" | "zone" | "obstacle" | "corridor" | "entrance" | "exit";
+  name: string;
+  position: Position3;
+  rotation: number;
+  width: number;
+  depth: number;
+  height?: number;
+  locked?: boolean;
+  edgeOnly?: boolean;
+  wallBound?: boolean;
+}
+export interface VenueGroup {
+  id: string;
+  name: string;
+  members: string[];
+}
+export interface VenueDocument {
+  /** Same-floor forest. Member IDs refer to entities or other groups. */
+  groups?: VenueGroup[];
+  schemaVersion: 1;
+  id: string;
+  name: string;
+  coordinates: {
+    unit: "m";
+    up: "Y";
+    plane: "XZ";
+    rotation: "clockwise-degrees";
+  };
+  presentation?: {
+    metersPerUnit: number;
+    palette: { id: string; color: string }[];
+  };
+  room?: VenueRoomBounds;
+  features?: VenueSpatialFeature[];
+  floors: { id: string; name: string; elevation: number }[];
+  entities: VenueEntity[];
+  seats: VenueSeat[];
+}

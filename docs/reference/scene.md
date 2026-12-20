@@ -1,0 +1,18 @@
+<!-- 通过 npm run docs:sync 更新 -->
+# 场景与扩展
+
+`@itagan/venue-engine/scene` · `0.9.0-local.0` · [使用指南](/guide/scene) · [入口速查](/guide/api)
+
+## 运行时导出
+
+`compareSeats`、`createAssemblyIndex`、`createExtensions`、`createSceneSession`、`createSeatStateStore`、`createViewer`、`createVisualFeed`、`diffSeatStates`、`entityPolicy`、`openSceneCheckpoints`、`parseVenueDocument`、`restoreScene`、`reviewSceneCommand`、`sceneSnapshot`、`serializeScene`、`validateVenueDocument`
+
+## 类型导出
+
+`AssemblyCollision`、`AssemblyMove`、`AssemblyTarget`、`ComponentEdit`、`ObjectEdit`、`ObjectTool`、`PoseEdit`、`Position3`、`SceneCommand`、`SceneExtension`、`SceneIssue`、`SceneSnapshot`、`SeatVisualState`、`SpatialPolicy`、`VenueDocument`、`VenueEntity`、`VenueGroup`、`VenueRoomBounds`、`VenueSeat`、`VenueSpatialFeature`、`VisualBatch`
+
+## 完整声明
+
+下方包含参数、返回值、实例方法及内部辅助类型。只能直接导入上面列出的公开符号。
+
+<<< ../../packages/venue-engine/dist/scene.d.ts

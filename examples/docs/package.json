@@ -1,0 +1,13 @@
+{
+  "name": "venue-docs-examples",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "vue2": "npm:vue@2.7.16",
+    "vue": "3.5.44"
+  }
+}

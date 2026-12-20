@@ -1,4 +1,4 @@
-import { Container, Graphics, Text } from "pixi.js";
+import { BitmapText, Container, Graphics, Text } from "pixi.js";
 import { polygonPoints, world, type Point } from "@ep/venue-geometry";
 import type { DrawShape, Palette } from "./shape";
 // Pick a wide interior span so the caption stays inside sloped or concave edges.
@@ -61,12 +61,16 @@ export function paintShape(
   joined = false,
   clip?: { x: number; y: number; right: number; bottom: number },
   hideLabels = false,
+  reuse?: Container,
 ) {
   const { b, w, h, cy, list } = o;
-  const group = new Container();
+  const group = reuse ?? new Container();
   group.position.set(b.x, b.y);
   group.angle = b.rotation;
-  const g = group.addChild(new Graphics());
+  // 分块几何与文字未变化时，仅重绘首个 Graphics，保留字形实例。
+  const g = reuse
+    ? (group.children[0] as Graphics).clear()
+    : group.addChild(new Graphics());
   function label(
     value: string,
     x: number,
@@ -75,8 +79,11 @@ export function paintShape(
     size = 13,
     limit = Infinity,
   ) {
-    if (hideLabels || !value) return;
-    const t = new Text({
+    if (reuse || hideLabels || !value) return;
+    // 高密度数字席号共享字形，避免平移时为每个号码新建 Canvas 纹理。
+    const digits = o.chunk && size === 8 && /^[0-9]+$/.test(value);
+    const Label = digits ? BitmapText : Text;
+    const t = new Label({
       text: value,
       style: {
         fontFamily: "PingFang SC, sans-serif",
@@ -84,7 +91,7 @@ export function paintShape(
         fill: color,
         fontWeight: "500",
       },
-      resolution: 2,
+      ...(digits ? {} : { resolution: 2 }),
     });
     if (
       (b.stadiumId || b.layout === "扇形") &&
@@ -97,11 +104,13 @@ export function paintShape(
     group.addChild(t);
   }
   const colors = new Map(bands.map((v) => [v.id, v.color]));
-  const color = colors.get(b.band) || "#70817c";
+  const color = b.tint ?? colors.get(b.band) ?? "#70817c";
   const x = -b.w / 2,
     y = -b.h / 2;
   if (b.kind === "stage") {
-    if (b.objectType && b.objectType !== "舞台") {
+    const outline = polygonPoints(b);
+    if (outline) g.poly(outline.flatMap((p) => [p.x, p.y])).fill(b.color);
+    else if (b.objectType && b.objectType !== "舞台") {
       const soft = ["入口", "舞池"].includes(b.objectType);
       g.roundRect(x, y, b.w, b.h, b.objectType === "墙" ? 0 : 4).fill({
         color: b.color,
@@ -139,7 +148,11 @@ export function paintShape(
     const pts = polygonPoints(b);
     if (pts) g.poly(pts.flatMap((p) => [p.x, p.y]));
     else g.roundRect(x, y, b.w, b.h, 6);
-    g.fill({ color, alpha: 0.17 }).stroke({ color, width: 2 });
+    g.fill({ color, alpha: 0.17 * (b.opacity ?? 1) }).stroke({
+      color,
+      alpha: b.opacity ?? 1,
+      width: 2,
+    });
     const pos = pts ? caption(pts, b.h) : { x: 0, y: 0, w: b.w };
     label(
       b.capacity === undefined ? b.name : b.name + " · " + b.capacity + " 人",
@@ -184,7 +197,10 @@ export function paintShape(
         continue;
     }
     const marked = selection.has(s.id);
-    seatPath(g, s.x, s.y, s.angle).fill(colors.get(s.band) || color);
+    seatPath(g, s.x, s.y, s.angle).fill({
+      color: s.tint ?? colors.get(s.band) ?? color,
+      alpha: s.opacity ?? 1,
+    });
     if (marked) {
       seatPath(g, s.x, s.y, s.angle, 16).stroke({
         color: "#132c37",
@@ -208,6 +224,7 @@ export function paintShape(
       !b.stadiumId &&
       !joined &&
       (!clip || s.columnIndex === 0) &&
+      !s.skipRowLabel &&
       !rows.has(s.autoRow)
     ) {
       rows.add(s.autoRow);
@@ -232,6 +249,7 @@ export function paintShape(
       selection.has(b.id) &&
       selection.size === 1
     ) &&
+    (!o.chunk || o.chunk.last) &&
     (b.section || ((b.rows ?? 0) > 1 && (b.start !== 1 || !b.letters)))
   )
     label(b.section || b.name, 0, cy + h / 2 + 16, "#496166", 13, w);

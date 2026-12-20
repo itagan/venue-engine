@@ -1,0 +1,93 @@
+{
+  "version": "0.3.0-local.0",
+  "environment": "Node 22.22.1 darwin arm64",
+  "sdk50kChrome": {
+    "load": 66,
+    "patch": 29.59999990463257,
+    "repainted": 17,
+    "panP95": 18.800000190734863,
+    "stress": {
+      "frames": 1801,
+      "batches": 300,
+      "p95": 20.699999809265137,
+      "updateFrameP95": 21.5,
+      "max": 29.799999713897705
+    }
+  },
+  "meeting10k": {
+    "previewFrames": 57,
+    "submitP95Ms": 0.5,
+    "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+    "viewport": "1440x900",
+    "loadMs": 409,
+    "frames": 119,
+    "rafFps": 55.4,
+    "p95Ms": 16.8,
+    "ackMs": 119
+  },
+  "easyH5Chrome390x844": [
+    {
+      "seats": 500.0,
+      "projectMs": 1.7,
+      "mountMs": 60.4,
+      "fullStateMs": 2.9,
+      "patchMs": 9.8,
+      "selectMs": 0.1
+    },
+    {
+      "seats": 2000.0,
+      "projectMs": 1.3,
+      "mountMs": 29.7,
+      "fullStateMs": 15.6,
+      "patchMs": 16.6,
+      "selectMs": 0.0
+    },
+    {
+      "seats": 10000.0,
+      "projectMs": 5.8,
+      "mountMs": 45.6,
+      "fullStateMs": 14.2,
+      "patchMs": 16.5,
+      "selectMs": 0.0
+    },
+    {
+      "seats": 30000.0,
+      "projectMs": 10.2,
+      "mountMs": 56.8,
+      "fullStateMs": 13.4,
+      "patchMs": 16.0,
+      "selectMs": 0.0
+    },
+    {
+      "seats": 60000.0,
+      "projectMs": 17.3,
+      "mountMs": 78.3,
+      "fullStateMs": 12.3,
+      "patchMs": 14.4,
+      "selectMs": 0.0
+    }
+  ],
+  "nodeProbe": [
+    "v22.22.1 darwin arm64",
+    "seatId 126 gzip bytes []",
+    "createViewer 1729 gzip bytes []",
+    "toVenueDocument 4881 gzip bytes []",
+    "pointDistance 144 gzip bytes []",
+    "createPixiViewer 13177 gzip bytes [ 'pixi.js' ]",
+    "mountObjectEditor 14632 gzip bytes [ 'pixi.js' ]",
+    "VenueEditor 30746 gzip bytes [ 'pixi.js' ]",
+    "10000 median ms { createViewer: '2.207', patch100AndClear: '0.033' }",
+    "50000 median ms { createViewer: '11.165', patch100AndClear: '0.033' }",
+    "100000 median ms { createViewer: '19.135', patch100AndClear: '0.031' }",
+    "{ x: 0, z: 4, expected: true, detected: true }",
+    "{ x: 4, z: 0, expected: false, detected: false }",
+    "missing capacity 空间对象引用无效",
+    "站区容量无效",
+    "zero scale validation 展示比例或调色板无效",
+    "independent minima 100 100 0 0.74 ms",
+    "independent minima 1000 1000 0 1.54 ms",
+    "independent minima 10000 10000 0 23.65 ms",
+    "competing pairs 100 50 5.36 ms",
+    "competing pairs 1000 500 95.01 ms"
+  ]
+}

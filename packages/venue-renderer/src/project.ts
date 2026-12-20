@@ -57,11 +57,23 @@ export function projectDocument(doc: VenueDocument) {
     entities.set(e.id, shape);
     floors.get(e.floorId)!.push(shape);
   }
+  let previous: DrawShape | undefined,
+    cos = 1,
+    sin = 0;
   for (const s of doc.seats) {
     const shape = entities.get(s.entityId)!;
     const { b } = shape;
+    if (previous !== shape) {
+      previous = shape;
+      const a = (-b.rotation * Math.PI) / 180;
+      cos = Math.cos(a);
+      sin = Math.sin(a);
+    }
+    const x = s.position.x / scale - b.x,
+      z = s.position.z / scale - b.y;
     shape.list.push({
-      ...local(b, point(s.position)),
+      x: x * cos - z * sin,
+      y: x * sin + z * cos,
       id: s.id,
       key: s.id,
       angle: s.rotation - b.rotation,

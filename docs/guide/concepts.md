@@ -1,8 +1,8 @@
 # 核心概念与架构边界
 
-## 引擎管什么，不管什么？
+## 宿主与引擎分工
 
-- **引擎负责**：空间模型（`Plan` / `VenueDocument`）、几何与空间索引、排座/看台布局算法、手势与制图交互状态机、PixiJS 2D 渲染与编辑适配器。
+- **引擎负责**：空间模型（`Plan` / `VenueDocument`）、几何与空间索引、排座/看台布局算法、手势与制图交互状态机、PixiJS 二维编辑、场景会话、约束排座和独立三维适配器。详见[架构与业务边界](./architecture)。
 - **宿主负责**：票价、库存、锁座、订单、参会人名单、权限鉴权、撤销/历史裁决（使用 `./objects` 时）、网络请求以及 UI 框架（Vue / React / Element Plus / Vant）。
 
 ## 统一坐标系与 2D/3D 换算
@@ -10,7 +10,7 @@
 `VenueDocument` 使用统一的米制世界坐标：
 
 - **平面**：`XZ` 为水平面，`Y` 轴向上
-- **单位**：米（`metersPerUnit`）
+- **单位**：米（`metersPerUnit` 用于图纸转换）
 - **旋转**：平面顺时针角度（度）
 
 面向 Three.js 等右手系 Y 轴向上（偏航角为弧度）的 3D 宿主，统一使用 `@itagan/venue-engine/geometry` 提供的换算函数：
@@ -29,7 +29,7 @@ const deg = yawRadToClockwiseDeg(yaw); // 90
 
 - `styleId` 只表达静态分类（如价位区、桌型/席位类型）。
 - 运行期的动态状态（已售、锁定、已分配、停用等）通过 `viewer.patchSeatStates` 或 `createSeatStateStore` 增量更新，不改写 `VenueDocument`。
-- 临时文字标签、外圈高亮和角标圆点使用 `viewer.setSeatOverlays` / `patchSeatOverlays` 叠加，清空时零绘制开销。
+- 临时文字标签、外圈高亮和角标圆点使用 `viewer.setSeatOverlays` / `patchSeatOverlays` 叠加，清空后停止绘制对应标记。
 
 ## 双编辑入口选型
 

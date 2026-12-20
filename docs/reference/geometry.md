@@ -1,0 +1,18 @@
+<!-- 通过 npm run docs:sync 更新 -->
+# 空间计算
+
+`@itagan/venue-engine/geometry` · `0.9.0-local.0` · [使用指南](/guide/concepts) · [入口速查](/guide/api)
+
+## 运行时导出
+
+`clockwiseDegToYawRad`、`createMinimapProjection`、`createSeatLookup`、`createSpatialIndex`、`documentBounds`、`entityBounds`、`fitViewport`、`focusViewport`、`gridStep`、`inside`、`local`、`ovalPoint`、`ovalRow`、`ovalTurn`、`pointDistance`、`pointerRotation`、`polygonBounds`、`polygonPoints`、`rulerTicks`、`samplePath`、`shapeBounds`、`transform`、`viewportCull`、`visibleSvgViewport`、`world`、`yawRadToClockwiseDeg`
+
+## 类型导出
+
+`BoundsInput`、`BoxBounds`、`Ellipse`、`MinimapProjection`、`Point`、`SpatialBounds`、`SpatialIndex`、`SpatialItem`、`Viewport`、`WorldBox`
+
+## 完整声明
+
+下方包含参数、返回值、实例方法及内部辅助类型。只能直接导入上面列出的公开符号。
+
+<<< ../../packages/venue-engine/dist/geometry.d.ts

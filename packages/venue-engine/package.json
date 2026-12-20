@@ -1,6 +1,6 @@
 {
   "name": "@itagan/venue-engine",
-  "version": "0.1.0-alpha.2",
+  "version": "0.9.0-local.0",
   "license": "MIT",
   "private": false,
   "type": "module",
@@ -45,6 +45,18 @@
     "./interaction": {
       "types": "./dist/interaction.d.ts",
       "import": "./dist/interaction.js"
+    },
+    "./scene": {
+      "types": "./dist/scene.d.ts",
+      "import": "./dist/scene.js"
+    },
+    "./seating": {
+      "types": "./dist/seating.d.ts",
+      "import": "./dist/seating.js"
+    },
+    "./space": {
+      "types": "./dist/space.d.ts",
+      "import": "./dist/space.js"
     }
   },
   "scripts": {
@@ -63,7 +75,8 @@
     "@ep/venue-renderer": "*",
     "@ep/venue-geometry": "*",
     "@ep/venue-placement": "*",
-    "@ep/venue-interaction": "*"
+    "@ep/venue-interaction": "*",
+    "@ep/venue-core": "*"
   },
   "repository": {
     "type": "git",

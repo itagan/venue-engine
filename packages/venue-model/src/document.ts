@@ -1,10 +1,4 @@
-import {
-  sameRing,
-  seatId,
-  rowCount,
-  geometry,
-  type Kind,
-} from "@ep/venue-placement";
+import { sameRing, seatId, rowCount, geometry } from "@ep/venue-placement";
 import { world, polygonPoints } from "@ep/venue-geometry";
 import type { Plan } from "./index";
 
@@ -54,102 +48,8 @@ export function identityError(plan: Plan) {
   }
 }
 
-export interface Position3 {
-  x: number;
-  y: number;
-  z: number;
-}
-export interface VenueSeat {
-  id: string;
-  entityId: string;
-  floorId: string;
-  position: Position3;
-  rotation: number;
-  rowLabel: string;
-  seatLabel: string;
-  accessible: boolean;
-  companion: boolean;
-  aisleBefore: boolean;
-  styleId?: string;
-  autoRow?: string;
-  customRowLabel?: boolean;
-  columnIndex?: number;
-  rowIndex?: number;
-  /** Horizontal offset in the entity coordinate system, in metres. */
-  localX?: number;
-  hasNote?: boolean;
-}
-export interface VenueEntity {
-  id: string;
-  floorId: string;
-  kind: Kind;
-  name: string;
-  section?: string;
-  regionId?: string;
-  position: Position3;
-  rotation: number;
-  width: number;
-  depth: number;
-  height: number;
-  outline?: Position3[];
-  styleId?: string;
-  capacity?: number;
-  rowSpacing?: number;
-  appearance?: {
-    color: string;
-    tableShape?: string;
-    /** 桌面子矩形，中心为物体局部米制坐标。 */
-    parts?: { x: number; z: number; width: number; depth: number }[];
-    objectType?: string;
-    fontSize?: number;
-    mirrored?: boolean;
-    fan?: boolean;
-    stadium?: boolean;
-    joined?: boolean;
-    caption?: string;
-  };
-}
-export interface VenueRoomBounds {
-  width: number;
-  depth: number;
-  height?: number;
-  origin?: "center" | "northwest-floor";
-}
-export interface VenueSpatialFeature {
-  id: string;
-  floorId: string;
-  role: "boundary" | "zone" | "obstacle" | "corridor" | "entrance" | "exit";
-  name: string;
-  position: Position3;
-  rotation: number;
-  width: number;
-  depth: number;
-  height?: number;
-  locked?: boolean;
-  edgeOnly?: boolean;
-  wallBound?: boolean;
-}
-export interface VenueDocument {
-  schemaVersion: 1;
-  id: string;
-  name: string;
-  coordinates: {
-    unit: "m";
-    up: "Y";
-    plane: "XZ";
-    rotation: "clockwise-degrees";
-  };
-  presentation?: {
-    metersPerUnit: number;
-    palette: { id: string; color: string }[];
-  };
-  room?: VenueRoomBounds;
-  features?: VenueSpatialFeature[];
-  floors: { id: string; name: string; elevation: number }[];
-  entities: VenueEntity[];
-  seats: VenueSeat[];
-}
-
+export * from "./scene";
+import type { VenueDocument } from "./scene";
 // One-way projection. Plan retains the parametric authoring data and style palette.
 export function toVenueDocument(plan: Plan): VenueDocument {
   const styles = checkStructure(plan);
