@@ -1,6 +1,6 @@
 # 模块划分与依赖关系
 
-仓库采用 npm workspaces 管理，内部按职责拆分为 8 个子包，对外统一收敛为两个可安装的 ESM 包：`@itagan/venue-engine`（主包，多入口）和 `@itagan/venue-three`（独立三维适配包）。所有入口均设置 `"sideEffects": false`，支持按需导入与 Tree-Shaking。
+仓库采用 npm workspaces 管理，内部按职责拆分为 9 个子包，对外收敛为三个可安装的 ESM 包：`@itagan/venue-engine`（主包，多入口）、`@itagan/venue-seating`（轻量会场排座封装包）和 `@itagan/venue-three`（独立三维适配包）。所有入口均设置 `"sideEffects": false`，支持按需导入与 Tree-Shaking。
 
 ## 内部子包（`packages/*`）
 
@@ -14,6 +14,7 @@
 | `packages/venue-renderer` | `@ep/venue-renderer` | PixiJS 渲染器：只读查看器（`viewer.ts`）、受控对象编辑器（`objects.ts`）、离线设计器（`sdk.ts`）、总览/详情分块缓存、WebGL 分片上传 | `pixi.js`（可选 peer）、`@ep/venue-model`、`@ep/venue-geometry`、`@ep/venue-interaction` |
 | `packages/venue-engine` | `@itagan/venue-engine` | 对外聚合主包：新增 `scene`、`seating`、`assembly`、`session`、`checkpoints`、`drawing`、`components`、`rules`、`runs`、`pair-matching`、`worker`、`solid` | 以上各内部子包 |
 | `packages/venue-three` | `@itagan/venue-three` | 对外独立三维适配包：`createThreeVenue`、`createThreeEditor`、`createTransformHandles` | `@itagan/venue-engine`（peer）、`three`（peer） |
+| `packages/venue-seating` | `@itagan/venue-seating` | 轻量会场排座封装包：宿主命名预设工厂（`createRowBlock`、`createRoundTable`、`createRectTable`、`createStandingZone`、`createStage`）与排座 API 重导出 | `@itagan/venue-engine`（peer） |
 
 ## 对外导出入口与构建边界
 
@@ -31,12 +32,10 @@
 | `@itagan/venue-engine/viewer` | 浏览器（需 `pixi.js`） | `venue-placement`、`venue-core`、`venue-model/document` | 高性能二维只读选座查看器 |
 | `@itagan/venue-engine/objects` | 浏览器（需 `pixi.js`） | `venue-placement`、`venue-core`、`venue-model/document` | 无状态受控对象编辑器 |
 | `@itagan/venue-engine/editor` | 浏览器（需 `pixi.js`） | — | 自带撤销栈的离线场馆设计器 |
-| `@itagan/venue-engine/space`（规划中，见下方提示） | Node / 浏览器 | 仅允许 `venue-geometry` 与 `solid.ts` | 纯几何实体与碰撞基础原语 |
+| `@itagan/venue-engine/space` | Node / 浏览器 | 仅允许 `venue-geometry` 与 `solid.ts` | 纯几何原语、`SpatialPolicy` 策略辅助函数与 2D/2.5D `checkSightlines` |
+| `@itagan/venue-seating` | Node / 浏览器 / Worker | 无 Pixi/Three 依赖 | 会场排座预设工厂（宿主显式命名）与排座求解重导出 |
 | `@itagan/venue-three` | 浏览器（需 `three`） | 不反向打包主包运行时 | 三维查看、编辑、变换手柄 |
 
-::: warning 关于 `./space` 入口的当前状态
-`packages/venue-engine/package.json`、`vite.config.ts`、`rollup.types.mjs` 与 `tests/docs-reference.mjs` 已在 0.9.0-local.0 本地工作区声明 `./space` 入口，底层几何实现 `packages/venue-engine/src/solid.ts` 已存在，但入口文件 `packages/venue-engine/src/space.ts` 尚未落地。在完成该入口前，`docs/reference/space.md` 与相关构建校验暂不可作为已发布能力使用。
-:::
 
 ## 构建时强校验规则
 

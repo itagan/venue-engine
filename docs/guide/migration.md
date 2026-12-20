@@ -26,7 +26,19 @@
 | 0.6 | `renderProfile`（默认 `auto`）、组合森林 `groups`、`createAssemblyIndex`、`createTransformHandles` | 高分屏桌面如需锐利边缘显式设 `"quality"`；检查同层组森林校验 |
 | 0.7 | 紧凑模式总览上限降至 1280 px、`trimCaches`/`textureBudget`、组合持久化、双座拍卖优化 | 确认 `restoreScene` 校验 `format: "venue-scene"` 与 `minimumRevision` |
 | 0.8 | 上下文丢失/恢复回调、`continuous` 扫掠碰撞、`seatRadius`/`seatClearance`、`openSceneCheckpoints`、`adjacentRun`、`diagnoseAllocation`、`reviewSceneCommand` | 处理冷回切预热（`prepareOverview`）、部分排入校验（`complete`）及冲突重核 |
-| 0.9（进行中） | 规划新增 `./space` 纯几何入口（`solid.ts` 已拆出，待补 `src/space.ts`） | 待入口落地后通过 `npm run docs:sync && npm run docs:check` 验收 |
+| 0.9（分支 `feat/sdk-spatial-decouple`） | 落地 `./space`（`SpatialPolicy` 扩展 + `checkSightlines`）、破坏性英文枚举重构（不兼容旧中文枚举）、移除默认业务名、新增 `@itagan/venue-seating` | 按下方 0.9 枚举迁移表替换字段值，由宿主或 `@itagan/venue-seating` 显式提供对象名称 |
+
+## 0.9 枚举英文化破坏性迁移表
+
+| 字段 | 旧值（已移除） | 新值 |
+|---|---|---|
+| `Block.layout` | `"直排"` / `"弧形"` / `"扇形"` / `"椭圆"` | `"linear"` / `"arc"` / `"fan"` / `"ellipse"` |
+| `tableShape` | `"圆形"` / `"矩形"` | `"circle"` / `"rect"` |
+| `StadiumOptions.shape` | `"圆形"` / `"椭圆形"` / `"跑道式"` | `"circle"` / `"ellipse"` / `"racetrack"` |
+| 渲染器 `objectType` | `"舞台"` / `"入口"`・`"舞池"` / `"墙"` | `"platform"` / `"zone"` / `"panel"` |
+
+- **自定义对象校验**：`session.ts` 的 `objects` 编辑不再限定 `kind`，改为纯能力判定（`extension` + 合法 `outline`）。
+- **默认业务名**：底层 SDK 不再内置 `"舞台"`、`"看台"`、`"站区"`、`"入口"` 等中文回退名称，建议统一由宿主传入或使用 `@itagan/venue-seating` 预设工厂。
 
 ## 分阶段迁移步骤
 
