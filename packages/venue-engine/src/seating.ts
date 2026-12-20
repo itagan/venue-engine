@@ -12,8 +12,11 @@ import {
 } from "./rules";
 import { workerSolver, solveJob } from "./worker";
 export type { SeatingRules, TableRule } from "./rules";
-export function createWorkerSolver(factory: () => Worker) {
-  return workerSolver(factory, validatePreview);
+export function createWorkerSolver(
+  factory: () => Worker,
+  options?: { poolSize?: number },
+) {
+  return workerSolver(factory, validatePreview, options);
 }
 export function solveWorkerJob(
   job: Parameters<typeof solveJob>[0],
@@ -104,6 +107,40 @@ export interface AllocationRequest {
   priority?: readonly string[];
   /** 未列出的组合禁止分配，代价为非负整数。 */
   candidates: readonly (Assignment & { cost: number })[];
+  /**
+   * 稀疏表示：每块声明 `personIds × seatIds` 的统一代价，求解前展开为 `candidates`。
+   * 请求体与传输量按块大小而非笛卡尔积增长。展开后总数不得超过 `MAX_EXPANDED_CANDIDATES`。
+   */
+  candidateBlocks?: readonly {
+    personIds: readonly string[];
+    seatIds: readonly string[];
+    cost: number;
+  }[];
+}
+export const MAX_EXPANDED_CANDIDATES = 5_000_000;
+/** 把 `candidateBlocks` 展开为 `candidates`。无块时原样返回。 */
+export function expandCandidates(input: AllocationRequest): AllocationRequest {
+  if (!input.candidateBlocks?.length) return input;
+  let total = input.candidates.length;
+  for (const b of input.candidateBlocks) {
+    if (
+      !Array.isArray(b.personIds) ||
+      !Array.isArray(b.seatIds) ||
+      !Number.isSafeInteger(b.cost) ||
+      b.cost < 0
+    )
+      throw new VenueError("INVALID_ARGUMENT", "候选块无效");
+    total += b.personIds.length * b.seatIds.length;
+    if (total > MAX_EXPANDED_CANDIDATES)
+      throw new VenueError("INVALID_ARGUMENT", "候选块展开后过大", {
+        limit: MAX_EXPANDED_CANDIDATES,
+      });
+  }
+  const candidates = [...input.candidates];
+  for (const { personIds, seatIds, cost } of input.candidateBlocks)
+    for (const personId of personIds)
+      for (const seatId of seatIds) candidates.push({ personId, seatId, cost });
+  return { ...input, candidates, candidateBlocks: undefined };
 }
 export interface AllocationPreview {
   revision: string;
@@ -122,11 +159,11 @@ export type Solver = (
 function unique(ids: readonly string[]) {
   const set = new Set(ids);
   if (set.size !== ids.length || ids.some((id) => !id.trim()))
-    throw new RangeError("重复或空 ID");
+    throw new VenueError("INVALID_ARGUMENT", "重复或空 ID");
   return set;
 }
 function prepare(input: AllocationRequest) {
-  if (!input.revision.trim()) throw new RangeError("缺少修订");
+  if (!input.revision.trim()) throw new VenueError("INVALID_ARGUMENT", "缺少修订");
   const people = unique(input.people),
     seats = unique(input.seats);
   const costs = new Map<string, Map<string, number>>();
@@ -138,10 +175,10 @@ function prepare(input: AllocationRequest) {
       cost < 0 ||
       cost > Number.MAX_SAFE_INTEGER / (people.size + 1)
     )
-      throw new RangeError("候选无效");
+      throw new VenueError("INVALID_ARGUMENT", "候选无效");
     if (!costs.has(p)) costs.set(p, new Map());
     const row = costs.get(p)!;
-    if (row.has(s)) throw new RangeError("候选重复");
+    if (row.has(s)) throw new VenueError("INVALID_ARGUMENT", "候选重复");
     row.set(s, cost);
   }
   for (const { personId: p, seatId: s } of input.locked ?? []) {
@@ -156,6 +193,7 @@ export function validatePreview(
   input: AllocationRequest,
   result: AllocationPreview,
 ) {
+  input = expandCandidates(input);
   if (result.revision !== input.revision)
     throw new VenueError("REVISION_MISMATCH", "排座结果已过期");
   const { costs } = prepare(input);
@@ -168,7 +206,7 @@ export function validatePreview(
   for (const { personId: p, seatId: s } of result.assignments) {
     const cost = costs.get(p)?.get(s);
     if (cost === undefined || assigned.has(p) || used.has(s))
-      throw new RangeError("非法分配");
+      throw new VenueError("INVALID_ARGUMENT", "非法分配");
     assigned.set(p, s);
     used.add(s);
     total += cost;
@@ -177,13 +215,13 @@ export function validatePreview(
     total !== result.cost ||
     input.locked?.some((a) => assigned.get(a.personId) !== a.seatId)
   )
-    throw new RangeError("代价或锁定不符");
+    throw new VenueError("INVALID_ARGUMENT", "代价或锁定不符");
   const missing = unique(result.unassigned.map((a) => a.personId));
   if (
     missing.size + assigned.size !== input.people.length ||
     input.people.some((p) => assigned.has(p) === missing.has(p))
   )
-    throw new RangeError("人员集合不符");
+    throw new VenueError("INVALID_ARGUMENT", "人员集合不符");
 }
 
 /** 单位容量最小费用最大流。反向边允许重新调座，先最大化已排人数再最小化代价。 */
@@ -192,8 +230,9 @@ export const solveAllocation: Solver = async (
   { signal, timeoutMs = 5000 } = {},
 ) => {
   if (!Number.isFinite(timeoutMs) || timeoutMs < 0)
-    throw new RangeError("超时时间无效");
+    throw new VenueError("INVALID_ARGUMENT", "超时时间无效");
   signal?.throwIfAborted();
+  input = expandCandidates(input);
   const end = performance.now() + timeoutMs;
   // 在第一次让出执行权前冻结输入事实，不能把旧计算标成新修订。
   input = {
@@ -303,7 +342,7 @@ export const solveAllocation: Solver = async (
     !Number.isSafeInteger(penalty) ||
     penalty > Number.MAX_SAFE_INTEGER / (people.size + 1)
   )
-    throw new RangeError("优先代价溢出");
+    throw new VenueError("INVALID_ARGUMENT", "优先代价溢出");
   const source = 0,
     sink = people.size + seats.size + 1;
   type Edge = { to: number; reverse: number; cost: number; open: boolean };
@@ -391,10 +430,10 @@ export function createRemoteSolver(
 ): Solver {
   return async (input, { signal, timeoutMs = 5000 } = {}) => {
     if (!Number.isFinite(timeoutMs) || timeoutMs < 0 || timeoutMs > 2147483647)
-      throw new RangeError("超时时间无效");
+      throw new VenueError("INVALID_ARGUMENT", "超时时间无效");
     signal?.throwIfAborted();
     const snapshot = structuredClone(input);
-    prepare(snapshot);
+    prepare(expandCandidates(snapshot));
     validateRules(snapshot);
     const controller = new AbortController();
     const abort = () => controller.abort(signal?.reason);
@@ -446,6 +485,7 @@ export function diagnoseAllocation(
   input: AllocationRequest,
 ): AllocationWitness[] {
   const witnesses: AllocationWitness[] = [];
+  input = expandCandidates(input);
   const { costs, seats } = prepare(input);
   validateRules(input);
   const available = new Map<string, Set<string>>();

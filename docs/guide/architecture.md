@@ -3,7 +3,7 @@
 `@itagan/venue-engine` 是面向演出选座与会议会场编排的通用空间引擎。核心设计目标是在不绑定任何 UI 框架（Vue / React）和后端业务域的前提下，为二维设计器、二维选座查看器、智能排座求解器和三维适配器提供一致的空间快照与交互契约。
 
 ::: info 当前版本与核验说明
-历史评审报告（`reviews/sdk-0.3.md` 至 `reviews/sdk-0.8.md`）记录了 **0.2.0-local.0 至 0.8.0-local.0** 七轮本地重构与验收结果。当前工作区 `packages/venue-engine/package.json` 与 `packages/venue-three/package.json` 处于 **0.9.0-local.0** 本地开发状态（未发布至 npm），已提前在构建与测试配置中引入 `./space` 入口（源码 `packages/venue-engine/src/solid.ts` 已就绪，`src/space.ts` 尚未创建）。本文档以当前仓库真实源码和类型声明为准。
+历史评审报告（`reviews/sdk-0.3.md` 至 `reviews/sdk-0.8.md`）记录了 **0.2.0-local.0 至 0.8.0-local.0** 七轮本地重构与验收结果。当前工作区 `packages/venue-engine/package.json` 与 `packages/venue-three/package.json` 处于 **0.11.0-local.0** 本地开发状态（未发布至 npm），`./space` 入口已由 `src/space.ts` 与 `src/solid.ts` 实现。本文档以当前仓库真实源码和类型声明为准。
 :::
 
 ## 分层与职责边界

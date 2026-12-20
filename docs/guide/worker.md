@@ -61,3 +61,31 @@ validatePreview(latestRequest, preview);
 - [智能排座算法与规则配置指南](./seating)
 - [会议会场及智能排座完整接入案例](./meeting-case)
 - [常见问题及故障排查](./troubleshooting)
+
+## Worker 池化
+
+默认每个请求独占一个 Worker。高频小请求可启用复用：
+
+```ts
+const solver = createWorkerSolver(() => new Worker(new URL("./solver.worker.ts", import.meta.url), { type: "module" }), { poolSize: 2 })
+// 页面卸载时
+solver.dispose()
+```
+
+- 仅成功完成（或求解器正常返回错误）的 Worker 回到空闲池，最多保留 `poolSize` 个。
+- 超时、取消、异常、响应无法解析的 Worker 一律终止，不会复用。
+- `dispose()` 后再调用会抛出 `DISPOSED`。
+
+## 稀疏候选
+
+大规模场景无需传输完整的笛卡尔积，可使用 `candidateBlocks`：
+
+```ts
+const request = {
+  revision, people, seats,
+  candidates: [],
+  candidateBlocks: [{ personIds: groupA, seatIds: zoneA, cost: 1 }],
+}
+```
+
+求解前由 `expandCandidates()` 展开，展开后总数不得超过 `MAX_EXPANDED_CANDIDATES`。块与显式 `candidates` 重复同一人座组合会报错。

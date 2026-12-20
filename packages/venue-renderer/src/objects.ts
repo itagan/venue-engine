@@ -1,7 +1,7 @@
 import { Application, Container, Graphics } from "pixi.js";
 import { CameraContainer } from "./camera";
 import type { VenueDocument } from "@ep/venue-model";
-import { validateVenueDocument } from "@ep/venue-model/viewer";
+import { validateVenueDocument, isObjectLikeKind } from "@ep/venue-model/viewer";
 import {
   objectGesture,
   align,
@@ -273,7 +273,7 @@ export async function mountObjectEditor(
     objects = [];
     byId.clear();
     for (const { b, w, h, cy } of list)
-      if (["rows", "stage", "table", "object"].includes(b.kind) && b.pickable !== false) {
+      if ((b.kind === "rows" || b.kind === "table" || isObjectLikeKind(b.kind)) && b.pickable !== false) {
         const o = {
           id: b.id,
           x: b.x,

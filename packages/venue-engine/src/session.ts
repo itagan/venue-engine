@@ -4,7 +4,7 @@ import type {
   VenueSeat,
   SeatVisualState,
 } from "@ep/venue-model";
-import { validateVenueDocument, VenueError } from "@ep/venue-model/viewer";
+import { validateVenueDocument, VenueError, isObjectLikeKind } from "@ep/venue-model/viewer";
 import { polygonBounds } from "@ep/venue-geometry";
 import type { VenueDocument } from "@ep/venue-model";
 export interface SceneSnapshot {
@@ -16,10 +16,10 @@ export function sceneSnapshot(
   geometryRevision: number,
 ): SceneSnapshot {
   if (!Number.isSafeInteger(geometryRevision) || geometryRevision < 0)
-    throw new RangeError("场景修订无效");
+    throw new VenueError("INVALID_ARGUMENT", "场景修订无效");
   const document = input as VenueDocument;
   const error = validateVenueDocument(document);
-  if (error) throw new RangeError(error);
+  if (error) throw new VenueError("INVALID_DOCUMENT", error);
   // 发布快照脱离草稿，稳定 ID 不依赖数组顺序。
   return immutable({ document: structuredClone(document), geometryRevision });
 }
@@ -82,7 +82,7 @@ export function createSceneSession(
   let current = sceneSnapshot(initial.document, initial.geometryRevision);
   const limit = policy.historyLimit ?? 80;
   if (!Number.isSafeInteger(limit) || limit < 0)
-    throw new RangeError("历史上限无效");
+    throw new VenueError("INVALID_ARGUMENT", "历史上限无效");
   const indexEntities = () =>
     new Map(current.document.entities.map((e, i) => [e.id, i]));
   let entities = indexEntities();
@@ -101,7 +101,7 @@ export function createSceneSession(
       revision !== current.geometryRevision ||
       revision >= Number.MAX_SAFE_INTEGER
     )
-      throw new RangeError("几何修订不匹配");
+      throw new VenueError("REVISION_MISMATCH", "几何修订不匹配");
   }
   function prepare(command: SceneCommand) {
     check(command.baseRevision);
@@ -112,14 +112,14 @@ export function createSceneSession(
         !command.objects?.length &&
         !command.components?.length)
     )
-      throw new RangeError("命令无效");
+      throw new VenueError("INVALID_ARGUMENT", "命令无效");
     const delta = empty();
     if (command.groups !== undefined)
       delta.grouping = { value: immutable(structuredClone(command.groups)) };
     for (const edit of command.edits ?? []) {
       const index = entities.get(edit.entityId);
       if (index === undefined || delta.entities.has(index))
-        throw new RangeError("实体不存在或重复");
+        throw new VenueError("INVALID_ARGUMENT", "实体不存在或重复");
       const e = current.document.entities[index];
       for (const part of e.appearance?.parts ?? [])
         if (part.id)
@@ -127,7 +127,7 @@ export function createSceneSession(
       const { x, y, z } = edit.position;
       const angle = edit.rotation - e.rotation;
       if (![x, y, z, angle].every(Number.isFinite))
-        throw new RangeError("位姿无效");
+        throw new VenueError("INVALID_ARGUMENT", "位姿无效");
       const cos = Math.cos((angle * Math.PI) / 180),
         sin = Math.sin((angle * Math.PI) / 180);
       const move = (p: Position3) => {
@@ -139,7 +139,7 @@ export function createSceneSession(
           z: z + sin * dx + cos * dz,
         };
         if (!Object.values(target).every(Number.isFinite))
-          throw new RangeError("坐标溢出");
+          throw new VenueError("INVALID_ARGUMENT", "坐标溢出");
         return target;
       };
       delta.entities.set(index, {
@@ -151,7 +151,7 @@ export function createSceneSession(
       for (const i of slots.get(e.id) ?? []) {
         const seat = current.document.seats[i];
         const rotation = seat.rotation + angle;
-        if (!Number.isFinite(rotation)) throw new RangeError("角度溢出");
+        if (!Number.isFinite(rotation)) throw new VenueError("INVALID_ARGUMENT", "角度溢出");
         delta.seats.set(i, {
           ...seat,
           position: move(seat.position),
@@ -165,17 +165,17 @@ export function createSceneSession(
       if (edit.kind === "seat") {
         const i = seatIndex.get(edit.seatId);
         if (i === undefined || delta.seats.has(i))
-          throw new RangeError("座位不存在或重复");
+          throw new VenueError("INVALID_ARGUMENT", "座位不存在或重复");
         const seat = current.document.seats[i];
         const { x, y, z } = edit.position;
         if (![x, y, z, edit.rotation].every(Number.isFinite))
-          throw new RangeError("座位位姿无效");
+          throw new VenueError("INVALID_ARGUMENT", "座位位姿无效");
         const owner = current.document.entities[entities.get(seat.entityId)!];
         const a = (owner.rotation * Math.PI) / 180;
         const localX =
           Math.cos(a) * (x - owner.position.x) +
           Math.sin(a) * (z - owner.position.z);
-        if (!Number.isFinite(localX)) throw new RangeError("坐标溢出");
+        if (!Number.isFinite(localX)) throw new VenueError("INVALID_ARGUMENT", "坐标溢出");
         delta.seats.set(i, {
           ...seat,
           position: { x, y, z },
@@ -191,12 +191,12 @@ export function createSceneSession(
           seenParts.has(key) ||
           !edit.partId
         )
-          throw new RangeError("组件不存在或重复");
+          throw new VenueError("INVALID_ARGUMENT", "组件不存在或重复");
         const e = delta.entities.get(index) ?? current.document.entities[index];
         const parts = e.appearance?.parts?.slice();
         const i = parts?.findIndex((p) => p.id === edit.partId) ?? -1;
         if (!parts || i < 0)
-          throw new RangeError("桌面组件不存在");
+          throw new VenueError("INVALID_ARGUMENT", "桌面组件不存在");
         const old = parts[i];
         const {
           x,
@@ -213,7 +213,7 @@ export function createSceneSession(
           2 * Math.abs(x) + width > e.width + 1e-8 ||
           2 * Math.abs(z) + depth > e.depth + 1e-8
         )
-          throw new RangeError("组件超出桌面范围或尺寸无效");
+          throw new VenueError("INVALID_ARGUMENT", "组件超出桌面范围或尺寸无效");
         parts[i] = {
           ...old,
           x,
@@ -228,7 +228,7 @@ export function createSceneSession(
         });
         seenParts.add(key);
         (delta.parts ??= []).push({ entityId: e.id, partId: edit.partId });
-      } else throw new RangeError("组件类型无效");
+      } else throw new VenueError("INVALID_ARGUMENT", "组件类型无效");
     }
     if (command.objects?.length) {
       // 结构变化保存实体引用顺序，未变的实体和座位仍然共享。
@@ -247,16 +247,16 @@ export function createSceneSession(
           slots.has(id) ||
           (edit.op === "add"
             ? old !== undefined
-            : !old?.extension || (old.kind !== "stage" && old.kind !== "object"))
+            : !old?.extension || !isObjectLikeKind(old.kind))
         )
-          throw new RangeError("自定义对象不存在、重复或包含座位");
+          throw new VenueError("INVALID_ARGUMENT", "自定义对象不存在、重复或包含座位");
         changed.add(id);
         if (edit.op === "remove") {
           replacements.set(id, null);
           continue;
         }
         if (edit.op !== "add" && edit.op !== "replace")
-          throw new RangeError("对象操作无效");
+          throw new VenueError("INVALID_ARGUMENT", "对象操作无效");
         const item = structuredClone(edit.entity);
         const outline = item.outline;
         if (
@@ -269,7 +269,7 @@ export function createSceneSession(
           new Set(outline.map((p) => JSON.stringify([p.x, p.z]))).size !==
             outline.length
         )
-          throw new RangeError("自定义对象轮廓无效");
+          throw new VenueError("INVALID_ARGUMENT", "自定义对象轮廓无效");
         if (edit.op === "add") additions.push(immutable(item));
         else replacements.set(id, immutable(item));
       }
@@ -366,20 +366,20 @@ export function createSceneSession(
               g.members.some((id, i) => target.members[i] !== id)
             ) {
               changed.add(g.id);
-              if (protectedIds.has(g.id)) throw new RangeError("组合已锁定");
+              if (protectedIds.has(g.id)) throw new VenueError("INVALID_ARGUMENT", "组合已锁定");
             }
           }
         }
         for (const id of changed) {
-          if (locked(id)) throw new RangeError("成员已锁定");
+          if (locked(id)) throw new VenueError("INVALID_ARGUMENT", "成员已锁定");
           for (const child of children.get(id) ?? []) changed.add(child);
         }
         for (const id of delta.structure?.ids ?? [])
-          if (protectedIds.has(id)) throw new RangeError("组合已锁定");
+          if (protectedIds.has(id)) throw new VenueError("INVALID_ARGUMENT", "组合已锁定");
         for (const e of delta.entities.values())
-          if (protectedIds.has(e.id)) throw new RangeError("组合已锁定");
+          if (protectedIds.has(e.id)) throw new VenueError("INVALID_ARGUMENT", "组合已锁定");
         for (const s of delta.seats.values())
-          if (protectedIds.has(s.entityId)) throw new RangeError("组合已锁定");
+          if (protectedIds.has(s.entityId)) throw new VenueError("INVALID_ARGUMENT", "组合已锁定");
       };
       checkGroups(document, next);
       if (delta.grouping) checkGroups(next, document);
@@ -388,13 +388,13 @@ export function createSceneSession(
     Object.freeze(next.entities);
     Object.freeze(next);
     const errors = policy.validate?.(next);
-    if (errors?.length) throw new RangeError(errors.join(", "));
+    if (errors?.length) throw new VenueError("INVALID_ARGUMENT", errors.join(", "));
     return { next, inverse };
   }
   function apply(delta: Delta, to: Delta[]) {
     const base = current;
     const { next, inverse } = project(delta);
-    if (base !== current) throw new RangeError("命令执行期间修订已改变");
+    if (base !== current) throw new VenueError("INVALID_ARGUMENT", "命令执行期间修订已改变");
     to.push(inverse);
     if (to.length > limit) to.shift();
     current = Object.freeze({
@@ -455,7 +455,7 @@ export function createVisualFeed(
         batch.revision < 0 ||
         batch.scope !== scope
       )
-        throw new RangeError("状态流上下文无效");
+        throw new VenueError("INVALID_ARGUMENT", "状态流上下文无效");
       if (batch.revision <= revision) return "stale" as const;
       if (
         batch.revision < required ||
@@ -496,7 +496,7 @@ export function reviewSceneCommand(
     command.objects !== undefined ||
     command.groups !== undefined
   )
-    throw new RangeError("需要重新选择编辑目标");
+    throw new VenueError("INVALID_ARGUMENT", "需要重新选择编辑目标");
   createSceneSession(before).preview(command);
   const owners = new Set(command.edits?.map((e) => e.entityId));
   const seats = new Map(before.document.seats.map((s) => [s.id, s.entityId]));
@@ -514,7 +514,7 @@ export function reviewSceneCommand(
     ]);
   }
   if (dependencies(before) !== dependencies(latest))
-    throw new RangeError("编辑目标或场地已变更，请重新选择");
+    throw new VenueError("INVALID_ARGUMENT", "编辑目标或场地已变更，请重新选择");
   command.baseRevision = latest.geometryRevision;
   const preview = createSceneSession(latest, policy).preview(command);
   return { command, preview };

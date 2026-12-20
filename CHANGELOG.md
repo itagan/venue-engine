@@ -2,6 +2,17 @@
 
 本文档记录 `@itagan/venue-engine` 与 `@itagan/venue-three` 各轮迭代的核心变更。历史评审与验证报告保留在 `reviews/` 目录中，原始性能采样见 `reviews/sdk-*-metrics.json`。当前所有 `*-local.0` 版本均为本地验证版本，尚未发布至 npm。
 
+## [Unreleased]
+
+- **统一错误模型**：`seating`、`rules`、`runs`、`assembly`、`drawing`、`checkpoints`、`session`、`scene` 中的 `RangeError` 全部改为带稳定 `code` 的 `VenueError`（仍继承 `RangeError`，`instanceof RangeError` 保持兼容）。`./space` 与 Worker 内部保持原状以维持入口独立。
+- **文档事实门禁**：新增 `tests/docs-facts.mjs`，校验文档版本号与 `exports` 入口，并接入 `test:unit`。
+- **源码级包边界门禁**：新增 `tests/package-boundaries.mjs`，按分层白名单检查 `@ep/*` 依赖、跨包相对路径、`pixi.js` / `three` / UI 框架泄漏、`package.json` 声明一致性与循环依赖，接入 `test:unit`。
+- **自定义实体类型 `x-*`**：`VenueEntity.kind` 新增命名空间类型 `x-<name>`（`EntityKind` / `CustomEntityKind`、`isCustomEntityKind`、`isObjectLikeKind`）。自定义 kind 必须带 `extension` 与宽深，渲染、拾取、编辑与 `"object"` 一致，宿主不必再借用 `"stage"`。非 `x-` 的未知 kind 仍被拒绝。
+- **Worker 池化**：`createWorkerSolver(factory, { poolSize })` 复用成功完成的 Worker（默认 0，行为不变）；超时、取消、异常的 Worker 一律终止不入池；返回值新增 `dispose()`。
+- **稀疏候选**：`AllocationRequest.candidateBlocks` 以 `personIds × seatIds × cost` 声明候选，`expandCandidates()` 展开，总量上限 `MAX_EXPANDED_CANDIDATES`（500 万）。远程与 Worker 传输保持稀疏形式。
+- **体积与性能预算**：新增 `tests/budgets.mjs` 与 `reviews/budgets.json`（入口 gzip 体积 +10%，性能按 CPU 校准比值 3 倍），接入 `npm test`。
+- 修正 `architecture.md`、`troubleshooting.md` 等页面对版本和 `src/space.ts` 的过期描述。
+
 ## [0.9.0-local.0] — 进行中（分支 `feat/sdk-spatial-decouple`）
 
 - 升级 `packages/venue-engine/package.json` 与 `packages/venue-three/package.json` 至 `0.9.0-local.0`。

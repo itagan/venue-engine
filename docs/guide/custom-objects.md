@@ -67,3 +67,7 @@ const entity: VenueEntity = {
 - [命令系统、撤销重做及历史记录](./commands)
 - [组合、嵌套、吸附与碰撞检测指南](./assembly)
 - [三维 SDK 开发指南](./three)
+
+## 命名空间实体类型 `x-*`
+
+宿主可使用 `kind: "x-pillar"` 这类以 `x-` 开头的小写命名（`[a-z0-9-]`），无需借用 `"stage"`。要求带 `extension` 元数据且宽、深大于 0；渲染、拾取与会话编辑方式与 `"object"` 一致。可用 `isCustomEntityKind(kind)` 判断。不带 `x-` 前缀的未知 kind 仍会被 `validateVenueDocument` 拒绝。

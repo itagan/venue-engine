@@ -1,3 +1,4 @@
+import { VenueError } from "@ep/venue-model/viewer";
 import { auction } from "./pair-matching";
 import { conflictOf, type TableRule } from "./rules";
 import type { AllocationRequest, AllocationPreview } from "./seating";
@@ -9,7 +10,7 @@ export function adjacentRun(ids: readonly string[]): TableRule[] {
     new Set(ids).size !== ids.length ||
     ids.some((id) => !id.trim())
   )
-    throw new RangeError("连座人员无效");
+    throw new VenueError("INVALID_ARGUMENT", "连座人员无效");
   return ids
     .slice(1)
     .map((right, i) => ({ left: ids[i], right, kind: "adjacent" }));

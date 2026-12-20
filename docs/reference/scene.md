@@ -1,15 +1,15 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 场景与扩展
 
-`@itagan/venue-engine/scene` · `0.9.0-local.0` · [使用指南](/guide/scene) · [入口速查](/guide/api)
+`@itagan/venue-engine/scene` · `0.11.0-local.0` · [使用指南](/guide/scene) · [入口速查](/guide/api)
 
 ## 运行时导出
 
-`CURRENT_SCHEMA_VERSION`、`VenueError`、`blocksSight`、`canStackOn`、`checkClearance`、`checkEntitySightlines`、`checkSightlines`、`compareSeats`、`contactMode`、`createAssemblyIndex`、`createExtensions`、`createSceneSession`、`createSeatStateStore`、`createViewer`、`createVisualFeed`、`diffSeatStates`、`entityPolicy`、`isPickable`、`isProtected`、`isVenueError`、`migrateVenueDocument`、`openSceneCheckpoints`、`parseVenueDocument`、`restoreScene`、`reviewSceneCommand`、`sceneSnapshot`、`separation`、`serializeScene`、`toSpatialVolumes`、`validateVenueDocument`
+`CURRENT_SCHEMA_VERSION`、`VenueError`、`blocksSight`、`canStackOn`、`checkClearance`、`checkEntitySightlines`、`checkSightlines`、`compareSeats`、`contactMode`、`createAssemblyIndex`、`createExtensions`、`createSceneSession`、`createSeatStateStore`、`createViewer`、`createVisualFeed`、`diffSeatStates`、`entityPolicy`、`isCustomEntityKind`、`isObjectLikeKind`、`isPickable`、`isProtected`、`isVenueError`、`migrateVenueDocument`、`openSceneCheckpoints`、`parseVenueDocument`、`restoreScene`、`reviewSceneCommand`、`sceneSnapshot`、`separation`、`serializeScene`、`toSpatialVolumes`、`validateVenueDocument`
 
 ## 类型导出
 
-`AssemblyCollision`、`AssemblyMove`、`AssemblyTarget`、`ClearanceIssue`、`ComponentEdit`、`ContactMode`、`ObjectEdit`、`ObjectTool`、`OcclusionIssue`、`PoseEdit`、`Position3`、`SceneCommand`、`SceneExtension`、`SceneIssue`、`SceneSnapshot`、`SeatVisualState`、`Sightline`、`SightlinePoint`、`SpatialPolicy`、`SpatialVolume`、`VenueDocument`、`VenueEntity`、`VenueErrorCode`、`VenueGroup`、`VenueLayer`、`VenueRoomBounds`、`VenueSeat`、`VenueSpatialFeature`、`VenueUnderlay`、`VisualBatch`
+`AssemblyCollision`、`AssemblyMove`、`AssemblyTarget`、`BuiltinEntityKind`、`ClearanceIssue`、`ComponentEdit`、`ContactMode`、`CustomEntityKind`、`EntityKind`、`ObjectEdit`、`ObjectTool`、`OcclusionIssue`、`PoseEdit`、`Position3`、`SceneCommand`、`SceneExtension`、`SceneIssue`、`SceneSnapshot`、`SeatVisualState`、`Sightline`、`SightlinePoint`、`SpatialPolicy`、`SpatialVolume`、`VenueDocument`、`VenueEntity`、`VenueErrorCode`、`VenueGroup`、`VenueLayer`、`VenueRoomBounds`、`VenueSeat`、`VenueSpatialFeature`、`VenueUnderlay`、`VisualBatch`
 
 ## 完整声明
 

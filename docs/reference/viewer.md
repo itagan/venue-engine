@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 二维查看器
 
-`@itagan/venue-engine/viewer` · `0.9.0-local.0` · [使用指南](/guide/show) · [入口速查](/guide/api)
+`@itagan/venue-engine/viewer` · `0.11.0-local.0` · [使用指南](/guide/show) · [入口速查](/guide/api)
 
 ## 运行时导出
 
@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`FocusEntityOptions`、`SeatOverlay`、`SeatVisualState`、`VenueDocument`、`VenueEntity`、`VenueSeat`、`ViewerViewportState`
+`FocusEntityOptions`、`ProjectedLabel2D`、`RouteOverlay`、`SeatOverlay`、`SeatVisualState`、`VenueDocument`、`VenueEntity`、`VenueSeat`、`ViewerBounds`、`ViewerTheme`、`ViewerViewportState`
 
 ## 完整声明
 

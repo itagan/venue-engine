@@ -1,3 +1,4 @@
+import { VenueError } from "@ep/venue-model/viewer";
 import { polygonBounds } from "@ep/venue-geometry";
 import type { VenueEntity } from "@ep/venue-model";
 
@@ -24,7 +25,7 @@ export function polygonDraft(tool: ObjectTool, active: () => void) {
     add(x: number, z: number) {
       check();
       if (vertices.length >= 512 || ![x, z].every(Number.isFinite))
-        throw new RangeError("顶点无效");
+        throw new VenueError("INVALID_ARGUMENT", "顶点无效");
       vertices.push({ x, z });
     },
     undo() {
@@ -57,7 +58,7 @@ export function polygonDraft(tool: ObjectTool, active: () => void) {
         !id.trim() ||
         !floorId.trim()
       )
-        throw new RangeError("对象轮廓无效");
+        throw new VenueError("INVALID_ARGUMENT", "对象轮廓无效");
       const data = Object.freeze({ ...fields });
       if (
         Object.values(data).some(
@@ -67,7 +68,7 @@ export function polygonDraft(tool: ObjectTool, active: () => void) {
             !Number.isFinite(v),
         )
       )
-        throw new RangeError("对象字段无效");
+        throw new VenueError("INVALID_ARGUMENT", "对象字段无效");
       const { height, color, name } = tool.describe(data);
       if (
         !Number.isFinite(height) ||
@@ -75,7 +76,7 @@ export function polygonDraft(tool: ObjectTool, active: () => void) {
         !/^#[0-9a-f]{6}$/i.test(color) ||
         typeof name !== "string"
       )
-        throw new RangeError("对象外观无效");
+        throw new VenueError("INVALID_ARGUMENT", "对象外观无效");
       check();
       closed = true;
       return {
