@@ -29,9 +29,10 @@ const doc = {
   floors: [{ id: "f1", name: "F1", elevation: 0 }],
   entities: [
     {
-      id: "ring", floorId: "f1", kind: "stage", name: "",
+      id: "ring", floorId: "f1", kind: "x-ring", name: "",
       position: { x: 0, y: 0, z: 0 }, rotation: 0, width: 20, depth: 20, height: 1,
       outline: sq(10), holes: [sq(4)],
+      extension: { type: "ring", version: 1, fields: {} },
       appearance: { color: "#ff0000" },
     },
     {
@@ -145,7 +146,18 @@ try {
     await waitRaf();
     const drawsAfterOffscreen = viewer.textureBudget().draws;
 
-    viewer.destroy();
+    // Mixed burst: 199 off-screen + 1 on-screen seat patched in one rAF should coalesce to 1 draw
+    const burst = Array.from({ length: 199 }, (_, i) => ["sf_" + (i + 1), { color: "#00ff00" }]);
+    burst.push(["s_center", { color: "#0000ff" }]);
+    viewer.patchSeatStates(burst);
+    await waitRaf();
+    const drawsAfterBurst = viewer.textureBudget().draws;
+
+    // Overview mode: zoom out so scale < 0.42 (overview atlas active for 2001 seats)
+    viewer.focusBounds({ minX: -40, minZ: -40, maxX: 40, maxZ: 40 }, { padding: 0, maxZoom: 0.25 });
+    await waitRaf();
+    const overviewDraws = viewer.textureBudget().overviewBytes > 0;
+
     return {
       pickHole,
       pickRing,
@@ -157,8 +169,31 @@ try {
       countAfterDrag,
       drawsBefore,
       drawsAfterOffscreen,
+      drawsAfterBurst,
+      overviewDraws,
     };
   }, pngBase64);
+
+  // Verify Overview mode pixels via a second Playwright screenshot (x-ring hole cut via evenodd)
+  const overviewPng = (await page.screenshot({ type: "png" })).toString("base64");
+  const ovPixels = await page.evaluate(async (pngB64) => {
+    const img = new Image();
+    img.src = "data:image/png;base64," + pngB64;
+    await img.decode();
+    const snap = document.createElement("canvas");
+    snap.width = img.width;
+    snap.height = img.height;
+    const ctx = snap.getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    const px = (x, y) => [...ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data];
+    // At [-40, 40]m on 400px canvas -> 5 px/m. Hole is [-4, 4]m, ring is [4, 10]m (x=7m -> +35px).
+    const res = {
+      ovHolePixel: px(200 + 12, 200),
+      ovRingPixel: px(200 + 35, 200),
+    };
+    window.__e2e.viewer.destroy();
+    return res;
+  }, overviewPng);
 
   assert.deepEqual(errors, [], "console/page errors: " + errors.join("; "));
   assert.equal(result.pickHole, undefined, "click inside hole must pass through");
@@ -166,19 +201,27 @@ try {
   // Hole pixel should be white background (R,G,B > 240); ring pixel should be red (R > 200, G < 40, B < 40)
   assert.ok(result.holePixel[0] > 240 && result.holePixel[1] > 240 && result.holePixel[2] > 240, `hole pixel should be white, got ${result.holePixel}`);
   assert.ok(result.ringPixel[0] > 200 && result.ringPixel[1] < 40 && result.ringPixel[2] < 40, `ring pixel should be red, got ${result.ringPixel}`);
+  // Overview mode x-ring + evenodd hole
+  assert.equal(result.overviewDraws, true, "overview atlas must be active");
+  assert.ok(ovPixels.ovHolePixel[0] > 240 && ovPixels.ovHolePixel[1] > 240 && ovPixels.ovHolePixel[2] > 240, `overview hole pixel should be white, got ${ovPixels.ovHolePixel}`);
+  assert.ok(ovPixels.ovRingPixel[0] > 200 && ovPixels.ovRingPixel[1] < 40 && ovPixels.ovRingPixel[2] < 40, `overview ring pixel should be red, got ${ovPixels.ovRingPixel}`);
   // Hover assertions
   assert.equal(result.countAfterDup, 1, "duplicate pointermove on same entity deduplicates");
   assert.equal(result.countAfterDrag, 1, "pointermove while dragging (buttons=1) is ignored");
   assert.deepEqual(result.entityHovers, ["ring", null, "rows1", null]);
   assert.deepEqual(result.hovers, ["s_center", null]);
-  // Off-screen patch culling
+  // Off-screen patch culling + burst coalescing
   assert.equal(result.drawsAfterOffscreen, result.drawsBefore, "off-screen seat patch should not trigger a frame draw");
+  assert.equal(result.drawsAfterBurst, result.drawsBefore + 1, "200-seat mixed burst should coalesce to 1 frame draw");
 
   console.log("viewer-e2e tests passed", {
     holePixel: result.holePixel,
     ringPixel: result.ringPixel,
+    ovHolePixel: ovPixels.ovHolePixel,
+    ovRingPixel: ovPixels.ovRingPixel,
     drawsBefore: result.drawsBefore,
     drawsAfterOffscreen: result.drawsAfterOffscreen,
+    drawsAfterBurst: result.drawsAfterBurst,
   });
 } finally {
   await browser?.close();
