@@ -412,7 +412,7 @@ export function createScene(ed: Editor) {
       observer.observe(host);
     } catch (e) {
       console.error(e);
-      tooltip.value = "画布初始化失败，请确认浏览器已启用 WebGL 后刷新";
+      tooltip.value = "WebGL initialization failed; ensure WebGL is enabled in the browser.";
     }
   }
   function destroy() {

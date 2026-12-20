@@ -50,6 +50,8 @@ export function projectDocument(doc: VenueDocument) {
       section: v?.caption ?? e.section,
       layout: v?.fan ? "fan" : undefined,
       stadiumId: v?.stadium ? e.id : undefined,
+      flipLabels: !!(v?.stadium || v?.fan),
+      showRowLabels: !v?.stadium,
     };
     // Outlines already include mirroring. Invert it before normalizing to local units.
     if (e.outline?.length) {

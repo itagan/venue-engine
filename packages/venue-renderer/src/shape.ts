@@ -30,6 +30,10 @@ export interface DrawShape {
     fontSize?: number;
     stadiumId?: string;
     layout?: string;
+    /** Auto-flip labels 180° when block rotation is upside-down (`cos < 0`). */
+    flipLabels?: boolean;
+    /** Whether to render per-row auto labels beside `rows` blocks (default true). */
+    showRowLabels?: boolean;
     section?: string;
     rows?: number;
     start?: number;
@@ -60,4 +64,21 @@ export interface DrawShape {
   handle?: Point;
   visualRevision?: number;
   joined?: boolean;
+}
+
+/** Generic label-orientation predicate (decouples renderers from stadium/fan concepts). */
+export function shouldFlipLabels(b: {
+  flipLabels?: boolean;
+  stadiumId?: string;
+  layout?: string;
+}) {
+  return b.flipLabels ?? !!(b.stadiumId || b.layout === "fan");
+}
+
+/** Generic row-label visibility predicate (decouples renderers from stadiumId). */
+export function shouldShowRowLabels(b: {
+  showRowLabels?: boolean;
+  stadiumId?: string;
+}) {
+  return b.showRowLabels ?? !b.stadiumId;
 }

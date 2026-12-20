@@ -1,7 +1,7 @@
 import { isObjectLikeKind } from "@itagan/venue-model/viewer";
 import { BitmapText, Container, Graphics, Text } from "pixi.js";
 import { polygonHolePoints, polygonPoints, world, type Point } from "@itagan/venue-geometry";
-import type { DrawShape, Palette } from "./shape";
+import { shouldFlipLabels, shouldShowRowLabels, type DrawShape, type Palette } from "./shape";
 import type {
   ViewerLabels,
   ViewerRenderHooks,
@@ -115,7 +115,7 @@ export function paintShape(
       ...(digits ? {} : { resolution: 2 }),
     });
     if (
-      (b.stadiumId || b.layout === "fan") &&
+      shouldFlipLabels(b) &&
       Math.cos((b.rotation * Math.PI) / 180) < 0
     )
       t.angle = 180;
@@ -299,7 +299,7 @@ export function paintShape(
     if (s.rowLabel) label(s.rowLabel, s.x, s.y - 10, "#173b3b", 7, 17);
     if (
       b.kind === "rows" &&
-      !b.stadiumId &&
+      shouldShowRowLabels(b) &&
       !joined &&
       (!clip || s.columnIndex === 0) &&
       !s.skipRowLabel &&
