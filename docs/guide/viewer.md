@@ -105,6 +105,61 @@ viewer.moveCenter(world.x, world.z);
 2. 卸载组件时先调用所有 `onPick` / `onViewportChange` 等返回的取消订阅函数，再调用 `viewer.destroy()`。
 3. 若传入了 `createExtensions(...)`，必须在所有二维/三维使用者销毁后再调用 `extensions.dispose()`。
 
+## 通用定制能力（主题、文案、绘制钩子与交互）
+
+`createPixiViewer` 在保持默认高性能快路径不变的前提下，开放了向后兼容的双层定制能力：
+
+```ts
+const viewer = createPixiViewer(doc, {
+  theme: {
+    background: "#0f172a",
+    gridColor: "#1e293b",
+    fontFamily: "Inter, system-ui, sans-serif",
+    selectionStroke: "#38bdf8",
+    seat: { shape: "circle", size: 15 },
+  },
+  labels: {
+    canvasAriaLabel: "Arena Seat Map",
+    companion: "C",
+    emptyBlock: "-",
+    standingCapacity: (name, cap) => `${name} (${cap})`,
+  },
+  lod: {
+    overviewMinSeats: 2000,
+    overviewMaxScale: 0.42,
+    detailLabelMinScale: 1.65,
+    rasterMaxScale: 4,
+  },
+  camera: {
+    minScale: 0.2,
+    maxScale: 6,
+    wheel: false,          // 禁用滚轮缩放，不劫持外层页面滚动
+    trackpadPinch: true,
+    pan: true,
+  },
+  gesture: { mouseTapSlop: 4, touchTapSlop: 8 },
+  onBeforePick: (hit) => canSelect(hit), // 返回 false 阻止默认 onPick/onPickEntity
+  renderHooks: {
+    // 返回 true 表示宿主已接管绘制，跳过默认形状（会自动绕开 rowRaster 快路径）
+    drawSeat({ seat, color, graphics }) {
+      graphics.circle(seat.x, seat.y, 7).fill(color);
+      return true;
+    },
+  },
+});
+
+viewer.onHover((id, ev) => showTooltip(id, ev));
+viewer.onHoverEntity((hit, ev) => highlightSection(hit, ev));
+viewer.onDoubleClick((hit) => zoomTo(hit));
+viewer.onContextMenu((hit) => openMenu(hit));
+
+// 在 overlayLayer 下方挂载随相机变换的自定义 Pixi 内容（热力图、推荐连线等）
+const customLayer = viewer.getCustomLayer();
+```
+
+- `options.label(seat)` 仍可用于自定义单个座位的默认号码显示文本。
+- `mountObjectEditor` 支持可选 `labels: { canvasAriaLabel, nudgeHint }`，覆盖画布无障碍名称与键盘微调提示。
+
 ## 交叉引用
 
 - [娱乐演出场景完整接入案例](./show)

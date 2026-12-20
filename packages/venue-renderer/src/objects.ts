@@ -91,7 +91,9 @@ export async function mountObjectEditor(
   const overview = createOverview();
   view.addChild(overview.sprite);
   const overlay = view.addChild(new Graphics());
-  const hud = options.tools ? draftingLayer(canvas) : undefined;
+  const hud = options.tools
+    ? draftingLayer(canvas, options.labels?.canvasAriaLabel)
+    : undefined;
   if (hud) app.stage.addChild(hud.sprite);
   let marks: Markup = {},
     references: EditObject[] = [];

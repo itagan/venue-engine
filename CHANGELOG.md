@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 
+- **补全对象编辑器 `drafting.ts` 无障碍标签透传与查看器定制文档**：`mountObjectEditor` 将 `labels.canvasAriaLabel` 透传给 `draftingLayer`；在 `docs/guide/viewer.md` 补充主题 Token、文案、`lod`、`renderHooks`、`camera`/`gesture`、`onBeforePick`、`onHover`、`onDoubleClick`、`onContextMenu` 与 `getCustomLayer()` 指南。
 - **继续拆分 `viewer.ts` 与对象编辑器文案可配**：提取 `viewer-hover.ts`（统一管理 `onHover`、`onHoverEntity`、`onDoubleClick`、`onContextMenu`），`viewer.ts` 再减约 145 行（累计从 1,428 行降至 1,167 行）；`mountObjectEditor` 新增可选 `labels`（`canvasAriaLabel` / `nudgeHint`）。
 - **拆分 `viewer.ts` 覆盖层模块**：提取 `viewer-overlays.ts`（`sameOverlay`、`drawViewerGrid`、`drawViewerRoutes`、`drawViewerOverlays`），`viewer.ts` 减少约 116 行；同时让 `overlayLabels` 复用 `theme.fontFamily`。
 - **二维查看器通用定制层（Phase 1）**：新增 `theme.ts`，扩展 `ViewerTheme`（字体、颜色、座位形态 `rounded-rect`/`circle` 与尺寸）、`ViewerLabels`（文案与 `aria-label`）、`ViewerLodOptions`（概览/标签/栅格阈值）、`ViewerRenderHooks`（`drawSeat` / `drawSelection` 自定义绘制钩子，触发时自动跳过 `rowRaster`）、`ViewerCameraOptions`（缩放范围与 `wheel`/`trackpadPinch`/`pan` 开关）、`ViewerGestureOptions`（`mouseTapSlop`/`touchTapSlop`），并新增 `onBeforePick`、`onDoubleClick`、`onContextMenu` 与 `getCustomLayer()`。新增浏览器 E2E `tests/viewer-customize-e2e.mjs` 并接入 `npm run test:viewer-e2e`。
