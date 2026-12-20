@@ -293,9 +293,23 @@ export function createPixiViewer(
   let floor = model.floorId;
   let base = 1;
 
+  function sameOverlay(a: SeatOverlay | undefined, b: SeatOverlay) {
+    return (
+      !!a &&
+      a.label === b.label &&
+      a.labelColor === b.labelColor &&
+      a.ringColor === b.ringColor &&
+      a.badgeColor === b.badgeColor
+    );
+  }
+
   // Only mutate our private projection. Preserve geometry and the WeakMap hit index.
   function applyDirtyPlaces(dirty: Set<string>) {
     const changed = new Set<string>();
+    const overviewVisible = overview.sprite.visible;
+    const visibleSet =
+      !overviewVisible && visibleCache ? new Set(visibleCache.blocks) : undefined;
+    let visibleDirty = false;
     for (const id of dirty) {
       const owner = placeOwner.get(id);
       if (!owner) continue;
@@ -305,7 +319,7 @@ export function createPixiViewer(
       target.band = visual?.colorKey ?? owner.band;
       target.tint =
         visual?.color ??
-        (/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(target.band)
+        (target.band && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(target.band)
           ? target.band
           : undefined);
       target.opacity = Number.isFinite(visual?.alpha)
@@ -314,17 +328,22 @@ export function createPixiViewer(
       const shape = owner.draw;
       shape.visualRevision = (shape.visualRevision ?? 0) + 1;
       changed.add(owner.floorId);
+      if (
+        owner.floorId === floor &&
+        (overviewVisible || !visibleSet || visibleSet.has(shape))
+      )
+        visibleDirty = true;
       if (atlasFloor === owner.floorId) {
         if (
           target === shape.b ||
-          atlasChanges.size >= (overview.sprite.visible ? 256 : 2048)
+          atlasChanges.size >= (overviewVisible ? 256 : 2048)
         )
           invalidateAtlas();
         else atlasChanges.set(id, world(shape.b, target));
       }
     }
 
-    if (changed.has(floor)) {
+    if (changed.has(floor) && visibleDirty) {
       contentRevision++;
       redraw();
     }
@@ -647,6 +666,7 @@ export function createPixiViewer(
 
   function syncFloorShapes() {
     shapes = floors.get(floor) ?? [];
+    visibleCache = undefined;
   }
 
   syncFloorShapes();
@@ -676,6 +696,7 @@ export function createPixiViewer(
       !isFirst && Math.abs(prevScale - base) / Math.max(base, 0.001) < 0.05;
     lastWidth = w;
     lastHeight = h;
+    visibleCache = undefined;
     app.renderer.resize(w, h);
     view.resize(w, h);
     if (isFirst || wasOverview) {
@@ -1016,7 +1037,7 @@ export function createPixiViewer(
       for (const [id, ov] of changes) {
         if (ov === null) {
           if (overlays.delete(id)) changed = true;
-        } else {
+        } else if (!sameOverlay(overlays.get(id), ov)) {
           overlays.set(id, { ...ov });
           changed = true;
         }
@@ -1138,6 +1159,10 @@ export function createPixiViewer(
       }
       const b = shapeWorldBounds(ref.shape);
       const pad = options?.padding ?? 48;
+      const inset = Math.max(
+        0,
+        Math.min(app.screen.height * 0.7, options?.bottomInset ?? 0),
+      );
       const maxZoom = options?.maxZoom ?? 2.8;
       const w = Math.max(20, b.maxX - b.minX);
       const h = Math.max(20, b.maxY - b.minY);
@@ -1147,12 +1172,15 @@ export function createPixiViewer(
           0.001,
           Math.min(
             (app.screen.width - pad * 2) / w,
-            (app.screen.height - pad * 2) / h,
+            (app.screen.height - pad * 2 - inset) / h,
           ),
         ),
       );
       view.setZoom(targetScale, false);
-      view.moveCenter((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2);
+      view.moveCenter(
+        (b.minX + b.maxX) / 2,
+        (b.minY + b.maxY) / 2 + inset / 2 / targetScale,
+      );
       redraw(true);
     },
     scale(k: number) {
