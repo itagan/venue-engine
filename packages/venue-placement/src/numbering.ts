@@ -7,25 +7,31 @@ import {
   capacity,
   seatNumber,
 } from "./base";
-export type BatchOrder = "从上到下" | "从下到上" | "从左到右" | "从右到左";
+export type BatchOrder =
+  | "top-to-bottom"
+  | "bottom-to-top"
+  | "left-to-right"
+  | "right-to-left";
 export type NumberingOptions = {
   order: BatchOrder;
-  mode: "数字" | "字母" | "跳过 I 和 O";
+  mode: "number" | "letter" | "letter-no-io";
   start: number;
   first: number;
   reverse: boolean;
   acrossAisle?: boolean;
   serial?: boolean;
-  ring?: "顺时针" | "逆时针";
+  ring?: "cw" | "ccw";
   anchor?: string;
   section?: string;
 };
 // Operate on block centers, never the render stack. IDs and seat-level overrides stay intact.
 export function numberingPreview(blocks: Block[], options: NumberingOptions) {
   const { order, mode, first, reverse } = options;
-  const axis = order === "从上到下" || order === "从下到上" ? "y" : "x";
+  const axis =
+    order === "top-to-bottom" || order === "bottom-to-top" ? "y" : "x";
   const other = axis === "x" ? "y" : "x";
-  const sign = order === "从下到上" || order === "从右到左" ? -1 : 1;
+  const sign =
+    order === "bottom-to-top" || order === "right-to-left" ? -1 : 1;
   const sorted = blocks
     .filter((b) => b.kind === "rows")
     .sort((a, b) => sign * (a[axis] - b[axis]) || a[other] - b[other]);
@@ -48,7 +54,7 @@ export function numberingPreview(blocks: Block[], options: NumberingOptions) {
     )
       return [];
     const turn = (b: Block) =>
-      ((((b.rotation - anchor.rotation) * (ring === "顺时针" ? 1 : -1)) % 360) +
+      ((((b.rotation - anchor.rotation) * (ring === "cw" ? 1 : -1)) % 360) +
         360) %
       360;
     sorted.sort((a, b) => turn(a) - turn(b));
@@ -79,19 +85,23 @@ export function numberingPreview(blocks: Block[], options: NumberingOptions) {
   )
     return [];
   return sorted.map((b) => {
-    const rightFirst = ring ? ring === "顺时针" : reverse;
+    const rightFirst = ring ? ring === "cw" : reverse;
     const backward = rightFirst !== !!b.mirrored;
     const patch = {
       start,
       rowMode: mode,
-      letters: mode !== "数字",
+      letters: mode !== "number",
       first: nextSeat,
       reverse: backward,
       rowOffsets:
         across && (ring || starts.some((n) => n !== nextSeat))
           ? starts.map((n) => n - nextSeat)
           : undefined,
-      ...(across ? { numbering: "连续" } : serial ? { numbering: "跨排" } : {}),
+      ...(across
+        ? { numbering: "continuous" }
+        : serial
+          ? { numbering: "serial" }
+          : {}),
       ...(section ? { section } : {}),
     };
     let range = [rowText(mode, start), rowText(mode, start + b.rows - 1)].join(

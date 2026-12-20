@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+- **破坏性重构（Phase 3）：清理核心/交互/排布层的中文枚举**：
+  - `brush` / `setBrush`: `"单座" | "整排" | "整块"` → `"seat" | "row" | "block"`
+  - `expandSeats`: `"本排" | "本块" | "同分区" | "同样式"` → `"row" | "block" | "section" | "style"`
+  - `numbering`: `"连续" | "仅奇数" | "仅偶数" | "隔号" | "跨排" | "中心奇偶" | "中分"` → `"continuous" | "odd" | "even" | "skip" | "serial" | "center-parity" | "split-center"`
+  - `rowMode`: `"无" | "数字" | "字母" | "跳过 I 和 O"` → `"none" | "number" | "letter" | "letter-no-io"`
+  - `BatchOrder`: `"从上到下" | "从下到上" | "从左到右" | "从右到左"` → `"top-to-bottom" | "bottom-to-top" | "left-to-right" | "right-to-left"`
+  - `ring`: `"顺时针" | "逆时针"` → `"cw" | "ccw"`
 - **补全对象编辑器 `drafting.ts` 无障碍标签透传与查看器定制文档**：`mountObjectEditor` 将 `labels.canvasAriaLabel` 透传给 `draftingLayer`；在 `docs/guide/viewer.md` 补充主题 Token、文案、`lod`、`renderHooks`、`camera`/`gesture`、`onBeforePick`、`onHover`、`onDoubleClick`、`onContextMenu` 与 `getCustomLayer()` 指南。
 - **继续拆分 `viewer.ts` 与对象编辑器文案可配**：提取 `viewer-hover.ts`（统一管理 `onHover`、`onHoverEntity`、`onDoubleClick`、`onContextMenu`），`viewer.ts` 再减约 145 行（累计从 1,428 行降至 1,167 行）；`mountObjectEditor` 新增可选 `labels`（`canvasAriaLabel` / `nudgeHint`）。
 - **拆分 `viewer.ts` 覆盖层模块**：提取 `viewer-overlays.ts`（`sameOverlay`、`drawViewerGrid`、`drawViewerRoutes`、`drawViewerOverlays`），`viewer.ts` 减少约 116 行；同时让 `overlayLabels` 复用 `theme.fontFamily`。

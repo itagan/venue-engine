@@ -101,7 +101,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     avoid = ref(false);
   const repeat = ref(false);
   const layout = ref<Layout>("linear"),
-    brush = ref("单座"),
+    brush = ref<"seat" | "row" | "block">("seat"),
     snap = ref(true);
   const brushCount = ref(0);
   function assignBlock(b: Block, id: string) {
@@ -116,11 +116,11 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
       for (const { b, list } of shapes.value) {
         const hits = list.filter((s) => touched.has(s.id));
         if (!hits.length) continue;
-        if (brush.value === "整块") {
+        if (brush.value === "block") {
           assignBlock(b, band.value);
           continue;
         }
-        if (brush.value === "整排") {
+        if (brush.value === "row") {
           const rows = new Set(hits.map((s) => s.key.split("-")[0]));
           const bands = { ...b.rowBands };
           for (const r of rows) bands[r] = band.value;
@@ -217,18 +217,18 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
       list.filter((s) => chosen.value.has(s.id)).map((s) => ({ b, s })),
     ),
   );
-  function expandSeats(scope: "本排" | "本块" | "同分区" | "同样式") {
+  function expandSeats(scope: "row" | "block" | "section" | "style") {
     if (tool.value !== "seat" || !picks.value.length) return;
     type Picked = (typeof picks.value)[number];
     function key(b: Block, s: Picked["s"]) {
       switch (scope) {
-        case "本排":
+        case "row":
           return b.id + "/" + s.rowIndex;
-        case "本块":
+        case "block":
           return b.id;
-        case "同分区":
+        case "section":
           return (b.section || b.name).trim();
-        case "同样式":
+        case "style":
           return s.band;
       }
     }

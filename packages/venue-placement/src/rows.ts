@@ -32,7 +32,7 @@ export function canSplitGrid(b: Block) {
     !b.ellipse &&
     b.layout !== "fan" &&
     !b.stadiumId &&
-    b.numbering === "连续" &&
+    b.numbering === "continuous" &&
     !b.rowOffsets?.length
   );
 }
@@ -196,7 +196,7 @@ export function canSplitRows(b: Block) {
     canSplitGrid(b) ||
     (b.kind === "rows" &&
       !b.ellipse &&
-      b.numbering === "连续" &&
+      b.numbering === "continuous" &&
       (b.layout === "fan" || !!b.curve || !!b.rowWidths))
   );
 }
@@ -323,8 +323,8 @@ export function mergeCurved(a: Block, b: Block): Block {
     left.step !== right.step ||
     left.start !== right.start ||
     rowMode(left) !== rowMode(right) ||
-    left.numbering !== "连续" ||
-    right.numbering !== "连续" ||
+    left.numbering !== "continuous" ||
+    right.numbering !== "continuous" ||
     left.cols + right.cols > 150 ||
     left.z !== right.z ||
     left.rise !== right.rise ||
