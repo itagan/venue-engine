@@ -85,7 +85,7 @@ export class VenueEditor {
     this.setZone(id);
     this.core.applyBand(id);
   }
-  setBrush(range: "单座" | "整排" | "整块") {
+  setBrush(range: "seat" | "row" | "block") {
     this.core.brush.value = range;
     this.setTool("brush");
   }

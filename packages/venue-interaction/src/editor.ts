@@ -147,13 +147,13 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
         );
         if (Math.hypot(s.x - a.x - ratio * dx, s.y - a.y - ratio * dy) > 9)
           continue;
-        if (ed.brush.value === "单座")
+        if (ed.brush.value === "seat")
           touched.set(s.id, { ...world(b, s), angle: b.rotation + s.angle });
         else rows.add(s.key.split("-")[0]);
       }
       if (rows.size)
         for (const s of list)
-          if (ed.brush.value === "整块" || rows.has(s.key.split("-")[0]))
+          if (ed.brush.value === "block" || rows.has(s.key.split("-")[0]))
             touched.set(s.id, { ...world(b, s), angle: b.rotation + s.angle });
     }
     brushing.value = touched.size;

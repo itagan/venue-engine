@@ -108,7 +108,7 @@ export function block(
     first: 1,
     letters: false,
     reverse: false,
-    numbering: "连续",
+    numbering: "continuous",
     aisles: "",
     capacity: 100,
     color: "#193c40",
@@ -117,16 +117,16 @@ export function block(
   };
 }
 export function rowMode(b: Block) {
-  return b.rowMode || (b.letters ? "字母" : "数字");
+  return b.rowMode || (b.letters ? "letter" : "number");
 }
 function alphabet(mode: string) {
-  return mode === "跳过 I 和 O"
+  return mode === "letter-no-io"
     ? "ABCDEFGHJKLMNPQRSTUVWXYZ"
     : "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 }
 export function rowText(mode: string, n: number) {
-  if (mode === "无") return "";
-  if (mode === "数字") return String(n);
+  if (mode === "none") return "";
+  if (mode === "number") return String(n);
   const letters = alphabet(mode);
   let result = "";
   while (n > 0) {
@@ -136,7 +136,7 @@ export function rowText(mode: string, n: number) {
   return result;
 }
 export function rowIndex(mode: string, text: string) {
-  if (mode === "数字") return Number(text);
+  if (mode === "number") return Number(text);
   const chars = alphabet(mode);
   let n = 0;
   for (const c of text.toUpperCase()) {
@@ -207,20 +207,20 @@ export function seatNumber(
 ) {
   const i = b.reverse ? n - 1 - c : c;
   switch (b.numbering) {
-    case "仅奇数":
+    case "odd":
       return b.first + Number(b.first % 2 === 0) + 2 * i;
-    case "仅偶数":
+    case "even":
       return b.first + Number(b.first % 2 !== 0) + 2 * i;
-    case "隔号":
+    case "skip":
       return b.first + 2 * i;
-    case "跨排":
+    case "serial":
       return b.first + offset + i;
-    case "中心奇偶": {
+    case "center-parity": {
       const d = i - Math.floor(n / 2);
       return d < 0 ? -2 * d : 2 * d + 1;
     }
     // Keep existing maps and show snapshots on their original sequence.
-    case "中分":
+    case "split-center":
       return b.first + Math.abs(2 * i - n + 1) + (2 * i < n - 1 ? -1 : 0);
     default:
       return b.first + i + (b.rowOffsets?.[r] ?? 0);
