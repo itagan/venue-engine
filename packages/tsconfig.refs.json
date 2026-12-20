@@ -1,0 +1,26 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "./venue-geometry"
+    },
+    {
+      "path": "./venue-placement"
+    },
+    {
+      "path": "./venue-model"
+    },
+    {
+      "path": "./venue-interaction"
+    },
+    {
+      "path": "./venue-core"
+    },
+    {
+      "path": "./venue-renderer"
+    },
+    {
+      "path": "./venue-engine"
+    }
+  ]
+}
