@@ -5,11 +5,11 @@
 
 ## 运行时导出
 
-`blocksSight`、`canStackOn`、`checkSightlines`、`compareSeats`、`contactMode`、`createAssemblyIndex`、`createExtensions`、`createSceneSession`、`createSeatStateStore`、`createViewer`、`createVisualFeed`、`diffSeatStates`、`entityPolicy`、`isPickable`、`isProtected`、`openSceneCheckpoints`、`parseVenueDocument`、`restoreScene`、`reviewSceneCommand`、`sceneSnapshot`、`serializeScene`、`validateVenueDocument`
+`blocksSight`、`canStackOn`、`checkClearance`、`checkEntitySightlines`、`checkSightlines`、`compareSeats`、`contactMode`、`createAssemblyIndex`、`createExtensions`、`createSceneSession`、`createSeatStateStore`、`createViewer`、`createVisualFeed`、`diffSeatStates`、`entityPolicy`、`isPickable`、`isProtected`、`openSceneCheckpoints`、`parseVenueDocument`、`restoreScene`、`reviewSceneCommand`、`sceneSnapshot`、`separation`、`serializeScene`、`toSpatialVolumes`、`validateVenueDocument`
 
 ## 类型导出
 
-`AssemblyCollision`、`AssemblyMove`、`AssemblyTarget`、`ComponentEdit`、`ContactMode`、`ObjectEdit`、`ObjectTool`、`OcclusionIssue`、`PoseEdit`、`Position3`、`SceneCommand`、`SceneExtension`、`SceneIssue`、`SceneSnapshot`、`SeatVisualState`、`Sightline`、`SightlinePoint`、`SpatialPolicy`、`SpatialVolume`、`VenueDocument`、`VenueEntity`、`VenueGroup`、`VenueRoomBounds`、`VenueSeat`、`VenueSpatialFeature`、`VisualBatch`
+`AssemblyCollision`、`AssemblyMove`、`AssemblyTarget`、`ClearanceIssue`、`ComponentEdit`、`ContactMode`、`ObjectEdit`、`ObjectTool`、`OcclusionIssue`、`PoseEdit`、`Position3`、`SceneCommand`、`SceneExtension`、`SceneIssue`、`SceneSnapshot`、`SeatVisualState`、`Sightline`、`SightlinePoint`、`SpatialPolicy`、`SpatialVolume`、`VenueDocument`、`VenueEntity`、`VenueGroup`、`VenueRoomBounds`、`VenueSeat`、`VenueSpatialFeature`、`VisualBatch`
 
 ## 完整声明
 

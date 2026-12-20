@@ -5,11 +5,11 @@
 
 ## 运行时导出
 
-`blocksSight`、`bounds`、`canStackOn`、`checkSightlines`、`contactMode`、`contains`、`footprint`、`intersects`、`isPickable`、`isProtected`、`overlaps`、`rotate`
+`blocksSight`、`bounds`、`canStackOn`、`checkClearance`、`checkSightlines`、`contactMode`、`contains`、`footprint`、`intersects`、`isPickable`、`isProtected`、`overlaps`、`rotate`、`separation`
 
 ## 类型导出
 
-`ContactMode`、`OcclusionIssue`、`Point`、`Sightline`、`SightlinePoint`、`Solid`、`SpatialPolicy`、`SpatialVolume`
+`ClearanceIssue`、`ContactMode`、`OcclusionIssue`、`Point`、`Sightline`、`SightlinePoint`、`Solid`、`SpatialPolicy`、`SpatialVolume`
 
 ## 完整声明
 
