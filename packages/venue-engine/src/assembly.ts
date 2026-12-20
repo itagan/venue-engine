@@ -2,8 +2,8 @@ import { createSpatialIndex } from "@ep/venue-geometry";
 import type { VenueEntity, VenueSeat, Position3 } from "@ep/venue-model";
 import type { SceneCommand, SceneSnapshot } from "./session";
 
-import {rotate,footprint,bounds,overlaps,type Point,type Solid} from "./solid"
-import {canStackOn, contactMode, isProtected} from "./space"
+import {rotate,footprint,bounds,overlaps,separation,type Point,type Solid} from "./solid"
+import {canStackOn, contactMode, isProtected, checkSightlines, type Sightline, type SpatialVolume, type OcclusionIssue} from "./space"
 export function entityPolicy(e:VenueEntity){
   return {occupiesSpace:e.spatial?.occupiesSpace??(e.kind!=="boundary"&&e.kind!=="text"),reserveFootprint:e.spatial?.reserveFootprint??false,protected:e.spatial?.protected??false,stackable:e.spatial?.stackable??false,pickable:e.spatial?.pickable??true,blocksSight:e.spatial?.blocksSight}
 }
@@ -42,40 +42,6 @@ function solids(e: VenueEntity): Solid[] {
       polygon: footprint(round ? { ...e, rotation: 0 } : e),
     },
   ];
-}
-/** Euclidean distance to the nearest edge of a closed polygon. */
-function edgeGap(p: Point, poly: Point[]) {
-  let min = Infinity;
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i],
-      b = poly[(i + 1) % poly.length],
-      dx = b.x - a.x,
-      dz = b.z - a.z;
-    const t = Math.min(
-      1,
-      Math.max(
-        0,
-        ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1),
-      ),
-    );
-    min = Math.min(min, Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t));
-  }
-  return min;
-}
-function separation(a: Solid, b: Solid) {
-  if (overlaps(a, b)) return 0;
-  if (a.radius !== undefined && b.radius !== undefined)
-    return (
-      Math.hypot(a.center.x - b.center.x, a.center.z - b.center.z) -
-      a.radius -
-      b.radius
-    );
-  if (a.radius !== undefined) return edgeGap(a.center, b.polygon) - a.radius;
-  if (b.radius !== undefined) return edgeGap(b.center, a.polygon) - b.radius;
-  let gap = Infinity;
-  for (const p of a.polygon) gap = Math.min(gap, edgeGap(p, b.polygon));
-  for (const p of b.polygon) gap = Math.min(gap, edgeGap(p, a.polygon));
-  return gap;
 }
 function occupiedBounds(s: Solid) {
   if (s.radius === undefined) return bounds(s.polygon);
@@ -520,4 +486,36 @@ export function createAssemblyIndex({
     return undefined;
   }
   return { members, plan, avoid };
+}
+
+/** Convert VenueEntity records into metric SpatialVolume[] for space checks. */
+export function toSpatialVolumes(
+  entities: readonly VenueEntity[],
+  options?: { floorId?: string },
+): SpatialVolume[] {
+  const volumes: SpatialVolume[] = [];
+  for (const e of entities) {
+    if (options?.floorId !== undefined && e.floorId !== options.floorId) continue;
+    const policy = entityPolicy(e);
+    for (const shape of solids(e)) {
+      volumes.push({
+        id: e.id,
+        floorId: e.floorId,
+        shape,
+        baseY: e.position.y,
+        topY: e.position.y + shape.height,
+        policy,
+      });
+    }
+  }
+  return volumes;
+}
+
+/** Evaluate 2D/2.5D sightlines directly against VenueEntity records. */
+export function checkEntitySightlines(
+  entities: readonly VenueEntity[],
+  sightlines: readonly Sightline[],
+  options?: { floorId?: string },
+): OcclusionIssue[] {
+  return checkSightlines(toSpatialVolumes(entities, options), sightlines);
 }

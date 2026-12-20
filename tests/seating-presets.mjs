@@ -5,6 +5,10 @@ import {
   createRectTable,
   createStandingZone,
   createStage,
+  createStageEntity,
+  createStandingZoneEntity,
+  createRoundTableEntity,
+  createRectTableEntity,
 } from "../packages/venue-seating/dist/index.js";
 
 // Row block preset
@@ -47,5 +51,49 @@ assert.equal(stage.block.name, "Main Stage");
 assert.equal(stage.spatial.occupiesSpace, true);
 assert.equal(stage.spatial.protected, true);
 assert.equal(stage.spatial.blocksSight, false);
+
+
+// Metric VenueEntity presets
+const stageEnt = createStageEntity({
+  id: "stage-1",
+  floorId: "f1",
+  name: "Main Stage",
+  width: 12,
+  depth: 6,
+});
+assert.equal(stageEnt.kind, "stage");
+assert.equal(stageEnt.appearance.symbol, "platform");
+assert.equal(stageEnt.spatial.protected, true);
+
+const standingEnt = createStandingZoneEntity({
+  id: "pit-1",
+  floorId: "f1",
+  name: "Pit",
+  width: 10,
+  depth: 5,
+  capacity: 120,
+});
+assert.equal(standingEnt.kind, "standing");
+assert.equal(standingEnt.capacity, 120);
+assert.equal(standingEnt.spatial.reserveFootprint, true);
+
+const roundEnt = createRoundTableEntity({
+  id: "rt-1",
+  floorId: "f1",
+  name: "Table 1",
+  diameter: 1.8,
+});
+assert.equal(roundEnt.width, 1.8);
+assert.equal(roundEnt.depth, 1.8);
+assert.equal(roundEnt.appearance.tableShape, "circle");
+
+const rectEnt = createRectTableEntity({
+  id: "rect-1",
+  floorId: "f1",
+  name: "Head Table",
+  width: 2.4,
+  depth: 0.9,
+});
+assert.equal(rectEnt.appearance.tableShape, "rect");
 
 console.log("seating-presets tests passed");

@@ -3,6 +3,7 @@ export {
   footprint,
   bounds,
   overlaps,
+  separation,
   contains,
   intersects,
   type Point,
@@ -226,6 +227,62 @@ export function checkSightlines(
     }
     lineIssues.sort((a, b) => a.t - b.t);
     issues.push(...lineIssues);
+  }
+  return issues;
+}
+
+export interface ClearanceIssue {
+  aId: string;
+  bId: string;
+  floorId?: string;
+  gap: number;
+  minGap: number;
+}
+
+/**
+ * Check minimum horizontal clearance between spatial volumes on the same floor.
+ * Skips pairs with the same `id` or pairs whose policies have no spatial contact.
+ */
+export function checkClearance(
+  volumes: readonly SpatialVolume[],
+  minGap: number,
+): ClearanceIssue[] {
+  if (!Number.isFinite(minGap) || minGap < 0)
+    throw new RangeError("最小净距无效");
+  const issues: ClearanceIssue[] = [];
+  for (let i = 0; i < volumes.length; i++) {
+    const a = volumes[i];
+    const pa = a.policy ?? {};
+    for (let j = i + 1; j < volumes.length; j++) {
+      const b = volumes[j];
+      if (a.id === b.id) continue;
+      if (
+        a.floorId !== undefined &&
+        b.floorId !== undefined &&
+        a.floorId !== b.floorId
+      ) {
+        continue;
+      }
+      const mode = contactMode(pa, b.policy ?? {});
+      if (!mode) continue;
+      if (mode === "volume") {
+        const aBase = a.baseY ?? 0;
+        const aTop = a.topY ?? aBase + a.shape.height;
+        const bBase = b.baseY ?? 0;
+        const bTop = b.topY ?? bBase + b.shape.height;
+        if (aTop <= bBase + 1e-6 || bTop <= aBase + 1e-6) continue;
+      }
+      const gap = separation(a.shape, b.shape);
+      if (gap + 1e-6 < minGap) {
+        issues.push({
+          aId: a.id,
+          bId: b.id,
+          floorId: a.floorId ?? b.floorId,
+          gap,
+          minGap,
+        });
+      }
+    }
   }
   return issues;
 }

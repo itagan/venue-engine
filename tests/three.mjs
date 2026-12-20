@@ -330,3 +330,15 @@ import { reviewSceneCommand } from "@itagan/venue-engine/scene";
   h.dispose();
   host.dispose();
 }
+
+{
+  const ghost = {
+    ...wall,
+    id: "ghost-wall",
+    spatial: { pickable: false },
+  };
+  const s = createThreeVenue({ ...doc, entities: [...entities, ghost] });
+  s.switchFloor("a");
+  assert.equal(s.pick(ray).seatId, "seata");
+  s.dispose();
+}

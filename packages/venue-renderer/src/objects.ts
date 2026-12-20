@@ -273,7 +273,7 @@ export async function mountObjectEditor(
     objects = [];
     byId.clear();
     for (const { b, w, h, cy } of list)
-      if (["rows", "stage", "table"].includes(b.kind)) {
+      if (["rows", "stage", "table", "object"].includes(b.kind) && b.pickable !== false) {
         const o = {
           id: b.id,
           x: b.x,

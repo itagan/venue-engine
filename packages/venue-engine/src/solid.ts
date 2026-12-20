@@ -116,4 +116,39 @@ function overlaps(a: Solid, b: Solid) {
 }
 
 
-export {rotate,footprint,bounds,overlaps,contains,intersects,type Point,type Solid}
+/** Euclidean distance to the nearest edge of a closed polygon. */
+function edgeGap(p: Point, poly: Point[]) {
+  let min = Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i],
+      b = poly[(i + 1) % poly.length],
+      dx = b.x - a.x,
+      dz = b.z - a.z;
+    const t = Math.min(
+      1,
+      Math.max(
+        0,
+        ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1),
+      ),
+    );
+    min = Math.min(min, Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t));
+  }
+  return min;
+}
+function separation(a: Solid, b: Solid) {
+  if (overlaps(a, b)) return 0;
+  if (a.radius !== undefined && b.radius !== undefined)
+    return (
+      Math.hypot(a.center.x - b.center.x, a.center.z - b.center.z) -
+      a.radius -
+      b.radius
+    );
+  if (a.radius !== undefined) return edgeGap(a.center, b.polygon) - a.radius;
+  if (b.radius !== undefined) return edgeGap(b.center, a.polygon) - b.radius;
+  let gap = Infinity;
+  for (const p of a.polygon) gap = Math.min(gap, edgeGap(p, b.polygon));
+  for (const p of b.polygon) gap = Math.min(gap, edgeGap(p, a.polygon));
+  return gap;
+}
+
+export {rotate,footprint,bounds,overlaps,separation,contains,intersects,type Point,type Solid}

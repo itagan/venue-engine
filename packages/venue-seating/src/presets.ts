@@ -1,5 +1,6 @@
 import type { Block } from "@itagan/venue-engine/layout";
 import type { SpatialPolicy } from "@itagan/venue-engine/space";
+import type { Position3, VenueEntity } from "@itagan/venue-engine/scene";
 
 export interface PresetOptions {
   /** Host-supplied business display name (no hardcoded SDK default). */
@@ -161,6 +162,151 @@ export function createStage(options: StageOptions): PresetEntity<Partial<Block>>
     spatial: options.spatial ?? {
       occupiesSpace: true,
       protected: true,
+      blocksSight: false,
+      pickable: true,
+    },
+  };
+}
+
+export interface EntityPresetOptions {
+  id: string;
+  floorId: string;
+  /** Host-supplied business display name (no hardcoded SDK default). */
+  name: string;
+  position?: Position3;
+  rotation?: number;
+  styleId?: string;
+  color?: string;
+  spatial?: SpatialPolicy;
+}
+
+export interface StageEntityOptions extends EntityPresetOptions {
+  width: number;
+  depth: number;
+  height?: number;
+}
+
+export interface StandingZoneEntityOptions extends EntityPresetOptions {
+  width: number;
+  depth: number;
+  height?: number;
+  capacity: number;
+}
+
+export interface RoundTableEntityOptions extends EntityPresetOptions {
+  diameter: number;
+  height?: number;
+}
+
+export interface RectTableEntityOptions extends EntityPresetOptions {
+  width: number;
+  depth: number;
+  height?: number;
+}
+
+/** Create a metric VenueEntity for a stage/platform (protected by default). */
+export function createStageEntity(options: StageEntityOptions): VenueEntity {
+  return {
+    id: options.id,
+    floorId: options.floorId,
+    kind: "stage",
+    name: options.name,
+    position: options.position ?? { x: 0, y: 0, z: 0 },
+    rotation: options.rotation ?? 0,
+    width: options.width,
+    depth: options.depth,
+    height: options.height ?? 1,
+    styleId: options.styleId,
+    appearance: {
+      color: options.color ?? "#1f3d47",
+      symbol: "platform",
+    },
+    spatial: options.spatial ?? {
+      occupiesSpace: true,
+      protected: true,
+      blocksSight: false,
+      pickable: true,
+    },
+  };
+}
+
+/** Create a metric VenueEntity for a standing zone (reserves footprint by default). */
+export function createStandingZoneEntity(
+  options: StandingZoneEntityOptions,
+): VenueEntity {
+  return {
+    id: options.id,
+    floorId: options.floorId,
+    kind: "standing",
+    name: options.name,
+    position: options.position ?? { x: 0, y: 0, z: 0 },
+    rotation: options.rotation ?? 0,
+    width: options.width,
+    depth: options.depth,
+    height: options.height ?? 0.05,
+    capacity: options.capacity,
+    styleId: options.styleId,
+    appearance: {
+      color: options.color ?? "#3a7d7c",
+      symbol: "zone",
+    },
+    spatial: options.spatial ?? {
+      occupiesSpace: false,
+      reserveFootprint: true,
+      blocksSight: false,
+      pickable: true,
+    },
+  };
+}
+
+/** Create a metric VenueEntity for a round table. */
+export function createRoundTableEntity(
+  options: RoundTableEntityOptions,
+): VenueEntity {
+  return {
+    id: options.id,
+    floorId: options.floorId,
+    kind: "table",
+    name: options.name,
+    position: options.position ?? { x: 0, y: 0, z: 0 },
+    rotation: options.rotation ?? 0,
+    width: options.diameter,
+    depth: options.diameter,
+    height: options.height ?? 0.75,
+    styleId: options.styleId,
+    appearance: {
+      color: options.color ?? "#d8e3e1",
+      tableShape: "circle",
+    },
+    spatial: options.spatial ?? {
+      occupiesSpace: true,
+      blocksSight: false,
+      pickable: true,
+    },
+  };
+}
+
+/** Create a metric VenueEntity for a rectangular table. */
+export function createRectTableEntity(
+  options: RectTableEntityOptions,
+): VenueEntity {
+  return {
+    id: options.id,
+    floorId: options.floorId,
+    kind: "table",
+    name: options.name,
+    position: options.position ?? { x: 0, y: 0, z: 0 },
+    rotation: options.rotation ?? 0,
+    width: options.width,
+    depth: options.depth,
+    height: options.height ?? 0.75,
+    styleId: options.styleId,
+    appearance: {
+      color: options.color ?? "#d8e3e1",
+      tableShape: "rect",
+    },
+    spatial: options.spatial ?? {
+      occupiesSpace: true,
       blocksSight: false,
       pickable: true,
     },
