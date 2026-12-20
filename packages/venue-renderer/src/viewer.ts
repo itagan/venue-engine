@@ -10,6 +10,7 @@ import {
 import {
   createSeatLookup,
   createSpatialIndex,
+  gridStep,
   inside,
   local,
   polygonPoints,
@@ -38,6 +39,41 @@ export interface FocusEntityOptions {
   padding?: number;
   /** 最大缩放比例上限，默认 2.8 */
   maxZoom?: number;
+  /** 底部预留安全像素（如移动端底抽屉高度），居中时会向上避让 */
+  bottomInset?: number;
+}
+
+export interface ViewerBounds {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+export interface ViewerTheme {
+  /** 画布背景颜色 */
+  background?: string;
+  /** 自适应坐标网格线颜色 */
+  gridColor?: string;
+}
+
+export interface RouteOverlay {
+  id: string;
+  /** 世界米制折线点列 */
+  points: readonly { x: number; z: number }[];
+  color?: string;
+  width?: number;
+  dashed?: boolean;
+  startMarker?: boolean;
+  endMarker?: boolean;
+}
+
+export interface ProjectedLabel2D {
+  id: string;
+  text: string;
+  kind: "entity" | "seat";
+  x: number;
+  y: number;
 }
 
 /**
@@ -98,6 +134,10 @@ export function createPixiViewer(
     isSelectableArea?: (
       entity: Readonly<import("@ep/venue-model").VenueEntity>,
     ) => boolean;
+    /** 显示自适应世界坐标网格（默认 false） */
+    grid?: boolean;
+    /** 初始画布主题颜色（背景与网格） */
+    theme?: ViewerTheme;
   } = {},
 ) {
   const device = globalThis.navigator as Navigator & { deviceMemory?: number };
@@ -198,6 +238,17 @@ export function createPixiViewer(
     atlasChanges.clear();
     overview.invalidate();
   }
+  let theme: ViewerTheme = {
+    background: options.theme?.background,
+    gridColor: options.theme?.gridColor ?? "#dce5f2",
+  };
+  let showGrid = !!options.grid;
+  const routes: RouteOverlay[] = [];
+  let routeVersion = 0;
+  let renderedRouteKey = "";
+  let renderedGridKey = "";
+  const gridLayer = new Graphics();
+  const routeLayer = new Graphics();
   const overlayLayer = new Container();
   const overlayGfx = new Graphics();
   const overlayLabels = new Container();
@@ -296,6 +347,102 @@ export function createPixiViewer(
     let total = 0;
     for (const s of list) total += s.list.length;
     floorSeatCount.set(fId, total);
+  }
+
+  function drawGrid() {
+    if (!view || !showGrid) {
+      gridLayer.visible = false;
+      renderedGridKey = "";
+      return;
+    }
+    const scaleX = view.scale.x || 1;
+    const worldPerPx = metersPerUnit / scaleX;
+    const stepM = gridStep(worldPerPx, 36);
+    const stepPx = stepM / metersPerUnit;
+    const minX = Math.floor((-view.x / scaleX) / stepPx) * stepPx - stepPx;
+    const minY = Math.floor((-view.y / scaleX) / stepPx) * stepPx - stepPx;
+    const maxX = Math.ceil(((app.screen.width - view.x) / scaleX) / stepPx) * stepPx + stepPx;
+    const maxY = Math.ceil(((app.screen.height - view.y) / scaleX) / stepPx) * stepPx + stepPx;
+    const key = `${theme.gridColor}|${stepPx}|${minX}|${minY}|${maxX}|${maxY}`;
+    if (key === renderedGridKey) {
+      gridLayer.visible = true;
+      return;
+    }
+    renderedGridKey = key;
+    gridLayer.visible = true;
+    gridLayer.clear();
+    const strokeW = Math.max(0.75 / scaleX, 0.5);
+    const color = theme.gridColor ?? "#dce5f2";
+    for (let x = minX; x <= maxX; x += stepPx) {
+      gridLayer.moveTo(x, minY).lineTo(x, maxY);
+    }
+    for (let y = minY; y <= maxY; y += stepPx) {
+      gridLayer.moveTo(minX, y).lineTo(maxX, y);
+    }
+    gridLayer.stroke({ color, width: strokeW, alpha: 0.7 });
+  }
+
+  function drawRoutes() {
+    if (!view || routes.length === 0) {
+      routeLayer.visible = false;
+      renderedRouteKey = "";
+      return;
+    }
+    const scaleX = view.scale.x || 1;
+    const key = `${routeVersion}|${Math.round(scaleX * 100)}`;
+    if (key === renderedRouteKey) {
+      routeLayer.visible = true;
+      return;
+    }
+    renderedRouteKey = key;
+    routeLayer.visible = true;
+    routeLayer.clear();
+    const px = 1 / scaleX;
+    for (const r of routes) {
+      if (r.points.length < 2) continue;
+      const color = r.color ?? "#1769ed";
+      const width = (r.width ?? 2.5) * px;
+      if (r.dashed) {
+        const dash = 8 * px;
+        const gap = 5 * px;
+        for (let i = 1; i < r.points.length; i++) {
+          const a = r.points[i - 1]!;
+          const b = r.points[i]!;
+          const ax = a.x / metersPerUnit;
+          const ay = a.z / metersPerUnit;
+          const bx = b.x / metersPerUnit;
+          const by = b.z / metersPerUnit;
+          const len = Math.hypot(bx - ax, by - ay);
+          if (len <= 0) continue;
+          const ux = (bx - ax) / len;
+          const uy = (by - ay) / len;
+          for (let d = 0; d < len; d += dash + gap) {
+            const end = Math.min(len, d + dash);
+            routeLayer
+              .moveTo(ax + ux * d, ay + uy * d)
+              .lineTo(ax + ux * end, ay + uy * end);
+          }
+        }
+      } else {
+        routeLayer.moveTo(r.points[0]!.x / metersPerUnit, r.points[0]!.z / metersPerUnit);
+        for (let i = 1; i < r.points.length; i++) {
+          routeLayer.lineTo(r.points[i]!.x / metersPerUnit, r.points[i]!.z / metersPerUnit);
+        }
+      }
+      routeLayer.stroke({ color, width, cap: "round", join: "round" });
+      if (r.startMarker) {
+        routeLayer
+          .circle(r.points[0]!.x / metersPerUnit, r.points[0]!.z / metersPerUnit, 5 * px)
+          .fill(color);
+      }
+      if (r.endMarker) {
+        const last = r.points[r.points.length - 1]!;
+        routeLayer
+          .circle(last.x / metersPerUnit, last.z / metersPerUnit, 5.5 * px)
+          .fill("#ffffff")
+          .stroke({ color, width: 2 * px });
+      }
+    }
   }
 
   function drawOverlays() {
@@ -465,6 +612,8 @@ export function createPixiViewer(
         }
         lastDrawKey = drawKey;
       }
+      drawGrid();
+      drawRoutes();
       drawOverlays();
       app.render();
       draws++;
@@ -623,10 +772,16 @@ export function createPixiViewer(
     selected.clear();
     overlays.clear();
     renderedOverlayKey = "";
+    renderedRouteKey = "";
+    renderedGridKey = "";
     host = undefined;
     view = undefined;
     if (initialized) app.destroy(true, { children: true });
-    else overlayLayer.destroy({ children: true });
+    else {
+      gridLayer.destroy();
+      routeLayer.destroy();
+      overlayLayer.destroy({ children: true });
+    }
   }
 
   function hitTest(event: { clientX: number; clientY: number }): {
@@ -708,9 +863,12 @@ export function createPixiViewer(
       host.appendChild(app.canvas);
       view = new CameraContainer();
       app.stage.addChild(view);
+      if (theme.background) app.renderer.background.color = theme.background;
+      view.addChild(gridLayer);
       view.addChild(overview.sprite);
       view.addChild(layer);
       view.addChild(marks);
+      view.addChild(routeLayer);
       view.addChild(overlayLayer);
       view
         .wheel(app.canvas, { trackpadPinch: true })
@@ -866,11 +1024,89 @@ export function createPixiViewer(
         redraw();
       }
     },
-    focusSeat(id: string) {
+    setTheme(next: ViewerTheme) {
+      theme = { ...theme, ...next };
+      if (initialized && next.background) {
+        app.renderer.background.color = next.background;
+      }
+      renderedGridKey = "";
+      redraw();
+    },
+    setGrid(enabled: boolean) {
+      showGrid = !!enabled;
+      renderedGridKey = "";
+      redraw();
+    },
+    setRouteOverlays(next: readonly RouteOverlay[]) {
+      routes.length = 0;
+      for (const r of next) {
+        if (r && r.points.length >= 2) {
+          routes.push({ ...r, points: r.points.map((p) => ({ x: p.x, z: p.z })) });
+        }
+      }
+      routeVersion++;
+      renderedRouteKey = "";
+      redraw();
+    },
+    projectLabels(opts?: { limit?: number }): ProjectedLabel2D[] {
+      if (!view) return [];
+      const limit = Math.max(1, opts?.limit ?? 120);
+      const out: ProjectedLabel2D[] = [];
+      const w = app.screen.width;
+      const h = app.screen.height;
+      for (const e of data.entities) {
+        if (out.length >= limit) break;
+        if (e.floorId !== floor || !e.name || e.kind === "boundary") continue;
+        const p = view.toGlobal({
+          x: e.position.x / metersPerUnit,
+          y: e.position.z / metersPerUnit,
+        });
+        if (p.x < -40 || p.x > w + 40 || p.y < -24 || p.y > h + 24) continue;
+        out.push({ id: e.id, text: e.name, kind: "entity", x: p.x, y: p.y });
+      }
+      for (const [id, ov] of overlays) {
+        if (out.length >= limit) break;
+        if (!ov.label) continue;
+        const seat = model.getSeat(id);
+        if (!seat || seat.floorId !== floor) continue;
+        const p = view.toGlobal({
+          x: seat.position.x / metersPerUnit,
+          y: seat.position.z / metersPerUnit,
+        });
+        if (p.x < -40 || p.x > w + 40 || p.y < -24 || p.y > h + 24) continue;
+        out.push({ id, text: ov.label, kind: "seat", x: p.x, y: p.y });
+      }
+      return out;
+    },
+    focusBounds(bounds: ViewerBounds, focusOpts?: FocusEntityOptions) {
+      if (!view) throw new Error("Viewer is not mounted");
+      const pad = focusOpts?.padding ?? 48;
+      const inset = Math.max(0, Math.min(app.screen.height * 0.7, focusOpts?.bottomInset ?? 0));
+      const maxZoom = focusOpts?.maxZoom ?? 2.8;
+      const w = Math.max(20, (bounds.maxX - bounds.minX) / metersPerUnit);
+      const h = Math.max(20, (bounds.maxZ - bounds.minZ) / metersPerUnit);
+      const availW = Math.max(40, app.screen.width - pad * 2);
+      const availH = Math.max(40, app.screen.height - pad * 2 - inset);
+      const targetScale = Math.min(
+        maxZoom,
+        Math.max(0.001, Math.min(availW / w, availH / h)),
+      );
+      const cx = (bounds.minX + bounds.maxX) / 2 / metersPerUnit;
+      const cz = (bounds.minZ + bounds.maxZ) / 2 / metersPerUnit + (inset / 2) / targetScale;
+      view.setZoom(targetScale, false);
+      view.moveCenter(cx, cz);
+      redraw(true);
+    },
+    focusSeat(id: string, focusOpts?: { bottomInset?: number; minScale?: number }) {
       if (!view) throw new Error("Viewer is not mounted");
       const p = model.focusSeat(id);
-      view.setZoom(Math.max(view.scale.x, 2), false);
-      view.moveCenter(p.x / metersPerUnit, p.z / metersPerUnit);
+      const targetScale = Math.max(view.scale.x, focusOpts?.minScale ?? 2);
+      const inset = Math.max(0, Math.min(app.screen.height * 0.7, focusOpts?.bottomInset ?? 0));
+      view.setZoom(targetScale, false);
+      view.moveCenter(
+        p.x / metersPerUnit,
+        p.z / metersPerUnit + (inset / 2) / targetScale,
+      );
       redraw(true);
     },
     moveCenter(x: number, z: number) {

@@ -645,3 +645,8 @@ export {
   type HandleTarget,
   type HandleAxis,
 } from "./handles.js";
+export {
+  createRoomShell,
+  type RoomShellDimensions,
+  type RoomShellOptions,
+} from "./room-shell.js";
