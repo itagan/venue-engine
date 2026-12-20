@@ -1,0 +1,70 @@
+# 常见问题及故障排查
+
+## 1. 本地覆盖安装同版本 `.tgz` 后，浏览器仍运行旧代码
+
+**原因**：Vite 依赖预打包缓存（`node_modules/.vite`）或浏览器 ESM 缓存命中了旧模块。
+
+**解决方案**：
+
+- 重启开发服务器并携带 `--force`，或手动删除 `node_modules/.vite`。
+- 在联调环境为 SDK 入口附加版本查询参数，或使用仓库的 `bash tests/refresh-local.sh`。
+
+## 2. `createVisualFeed.push()` 返回 `"resync"`
+
+**原因**：收到的增量包 `revision` 与本地期望的 `feed.revision + 1` 不连续（中间发生丢包或断线重连）。
+
+**解决方案**：立即暂停应用增量，向服务端拉取不低于缺口最高版本的**权威全量快照**，然后调用 `feed.push(fullBatch, true)` 重置基线。切勿强行修改 `revision` 跳过检查。
+
+## 3. `compareSeats()` 报告 `orphaned` 非空
+
+**原因**：新几何修订删除了业务仍引用的席位 ID（例如已售门票、已锁订单、已分配参会者）。
+
+**解决方案**：检查改排操作是否丢失了 `seatIds` 映射。若确实需要下线这些席位，必须在发布新版本前完成退票/改签/重新分配，禁止忽略 `orphaned` 强制上线。
+
+## 4. 排座求解器抛出 `TimeoutError`
+
+**原因**：复杂耦合规则（密集同桌/分桌/相邻/重叠邻接图）在有限时间内未完成搜索，或 `timeoutMs` 设置过小。
+
+**解决方案**：
+
+- `TimeoutError` **不代表问题无解**。
+- 先调用 `diagnoseAllocation(request)` 检查是否存在显然的局部冲突（容量不足、无邻接边、锁定冲突等）。
+- 确保求解在 Web Worker 或远程节点执行，避免阻塞主线程。
+
+## 5. `createAssemblyIndex.plan()` 贴边拖动也被判为碰撞
+
+**原因**：
+
+- 默认碰撞判定为**闭合轮廓**，接触边缘也计为碰撞。
+- 启用 `continuous: true` 时，如果二分细化达到深度 20 或 512 节点仍无法排除风险，SDK 会**保守按碰撞处理**（`reason: "path"`、`swept: true`）。
+- 启用 `seatRadius` 与 `seatClearance` 后，席位周围会外扩额外净距。
+
+**解决方案**：检查 `collisions` 数组中的 `reason`、`partId`、`seatId` 与 `swept` 字段，适当放宽 `roomMargin` 或在最终提交时按业务容差决定是否拦截。
+
+## 6. 桌面端文字或总览边缘突然变模糊
+
+**原因**：`renderProfile: "auto"` 使用触控能力做启发式判断，带触控屏的桌面笔记本在 ≥10,000 席时会触发 `compact` 模式（关闭 MSAA，绘制缓冲限制为 CSS 1x，总览纹理长边降至 1280 px）。
+
+**解决方案**：在确定为高性能桌面设备的场景下，显式传入 `renderProfile: "quality"`。
+
+## 7. WebGL 上下文丢失后画布空白
+
+**原因**：移动端显存压力、系统切后台回收或无头渲染限制导致 WebGL 上下文丢失。
+
+**解决方案**：监听 `onContextLost`、`onContextRestored` 和 `onRenderError`。SDK 会自动暂停绘制并在恢复后用最新状态重建缓存；建议设定超时（如 2.5 秒），超时未恢复时自动切换为纯列表选座并保留用户已选席位。
+
+## 8. `reviewSceneCommand()` 拒绝自动重提
+
+**原因**：冲突后的最新快照修改了受影响实体、所属席位，或包含结构操作（`objects` / `groups`），或者因字段顺序/序列化差异触发了保守校验。
+
+**解决方案**：提示用户查看最新场馆状态并重新编辑提交，切勿绕过核对强制覆盖服务端修订。
+
+## 9. `docs:sync` / `docs:build` 报告 `./space` 缺失
+
+**原因**：当前 0.9.0-local.0 本地工作区已提前在 `package.json`、`vite.config.ts`、`rollup.types.mjs` 与 `tests/docs-reference.mjs` 中配置了 `./space` 入口，而 `packages/venue-engine/src/solid.ts` 已创建但 `src/space.ts` 尚未创建。
+
+**解决方案**：在下一轮重构完成 `packages/venue-engine/src/space.ts` 并构建后再运行 `npm run docs:sync && npm run docs:check`。
+
+## 10. `easy-events` 整库验证时 `test:docs` 和 `test:data` 失败
+
+**说明**：这两项为原 `easy-events` 仓库基线既有问题（旧 README 引用已移除的 `packages/venue-core/src/editor.ts`；PC `App.vue` 直接访问 `localStorage`），与 SDK 本身重构无直接关系，在联调文档中保留原状、未放宽断言。

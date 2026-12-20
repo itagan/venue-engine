@@ -1,0 +1,43 @@
+# 破坏性变更及迁移说明
+
+先保留原始场馆图、锁文件、版本号和已引用席位清单。切换 SDK 版本前，请在隔离数据上完整验证“读取 → 投影 → 编辑 → 校验 → 保存 → 查座”。当前仍处于本地候选版阶段，尚未承诺跨大版本向后兼容。
+
+## 常见破坏性变化与替代方案
+
+| 旧做法 / 旧接口 | 当前推荐做法 | 验收要点 |
+|---|---|---|
+| 从 SDK 导入 `/performance` 或 `/meeting` 业务模块 | 业务售卖规则、会务模板及坐标转换留在宿主，统一使用 `/scene` 与 `/seating` | 相同输入下座位 ID、坐标、锁定与规则一致 |
+| 用 `findContiguousSeats` 推荐连座 | 按物理顺序过滤后传入 `contiguousRun` | 过道、空缺、不同排不可跨越 |
+| 把场次售卖/分配状态写入 `styleId` | 静态样式留在 `styleId`，动态颜色通过 `patchSeatStates` 或 `VisualFeed` 注入 | 切换场次无残留色，传 `null` 可恢复原色 |
+| 直接把 `Plan` 传给查看器 | 先经 `readPlan` 或 `toVenueDocument` 投影后传 `document` | 同一文档中 `compareSeats` 无意外 `orphaned` |
+| 从 `dist/*` 深路径直接导入内部模块 | 统一按 [API 入口表](/guide/api) 导入公开 ESM 子路径 | 无私有路径依赖，纯计算入口不加载 PixiJS |
+| 依赖 `summarizeVenueEntities` 对缺失 `capacity` 默认填充 100 | 自建站区必须显式提供正整数 `capacity` | 售卖预检禁止使用推测容量 |
+| 仅依赖 `colorKey` 更新动态颜色 | 现支持 `color`（优先于 `colorKey`）与 `alpha`（0..1） | 单改 `color` 或 `alpha` 均能触发局部重绘 |
+| 用本地历史管理权威多端业务草稿 | 使用 `mountObjectEditor` 受控意图或 `SceneCommand` 绝对位姿命令，由宿主唯一提交 | 冲突重读、`reviewSceneCommand` 核对、锁定整笔拒绝 |
+
+## 0.2 至 0.8 迭代兼容重点
+
+| 版本 | 破坏性 / 行为变化 | 迁移核对清单 |
+|---|---|---|
+| 0.2 | 新增 `/scene`、`/seating`、`@itagan/venue-three`；修正旋转站区重叠检测（此前用未旋转宽深，存在漏报与误报） | 旧场馆重新运行 `findStandingOverlaps`，对新增检出项转人工复核 |
+| 0.3 | 新增 `SceneSession`、`VisualFeed`、Worker 客户端；`Plan` 历史改为 80 步 / 32 MiB UTF-16 差量栈 | 分离 `geometryRevision`、`feed scope` 与 `AllocationRequest.revision` |
+| 0.4 | 详情分块渲染、总览选中态独立图层、自定义多边形工具、`createThreeEditor` | 检查插件 `dispose()` 是否在所有使用者销毁后逆序调用 |
+| 0.5 | WebGL 2 分片上传、直排栅格缓存、结构增改删命令、3D 组件级编辑、`adjacent`/`nonadjacent` | 核对 `neighbors` 是否显式提供；禁用直接删除持有席位的实体 |
+| 0.6 | `renderProfile`（默认 `auto`）、组合森林 `groups`、`createAssemblyIndex`、`createTransformHandles` | 高分屏桌面如需锐利边缘显式设 `"quality"`；检查同层组森林校验 |
+| 0.7 | 紧凑模式总览上限降至 1280 px、`trimCaches`/`textureBudget`、组合持久化、双座拍卖优化 | 确认 `restoreScene` 校验 `format: "venue-scene"` 与 `minimumRevision` |
+| 0.8 | 上下文丢失/恢复回调、`continuous` 扫掠碰撞、`seatRadius`/`seatClearance`、`openSceneCheckpoints`、`adjacentRun`、`diagnoseAllocation`、`reviewSceneCommand` | 处理冷回切预热（`prepareOverview`）、部分排入校验（`complete`）及冲突重核 |
+| 0.9（进行中） | 规划新增 `./space` 纯几何入口（`solid.ts` 已拆出，待补 `src/space.ts`） | 待入口落地后通过 `npm run docs:sync && npm run docs:check` 验收 |
+
+## 分阶段迁移步骤
+
+1. **备份原件**：保留原 `Plan`、`VenueDocument`、业务 `lockfile` 和所有已引用 `seatId` 清单。
+2. **隔离校验**：在测试环境执行 `parseVenueDocument(input)` 与 `extensions.validate(doc)`，修正缺失 `capacity`、非法比例、重复 ID。
+3. **身份核对**：对比迁移前后 `compareSeats(before, after, referencedSeatIds)`，确认 `orphaned` 为空。
+4. **渲染与交互验证**：验证增量补丁、选座高亮、WebGL 丢失降级与组件卸载无残留画布。
+5. **回滚预案**：保留上一版本 `.tgz` 与原始快照，任何门禁失败立即回退。
+
+## 交叉引用
+
+- [CHANGELOG 版本变更记录](/changelog)
+- [持久化、版本迁移及并发修订指南](./persistence)
+- [常见问题及故障排查](./troubleshooting)

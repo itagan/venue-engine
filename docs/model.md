@@ -1,104 +1,131 @@
-# 数据字典与不变量
+# 数据模型与坐标系
 
-[快速开始](guide/getting-started.md) · [SDK 契约](sdk.md)
+SDK 同时区分**编辑态源图（`Plan`）**、**跨视图只读空间快照（`VenueDocument`）**和**运行期视觉状态（`SeatVisualState` / `SeatOverlay`）**。理解三者之间的边界与坐标约定，是接入二维、三维和智能排座的前提。
 
-## 关系与标识
+## 坐标系约定
 
-```mermaid
-erDiagram
-  PLAN ||--|{ AREA : contains
-  AREA ||--o{ BLOCK : contains
-  PLAN ||--|{ BAND : defines
-  BLOCK ||--o{ PLACE : derives
-  BAND ||--o{ PLACE : prices
-  BINDING ||--|| PLAN : snapshot
-  BINDING ||--|| SHOW : config
-  SHOW ||--o{ TICKET : offers
-  BAND }o--o{ TICKET : links
-  SHOW ||--|| STOCK : owns
-  STOCK ||--o{ HOLD : reserves
-  STOCK ||--o{ LOCK : locks
-  STOCK ||--o{ ORDER : sells
+`VenueDocument.coordinates` 固定声明如下：
+
+```ts
+coordinates: {
+  unit: "m",                    // 单位：米（源图未标定时禁止冒充米制约束）
+  up: "Y",                      // 垂直向上为 +Y（楼层标高仅叠加一次）
+  plane: "XZ",                  // 水平面为 XZ（2D 平面 x 对应 X，y 对应 Z）
+  rotation: "clockwise-degrees" // 水平旋转：顺时针角度（度）
+}
 ```
 
-这是对象关系图。Place 在运行时推导。图库图和各场副本可能有相同的 Plan.id，不能只用图 ID 定位交易。正式后端建议使用组织、场次和位置的组合键，订单另存下单时的座号与价格。
+### 2D 与 3D 旋转角换算
 
-|概念|字段与用途|示例|
-|---|---|---|
-|图 / 区域|Plan.id 定位图库。Area.id 定位楼层或物理区域。数组位置 index 只适用于当前快照。|正厅与楼座可使用相同的排座号|
-|排块 / 分区|Block.id 是块身份，section 为空时回落到 name。section 是显示与判重范围。|一个中区可以有多个排块|
-|价位区|Band.id 关联颜色、票种及价格，与物理分区独立。|中区前四排贵宾席，其余标准席|
-|指定座|覆盖键为零基 rowIndex-columnIndex，座位身份依次取 seatIds[key]、seatNamespace/key、历史 blockId/key。|b1/0-2 表示第一排第三个物理位置|
-|站区|位置 ID 直接取 Block.id，按 qty 消耗容量。|floor1 可一次选三张|
-|票种与场次|Show.id 隔离库存。复制场次会保留原图、块和票种 ID，另分配场次 ID。|不要假定 ticketId 在场次间唯一|
+Three.js 使用右手坐标系，绕 +Y 轴的偏航角（`yawRad`）以逆时针为正。SDK 在 `@itagan/venue-engine/geometry` 中提供无损换算函数：
 
-ID 按不透明字符串处理。样例价位 ID 包含字符串 0。位置 ID 内含斜线，放入 JSON 正文。反转座号、移动和旋转保留身份。拆分和合并按物理位置迁移 seatIds，缺口和裁剪位置同样保留。复制或镜像创建的副本分配新命名空间。详见 [SDK 契约](sdk.md)。改变行列拓扑可能让相同索引代表不同的物理位置，正式发布需检查占用位置差异。
+```ts
+import { clockwiseDegToYawRad, yawRadToClockwiseDeg } from "@itagan/venue-engine/geometry";
 
-## 布局与几何
-
-来源为 `Plan`（`packages/venue-model/src/index.ts`）和 `Block` / `Override` / `seats`（`packages/venue-placement/src/base.ts`）。Viewer 的只读数据见 [VenueDocument](sdk.md)。下表按用途分组。
-
-|对象|字段|含义|
-|---|---|---|
-|Plan|version、metersPerUnit、areas、bands|version 固定 1 表示数据格式。比例为每画布单位的米数。区域与价位区数组保存排序。|
-|Area / Band|id、name、elevation、blocks / id、name、color|区域标高单位米。颜色仅用于展示，关联使用 ID。|
-|Block|kind、name、section、band|rows 排块，table 桌位，standing 站区，stage 场地物体，text 标签，boundary 分区边界。只有排块、桌位和站区产生库存。|
-|平面|x、y、w、h、rotation、mirrored|图内世界坐标，横向右、纵向下。尺寸为画布单位，旋转为度。world 将座位局部坐标旋转平移，镜像由局部生成阶段处理。|
-|排布|rows、cols、gap、step、curve、extra、layout、fanAngle|排数、首排座数、座距、排距、弧深、逐排增座、排布方式、扇形角度。旧图缺 layout 时按 curve 回落。|
-|体育场|ellipse、stadiumId|ellipse.a/b 为半轴，start/end 为弧度。沿法线外扩，按弧长排座。跑道由直道和弯道块组合，不能仅靠 layout 判定整个体育场类型。|
-|编号|rowMode、letters、start、first、reverse、numbering、aisles|排号模式、旧字母开关、起始排、起始座、反向、座号规则、过道切点。过道以逗号分隔，扇形和椭圆按首排比例映射。|
-|中心分列|numbering|中心奇偶固定从 1 开始。以局部列索引 i（从 0 起，反向时先镜像）减去列数除以 2 向下取整，得到 d。d 小于 0 时座号为 −2d，否则为 2d+1。first 保留供切换规则时恢复。历史值「中分」继续使用原偏移算法，不自动改写。|
-|逐区流水|numbering、first|每个排块写入「跨排」，first 为批量起始值加前序排块全部物理位置数。移除和裁剪占号，过道不占号。编排是一次性操作，不保存分组关系。|
-|分区同排接续|rowOffsets?: number[]|连续编号时每排起始值为 first 加 rowOffsets[行索引]，缺省偏移为 0。偏移量是此前排块该排总列数减去此前排块首排总列数。反向只改变本排计数方向，移除座保留原序号。|
-|拆分形状|Block.rowWidths、Override.fit|rowWidths 保存拆分时各排物理列数。后排以当前 cols 加相对首排的增量计数。fit.x、fit.y、fit.angle 是相对新排块基础网格的局部校正量，角度用度，aisleBefore 可修正比例取整后的过道。|
-|手动偏移|Override.offset|x、y 使用块内未镜像坐标。展开时先加形状校正和手动偏移，再镜像、旋转和平移。恢复原位只移除 offset。|
-|多点曲线|Block.path|单排局部坐标点列。Catmull–Rom 插值，按累计弧长采样 cols 座，再应用单座偏移、镜像和平面旋转。gap 为创建时的目标座距。|
-|联动填充|Block.boundaryId|同一区域内指向一个边界。保留网格块 ID 和仍在行列范围内的座位属性，重新计算 excluded。缩小后超出行列范围的属性丢弃，可撤销。删除边界保留排块，复制区域重映射引用。|
-|填充裁剪|Override.excluded|为 true 时该位置不生成库存，恢复手动删座不会恢复裁剪掉的网格点。座号保留网格索引。|
-|其他图元|tableShape、polygon、capacity、objectType、fontSize、color|桌形、归一化多边形顶点、站区容量、物体类别、文字字号和颜色。多边形按宽高展开。|
-|三维扩展|z、rise、height、pitch、roll、modelUrl|块相对标高、逐排抬升、厚度、俯仰、滚转和模型地址。座位绝对高度为区域标高加 z 加行索引乘 rise，单位米。渲染器目前为二维。|
-|局部覆盖|rowBands、overrides|行索引映射和座位键映射。Override 可含 band、removed、accessible、companion、note、rowLabel。|
-
-**展开顺序**　对 rows 和 table 调用 seats。先用 rowCount 确定每排规划座数，再按行列产生键，跳过 removed，计算展示编号、位置与朝向。单座 band 优先于 rowBands，最后回落 Block.band。整排刷区清理该排单座价位覆盖，整块刷区清理所有行和单座价位覆盖。计算可见容量用 seats 长度，不能用 rows × cols，capacity(block) 也未扣除删座。
-
-**校验边界**　`validate`（`packages/venue-core/src/validate.ts`）检查图名、区域及价位区重名和同区域内分区排座号冲突。正式服务还需验证 ID 唯一性、价位引用、数值范围、特殊座位互斥、几何合法性和展开后总量上限。不要将本地校验当成服务端信任边界。
-
-## 票务配置
-
-宿主层可保存 map 快照、show 配置以及可选 custom 标记。custom 标识独立编辑，用于同步前确认。金额字段建议在宿主层统一换算为最小货币单位（如分）。
-
-|字段|行为|
-|---|---|
-|limit / preventSingles|整单张数上限含站区，可空或 1–100。防孤座默认未开启。|
-|allowMove / startsAt|自助换座开关、浏览器当地日期时间字符串。缺少时间时本地不检查截止。|
-|tickets[]|id、name、price、description、perOrder、quota。perOrder 是单笔限制，quota 是本场跨价位额外总量，空值表示不限。|
-|links|两层字典，外键为 bandId，内键为 ticketId。同一个座位可选择多个票种之一。|
-|extra|可选单个附加项 name、price，数量 0–99，不占座。|
-|office|存在表示启用。only 缺省为所有票种。start 含边界，end 不含。discount、override 控制优惠和整单改价，instructions 为员工说明。|
-
-```json
-{"links":{"vip":{"adult":128,"student":null,"child":0},"economy":{}}}
+const yawRad = clockwiseDegToYawRad(90); // -Math.PI / 2
+const deg = yawRadToClockwiseDeg(yawRad); // 90（保留 0.1° 交互精度）
 ```
 
-vip 成人每张 128 元，学生取票种原价，儿童免费。economy 没有关联。判断关联使用 Object.hasOwn，继承用空值合并运算符。不能使用真假值判断免费票。传输示例对应 adult 为 12800 分。
+> 切勿在业务代码中手动写 `rotation * Math.PI / 180` 而不取反，否则旋转 90° 的看台与复合桌会在三维视图中镜像错位。
 
-## 运行时与持久化
+## 三层数据模型
 
-|对象|本地结构与约束|
-|---|---|
-|Place|inventory 从场次副本生成。id、block、index、area、section、label、band、note、accessible、companion、standing、capacity、row、col、aisle、distance。站区 distance 为 Infinity，不能直接序列化成交易请求。|
-|Item|前端购物车含 place 对象、ticket ID 和 qty。持久化交易行只保留 id、ticket、qty。每个指定座总量最多 1，同站区可分票种多行。|
-|Stock.holds|以位置 ID 为键。reason 允许空字符串，at 为毫秒时间戳。仅指定座，运营释放前持续占用。|
-|Stock.locks|以核单返回的 lockId 为键。expires 为毫秒时间戳，items 为交易行数组，channel 为新锁的渠道。旧记录无需迁移，仍按到期时间释放。锁 ID 与订单 ID 独立。|
-|Stock.orders|以独立订单 ID 为键。items、at、cents、guest 及可选 extra、counter。counter 含 method、discount 和可空 override。已售唯一标识从订单推导。|
-|usage|seats 和 tickets 是数量 Map，sold 是位置至订单的索引。站区可有多单，不能用 sold 的单个值列全站区订单。|
+### 1. 编辑源：`Plan`（演出参数化设计）
 
-本地订单没有逐行单价快照、付款凭证或真实用户 ID。正式接口新增单位价格、座位标签、配置版本和订单版本。历史票据应使用订单快照，不能按最新票价重新计算。
+`Plan` 保留排块参数（行数、列数、曲率、扇角、椭圆参数）、过道字符串、隐藏槽位、票档与覆盖项（`overrides`）。
 
-### 会务只读投影
+```ts
+interface Plan {
+  id: string;
+  name: string;
+  version: 1;
+  metersPerUnit: number;
+  areas: { id: string; name: string; elevation: number; blocks: Block[] }[];
+  bands: { id: string; name: string; color: string }[];
+}
+```
 
-会务 v2 的西北地面原点、米制 XZ 平面保持不变，roomId 映射为楼层，rotationY 弧度转为负角度。锚点随实体旋转和平移后成为世界坐标，seatId 独立于编号。宿主传入的 available、assigned、locked、disabled 映射为 styleId，未传时回退到锚点锁。房间与特征用边界表示，设备无席位。VenueEntity.appearance.parts 可选，每项用局部中心 x、z 和正值 width、depth 描述米制桌面矩形，跟随实体旋转。省略时沿用原有整桌绘制。此扩展只用于 VenueDocument，演出 Plan 和 HTTP 契约保持不变。
+- 通过 `readPlan(input)` 或 `toVenueDocument(plan)` **单向投影**为 `VenueDocument`。
+- 不能从扁平化的 `VenueDocument` 反向还原 `Plan` 参数。
 
-## 场次组合售卖
+### 2. 空间快照：`VenueDocument`（跨端共享契约）
 
-可选 saleGroups 数组按场次存储名称 name、模式 mode 和成员位置 ID 列表 members。未配置时单座售卖。whole 仅整组，mixed 同时允许单座。成员不得跨组重复、使用站区或超过限购人数。购买整组按成员票价合计，沿用单座库存与限购人数，在一次锁座请求提交全部成员。没有独立整组折扣字段。旧客户端不得绕过 whole 模式拆单。
+```ts
+interface VenueDocument {
+  schemaVersion: 1;
+  id: string;
+  name: string;
+  coordinates: {
+    unit: "m";
+    up: "Y";
+    plane: "XZ";
+    rotation: "clockwise-degrees";
+  };
+  presentation?: {
+    metersPerUnit: number;
+    palette: { id: string; color: string }[];
+  };
+  room?: VenueRoomBounds;          // 可选房间边界（支持 center / northwest-floor）
+  features?: VenueSpatialFeature[]; // 边界、区域、障碍、通道、出入口
+  groups?: VenueGroup[];           // 同楼层组合森林（引用 entityId 或子组 id）
+  floors: { id: string; name: string; elevation: number }[];
+  entities: VenueEntity[];
+  seats: VenueSeat[];
+}
+```
+
+关键实体说明：
+
+- **`VenueEntity`**：固定 `kind` 为 `"rows" | "table" | "standing" | "stage" | "text" | "boundary"`。
+  - `extension?: { type: string; version: number; fields: Record<string, string | number | boolean> }`：自定义多边形对象扩展字段（借用 `kind: "stage"`）。
+  - `appearance.parts`：复合桌子的局部子矩形，中心为母桌局部米制坐标，可附带稳定 `id` 与 `height`。
+  - `outline?: Position3[]`：可选世界坐标轮廓（闭合多边形，最多 512 顶点，不支持带孔多边形）。
+- **`VenueSeat`**：每个席位必须携带全局唯一的 `id`、归属 `entityId`、楼层 `floorId`、世界坐标 `position`、顺时针角度 `rotation`、排号 `rowLabel`、座号 `seatLabel` 以及 `accessible` / `companion` / `aisleBefore` 标记。
+- **`VenueSpatialFeature`**：`role` 取值为 `"boundary" | "zone" | "obstacle" | "corridor" | "entrance" | "exit"`。其中 `obstacle` 与 `corridor` 会参与碰撞索引。
+- **`VenueRoomBounds`**：`origin` 支持 `"center"`（默认以原点为中心）与 `"northwest-floor"`（以西北角地面为原点）。
+
+### 3. 运行期视图状态：`SeatVisualState` 与 `SeatOverlay`
+
+```ts
+interface SeatVisualState {
+  colorKey?: string; // 对应 palette 中的 id 或直接色值
+  color?: string;    // 直接覆盖颜色，优先于 colorKey
+  alpha?: number;    // 透明度 0..1
+  flags?: number;    // 业务自定义位标记（如已售/禁用/无障碍）
+}
+
+interface SeatOverlay {
+  label?: string;      // 放大后显示的短文本（如姓名/票价）
+  labelColor?: string; // 默认 #17314d
+  ringColor?: string;  // 外圈高亮描边颜色
+  badgeColor?: string; // 右上角角标圆点颜色
+}
+```
+
+- **覆盖优先级**：`color` > `colorKey`（在 `palette` 中查表）> 座位静态 `styleId`。
+- 传 `null` 给 `patchSeatStates` / `patchSeatOverlays` 可清除该席位补丁并恢复默认样式。
+
+## 稳定身份（ID）规则
+
+1. **ID 仅在单文档内唯一**，跨场次/跨文档缓存必须拼接 `documentId` 或 `scope`。
+2. **显示文案不参与身份**：座号、排号、实体名称、Three.js `instanceId` 均可能因改排或重绘变化；所有选择、锁座、分配与查座必须锚定稳定 `seatId` / `entityId` / `partId`。
+3. **拆合排保留旧 ID**：`splitRows` / `mergeGrids` / `mergeCurved` 通过 `seatIds` 映射保留已有座位 ID；删除已被售出或分配的席位前，必须调用 `compareSeats(before, after, referencedIds)` 检查 `orphaned`。
+4. **站区容量契约**：自建 `standing` 实体必须显式提供正整数 `capacity`；`summarizeVenueEntities` 对缺失容量的文档不再静默假定为 100。
+
+## 六个相互独立的版本号
+
+| 版本标识 | 位置 | 作用 |
+|---|---|---|
+| SDK 包版本 | `package.json#version` | 代码分发版本（如 `0.8.0-local.0`） |
+| `Plan.version` | `Plan` 对象 | 演出编辑源格式版本（当前为 `1`） |
+| `VenueDocument.schemaVersion` | `VenueDocument` 对象 | 共享空间文档格式版本（当前为 `1`） |
+| 快照格式版本 | `serializeScene()` 输出的 `version` | 持久化信封格式（`"venue-scene"` v`1`） |
+| 插件工具版本 | `ObjectTool.version` | 自定义对象字段结构版本（正整数） |
+| 业务/几何修订 | `geometryRevision` / `revision` | 文档每次确认修改单调递增的修订号 |
+
+## 相关文档
+
+- [SDK 整体架构设计](/guide/architecture)
+- [持久化、版本迁移及并发修订指南](/guide/persistence)
+- [宿主业务数据示例](/guide/host-model)
+- [核心概念与架构边界](/guide/concepts)

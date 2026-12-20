@@ -1,0 +1,63 @@
+# Worker 与异步计算指南
+
+对于包含数千名人员或密集耦合约束的排座请求，在主线程直接调用 `solveAllocation` 会阻塞 UI 渲染，且在最坏情况下可能出现长时间搜索。`@itagan/venue-engine/seating` 提供 Web Worker 客户端、Worker 执行入口以及远程求解传输适配器。
+
+## 一、浏览器 Web Worker 接入
+
+### 1. 创建 Worker 入口文件
+
+以下代码摘自 `examples/docs/solver.worker.ts`：
+
+<<< ../../examples/docs/solver.worker.ts
+
+### 2. 在宿主主线程调用
+
+以下代码摘自 `examples/docs/async.ts`：
+
+<<< ../../examples/docs/async.ts
+
+### 线程生命周期与独占约束
+
+- **独占 Worker**：`createWorkerSolver(factory)` 在同一时刻只给一个请求分配一个独占 Worker；每个请求结束（成功、超时、取消或异常）都会立即终止/释放对应 Worker。
+- **并发控制**：SDK 内部**不维护线程池上限**，宿主应根据设备核心数自行限制同时发起的求解任务数。
+- **取消与超时**：`timeoutMs` 到达或 `AbortSignal` 触发时，Promise 会拒绝（如 `TimeoutError`），**但这不代表问题无解**。
+- **提交前重验**：由于求解是异步的，返回结果时几何/名单/规则修订可能已过期，必须用最新请求调用 `validatePreview(latestRequest, result)`。
+
+## 二、远程独立求解服务（`createRemoteSolver`）
+
+当问题规模超过浏览器单线程预算时，可接入服务端求解节点。`createRemoteSolver` 接受宿主注入的传输函数（可使用自有鉴权、网关与请求头）：
+
+```ts
+import { createRemoteSolver, validatePreview } from "@itagan/venue-engine/seating";
+
+const remoteSolve = createRemoteSolver(async (input, signal) => {
+  const res = await fetch("/api/solver/solve", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(input),
+    signal,
+  });
+  if (!res.ok) throw new Error(`求解服务错误: ${res.status}`);
+  return res.json();
+});
+
+const preview = await remoteSolve(request, { timeoutMs: 3000 });
+validatePreview(latestRequest, preview);
+```
+
+`createRemoteSolver` 在收到响应后会自动复验修订、分配唯一性、成本与约束。
+
+## 三、仓库内置本地服务示例（`examples/solver/server.mjs`）
+
+仓库附带一个仅供**本机 Node 测试**的参考服务示例：
+
+- 默认仅监听 `127.0.0.1:8787`，接口 `POST /solve`。
+- 限制：请求体上限 **4 MiB**、最多 **2 个并发任务**、单次求解时限 **3 秒**。
+- 安全限制：拒绝携带 `Origin` 请求头的浏览器跨域请求。
+- **生产提示**：该示例不包含鉴权、跨用户并发锁、修订比对或发布事务，**禁止直接暴露至公网**。
+
+## 交叉引用
+
+- [智能排座算法与规则配置指南](./seating)
+- [会议会场及智能排座完整接入案例](./meeting-case)
+- [常见问题及故障排查](./troubleshooting)

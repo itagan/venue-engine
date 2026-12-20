@@ -1,108 +1,84 @@
-# 快速开始
+# 快速入门与安装指南
 
-`@itagan/venue-engine` 是一个 ESM-only 的 TypeScript 包，提供完整 `.d.ts` 类型声明。
+本指南帮助你用最短路径跑通 `@itagan/venue-engine` 的数据生成、二维查看、排座求解与三维协同示例。历史验证基线为 **0.8.0-local.0**，当前本地工作区 `package.json` 版本号为 **0.9.0-local.0**（本地开发候选版，尚未发布至 npm）。
 
-## 安装
+## 环境要求
+
+- **Node.js**：推荐 Node 22+（历轮验证均在 Node 22.22.1 下执行）
+- **包格式**：纯 ESM（`"type": "module"`），不支持 `require()`
+- **浏览器**：支持 WebGL 2 的现代桌面/移动浏览器；SSR（Nuxt / Next）项目必须在客户端挂载后动态导入 `./viewer`、`./objects`、`./editor` 和 `@itagan/venue-three`
+- **可选图形依赖**：
+  - 二维渲染：`pixi.js >=8.14.0 <9`（仅 `./viewer`、`./objects`、`./editor` 需要）
+  - 三维渲染：`three ^0.186.1`（仅 `@itagan/venue-three` 需要，TypeScript 建议配套 `@types/three@0.186.0`）
+
+## 方式一：在 SDK 仓库内运行与自检
 
 ```bash
-npm install @itagan/venue-engine
+npm ci
+npm ci --prefix examples/docs
+npm run docs:check
+npm run docs:dev
 ```
 
-若需要浏览器端的 2D 渲染能力（`./viewer`、`./objects`、`./editor`），请同时安装可选的 `peerDependency` `pixi.js`（兼容 `8.14.x ~ 8.x`）：
+`docs:check` 会依次执行：构建两个包、核对入口导出一致性、构建 VitePress 文档、对 `examples/docs` 进行 TypeScript 类型检查，并在 Chrome 中运行全部文档示例。看到页面输出“通过”即表示当前示例与运行时导出一致。
+
+若只需打开文档示例页面，构建 SDK 后执行：
 
 ```bash
-npm install pixi.js
+npx --no-install vite examples/docs
 ```
 
-> 纯逻辑入口（`.`、`./geometry`、`./layout`、`./interaction`）不依赖 `pixi.js` 或 DOM，可直接在 Node.js 22+ 后端服务、求解器或测试脚本中使用。
+## 方式二：离线打包并安装到业务项目
 
-## 子入口一览
+在 SDK 仓库根目录生成离线 `.tgz` 包（不会发布至 npm）：
 
-| 入口 | 运行环境 | 职责说明 |
-| --- | --- | --- |
-| `@itagan/venue-engine` | Node / 浏览器 | `Plan` / `VenueDocument` 模型、`readPlan`、`toVenueDocument`、`validateVenueDocument`、无界面 `createViewer`、`createSeatStateStore`、`diffSeatStates` |
-| `@itagan/venue-engine/core` | Node / 浏览器 | 无界面编辑核心：`createEditor`、`createInteraction`、`validate`、`numberConflict`、`clone` |
-| `@itagan/venue-engine/geometry` | Node / 浏览器 | 纯数学计算、弧长采样、空间索引、`clockwiseDegToYawRad` / `yawRadToClockwiseDeg`、`viewportCull`、`gridStep`、`entityBounds`、`documentBounds`、`createMinimapProjection` |
-| `@itagan/venue-engine/layout` | Node / 浏览器 | 排块生成、编号、看台构建、拆分/合并、吸附避让 |
-| `@itagan/venue-engine/interaction` | Node / 浏览器 | 手势状态机、框选、对齐吸附参考线、制图工具与标签避让 |
-| `@itagan/venue-engine/viewer` | 浏览器 + PixiJS | 只读查看器（缩放/平移/点选/聚焦/增量状态着色/座位覆盖层/远景 LOD） |
-| `@itagan/venue-engine/objects` | 浏览器 + PixiJS | 无状态受控对象编辑器（仅发出意图与草稿事件，历史由宿主掌控） |
-| `@itagan/venue-engine/editor` | 浏览器 + PixiJS | 有状态离线编辑器（内置绘图工具与撤销/重做栈） |
-
-## 最小示例
-
-### 1. 纯数据投影与无界面查询（Node 或浏览器）
-
-```ts
-import {
-  readPlan,
-  toVenueDocument,
-  createViewer,
-  validateVenueDocument,
-} from "@itagan/venue-engine";
-import { block, seats } from "@itagan/venue-engine/layout";
-
-const rows = block("rows", "A", 10, 20, "main", { rows: 3, cols: 8 });
-const plan = {
-  version: 1 as const,
-  id: "demo",
-  name: "示例场馆",
-  metersPerUnit: 0.03,
-  bands: [{ id: "main", name: "标准区", color: "#21877e" }],
-  areas: [{ id: "floor-1", name: "一层", elevation: 0, blocks: [rows] }],
-};
-
-const doc = toVenueDocument(plan);
-const issue = validateVenueDocument(doc);
-if (issue) throw new Error(issue);
-
-const viewer = createViewer(doc);
-const firstSeat = seats(rows)[0];
-console.log(viewer.getSeat(firstSeat.id));
-viewer.destroy();
+```bash
+npm run build
+npm pack --offline --ignore-scripts -w @itagan/venue-engine
+npm pack --offline --ignore-scripts -w @itagan/venue-three
 ```
 
-### 2. 浏览器只读 Viewer
+在业务项目中按实际版本安装（下方假设两个仓库位于同一父目录；若使用当前 0.9 工作区打包请将文件名替换为实际生成的版本号）：
 
-```ts
-import type { VenueDocument } from "@itagan/venue-engine";
+```bash
+npm install ../venue-engine/itagan-venue-engine-0.8.0-local.0.tgz
 
-export async function mountViewer(container: HTMLElement, doc: VenueDocument) {
-  const { createPixiViewer } = await import("@itagan/venue-engine/viewer");
-  const viewer = createPixiViewer(doc);
-  await viewer.mount(container);
+# 需要二维画布时追加
+npm install 'pixi.js@>=8.14.0 <9'
 
-  const off = viewer.onPick((id) => {
-    console.log("clicked:", id);
-  });
-
-  return () => {
-    off();
-    viewer.destroy();
-  };
-}
+# 需要三维画布时追加（保持主包与三维包版本完全一致）
+npm install ../venue-engine/itagan-venue-three-0.8.0-local.0.tgz 'three@^0.186.1'
 ```
 
-### 3. 受控对象编辑器（推荐新业务使用）
+::: tip 临时本地联调缓存提醒
+以相同版本号反复覆盖安装本地 `.tgz` 后，如果开发服务器仍执行旧模块，请重启 Vite 并携带 `--force` 或清理 `node_modules/.vite` 预打包缓存。
+:::
 
-```ts
-import type { VenueDocument } from "@itagan/venue-engine";
-import { mountObjectEditor } from "@itagan/venue-engine/objects";
+## 第一个示例：生成一排六席并定位首席
 
-const editor = await mountObjectEditor(
-  container,
-  {
-    document: doc,
-    draftId: "draft-1",
-    revision: 1,
-    selection: [],
-    locked: [],
-  },
-  {
-    enabled: () => true,
-    snap: () => true,
-    select: (ids) => console.log("select", ids),
-    commit: (intent) => console.log("intent", intent),
-  },
-);
-```
+以下代码直接引用仓库中的 `examples/docs/venue.ts`。调用 `hall()` 会返回可编辑的 `Plan`、只读投影 `VenueDocument`、首席 `seatId` 和米制坐标。
+
+<<< ../../examples/docs/venue.ts
+
+> 每次重新调用 `block()` 会生成新的内部 ID。真实业务必须持久化源图 `Plan` 或 `VenueDocument`，并在后续会话中从同一份数据读取。
+
+## 验证清单
+
+完成安装后，建议按以下顺序做一次最小冒烟验证：
+
+1. 在 Node 中调用 `hall()`，断言 `doc.seats.length === 6` 且 `doc.coordinates.unit === "m"`。
+2. 若接入二维查看器，挂载到具有明确宽高的 DOM 容器，确认 `textureBudget().draws > 0` 且销毁后无残留 `<canvas>`。
+3. 若接入三维视图，确保先 `handles.dispose()`、再 `editor.dispose()`，避免事件与 GPU 资源残留。
+
+## 下一步阅读
+
+| 目标 | 推荐文档 | 数据起点 |
+|---|---|---|
+| 了解整体架构与边界 | [SDK 整体架构设计](./architecture)、[模块划分与依赖关系](./modules) | — |
+| 掌握坐标约定与字段结构 | [数据模型与坐标系](/model) | `Plan` / `VenueDocument` |
+| 构建二维设计器与受控编辑 | [二维场馆设计器开发指南](./editing)、[命令系统与历史记录](./commands) | `Plan` 或 `SceneSnapshot` |
+| 接入高性能二维选座 | [二维选座查看器开发指南](./viewer)、[娱乐演出完整案例](./show) | `VenueDocument` + 场次状态 |
+| 接入智能排座与查座 | [智能排座算法与规则配置](./seating)、[查座、搜索与空间定位](./lookup) | `AllocationRequest` |
+| 接入三维与双视图协同 | [三维 SDK 开发指南](./three)、[二维三维协同开发指南](./sync-2d-3d) | 同一份 `SceneSnapshot` |
+| 在 Vue / React / 原生 TS 中使用 | [框架接入示例](./frameworks) | 有尺寸的 DOM 容器 |
+| 查阅全部导出与完整签名 | [完整公共 API 参考手册](./api) | — |

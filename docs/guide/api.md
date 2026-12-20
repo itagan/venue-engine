@@ -1,79 +1,310 @@
-# API 入口速查
+# 完整公共 API 参考手册
 
-## `.`（纯数据与无界面 Viewer）
+本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前本地工作区 `0.9.0-local.0`）与独立包 `@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
 
-主要导出：
+每个入口的完整自动同步导出列表与原始 TypeScript `.d.ts` 声明，请点击下表对应链接。
 
-- `readPlan(input)`：安全解析 Plan v1 JSON 字符串或对象，返回 `{ plan, document }`
-- `toVenueDocument(plan)`：将编辑态 `Plan` 投影为只读空间快照 `VenueDocument`
-- `validateVenueDocument(doc)`：校验版本号、坐标系、ID 唯一性、场地边界和引用完整性
-- `createViewer(doc)`：无界面只读索引（`getSeat`、`select`、`focusSeat`、`onChange`）
-- `createSeatStateStore(initial?)`：与几何解耦的增量状态存储
-- `diffSeatStates(prev, next)`：计算两份不可变状态 Map 之间的差量变更，直接喂给 `viewer.patchSeatStates`
-- `findStandingOverlaps(doc, seatRadius?)`：检测站区与座位重叠
-- `summarizeVenueEntities(doc)`：按楼层/区域聚合实体摘要
-- `identityError(plan)` / `seatId(block, r, c)`
+| 入口路径 | 声明页 | 核心职责 |
+|---|---|---|
+| `@itagan/venue-engine` | [主包根入口](/reference/root) | `Plan` 读取、投影、基础校验、状态差量、无界面查询 |
+| `@itagan/venue-engine/core` | [./core](/reference/core) | 无画布编辑核心 `createEditor`、冲突校验 |
+| `@itagan/venue-engine/geometry` | [./geometry](/reference/geometry) | 空间索引、包围盒、角度换算、小地图投影 |
+| `@itagan/venue-engine/layout` | [./layout](/reference/layout) | 排块生成、拆排合排、扇形与看台 |
+| `@itagan/venue-engine/interaction` | [./interaction](/reference/interaction) | 手势状态机与制图工具 |
+| `@itagan/venue-engine/scene` | [./scene](/reference/scene) | 快照、命令会话、组合碰撞、插件、持久化、状态流 |
+| `@itagan/venue-engine/seating` | [./seating](/reference/seating) | 排座求解、连座滑窗、诊断、查座、Worker/远程客户端 |
+| `@itagan/venue-engine/viewer` | [./viewer](/reference/viewer) | 高性能二维只读 PixiJS 查看器 |
+| `@itagan/venue-engine/objects` | [./objects](/reference/objects) | 无状态受控二维对象编辑器 |
+| `@itagan/venue-engine/editor` | [./editor](/reference/editor) | 自带撤销栈的离线场馆设计器 |
+| `@itagan/venue-engine/space` | 规划中（见 [模块划分](./modules)） | 纯几何实体与碰撞原语（`solid.ts` 已就绪，`src/space.ts` 待创建） |
+| `@itagan/venue-three` | [@itagan/venue-three](/reference/three) | 三维只读查看、编辑、变换手柄 |
 
-## `./core`
+---
 
-无 DOM、无 PixiJS 的有状态编辑核心与校验入口（可供 Node 测试或自定义渲染宿主使用）：
+## 核心 API 详细规范
 
-- `createEditor(plan, options?)`：无界面编辑器状态机与撤销/重做栈
-- `createInteraction(host, port)`：编辑工具交互协议适配器
-- `validate(plan)` / `numberConflict(areaName, entries)`：场馆与排座号冲突校验
-- `clone(value)` / `tools` / `names`
+### 1. `createPixiViewer`
 
-## `./geometry`
+- **功能描述**：创建高性能二维只读 PixiJS 选座查看器，支持总览/详情 LOD 分块缓存、WebGL 2 分片上传、触控手势与上下文丢失恢复。
+- **导入路径**：`@itagan/venue-engine/viewer`
+- **TypeScript 类型声明**：
+  ```ts
+  declare function createPixiViewer(
+    data: VenueDocument,
+    options?: {
+      chunkSize?: number;
+      renderProfile?: "auto" | "quality" | "compact";
+      textureWarningBytes?: number;
+      onTexturePressure?: (bytes: number) => void;
+      onPaint?: (entityId: string, seatCount: number) => void;
+      label?: (seat: Readonly<VenueSeat>) => string | undefined;
+      validate?: (doc: VenueDocument) => readonly string[];
+      style?: (id: string, state: Readonly<SeatVisualState>) => SeatVisualState;
+    }
+  ): PixiViewerInstance;
+  ```
+- **参数及默认值**：`chunkSize` 默认使用内置上限（大看台常用 `128`）；`renderProfile` 默认 `"auto"`（≥10,000 席且触控或内存 ≤4 GB 切至 `"compact"`）；`textureWarningBytes` 默认 `compact` 20 MiB / 普通 56 MiB。
+- **返回值**：查看器实例，含 `mount`、`destroy`、`fit`、`select`、`focusSeat`、`focusEntity`、`moveCenter`、`setPalette`、`setSeatStates`、`patchSeatStates`、`setSeatOverlays`、`patchSeatOverlays`、`prepareOverview`、`trimCaches`、`textureBudget`、`onPick`、`onPickEntity`、`onViewportChange`、`onContextLost`、`onContextRestored`、`onRenderError`。
+- **使用示例**：见 [二维选座查看器开发指南](./viewer) 与 [娱乐演出案例](./show)。
+- **生命周期**：`createPixiViewer` → `await mount(el)` → 增量更新/交互 → 取消事件订阅 → `destroy()`。
+- **异常情况**：文档非法或 `validate` 失败时抛错；`mount` 失败时宿主必须在 `catch` 中调用 `destroy()`；WebGL 丢失触发 `onContextLost`。
+- **性能注意事项**：切忌通过销毁重建来刷新状态，一律使用 `patchSeatStates`；空闲时调用 `prepareOverview()` 消除冷回切尖峰；切后台调用 `trimCaches()`。
+- **适用业务场景**：演唱会/体育馆 H5 与 PC 选座图、万人会议会场只读查看与定位。
 
-主要导出：
+### 2. `mountObjectEditor`
 
-- `local(block, point)` / `world(block, point)`：局部/世界坐标变换
-- `clockwiseDegToYawRad(deg)` / `yawRadToClockwiseDeg(rad)`：2D/3D 旋转角换算
-- `createSpatialIndex(items)`：零依赖二维均匀网格空间索引
-- `viewportCull(objects, view, marginFraction?)`：视口裁剪
-- `gridStep(worldPerPixel, minPixels?)`：自适应网格步进
-- `entityBounds(item)` / `documentBounds(items, paddingRatio?, fallback?)`：旋转矩形与全场包围盒计算
-- `createMinimapProjection(worldBox, maxW, maxH, minW?, minH?)`：鸟瞰小地图双向坐标投影（`toWorld` / `toMap`）
-- `rulerTicks` / `pointDistance`：米制标尺与测距计算
+- **功能描述**：挂载无状态受控二维对象编辑器，只发出编辑意图，不直接修改文档或持有权威历史。
+- **导入路径**：`@itagan/venue-engine/objects`
+- **TypeScript 类型声明**：
+  ```ts
+  declare function mountObjectEditor(
+    host: HTMLElement,
+    initial: ObjectSnapshot,
+    options: {
+      tools?: () => DraftTools;
+      draft?: (event: DraftEvent) => void;
+      select: (ids: string[]) => void;
+      commit: (intent: ObjectIntent) => void;
+      onProject?: () => void;
+      onRender?: (durationMs: number, dragging: boolean) => void;
+      enabled: () => boolean;
+      snap: () => boolean;
+    }
+  ): Promise<{
+    update: (next: ObjectSnapshot) => void;
+    select: (ids: readonly string[]) => void;
+    fit: () => void;
+    cancel: () => void;
+    destroy: () => void;
+    screenPoint(x: number, z: number): { x: number; y: number };
+  }>;
+  ```
+- **参数及默认值**：`initial.geometryRevision` 建议显式传入，仅选择/锁定变更时保持不变；无默认回调。
+- **返回值**：`Promise<ObjectEditorInstance>`。
+- **使用示例**：见 [二维场馆设计器开发指南](./editing)。
+- **生命周期**：`await mountObjectEditor(...)` → 多次 `update(next)` → `cancel()` / `destroy()`。
+- **异常情况**：传入新快照会中止进行中的拖动；容器无效或 WebGL 初始化失败时 reject。
+- **性能注意事项**：保持 `geometryRevision` 不变可跳过几何重投影，仅刷新选择与锁定框。
+- **适用业务场景**：多端协作会议会场编排、由服务端裁决历史与修订的画布。
 
-## `./layout`
+### 3. `createSceneSession`
 
-主要导出：
+- **功能描述**：围绕不可变 `SceneSnapshot` 管理命令预览、提交、锁定检查、插件校验与单调递增修订的撤销/重做历史。
+- **导入路径**：`@itagan/venue-engine/scene`
+- **TypeScript 类型声明**：
+  ```ts
+  declare function createSceneSession(
+    initial: SceneSnapshot,
+    policy?: {
+      locked?: (id: string) => boolean;
+      lockedPart?: (entityId: string, partId: string) => boolean;
+      validate?: (document: VenueDocument) => readonly string[];
+      historyLimit?: number;
+    }
+  ): {
+    readonly snapshot: SceneSnapshot;
+    preview(command: SceneCommand): VenueDocument;
+    commit(command: SceneCommand): SceneSnapshot;
+    undo(revision: number): SceneSnapshot;
+    redo(revision: number): SceneSnapshot;
+  };
+  ```
+- **参数及默认值**：`policy.historyLimit` 默认 `80`。
+- **返回值**：会话实例，`snapshot` 只读。
+- **使用示例**：见 [命令系统、撤销重做及历史记录](./commands)。
+- **生命周期**：每个文档会话创建一次；页面刷新后历史清空，需配合 `openSceneCheckpoints` 恢复确认态。
+- **异常情况**：`documentId` 或 `baseRevision` 不匹配、命中锁定、删除含席位实体、`part` 越界或 `validate` 报错时整笔拒绝并抛错。
+- **性能注意事项**：未修改实体与座位数组共享引用；`preview` 仍会克隆受影响对象并扫描验证。
+- **适用业务场景**：二维/三维共享命令流、单笔多对象/组件原子编辑与本地撤销栈。
 
-- `block(kind, section, x, y, styleId, opts?)`：创建排块、舞台、站区或文本对象
-- `seats(block)`：根据排块参数生成座位列表
-- `splitRows(block, at)` / `mergeGrids` / `mergeCurved`：拆分与合并排块
-- `placeFan` / `buildStands`：扇形与看台生成
+### 4. `createAssemblyIndex`
 
-## `./interaction`
+- **功能描述**：构建同楼层组合森林、均匀网格碰撞索引、网格/边缘对齐吸附、房间边界、席位净距、连续扫掠碰撞与局部避让搜索。
+- **导入路径**：`@itagan/venue-engine/scene`
+- **TypeScript 类型声明**：
+  ```ts
+  declare function createAssemblyIndex(snapshot: SceneSnapshot): {
+    members: (id: AssemblyTarget) => VenueEntity[];
+    plan: (id: AssemblyTarget, move: AssemblyMove) => {
+      command: SceneCommand;
+      collisions: AssemblyCollision[];
+      translation: { x: number; y: number; z: number };
+    };
+    avoid: (id: AssemblyTarget, move: AssemblyMove, step: number, rings?: number) => {
+      command: SceneCommand;
+      collisions: AssemblyCollision[];
+      translation: { x: number; y: number; z: number };
+    } | undefined;
+  };
+  ```
+- **参数及默认值**：`avoid` 的 `rings` 默认不超过 SDK 硬上限 `32` 圈；文档存在 `room` 时 `enforceRoom` 默认开启；`continuous` 默认 `false`。
+- **返回值**：`plan` 返回 `{ command, collisions, translation }`；`avoid` 无解时返回 `undefined`。
+- **使用示例**：见 [组合、嵌套、吸附与碰撞检测指南](./assembly)。
+- **生命周期**：每个不可变 `geometryRevision` 创建一次，拖动期间复用同一实例。
+- **异常情况**：组合存在环、跨楼层、多父引用或未知 ID 时抛错；`rejectCollisions: true` 时遇碰撞拒绝。
+- **性能注意事项**：`continuous: true` 最多二分深度 20 / 约 512 节点，贴边可能保守判碰；不支持多段绕障寻路。
+- **适用业务场景**：舞台/桌椅成组拖放、旋转防碰撞、房间出界校验、席位净距检查。
 
-主要导出：
+### 5. `createExtensions`
 
-- `createGestures({ camera })`：跨鼠标/触摸的平移、双指缩放与取消状态机
-- `objectGesture` / `objectAt` / `objectHandle`：无渲染依赖的对象拖动、旋转、框选与吸附预览
-- `featureAt` / `constrainFeature` / `drawFeature` / `nudgeDelta` / `placeCaptions`：可选制图工具与标签避让算法
+- **功能描述**：按实例组合多插件注册表，提供规则校验、样式叠加、标签覆盖与自定义多边形绘制工具。
+- **导入路径**：`@itagan/venue-engine/scene`
+- **TypeScript 类型声明**：
+  ```ts
+  declare function createExtensions(plugins: readonly SceneExtension[]): {
+    begin(type: string): PolygonDraft;
+    validate(doc: VenueDocument): string[];
+    style(id: string, state: Readonly<SeatVisualState>): Readonly<SeatVisualState>;
+    label(seat: VenueSeat): string | undefined;
+    dispose(): void;
+  };
+  ```
+- **参数及默认值**：无默认值，要求每个 `plugin.key` 与 `tool.type` 唯一且非空。
+- **返回值**：扩展注册表实例。
+- **使用示例**：见 [插件系统及扩展开发指南](./scene) 与 [自定义对象与组件开发指南](./custom-objects)。
+- **生命周期**：先创建 `extensions` → 注入会话/2D/3D → 销毁全部使用者 → 最后调用 `extensions.dispose()`。
+- **异常情况**：重复键/工具抛 `RangeError`；`setup()` 失败自动逆序回滚；释放后调用抛 `"扩展已释放"`；多个清理错误合并为 `AggregateError`。
+- **性能注意事项**：`style` 与 `label` 在渲染时高频调用，必须保持 O(1) 无副作用。
+- **适用业务场景**：音控台/导播台自定义绘制、多租户样式覆盖与业务校验注入。
 
-## `./viewer`
+### 6. `createVisualFeed`
 
-`createPixiViewer(document)`：只读 PixiJS 查看器，内置单击选座、单指平移、双指缩放、远景 LOD 纹理合成。
+- **功能描述**：管理单场次、单几何版本的有序座位视觉状态流，处理迟到包去重与缺口断档重拉。
+- **导入路径**：`@itagan/venue-engine/scene`
+- **TypeScript 类型声明**：
+  ```ts
+  declare function createVisualFeed(
+    scope: string,
+    target: {
+      setSeatStates: (states: ReadonlyMap<string, SeatVisualState>) => void;
+      patchSeatStates: (changes: Iterable<readonly [string, SeatVisualState | null]>) => void;
+    }
+  ): {
+    readonly revision: number;
+    push(batch: VisualBatch, full?: boolean): "stale" | "resync" | "applied";
+  };
+  ```
+- **参数及默认值**：`full` 默认 `false`。
+- **返回值**：`"applied"` | `"stale"` | `"resync"`。
+- **使用示例**：见 [娱乐演出场景完整接入案例](./show)。
+- **生命周期**：与 `scope`（`documentId + geometryRevision + showId`）绑定，切换场次或修订时必须新建。
+- **异常情况**：不会因乱序抛出异常，而是通过 `"stale"` / `"resync"` 指示宿主动作。
+- **性能注意事项**：直接将差量转交给 `patchSeatStates`，不触发整图重投影。
+- **适用业务场景**：WebSocket / SSE 实时演出票态与会议签到状态推送。
 
-常用方法：`mount(container)`、`onPick(cb)`、`onPickEntity(cb)`、`onViewportChange(cb)`、`select(ids)`、`focusSeat(id)`、`focusEntity(id)`、`moveCenter(x, z)`、`setPalette(p)`、`setSeatStates(s)`、`patchSeatStates(p)`、`setSeatOverlays(o)`、`patchSeatOverlays(p)`、`scale(factor)`、`fit()`、`panBy(dx, dy)`、`destroy()`。
+### 7. `serializeScene` / `restoreScene` / `openSceneCheckpoints`
 
-## `./objects`
+- **功能描述**：纯 JSON 快照序列化与验证恢复，以及基于 IndexedDB 的本地双修订（`current` / `previous`）乐观锁存储。
+- **导入路径**：`@itagan/venue-engine/scene`
+- **TypeScript 类型声明**：
+  ```ts
+  declare function serializeScene(snapshot: SceneSnapshot): string;
+  declare function restoreScene(
+    json: string,
+    expected?: { documentId: string; minimumRevision?: number }
+  ): SceneSnapshot;
+  declare function openSceneCheckpoints(name?: string, factory?: IDBFactory): Promise<{
+    load(id: string, revision?: "current" | "previous"): Promise<SceneSnapshot | undefined>;
+    save(input: SceneSnapshot, expected: number | null): Promise<SceneSnapshot>;
+    close(): void;
+  }>;
+  ```
+- **参数及默认值**：`load` 的 `revision` 默认 `"current"`。
+- **返回值**：JSON 字符串 / `SceneSnapshot` / 检查点存储句柄。
+- **使用示例**：见 [持久化、版本迁移及并发修订指南](./persistence)。
+- **生命周期**：使用 `openSceneCheckpoints` 后在退出时调用 `close()`。
+- **异常情况**：格式或版本不符抛 `RangeError`；IndexedDB 并发写入 `expected` 不匹配时事务冲突拒绝。
+- **性能注意事项**：不持久化撤销栈与动态状态，仅存储确认态几何快照。
+- **适用业务场景**：草稿离线暂存、崩溃恢复、导入导出备份与多标签页防覆盖。
 
-`await mountObjectEditor(container, snapshot, options)`：无状态受控对象编辑器。
+### 8. `solveAllocation` / `solveWithDiagnostics` / `diagnoseAllocation` / `validatePreview`
 
-- `snapshot`：`{ document, draftId, revision, selection, locked, floorId? }`
-- `options`：`{ enabled, snap, select, commit, tools?, draft?, onRender? }`
-- 实例方法：`update(next)`、`select(ids)`、`fit()`、`cancel()`、`destroy()`
+- **功能描述**：面向会议智能排座的约束优化求解器，按“已排人数 → 优先名单人数 → 最低总成本”字典序优化，并提供局部冲突诊断与提交前复验。
+- **导入路径**：`@itagan/venue-engine/seating`
+- **TypeScript 类型声明**：
+  ```ts
+  declare const solveAllocation: Solver;
+  declare function diagnoseAllocation(input: AllocationRequest): AllocationWitness[];
+  declare function solveWithDiagnostics(
+    request: AllocationRequest,
+    options?: { signal?: AbortSignal; timeoutMs?: number }
+  ): Promise<{ complete: boolean; preview: AllocationPreview; witnesses: AllocationWitness[] }>;
+  declare function validatePreview(input: AllocationRequest, result: AllocationPreview): void;
+  ```
+- **参数及默认值**：`timeoutMs` 强烈建议显式指定（如 `2000`–`5000` ms）；`signal` 可用于用户取消。
+- **返回值**：`AllocationPreview`（`revision`、`assignments`、`cost`、`unassigned`）及诊断证据列表。
+- **使用示例**：见 [智能排座算法与规则配置指南](./seating)。
+- **生命周期**：无状态异步函数，可重复调用。
+- **异常情况**：非法输入、锁定冲突抛校验错误；超时抛 `TimeoutError`（不代表无解）；取消抛 `AbortError`。
+- **性能注意事项**：密集耦合大图在最坏情况下呈指数增长，必须配合 `createWorkerSolver` 或 `createRemoteSolver` 异步执行。
+- **适用业务场景**：峰会/宴会智能排座、连座与分桌规则校验、冲突解释。
 
-## `./editor`
+### 9. `contiguousRun` / `createLookup`
 
-`new VenueEditor({ container, data })`：有状态离线编辑器。
+- **功能描述**：`contiguousRun` 执行物理顺序滑窗连座推荐；`createLookup` 提供 NFKC 归一化的精确/前缀/包含查座索引。
+- **导入路径**：`@itagan/venue-engine/seating`
+- **TypeScript 类型声明**：
+  ```ts
+  declare function contiguousRun<T extends { id: string }>(
+    items: readonly T[],
+    count: number,
+    adjacent: (a: T, b: T) => boolean,
+    cost: (item: T) => number,
+    accept?: (items: T[]) => boolean
+  ): T[];
 
-- 等待 `await editor.ready`
-- 导出：`editor.exportPlan()`、`editor.exportDocument()`
-- 历史：`editor.undo()`、`editor.redo()`
-- 销毁：`editor.destroy()`
+  declare function createLookup<T>(
+    items: readonly T[],
+    fields: (item: T) => readonly [string, ...string[]]
+  ): { exact: (text: string) => T[]; search: (text: string) => T[] };
+  ```
+- **参数及默认值**：无默认值。
+- **返回值**：连座推荐数组（无解返回 `[]`）；匹配结果数组（保留重号全部结果）。
+- **使用示例**：见 [娱乐演出案例](./show) 与 [查座、搜索与空间定位指南](./lookup)。
+- **生命周期**：纯函数 / 不可变索引，随文档修订重建。
+- **异常情况**：`items` 若未按物理顺序排序会得到错误相邻结果。
+- **性能注意事项**：`contiguousRun` 为 O(n)；`exact` 平均 O(1)。
+- **适用业务场景**：演出自动推荐连座、运营端/参会者端重号安全查座。
 
-同时导出底层 `createScene(core)`（含 `moveCenter(x, y)` 供鸟瞰小地图导航），以及 `createEditor`、`createInteraction`、`validate`、`numberConflict`、`clone`、`tools`、`names`。
+### 10. `createWorkerSolver` / `solveWorkerJob` / `createRemoteSolver`
+
+- **功能描述**：将排座求解器封装为独占 Web Worker 客户端或自定义传输层的远程 HTTP/RPC 客户端。
+- **导入路径**：`@itagan/venue-engine/seating`
+- **TypeScript 类型声明**：
+  ```ts
+  declare function createWorkerSolver(factory: () => Worker): Solver;
+  declare function solveWorkerJob(job: Job, solver?: Solver): Promise<Reply>;
+  declare function createRemoteSolver(
+    transport: (input: AllocationRequest, signal: AbortSignal) => Promise<AllocationPreview>
+  ): Solver;
+  ```
+- **参数及默认值**：`solveWorkerJob` 的 `solver` 默认为 `solveAllocation`。
+- **返回值**：符合 `Solver` 签名的异步函数。
+- **使用示例**：见 [Worker 与异步计算指南](./worker)。
+- **生命周期**：单次请求独占一个 Worker，结束/取消/超时/异常均立即释放。
+- **异常情况**：超时或取消会终止 Worker 并 reject；远程响应在返回前自动复验。
+- **性能注意事项**：宿主需自行控制并发 Worker 数量上限。
+- **适用业务场景**：防止大型排座阻塞浏览器主线程，或对接独立服务端求解集群。
+
+### 11. `createThreeVenue` / `createThreeEditor` / `createTransformHandles`
+
+- **功能描述**：提供基于 Three.js `InstancedMesh` 的只读场景、集成 `SceneSession` 的三维编辑适配器以及交互式轴向/旋转变换手柄。
+- **导入路径**：`@itagan/venue-three`
+- **TypeScript 类型声明**：详见 [三维 SDK 开发指南](./three) 与 [@itagan/venue-three 完整声明](/reference/three)。
+- **参数及默认值**：`chunkSize` 按默认空间分块；`occlusion` 默认关闭（开启后每次最多投射 `limit * 2` 条射线）；手柄 `vertical` 默认 `false`。
+- **返回值**：场景组 `group`、拾取 `pick`/`identify`、可见标签 `labels`、聚焦 `focus`、手柄交互方法与 `dispose()`。
+- **使用示例**：见 [三维 SDK 开发指南](./three)。
+- **生命周期**：必须按 `handles.dispose()` → `editor.dispose()` → 宿主释放外部 `assets` 的顺序清理。
+- **异常情况**：命中锁定成员、尺寸越界或启用 `rejectCollisions` 发生碰撞时拒绝提交。
+- **性能注意事项**：外部 `assets` 必须使用居中单位几何并由宿主持有释放权；标签由宿主在 2D 层绘制。
+- **适用业务场景**：会议室 3D 预览、家具/单席/桌板三维拖拽编排与 2D/3D 双视图联动。
+
+### 12. 根入口、`./geometry`、`./layout`、`./core`、`./editor` 其他常用导出
+
+- **根入口 `.`**：`readPlan`、`toVenueDocument`、`validateVenueDocument`、`createViewer`、`createSeatStateStore`、`diffSeatStates`、`findStandingOverlaps`、`summarizeVenueEntities`、`identityError`、`seatId`。
+- **`./geometry`**：`clockwiseDegToYawRad`、`yawRadToClockwiseDeg`、`createSpatialIndex`、`viewportCull`、`gridStep`、`entityBounds`、`documentBounds`、`createMinimapProjection`、`local`、`world`、`rulerTicks`、`pointDistance`。
+- **`./layout`**：`block`、`seats`、`splitRows`、`mergeGrids`、`mergeCurved`、`placeFan`、`buildStands`。
+- **`./core`**：`createEditor`、`createInteraction`、`validate`、`numberConflict`、`clone`、`tools`、`names`。
+- **`./editor`**：`VenueEditor`、`createScene`（同时转导出 `./core` 全部函数）。
+
+完整导出列表与签名请直接查阅侧边栏“逐入口 API 声明”下的各自动生成页面。

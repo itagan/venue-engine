@@ -1,0 +1,103 @@
+# 三维 SDK 开发指南
+
+三维能力通过独立包 `@itagan/venue-three` 提供，依赖同版本 `@itagan/venue-engine` 和 `three ^0.186.1`。相机、光照、WebGLRenderer、渲染循环、OrbitControls 和降级 UI 归宿主持有。
+
+## 三个核心 API
+
+| API | 用途 |
+|---|---|
+| `createThreeVenue(doc, options?)` | 只读实例化场景适配，支持自定义资产、拾取、可见标签投影、颜色补丁 |
+| `createThreeEditor(snapshot, options?)` | 在只读场景上叠加 `SceneSession`，支持 `preview`、`commit`、`undo`、`redo`、`beginDrag` |
+| `createTransformHandles(editor, options?)` | 交互式 3D 变换手柄：X/Y/Z 平移、水平旋转、步进吸附、多选、单席/子件模式与碰撞拒绝 |
+
+## 只读场景与外部资产（`createThreeVenue`）
+
+```ts
+import { createThreeVenue, type ThreeAsset } from "@itagan/venue-three";
+
+const assets = new Map<string, ThreeAsset>([
+  ["vip-chair", { geometry: normalizedUnitBox, material: vipMaterial }],
+]);
+
+const venue3d = createThreeVenue(doc, {
+  chunkSize: 128,
+  occlusion: true, // 标签遮挡检测，每次最多投射 limit * 2 条射线
+  assets,
+  assetKey: (item) => ("seatLabel" in item && item.accessible ? "vip-chair" : undefined),
+  label: (seat) => seat.seatLabel,
+  validate: extensions.validate,
+  style: extensions.style,
+});
+
+scene.add(venue3d.group);
+venue3d.switchFloor(doc.floors[0].id);
+
+// 拾取与增量变色
+const hit = venue3d.pick(raycaster); // { floorId, entityId, seatId?, partId? }
+venue3d.patch([[hit.seatId!, { color: "#10b981" }]]);
+
+// 可见屏幕标签候选（宿主负责用 Canvas/DOM 绘制文字）
+const visibleLabels = venue3d.labels(camera, width, height, 60);
+```
+
+### 外部资产与内存释放约定
+
+- **归一化单位模型**：传入的 `BufferGeometry` 必须以包围盒中心为原点。
+- **批量实例化**：SDK 按 `assetKey` 与空间分块使用 `InstancedMesh` 批量渲染；席位 `instanceId` 仅在当前分块内有效，请始终通过 `pick()` / `identify()` 换算回稳定 `seatId`。
+- **释放责任**：`venue3d.dispose()` 只释放 SDK 内建几何与材质；**宿主传入的 `assets` 必须由宿主持有并负责释放**。
+
+## 三维编辑与变换手柄
+
+```ts
+import { createThreeEditor, createTransformHandles } from "@itagan/venue-three";
+
+const editor = createThreeEditor(snapshot, {
+  locked: (id) => lockedIds.has(id),
+  lockedPart: (entityId, partId) => lockedParts.has(`${entityId}:${partId}`),
+});
+
+const handles = createTransformHandles(editor, {
+  step: 0.1,            // 轴向平移步进（米）
+  angleStep: 5,         // 旋转角度步进（度）
+  vertical: false,      // 是否显示 Y 轴升降手柄
+  batchRotation: true,  // 是否允许多选绕公共枢轴旋转
+  pivot: undefined,     // 可选固定枢轴（场馆坐标）
+  rejectCollisions: true, // 实体/组合碰撞时拒绝预览提交
+});
+
+// 四种选择目标（单次拖动只能选一种）
+handles.select("table-1");
+handles.select({ entities: ["table-1", "table-2"] });
+handles.select({ seats: ["seat-a", "seat-b"] });
+handles.select({ parts: [{ entityId: "table-1", partId: "left-wing" }] });
+```
+
+### 两种提交模式
+
+1. **SDK 内建历史提交**：`handles.begin(ray)` → `handles.update(ray)` → `handles.commit()`。
+2. **宿主接管草稿（推荐用于多端协作）**：在 `handles.update(ray)` 后读取 `handles.command`，然后调用 `handles.cancel()` 清除临时预览，将 `command` 交给宿主草稿会话或服务端唯一提交。
+
+### 释放顺序
+
+```ts
+// 务必先释放手柄，再释放编辑器
+handles.dispose();
+editor.dispose();
+```
+
+## 可运行完整示例
+
+<<< ../../examples/docs/three.ts
+
+## 已知限制
+
+- 异形对象按局部轮廓拉伸；不含真实纹理贴图、环境光遮蔽或骨骼动画。
+- `rejectCollisions` 当前仅适用于实体和组合；单席净距与桌面子件碰撞由宿主校验。
+- 跨远距离拖动不会动态重新分块；尚未完成十万席连续三维编辑压测。
+- 桌面子件仅显示水平平移轴，不允许脱离母桌或越界。
+
+## 交叉引用
+
+- [二维三维协同开发指南](./sync-2d-3d)
+- [组合、嵌套、吸附与碰撞检测指南](./assembly)
+- [逐入口 API 声明：@itagan/venue-three](/reference/three)
