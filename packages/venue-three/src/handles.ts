@@ -79,7 +79,7 @@ function resolveTarget(snapshot: SceneSnapshot, target: HandleTarget) {
       const e = owners.get(entityId),
         p = e?.appearance?.parts?.find((v) => v.id === partId);
       const key = JSON.stringify([entityId, partId]);
-      if (!e || !p || e.kind !== "table" || !partId || seen.has(key))
+      if (!e || !p || !partId || seen.has(key))
         throw new RangeError("桌面组件不存在或重复");
       seen.add(key);
       floors.add(e.floorId);

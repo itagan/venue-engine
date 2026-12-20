@@ -28,6 +28,12 @@ export interface SpatialPolicy {
   occupiesSpace?: boolean
   /** Disallow any solid above/below this footprint on the same floor. */
   reserveFootprint?: boolean
+  /** Disallow other occupying objects from overlapping or covering this footprint. */
+  protected?: boolean
+  /** Allow another non-protected occupying object to rest strictly above this object. */
+  stackable?: boolean
+  /** Whether the object participates in hit picking (defaults to true). */
+  pickable?: boolean
   /** Default follows occupancy. Only evaluated for explicit sightlines. */
   blocksSight?: boolean
 }

@@ -195,7 +195,7 @@ export function createSceneSession(
         const e = delta.entities.get(index) ?? current.document.entities[index];
         const parts = e.appearance?.parts?.slice();
         const i = parts?.findIndex((p) => p.id === edit.partId) ?? -1;
-        if (!parts || i < 0 || e.kind !== "table")
+        if (!parts || i < 0)
           throw new RangeError("桌面组件不存在");
         const old = parts[i];
         const {
@@ -247,7 +247,7 @@ export function createSceneSession(
           slots.has(id) ||
           (edit.op === "add"
             ? old !== undefined
-            : !old?.extension || old.kind !== "stage")
+            : !old?.extension || (old.kind !== "stage" && old.kind !== "object"))
         )
           throw new RangeError("自定义对象不存在、重复或包含座位");
         changed.add(id);
@@ -260,7 +260,7 @@ export function createSceneSession(
         const item = structuredClone(edit.entity);
         const outline = item.outline;
         if (
-          item.kind !== "stage" ||
+          (item.kind !== "stage" && item.kind !== "object") ||
           !item.extension ||
           !outline ||
           outline.length > 512 ||

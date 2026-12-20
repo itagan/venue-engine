@@ -15,11 +15,21 @@
 ## 空间策略（`SpatialPolicy`）与接触模式（`contactMode`）
 
 ```ts
-import { contactMode, blocksSight, type SpatialPolicy } from "@itagan/venue-engine/space";
+import {
+  contactMode,
+  isProtected,
+  canStackOn,
+  isPickable,
+  blocksSight,
+  type SpatialPolicy,
+} from "@itagan/venue-engine/space";
 
-const policyA: SpatialPolicy = {
+const policy: SpatialPolicy = {
   occupiesSpace: true,     // 默认 true，与渲染/拾取解耦
   reserveFootprint: false, // true 时禁止同楼层任意实体在其上下方占用该 XZ 投影
+  protected: false,        // true 时禁止其他占空间对象重叠或覆盖（碰撞 reason: "protected"）
+  stackable: false,        // true 时允许非保护对象严丝合缝叠放在其正上方
+  pickable: true,          // 是否参与命中拾取（默认 true）
   blocksSight: undefined,  // 缺省跟随 occupiesSpace，仅用于显式视线检测
 };
 ```
@@ -28,11 +38,16 @@ const policyA: SpatialPolicy = {
 
 | 返回值 | 触发条件 | 碰撞检测行为 |
 |---|---|---|
-| `"footprint"` | 一方 `reserveFootprint: true` 且另一方 `occupiesSpace !== false` | 忽略 Y 高度区间，仅检测 XZ 投影重叠 |
-| `"volume"` | 双方均为 `occupiesSpace !== false` | 同时检测 XZ 重叠与 Y 高度区间重叠 |
+| `"footprint"` | 一方 `reserveFootprint: true` 或 `protected: true`，且另一方 `occupiesSpace !== false` | 忽略 Y 高度区间，仅检测 XZ 投影重叠（保护对象报 `reason: "protected"`） |
+| `"volume"` | 双方均为 `occupiesSpace !== false` | 同时检测 XZ 重叠与 Y 高度区间重叠；若底面 `stackable: true` 且双方均非 `protected`，允许正上方叠加 |
 | `undefined` | 其余情况 | 跳过碰撞检测 |
 
-在 `VenueEntity` 上通过 `entity.spatial` 声明策略；`kind: "object"` 的通用对象支持 `appearance.symbol`（`"box" | "panel" | "zone" | "platform"`），不再需要借用 `"stage"`。
+## 能力解耦约定
+
+- **自定义对象**：`SceneCommand.objects` 支持 `kind: "object"` 与历史 `kind: "stage"`（均需携带 `extension`）。
+- **子件编辑**：`ComponentEdit`（`kind: "part"`）与三维手柄 `createTransformHandles` 均按 `appearance.parts` 是否存在判断能力，不再限定 `kind === "table"`。
+- **渲染分块**：`splitDrawShape` 按座位数量是否超过分块上限决定是否拆分，不再限定 `kind === "rows"`。
+- **通用对象外观**：`kind: "object"` 支持 `appearance.symbol`（`"box" | "panel" | "zone" | "platform"`），业务名称 `name` 由宿主自由定义。
 
 ## 几何原语
 

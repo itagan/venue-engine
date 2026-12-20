@@ -3,9 +3,9 @@ import type { VenueEntity, VenueSeat, Position3 } from "@ep/venue-model";
 import type { SceneCommand, SceneSnapshot } from "./session";
 
 import {rotate,footprint,bounds,overlaps,type Point,type Solid} from "./solid"
-import {contactMode} from "./space"
+import {canStackOn, contactMode, isProtected} from "./space"
 export function entityPolicy(e:VenueEntity){
-  return {occupiesSpace:e.spatial?.occupiesSpace??(e.kind!=="boundary"&&e.kind!=="text"),reserveFootprint:e.spatial?.reserveFootprint??false,blocksSight:e.spatial?.blocksSight}
+  return {occupiesSpace:e.spatial?.occupiesSpace??(e.kind!=="boundary"&&e.kind!=="text"),reserveFootprint:e.spatial?.reserveFootprint??false,protected:e.spatial?.protected??false,stackable:e.spatial?.stackable??false,pickable:e.spatial?.pickable??true,blocksSight:e.spatial?.blocksSight}
 }
 function solids(e: VenueEntity): Solid[] {
   const parts = e.appearance?.parts;
@@ -108,7 +108,7 @@ export interface AssemblyCollision {
   partId?: string;
   otherPartId?: string;
   feature?: boolean;
-  reason?: "footprint" | "room" | "seat" | "path";
+  reason?: "footprint" | "protected" | "room" | "seat" | "path";
   seatId?: string;
   otherSeatId?: string;
   swept?: boolean;
@@ -139,7 +139,7 @@ export function createAssemblyIndex({
     document.entities.map((e) => [e.id, { e, parts: solids(e) }]),
   );
   const entries = [...byId.values()]
-    .filter(({e})=>entityPolicy(e).occupiesSpace||entityPolicy(e).reserveFootprint)
+    .filter(({e})=>{const p=entityPolicy(e);return p.occupiesSpace||p.reserveFootprint||p.protected;})
     .flatMap(({ e, parts }) =>
       parts.map((part) => ({
         bounds: bounds(part.polygon),
@@ -234,6 +234,8 @@ export function createAssemblyIndex({
             o.floorId === e.floorId &&
             (contactMode(entityPolicy(e),entityPolicy(o))==="footprint" ||
             (contactMode(entityPolicy(e),entityPolicy(o))==="volume" &&
+            !((canStackOn(entityPolicy(o),entityPolicy(e)) && e.position.y + y >= o.position.y + otherHeight) ||
+              (canStackOn(entityPolicy(e),entityPolicy(o)) && o.position.y >= e.position.y + y + height)) &&
             e.position.y + y <= o.position.y + otherHeight &&
             e.position.y + y + height >= o.position.y)),
         );
@@ -274,7 +276,7 @@ export function createAssemblyIndex({
           collisions.push({
             entityId: e.id,
             otherId: o.e.id,
-            ...(contactMode(entityPolicy(e),entityPolicy(o))==="footprint"?{reason:"footprint" as const}:{}),
+            ...(isProtected(entityPolicy(e))||isProtected(entityPolicy(o))?{reason:"protected" as const}:contactMode(entityPolicy(e),entityPolicy(o))==="footprint"?{reason:"footprint" as const}:{}),
             ...(part.partId ? { partId: part.partId } : {}),
             ...(o.partId ? { otherPartId: o.partId } : {}),
             ...(o.feature ? { feature: true } : {}),
@@ -440,7 +442,7 @@ export function createAssemblyIndex({
           collisions.push({
             ...base,
             otherId: other.e.id,
-            reason: seat ? "seat" : mode==="footprint"?"footprint":"path",
+            reason: seat ? "seat" : (isProtected(entityPolicy(e))||isProtected(entityPolicy(other.e))?"protected":mode==="footprint"?"footprint":"path"),
             swept: !hit,
             ...(other.feature ? { feature: true } : {}),
             ...(other.partId ? { otherPartId: other.partId } : {}),

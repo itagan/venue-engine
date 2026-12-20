@@ -4,7 +4,7 @@ import type { DrawShape } from "./shape";
 /** Only immutable viewer projections are split. Keep order and seat references for picking. */
 export function splitDrawShape(shape: DrawShape, size: number) {
   const { b, list } = shape;
-  if (b.kind !== "rows" || list.length <= size) return [shape];
+  if (list.length <= size) return [shape];
   const rows = new Set<string>();
   const chunks: DrawShape[] = [];
   // Bound physical extent as well as count. Keep contiguous runs so overlap order is stable.

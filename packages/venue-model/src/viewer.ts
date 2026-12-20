@@ -137,7 +137,7 @@ function inspectDocument(document: VenueDocument): SceneIssue | undefined {
     }
     if (
       !validId(e?.id) ||
-      (e.spatial !== undefined && (!e.spatial ||Object.getPrototypeOf(e.spatial)!==Object.prototype||Object.entries(e.spatial).some(([k,v])=>!["occupiesSpace","reserveFootprint","blocksSight"].includes(k)||typeof v!=="boolean")))||
+      (e.spatial !== undefined && (!e.spatial ||Object.getPrototypeOf(e.spatial)!==Object.prototype||Object.entries(e.spatial).some(([k,v])=>!["occupiesSpace","reserveFootprint","protected","stackable","pickable","blocksSight"].includes(k)||typeof v!=="boolean")))||
       (e.appearance?.symbol!==undefined&&!["box","panel","zone","platform"].includes(e.appearance.symbol))||
       (e.kind==="object"&&(!e.width||!e.depth))||
       !["object","rows", "table", "standing", "stage", "text", "boundary"].includes(
