@@ -308,3 +308,15 @@
 - **`./editor`**：`VenueEditor`、`createScene`（同时转导出 `./core` 全部函数）。
 
 完整导出列表与签名请直接查阅侧边栏“逐入口 API 声明”下的各自动生成页面。
+
+### `@itagan/venue-engine/space`（纯空间策略与视线检查）
+
+- `SpatialPolicy`：`occupiesSpace?`、`reserveFootprint?`、`protected?`、`stackable?`、`pickable?`、`blocksSight?`。
+- 策略判定：`contactMode(a, b)`、`isProtected(policy)`、`canStackOn(base, top)`、`isPickable(policy)`、`blocksSight(policy)`。
+- 几何原语：`rotate`、`footprint`、`bounds`、`overlaps`、`contains`、`intersects`（源自 `solid.ts`，零渲染依赖）。
+- 视线遮挡：`checkSightlines(volumes, sightlines)`，支持多边形与圆柱体 `Solid`、高程区间、楼层过滤、起终点跳过及 `blocksSight` 判定。
+
+### `@itagan/venue-seating`（轻量会场排座封装包）
+
+- 预设工厂（宿主显式传入 `name`，不内置业务默认名）：`createRowBlock`、`createRoundTable`、`createRectTable`、`createStandingZone`、`createStage`。
+- 排座能力重导出：直接重导出 `@itagan/venue-engine/seating` 中的 `solveAllocation`、`solveWithDiagnostics`、`diagnoseAllocation`、`contiguousRun`、`createLookup`、`validatePreview`、`createRemoteSolver`、`createWorkerSolver`、`solveWorkerJob`、`adjacentRun`。

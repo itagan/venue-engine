@@ -128,7 +128,7 @@ const polygon = [
 ];
 const shapes = [
   ...buildStands(fan, { x: 51, y: 19 }, [42, 77], []),
-  block("standing", "站区", 80, -10, "0", {
+  block("standing", "Standing", 80, -10, "0", {
     mirrored: true,
     rotation: 37,
     polygon,

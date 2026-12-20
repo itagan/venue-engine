@@ -587,7 +587,7 @@ assert.deepEqual(mixed.redo(3).document, mixedResult.document);
 import { createAssemblyIndex } from "../packages/venue-engine/src/scene.ts";
 {
   const groups = [
-    { id: "outer", name: "舞台", members: ["inner", "r"] },
+    { id: "outer", name: "Main", members: ["inner", "r"] },
     { id: "inner", name: "侧台", members: ["z"] },
   ];
   const obstacle = {

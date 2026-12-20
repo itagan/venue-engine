@@ -251,7 +251,7 @@ try {
  }
  const key="venue-"+crypto.randomUUID()
  const aStore=await openSceneCheckpoints(key),bStore=await openSceneCheckpoints(key)
- const grouped={...raw,groups:[{id:"child",members:["zone"],name:"舞台"},{id:"parent",name:"全场",members:["child"]}]}
+ const grouped={...raw,groups:[{id:"child",members:["zone"],name:"Zone"},{id:"parent",name:"Hall",members:["child"]}]}
  await aStore.save(sceneSnapshot(grouped,1),null)
  const writes=await Promise.allSettled([aStore.save(sceneSnapshot(grouped,2),1),bStore.save(sceneSnapshot(grouped,3),1)])
  if(writes.filter(x=>x.status==="fulfilled").length!==1)throw Error("stale scene accepted")
