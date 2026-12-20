@@ -1,13 +1,22 @@
 # @itagan/venue-engine
 
-内部 ESM 包，提供独立类型声明。根入口可用于 Node 或浏览器，不加载 DOM、Vue 或 PixiJS。浏览器端在容器可用后按需导入编辑或查看入口。
+纯 ESM 场馆空间引擎，提供独立 TypeScript 类型声明。根入口可用于 Node 或浏览器，不加载 DOM、Vue 或 PixiJS；浏览器端在容器可用后按需导入 `./viewer`、`./objects` 或 `./editor`。
 
 ```ts
 import { createViewer, toVenueDocument, type Plan, type VenueDocument } from "@itagan/venue-engine"
 
 export async function show(container: HTMLElement, document: VenueDocument) {
   const { createPixiViewer } = await import("@itagan/venue-engine/viewer")
-  const viewer = createPixiViewer(document)
+  const viewer = createPixiViewer(document, {
+    labels: {
+      companion: "C",
+      emptyBlock: "-",
+      standingCapacity: (name, capacity) => `${name} · ${capacity}`,
+      canvasAriaLabel: "Venue seat map",
+    },
+  })
+  viewer.onHover((id) => console.log("hover", id))
+  viewer.onPick((id) => console.log("pick", id))
   await viewer.mount(container)
   return viewer
 }
@@ -24,35 +33,30 @@ export function query(plan: Plan) {
 }
 ```
 
-编辑保存用 `editor.exportPlan()`，跨端查询用 `editor.exportDocument()`。只读查询可用 `getSeat(id)`、`select(ids)`、`focusSeat(id)`。浏览器调用 `viewer.pick(pointerEvent)` 获得座位或站区 ID，由宿主判断可选性。离开页面调用 `destroy()`。同一容器切换模式时先销毁旧实例。0.8.0-local.0 仅本地联调，暂未发布。
+## 核心入口
 
-旧调用方改用 `show(container, toVenueDocument(plan))`。已有快照的应用直接传入 VenueDocument，无需引入编辑器。Viewer 支持旧版 v1 快照的缺省样式。
+- `@itagan/venue-engine`：`Plan` 读取、投影、基础校验、无界面状态机 `createViewer`
+- `@itagan/venue-engine/viewer`：基于 PixiJS 8 的 WebGL 选座查看器（支持主题 `theme`、文案 `labels`、`drawSeat` / `drawSeatCanvas` 自定义渲染钩子、`onHover` / `onHoverEntity`、`onDoubleClick` / `onContextMenu`、`getCustomLayer()`、`camera` / `gesture` / `onBeforePick`）
+- `@itagan/venue-engine/editor`：基于 PixiJS 8 的场馆编辑器 `VenueEditor`
+- `@itagan/venue-engine/core`：无画布编辑核心 `createEditor` 与冲突校验
+- `@itagan/venue-engine/geometry`：空间索引、包围盒、角度换算与多边形孔洞判定
+- `@itagan/venue-engine/layout`：排块生成、拆排合排、扇形（`layout: "fan"`）与看台
+- `@itagan/venue-engine/interaction`：无渲染依赖的手势状态机 `createGestures` 与制图工具
+- `@itagan/venue-engine/objects`：对象编辑画布 `mountObjectEditor`（支持 `theme` 与 `labels`）
+- `@itagan/venue-engine/scene`：场景快照、命令与历史、扩展插件、组合碰撞、状态流和 IndexedDB 确认修订
+- `@itagan/venue-engine/seating`：排座求解、连续窗口、邻接链、人员分配、诊断、Worker 池与查座
+- `@itagan/venue-engine/space`：三维空间几何与孔洞感知碰撞/视线检查
 
-```ts
-import { local, world } from "@itagan/venue-engine/geometry"
-import { block, seats } from "@itagan/venue-engine/layout"
+## 依赖说明
 
-const rows = block("rows", "A", 10, 20, "main", { rows: 3, cols: 8 })
-const point = world(rows, seats(rows)[0])
-const localPoint = local(rows, point)
-```
+- **Node.js**：推荐 Node 22+（纯 ESM，不支持 `require()`）。
+- **二维渲染（可选）**：`pixi.js >=8.14.0 <9`（仅 `./viewer`、`./objects`、`./editor` 需要）。
+- **三维渲染（可选）**：`@itagan/venue-three`（独立包，需 `three ^0.186.1`）。
 
-以上两个入口可在 Node 22 和浏览器使用。创建排块需要 crypto.randomUUID。
+离开页面时调用 `destroy()`；同一容器切换模式时先销毁旧实例。编辑保存用 `editor.exportPlan()`，跨端查询用 `editor.exportDocument()`。票价、库存、人员资料、服务端写入和权限由宿主应用负责。
 
-浏览器 Viewer 内置单击、单指平移与双指缩放。宿主可用 `const off = viewer.onPick(id => console.log(id))` 接收点击命中的座位或站区 ID，执行 `off()` 移除监听。拖动、双指和取消不会触发点击。Editor 的单指操作使用当前工具。两者均支持 `scale(factor)`、`fit()` 和 `zoom` 百分数。
+## 文档与示例
 
-自定义渲染器可从 `@itagan/venue-engine/interaction` 导入 `createGestures`。将 Pointer Events 交给返回的 begin、move、end、cancel。camera 回调提供旧中点 from、新中点 to 及缩放因子 factor，宿主需保持 from 对应的世界点在变换后投影到 to。已有 Viewer 或 Editor 实例无需重复绑定。
-
-初始图、模板、推荐策略和场景数据转换由宿主提供。
-
-`@itagan/venue-engine/objects` 提供 mountObjectEditor，支持拖动、旋转、框选、增减多选与吸附。命令和历史归宿主管理。无渲染依赖的 objectGesture 从 `@itagan/venue-engine/interaction` 导入，生命周期和坐标约定见 docs/sdk.md。
-
-对象编辑器可通过 tools 与 draft 回调启用空间矩形、标尺、测量、微调、智能参考线与标签避让。纯几何命中、约束和标签排布也能从 `@itagan/venue-engine/interaction` 单独使用。详见 docs/sdk.md 的“可选制图工具”。
-
-## 场景与排座
-
-- `@itagan/venue-engine/scene` 提供场景快照、命令与历史、扩展工具、组合碰撞、状态流和 IndexedDB 确认修订。
-- `@itagan/venue-engine/seating` 提供连续窗口、邻接链、人员分配、诊断、Worker 与查座。超时与无解分开处理。
-- 三维请安装同版本独立包 `@itagan/venue-three` 及其 Three.js 对等依赖。仅使用二维或求解不需要 Three.js。
-
-在源码仓库中阅读 docs/guide/getting-started.md 和 docs/guide/api.md。示例位于 examples/docs。票价、库存、人员资料、服务端写入和权限由宿主负责。
+- 完整文档：https://itagan.github.io/venue-engine/
+- 在线 Playground：https://itagan.github.io/venue-engine/playground/
+- 源码仓库：https://github.com/itagan/venue-engine

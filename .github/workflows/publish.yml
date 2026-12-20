@@ -48,6 +48,12 @@ jobs:
       - name: Verify packed SDK tarball
         run: npm run test:pack
 
+      - name: Check size and perf budgets
+        run: npm run test:budgets
+
+      - name: Run viewer WebGL E2E
+        run: npm run test:viewer-e2e
+
       - name: Publish to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
