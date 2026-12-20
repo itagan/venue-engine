@@ -1,3 +1,4 @@
+import { contains, separation, type Solid } from "./solid";
 export {
   rotate,
   footprint,

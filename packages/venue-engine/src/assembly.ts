@@ -242,7 +242,7 @@ export function createAssemblyIndex({
           collisions.push({
             entityId: e.id,
             otherId: o.e.id,
-            ...(isProtected(entityPolicy(e))||isProtected(entityPolicy(o))?{reason:"protected" as const}:contactMode(entityPolicy(e),entityPolicy(o))==="footprint"?{reason:"footprint" as const}:{}),
+            ...(isProtected(entityPolicy(e))||isProtected(entityPolicy(o.e))?{reason:"protected" as const}:contactMode(entityPolicy(e),entityPolicy(o.e))==="footprint"?{reason:"footprint" as const}:{}),
             ...(part.partId ? { partId: part.partId } : {}),
             ...(o.partId ? { otherPartId: o.partId } : {}),
             ...(o.feature ? { feature: true } : {}),
