@@ -28,6 +28,7 @@ export function createLayer(
     hideLabels = false,
   ) {
     const paletteKey = bands.map((b) => b.id + ":" + b.color).join(",");
+    const paletteMap = new Map(bands.map((b) => [b.id, b.color]));
 
     const live = new Set(blocks.map((o) => o.chunk?.key ?? o.b.id));
     for (const [id, entry] of cache)
@@ -106,7 +107,8 @@ export function createLayer(
         entry.key !== key ||
         entry.revision !== o.visualRevision ||
         entry.shape.b.parts !== o.b.parts ||
-        entry.shape.b.polygon !== o.b.polygon
+        entry.shape.b.polygon !== o.b.polygon ||
+        entry.shape.b.holes !== o.b.holes
       ) {
         const reuse =
           o.chunk && entry?.shape === o && entry.key === key
@@ -123,6 +125,7 @@ export function createLayer(
               resolution,
               hideLabels,
               reuse,
+              paletteMap,
             )) ||
           paintShape(
             o,

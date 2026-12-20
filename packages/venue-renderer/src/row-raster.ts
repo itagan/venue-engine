@@ -16,6 +16,7 @@ export function rowRaster(megapixels: number) {
     scale: number,
     hideLabels: boolean,
     reuse?: Container,
+    paletteMap?: ReadonlyMap<string, string>,
   ) {
     const { b, list } = shape;
     if (
@@ -34,12 +35,20 @@ export function rowRaster(megapixels: number) {
       )
     )
       return;
-    const xs = list.map((s) => s.x),
-      ys = list.map((s) => s.y);
-    const left = Math.min(...xs) - 11,
-      top = Math.min(...ys) - 11;
-    const width = Math.ceil((Math.max(...xs) + 11 - left) * scale),
-      height = Math.ceil((Math.max(...ys) + 11 - top) * scale);
+    let minX = Infinity,
+      maxX = -Infinity,
+      minY = Infinity,
+      maxY = -Infinity;
+    for (const s of list) {
+      if (s.x < minX) minX = s.x;
+      if (s.x > maxX) maxX = s.x;
+      if (s.y < minY) minY = s.y;
+      if (s.y > maxY) maxY = s.y;
+    }
+    const left = minX - 11,
+      top = minY - 11;
+    const width = Math.ceil((maxX + 11 - left) * scale),
+      height = Math.ceil((maxY + 11 - top) * scale);
     if (width * height > 128000 || Math.max(width, height) > 2048) return;
     const node = reuse ?? new Container();
     let state = cache.get(node);
@@ -67,7 +76,7 @@ export function rowRaster(megapixels: number) {
     })!;
     ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
     ctx.clearRect(left, top, width / scale, height / scale);
-    const palette = new Map(bands.map((band) => [band.id, band.color]));
+    const palette = paletteMap ?? new Map(bands.map((band) => [band.id, band.color]));
     ctx.font = "500 8px PingFang SC,sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
