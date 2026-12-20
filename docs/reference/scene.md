@@ -5,7 +5,7 @@
 
 ## 运行时导出
 
-`CURRENT_SCHEMA_VERSION`、`VenueError`、`blocksSight`、`canStackOn`、`checkClearance`、`checkEntitySightlines`、`checkSightlines`、`compareSeats`、`contactMode`、`createAssemblyIndex`、`createExtensions`、`createSceneSession`、`createSeatStateStore`、`createViewer`、`createVisualFeed`、`diffSeatStates`、`entityPolicy`、`isCustomEntityKind`、`isObjectLikeKind`、`isPickable`、`isProtected`、`isVenueError`、`migrateVenueDocument`、`openSceneCheckpoints`、`parseVenueDocument`、`restoreScene`、`reviewSceneCommand`、`sceneSnapshot`、`separation`、`serializeScene`、`toSpatialVolumes`、`validateVenueDocument`
+`CURRENT_SCHEMA_VERSION`、`VenueError`、`blocksSight`、`canStackOn`、`checkClearance`、`checkEntitySightlines`、`checkSightlines`、`compareSeats`、`contactMode`、`createAssemblyIndex`、`createExtensions`、`createSceneSession`、`createSeatStateStore`、`createViewer`、`createVisualFeed`、`diffSeatStates`、`entityPolicy`、`isCustomEntityKind`、`isObjectLikeKind`、`isPickable`、`isProtected`、`isVenueError`、`migrateVenueDocument`、`openSceneCheckpoints`、`parseVenueDocument`、`restoreScene`、`reviewSceneCommand`、`sceneSnapshot`、`separation`、`serializeScene`、`toSpatialVolumes`、`validateVenueDocument`、`visibleEntities`
 
 ## 类型导出
 

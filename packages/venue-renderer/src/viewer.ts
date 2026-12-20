@@ -732,8 +732,13 @@ export function createPixiViewer(
     const rect = app.canvas.getBoundingClientRect();
     const p = view.toWorld(event.clientX - rect.left, event.clientY - rect.top);
     const spatial = floorSpatial.get(floor);
+    const half = Math.max(9, (theme.seat?.size ?? 0) / 2);
+    const circle = theme.seat?.shape === "circle";
+    const reach = half * Math.SQRT2;
+    const pad = half > 9 ? reach : 0;
     const candidates = spatial
-      ? spatial.queryPoint(p.x, p.y)
+      ? pad ? spatial.queryRect({ minX: p.x-pad, maxX: p.x+pad, minY: p.y-pad, maxY: p.y+pad })
+        : spatial.queryPoint(p.x, p.y)
       : shapes.map((_, idx) => idx);
     let fallbackEntity: { entityId: string; kind: string } | undefined;
     for (let c = candidates.length - 1; c >= 0; c--) {
@@ -741,12 +746,9 @@ export function createPixiViewer(
       const b = shape.b;
       if (b.pickable === false) continue;
       const q = local(b, p);
-      if (
-        Math.abs(q.x) > shape.w / 2 ||
-        Math.abs(q.y - shape.cy) > shape.h / 2
-      ) {
-        continue;
-      }
+      const dx = Math.abs(q.x) - shape.w / 2;
+      const dy = Math.abs(q.y - shape.cy) - shape.h / 2;
+      if (dx > pad || dy > pad) continue;
       const polygon = polygonPoints(b);
       if (polygon && !insidePolygon(polygon, q, polygonHolePoints(b))) continue;
       // Preserve original insertion order on overlap. Chunk lookup avoids building
@@ -755,19 +757,20 @@ export function createPixiViewer(
       const chunks = drawIndices.get(floor);
       if (chunks && shape.list.length > size && b.kind === "rows") {
         for (const chunk of chunks.queryRect({
-          minX: p.x - 13,
-          maxX: p.x + 13,
-          minY: p.y - 13,
-          maxY: p.y + 13,
+          minX: p.x - reach,
+          maxX: p.x + reach,
+          minY: p.y - reach,
+          maxY: p.y + reach,
         })) {
           if (chunk.b !== b) continue;
-          seat = seatAt(chunk, q);
+          seat = seatAt(chunk, q, half, circle);
           if (seat) break;
         }
-      } else seat = seatAt(shape, q);
+      } else seat = seatAt(shape, q, half, circle);
       if (seat) {
         return { placeId: seat.id, entityId: b.id, kind: b.kind };
       }
+      if (dx > 0 || dy > 0) continue;
       if (selectableAreas.has(b.id)) {
         return { placeId: b.id, entityId: b.id, kind: b.kind };
       }

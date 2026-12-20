@@ -29,3 +29,6 @@ jobs:
 
       - name: Verify packed SDK tarball
         run: npm run test:pack
+
+      - name: Verify SDK budgets and browser rendering
+        run: npm run test:budgets && npm run test:viewer-e2e
