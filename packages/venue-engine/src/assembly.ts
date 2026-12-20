@@ -41,6 +41,7 @@ function solids(e: VenueEntity): Solid[] {
       height: e.height,
       radius: round ? e.width / 2 : undefined,
       polygon: footprint(round ? { ...e, rotation: 0 } : e),
+      ...(e.holes?.length ? { holes: e.holes } : {}),
     },
   ];
 }
@@ -236,6 +237,7 @@ export function createAssemblyIndex({
       const projected = {
         ...part,
         polygon: points.map(shift),
+        ...(part.holes?.length ? { holes: part.holes.map((h) => h.map(shift)) } : {}),
         center: shift(center),
       };
       for (const o of nearby(e, projected.polygon, 0, part.height)) {
@@ -292,6 +294,9 @@ export function createAssemblyIndex({
           ...part,
           center: project(part.center),
           polygon: part.polygon.map(project),
+          ...(part.holes?.length
+            ? { holes: part.holes.map((h) => h.map(project)) }
+            : {}),
         };
       };
       const end = at(1),
