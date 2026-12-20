@@ -267,6 +267,67 @@ export function createPixiViewer(
 
   const picks = new Set<(id: string) => void>();
   const entityPicks = new Set<(entityId: string, kind: string) => void>();
+  const hoverListeners = new Set<
+    (
+      id: string | undefined,
+      event?: { clientX: number; clientY: number },
+    ) => void
+  >();
+  const hoverEntityListeners = new Set<
+    (
+      hit: { entityId: string; kind: string } | undefined,
+      event?: { clientX: number; clientY: number },
+    ) => void
+  >();
+  let hoverFrame = 0;
+  let pendingHover: { clientX: number; clientY: number } | undefined;
+  let lastHoverId: string | undefined;
+  let lastHoverEntityId: string | undefined;
+  function clearHover() {
+    if (hoverFrame) {
+      cancelAnimationFrame(hoverFrame);
+      hoverFrame = 0;
+    }
+    pendingHover = undefined;
+    if (lastHoverId !== undefined) {
+      lastHoverId = undefined;
+      hoverListeners.forEach((fn) => fn(undefined));
+    }
+    if (lastHoverEntityId !== undefined) {
+      lastHoverEntityId = undefined;
+      hoverEntityListeners.forEach((fn) => fn(undefined));
+    }
+  }
+  function flushHover() {
+    hoverFrame = 0;
+    const e = pendingHover;
+    pendingHover = undefined;
+    if (closed || !e) return;
+    const hit = hitTest(e);
+    if (hit.placeId !== lastHoverId) {
+      lastHoverId = hit.placeId;
+      hoverListeners.forEach((fn) => fn(hit.placeId, e));
+    }
+    if (hit.entityId !== lastHoverEntityId) {
+      lastHoverEntityId = hit.entityId;
+      const entity =
+        hit.entityId && hit.kind
+          ? { entityId: hit.entityId, kind: hit.kind }
+          : undefined;
+      hoverEntityListeners.forEach((fn) => fn(entity, e));
+    }
+  }
+  function handlePointerMove(e: PointerEvent) {
+    if (
+      closed ||
+      e.pointerType === "touch" ||
+      e.buttons !== 0 ||
+      (!hoverListeners.size && !hoverEntityListeners.size)
+    )
+      return;
+    pendingHover = { clientX: e.clientX, clientY: e.clientY };
+    if (!hoverFrame) hoverFrame = requestAnimationFrame(flushHover);
+  }
   const viewportListeners = new Set<(state: ViewerViewportState) => void>();
   let lost = false,
     recovering = false,
@@ -667,6 +728,7 @@ export function createPixiViewer(
   function syncFloorShapes() {
     shapes = floors.get(floor) ?? [];
     visibleCache = undefined;
+    clearHover();
   }
 
   syncFloorShapes();
@@ -766,14 +828,19 @@ export function createPixiViewer(
         handleContextRestored,
       );
       canvasEl.removeEventListener("webglcontextlost", handleContextLost);
+      canvasEl.removeEventListener("pointermove", handlePointerMove);
+      canvasEl.removeEventListener("pointerleave", clearHover);
       canvasEl = undefined;
     }
     document.removeEventListener("visibilitychange", visibility);
     observer?.disconnect();
     cancelAnimationFrame(frame);
+    clearHover();
     pointers?.destroy();
     picks.clear();
     entityPicks.clear();
+    hoverListeners.clear();
+    hoverEntityListeners.clear();
     viewportListeners.clear();
     contextLostListeners.clear();
     restoredListeners.clear();
@@ -883,6 +950,8 @@ export function createPixiViewer(
       canvasEl = app.canvas;
       canvasEl.addEventListener("webglcontextrestored", handleContextRestored);
       canvasEl.addEventListener("webglcontextlost", handleContextLost);
+      canvasEl.addEventListener("pointermove", handlePointerMove);
+      canvasEl.addEventListener("pointerleave", clearHover);
       host.appendChild(app.canvas);
       view = new CameraContainer();
       app.stage.addChild(view);
@@ -957,6 +1026,28 @@ export function createPixiViewer(
       entityPicks.add(fn);
       return () => {
         entityPicks.delete(fn);
+      };
+    },
+    onHover(
+      fn: (
+        id: string | undefined,
+        event?: { clientX: number; clientY: number },
+      ) => void,
+    ) {
+      hoverListeners.add(fn);
+      return () => {
+        hoverListeners.delete(fn);
+      };
+    },
+    onHoverEntity(
+      fn: (
+        hit: { entityId: string; kind: string } | undefined,
+        event?: { clientX: number; clientY: number },
+      ) => void,
+    ) {
+      hoverEntityListeners.add(fn);
+      return () => {
+        hoverEntityListeners.delete(fn);
       };
     },
     onViewportChange(fn: (state: ViewerViewportState) => void) {
