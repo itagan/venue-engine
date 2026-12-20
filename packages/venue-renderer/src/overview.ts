@@ -1,4 +1,5 @@
 import {
+  polygonHolePoints,
   polygonPoints,
   createSpatialIndex,
   world,
@@ -249,22 +250,32 @@ export function createOverview(maxSide = 3072, compact = false) {
       if (!stamp && b.kind === "stage") {
         ctx.fillStyle = b.color || "#1f2937";
         const points = polygonPoints(b);
+        const holes = polygonHolePoints(b);
         if (points) {
           ctx.beginPath();
           for (const p of points) ctx.lineTo(p.x, p.y);
           ctx.closePath();
-          ctx.fill();
+          for (const ring of holes ?? []) {
+            ring.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+            ctx.closePath();
+          }
+          ctx.fill(holes?.length ? "evenodd" : "nonzero");
         } else ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
       } else if (!stamp && b.kind === "standing") {
         ctx.fillStyle = b.tint ?? colors.get(b.band) ?? b.color ?? "#f59e0b";
         ctx.globalAlpha = 0.35 * (b.opacity ?? 1);
         const polygon = polygonPoints(b);
+        const holes = polygonHolePoints(b);
         ctx.beginPath();
         if (polygon) {
           for (const p of polygon) ctx.lineTo(p.x, p.y);
           ctx.closePath();
+          for (const ring of holes ?? []) {
+            ring.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+            ctx.closePath();
+          }
         } else ctx.rect(-b.w / 2, -b.h / 2, b.w, b.h);
-        ctx.fill();
+        ctx.fill(polygon && holes?.length ? "evenodd" : "nonzero");
         ctx.globalAlpha = b.opacity ?? 1;
         ctx.strokeStyle = b.tint ?? colors.get(b.band) ?? b.color ?? "#f59e0b";
         ctx.lineWidth = Math.max(2, 1.5 / k);

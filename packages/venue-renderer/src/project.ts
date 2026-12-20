@@ -54,10 +54,12 @@ export function projectDocument(doc: VenueDocument) {
     if (e.outline?.length) {
       if (b.w <= 0 || b.h <= 0 || e.outline.length < 3)
         throw new RangeError("空间轮廓无效");
-      b.polygon = e.outline.map((p) => {
+      const toNormalized = (p: Position3) => {
         const q = local(b, point(p));
         return { x: (q.x / b.w) * (b.mirrored ? -1 : 1), y: q.y / b.h };
-      });
+      };
+      b.polygon = e.outline.map(toNormalized);
+      if (e.holes?.length) b.holes = e.holes.map((ring) => ring.map(toNormalized));
     }
     const shape: DrawShape = {
       b,
