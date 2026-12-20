@@ -1,6 +1,6 @@
 import { VenueError } from "./errors";
-import { sameRing, seatId, rowCount, geometry } from "@ep/venue-placement";
-import { world, polygonPoints } from "@ep/venue-geometry";
+import { sameRing, seatId, rowCount, geometry } from "@itagan/venue-placement";
+import { world, polygonPoints } from "@itagan/venue-geometry";
 import type { Plan } from "./index";
 
 // All IDs are opaque and scoped to a document. Hidden slots still reserve an ID.

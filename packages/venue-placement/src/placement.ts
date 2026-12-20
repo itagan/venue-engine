@@ -4,7 +4,7 @@ import {
   inside,
   polygonPoints,
   type Point,
-} from "@ep/venue-geometry";
+} from "@itagan/venue-geometry";
 import { block, geometry, seats, type Block, type Shape } from "./base";
 
 function edgeDistance(p: Point, a: Point, b: Point) {

@@ -4,7 +4,7 @@ import {
   inside,
   world,
   type Point,
-} from "@ep/venue-geometry";
+} from "@itagan/venue-geometry";
 import type { VenueDocument, VenueSeat } from "./scene";
 
 export interface StandingOverlapIssue {

@@ -1,7 +1,7 @@
-import { createEditor, type Tool, validate } from "@ep/venue-core";
-import { toVenueDocument, type Plan, type Layout } from "@ep/venue-model";
+import { createEditor, type Tool, validate } from "@itagan/venue-core";
+import { toVenueDocument, type Plan, type Layout } from "@itagan/venue-model";
 import { createScene } from "./index";
-export { readPlan } from "@ep/venue-model";
+export { readPlan } from "@itagan/venue-model";
 export { createScene };
 export {
   createEditor,
@@ -14,10 +14,10 @@ export {
   type Cell,
   type Editor,
   type StateFactory,
-} from "@ep/venue-core";
+} from "@itagan/venue-core";
 export type { Plan, Layout, Tool };
 
-import type { FanSection } from "@ep/venue-core";
+import type { FanSection } from "@itagan/venue-core";
 export type { FanSection };
 // This facade deliberately returns snapshots, never reactive state or Pixi nodes.
 export class VenueEditor {

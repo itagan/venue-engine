@@ -1,7 +1,7 @@
 import { rowRaster } from "./row-raster";
 import type { Application, Container } from "pixi.js";
 import type { CameraContainer } from "./camera";
-import { world, fitViewport } from "@ep/venue-geometry";
+import { world, fitViewport } from "@itagan/venue-geometry";
 import type { DrawShape, Palette } from "./shape";
 import { paintShape } from "./render";
 import type {

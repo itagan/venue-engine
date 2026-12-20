@@ -1,4 +1,4 @@
-import { local, type Point } from "@ep/venue-geometry";
+import { local, type Point } from "@itagan/venue-geometry";
 import {
   type FanGrip,
   block,

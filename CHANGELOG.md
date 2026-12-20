@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 
+- **破坏性重构（Phase 3）：统一内部包命名空间**：全部内部包由 `@ep/venue-*` 重命名为 `@itagan/venue-*`（`geometry`/`placement`/`model`/`interaction`/`core`/`renderer`），同步更新 `rollup.types.mjs`、`tests/package-boundaries.mjs`、`package-lock.json` 与文档。
 - **破坏性重构（Phase 3）：清理核心/交互/排布层的中文枚举**：
   - `brush` / `setBrush`: `"单座" | "整排" | "整块"` → `"seat" | "row" | "block"`
   - `expandSeats`: `"本排" | "本块" | "同分区" | "同样式"` → `"row" | "block" | "section" | "style"`

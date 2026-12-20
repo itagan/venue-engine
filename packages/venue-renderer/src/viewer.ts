@@ -2,11 +2,11 @@ import { splitDrawShape } from "./chunks";
 import { bindPointers } from "./pointers";
 import { Application, Container, Graphics } from "pixi.js";
 import { CameraContainer } from "./camera";
-import { createViewer, VenueError } from "@ep/venue-model/viewer";
+import { createViewer, VenueError } from "@itagan/venue-model/viewer";
 import {
   createSeatStateStore,
   type SeatVisualState,
-} from "@ep/venue-model/seat-state";
+} from "@itagan/venue-model/seat-state";
 import {
   createSeatLookup,
   createSpatialIndex,
@@ -16,10 +16,10 @@ import {
   polygonPoints,
   world,
   type SpatialIndex,
-} from "@ep/venue-geometry";
-import type { VenueDocument } from "@ep/venue-model";
-export type { VenueDocument, VenueSeat, VenueEntity } from "@ep/venue-model";
-export type { SeatVisualState } from "@ep/venue-model/seat-state";
+} from "@itagan/venue-geometry";
+import type { VenueDocument } from "@itagan/venue-model";
+export type { VenueDocument, VenueSeat, VenueEntity } from "@itagan/venue-model";
+export type { SeatVisualState } from "@itagan/venue-model/seat-state";
 import {
   drawViewerGrid,
   drawViewerOverlays,
@@ -145,13 +145,13 @@ export function createPixiViewer(
     onTexturePressure?: (bytes: number) => void;
     onPaint?: (entityId: string, seatCount: number) => void;
     label?: (
-      seat: Readonly<import("@ep/venue-model").VenueSeat>,
+      seat: Readonly<import("@itagan/venue-model").VenueSeat>,
     ) => string | undefined;
     validate?: (doc: VenueDocument) => readonly string[];
     style?: (id: string, state: Readonly<SeatVisualState>) => SeatVisualState;
     /** Custom predicate for non-seat selectable areas (defaults to kind === "standing"). */
     isSelectableArea?: (
-      entity: Readonly<import("@ep/venue-model").VenueEntity>,
+      entity: Readonly<import("@itagan/venue-model").VenueEntity>,
     ) => boolean;
     /** 显示自适应世界坐标网格（默认 false） */
     grid?: boolean;

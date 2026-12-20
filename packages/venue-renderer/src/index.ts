@@ -2,7 +2,7 @@ import { bindPointers } from "./pointers";
 import { createLayer, fitScene } from "./layer";
 import { Application, Container, Graphics, Text } from "pixi.js";
 import { CameraContainer } from "./camera";
-import { geometry, ovalRow, world, focusViewport } from "@ep/venue-model";
+import { geometry, ovalRow, world, focusViewport } from "@itagan/venue-model";
 import {
   sameRing,
   bounds as groupBounds,
@@ -10,7 +10,7 @@ import {
   box,
   type Editor,
   type PointerInput,
-} from "@ep/venue-core";
+} from "@itagan/venue-core";
 import { drawFan } from "./fan";
 import { seatPath, paintShape } from "./render";
 import { createOverview } from "./overview";

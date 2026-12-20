@@ -1,4 +1,4 @@
-import { VenueError } from "@ep/venue-model/viewer";
+import { VenueError } from "@itagan/venue-model/viewer";
 import type { AllocationPreview, AllocationRequest, Solver } from "./seating";
 
 export interface SolverBackend {

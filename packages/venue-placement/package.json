@@ -1,10 +1,10 @@
 {
-  "name": "@ep/venue-placement",
+  "name": "@itagan/venue-placement",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
-    "@ep/venue-geometry": "*"
+    "@itagan/venue-geometry": "*"
   }
 }

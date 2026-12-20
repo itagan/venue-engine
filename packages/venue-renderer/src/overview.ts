@@ -5,8 +5,8 @@ import {
   world,
   type Point,
   type SpatialIndex,
-} from "@ep/venue-geometry";
-import { isObjectLikeKind } from "@ep/venue-model/viewer";
+} from "@itagan/venue-geometry";
+import { isObjectLikeKind } from "@itagan/venue-model/viewer";
 import { uploadTiles, type PixelRect } from "./upload";
 import { Sprite, Texture, type Renderer } from "pixi.js";
 import type { DrawShape, Palette } from "./shape";

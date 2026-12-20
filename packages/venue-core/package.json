@@ -1,12 +1,12 @@
 {
-  "name": "@ep/venue-core",
+  "name": "@itagan/venue-core",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
-    "@ep/venue-model": "*",
-    "@ep/venue-placement": "*",
-    "@ep/venue-interaction": "*"
+    "@itagan/venue-model": "*",
+    "@itagan/venue-placement": "*",
+    "@itagan/venue-interaction": "*"
   }
 }

@@ -6,12 +6,12 @@
 
 | 子包目录 | 内部包名 | 核心职责 | 允许依赖 |
 |---|---|---|---|
-| `packages/venue-geometry` | `@ep/venue-geometry` | 旋转变换、椭圆/路径采样、均匀网格空间索引、视口裁剪、小地图投影、标尺与测距 | 无（零依赖） |
-| `packages/venue-placement` | `@ep/venue-placement` | 参数化排块生成、弧形/扇形/椭圆/看台布局、拆排与合排、编号与稳定 `seatId` | `@ep/venue-geometry` |
-| `packages/venue-model` | `@ep/venue-model` | `Plan` / `VenueDocument` 类型、`toVenueDocument`、校验解析、`SeatStateStore`、无界面 `createViewer`、站区重叠检测 | `@ep/venue-geometry`、`@ep/venue-placement`（仅文档投影层） |
-| `packages/venue-interaction` | `@ep/venue-interaction` | 无渲染手势状态机（平移/双指缩放）、对象拖动/旋转/吸附预览、辅助线与制图工具 | `@ep/venue-geometry` |
-| `packages/venue-core` | `@ep/venue-core` | 无画布编辑器状态机（`createEditor`）、差量快照历史（`history.ts`）、校验与冲突检查 | `@ep/venue-model`、`@ep/venue-interaction` |
-| `packages/venue-renderer` | `@ep/venue-renderer` | PixiJS 渲染器：只读查看器（`viewer.ts`）、受控对象编辑器（`objects.ts`）、离线设计器（`sdk.ts`）、总览/详情分块缓存、WebGL 分片上传 | `pixi.js`（可选 peer）、`@ep/venue-model`、`@ep/venue-geometry`、`@ep/venue-interaction` |
+| `packages/venue-geometry` | `@itagan/venue-geometry` | 旋转变换、椭圆/路径采样、均匀网格空间索引、视口裁剪、小地图投影、标尺与测距 | 无（零依赖） |
+| `packages/venue-placement` | `@itagan/venue-placement` | 参数化排块生成、弧形/扇形/椭圆/看台布局、拆排与合排、编号与稳定 `seatId` | `@itagan/venue-geometry` |
+| `packages/venue-model` | `@itagan/venue-model` | `Plan` / `VenueDocument` 类型、`toVenueDocument`、校验解析、`SeatStateStore`、无界面 `createViewer`、站区重叠检测 | `@itagan/venue-geometry`、`@itagan/venue-placement`（仅文档投影层） |
+| `packages/venue-interaction` | `@itagan/venue-interaction` | 无渲染手势状态机（平移/双指缩放）、对象拖动/旋转/吸附预览、辅助线与制图工具 | `@itagan/venue-geometry` |
+| `packages/venue-core` | `@itagan/venue-core` | 无画布编辑器状态机（`createEditor`）、差量快照历史（`history.ts`）、校验与冲突检查 | `@itagan/venue-model`、`@itagan/venue-interaction` |
+| `packages/venue-renderer` | `@itagan/venue-renderer` | PixiJS 渲染器：只读查看器（`viewer.ts`）、受控对象编辑器（`objects.ts`）、离线设计器（`sdk.ts`）、总览/详情分块缓存、WebGL 分片上传 | `pixi.js`（可选 peer）、`@itagan/venue-model`、`@itagan/venue-geometry`、`@itagan/venue-interaction` |
 | `packages/venue-engine` | `@itagan/venue-engine` | 对外聚合主包：新增 `scene`、`seating`、`assembly`、`session`、`checkpoints`、`drawing`、`components`、`rules`、`runs`、`pair-matching`、`worker`、`solid` | 以上各内部子包 |
 | `packages/venue-three` | `@itagan/venue-three` | 对外独立三维适配包：`createThreeVenue`、`createThreeEditor`、`createTransformHandles` | `@itagan/venue-engine`（peer）、`three`（peer） |
 | `packages/venue-seating` | `@itagan/venue-seating` | 轻量会场排座封装包：宿主命名预设工厂（`createRowBlock`、`createRoundTable`、`createRectTable`、`createStandingZone`、`createStage`）与排座 API 重导出 | `@itagan/venue-engine`（peer） |

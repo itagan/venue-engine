@@ -1,4 +1,4 @@
-import { VenueError } from "@ep/venue-model/viewer";
+import { VenueError } from "@itagan/venue-model/viewer";
 import { auction } from "./pair-matching";
 import { conflictOf, type TableRule } from "./rules";
 import type { AllocationRequest, AllocationPreview } from "./seating";

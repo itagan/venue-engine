@@ -55,7 +55,7 @@
 
 - **目标**：让宿主按稳定错误码处理异常与多语言文案，不再依赖自然语言字符串匹配。
 - **具体任务**：
-  1. 在 `@ep/venue-model` 定义轻量 `VenueError`（继承 `Error`，提供 `code`、`message`、`context`），逐步替换 `venue-model`、`venue-engine`、`venue-three` 中散落的中文 `RangeError` 文案。
+  1. 在 `@itagan/venue-model` 定义轻量 `VenueError`（继承 `Error`，提供 `code`、`message`、`context`），逐步替换 `venue-model`、`venue-engine`、`venue-three` 中散落的中文 `RangeError` 文案。
   2. 同步更新 `docs/guide/troubleshooting.md`、`docs/guide/api.md` 与自动 API 参考。
 - **验收标准**：所有公共校验、会话提交、求解器与 3D 编辑异常均携带稳定 `code`。
 

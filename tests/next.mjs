@@ -3,9 +3,9 @@ import {
   findStandingOverlaps,
   summarizeVenueEntities,
   createSeatStateStore,
-} from "@ep/venue-model";
-import { validateVenueDocument } from "@ep/venue-model/viewer";
-import { createSpatialIndex } from "@ep/venue-geometry";
+} from "@itagan/venue-model";
+import { validateVenueDocument } from "@itagan/venue-model/viewer";
+import { createSpatialIndex } from "@itagan/venue-geometry";
 const position = { x: 0, y: 0, z: 0 };
 const zone = {
   id: "z",

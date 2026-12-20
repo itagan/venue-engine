@@ -11,10 +11,10 @@ export default {
         strict: true,
         baseUrl: process.cwd(),
         paths: {
-          "@ep/venue-interaction/editor": [
+          "@itagan/venue-interaction/editor": [
             "packages/venue-interaction/src/editor.ts",
           ],
-          "@ep/*": ["packages/*/src/index.ts"],
+          "@itagan/*": ["packages/*/src/index.ts"],
         },
       },
     }),

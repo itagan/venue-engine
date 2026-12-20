@@ -4,7 +4,7 @@ import {
   type Block,
   type Seat,
   seats,
-} from "@ep/venue-model";
+} from "@itagan/venue-model";
 export function validate(p: Plan) {
   try {
     toVenueDocument(p);

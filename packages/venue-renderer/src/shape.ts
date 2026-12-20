@@ -1,11 +1,11 @@
-import type { Point } from "@ep/venue-geometry";
+import type { Point } from "@itagan/venue-geometry";
 
 // Structural contract shared by the live editor and the read-only projection.
 export type Palette = readonly { id: string; color: string; name?: string }[];
 export interface DrawShape {
   chunk?: {
     key: symbol;
-    bounds: import("@ep/venue-geometry").SpatialBounds;
+    bounds: import("@itagan/venue-geometry").SpatialBounds;
     last: boolean;
   };
   b: Point & {

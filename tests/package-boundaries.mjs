@@ -40,8 +40,8 @@ for (const pkg of Object.keys(ALLOWED)) {
         continue;
       }
       const name = spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0];
-      if (name.startsWith("@ep/")) {
-        const dep = name.slice(4);
+      if (name.startsWith("@itagan/") && name !== "@itagan/venue-engine") {
+        const dep = name.slice(8);
         graph[pkg].add(dep);
         if (!ALLOWED[pkg].includes(dep)) errors.push(`${file}: ${pkg} must not import ${dep}`);
       } else if (name === "@itagan/venue-engine") {
@@ -57,7 +57,7 @@ for (const pkg of Object.keys(ALLOWED)) {
   if (pkg === "venue-engine") continue;
   const json = JSON.parse(readFileSync(join(ROOT, pkg, "package.json"), "utf8"));
   const declared = new Set(
-    Object.keys({ ...json.dependencies, ...json.peerDependencies }).map((n) => n.replace("@ep/", "")),
+    Object.keys({ ...json.dependencies, ...json.peerDependencies }).map((n) => n.replace("@itagan/", "")),
   );
   for (const dep of graph[pkg])
     if (!declared.has(dep)) errors.push(`${pkg}/package.json does not declare dependency ${dep}`);

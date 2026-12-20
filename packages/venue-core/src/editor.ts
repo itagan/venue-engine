@@ -1,5 +1,5 @@
 import { remember, restore } from "./history";
-import { bounds } from "@ep/venue-interaction";
+import { bounds } from "@itagan/venue-interaction";
 import {
   synchronizeFills,
   clearPosition,
@@ -10,7 +10,7 @@ import {
   buildStands,
   ringTemplate,
   type RingOptions,
-} from "@ep/venue-placement";
+} from "@itagan/venue-placement";
 import {
   uid,
   resetSeatIds,
@@ -31,7 +31,7 @@ import {
   type Block,
   type Point,
   type Override,
-} from "@ep/venue-model";
+} from "@itagan/venue-model";
 import { type StateFactory, plainState } from "./state";
 type EditorEvent = "change" | "selectionChange" | "toolChange" | "areaChange";
 export interface FanSection {

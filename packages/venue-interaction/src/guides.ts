@@ -1,4 +1,4 @@
-import { world, type Point } from "@ep/venue-geometry";
+import { world, type Point } from "@itagan/venue-geometry";
 type Shape = {
   b: Point & { rotation: number };
   w: number;

@@ -1,4 +1,4 @@
-import { createGestures, type GesturePort } from "@ep/venue-interaction";
+import { createGestures, type GesturePort } from "@itagan/venue-interaction";
 import type { CameraContainer } from "./camera";
 
 // DOM capture and viewport projection stay outside the headless state machine.

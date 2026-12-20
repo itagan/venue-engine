@@ -1,5 +1,5 @@
 {
-  "name": "@ep/venue-interaction",
+  "name": "@itagan/venue-interaction",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -8,7 +8,7 @@
     "./editor": "./src/editor.ts"
   },
   "dependencies": {
-    "@ep/venue-geometry": "*",
-    "@ep/venue-placement": "*"
+    "@itagan/venue-geometry": "*",
+    "@itagan/venue-placement": "*"
   }
 }

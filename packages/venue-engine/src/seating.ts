@@ -1,4 +1,4 @@
-import { VenueError } from "@ep/venue-model/viewer";
+import { VenueError } from "@itagan/venue-model/viewer";
 import { matchRuns } from "./runs";
 export { adjacentRun } from "./runs";
 import { matchAdjacentPairs } from "./pair-matching";

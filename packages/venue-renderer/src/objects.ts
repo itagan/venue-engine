@@ -1,7 +1,7 @@
 import { Application, Container, Graphics } from "pixi.js";
 import { CameraContainer } from "./camera";
-import type { VenueDocument } from "@ep/venue-model";
-import { validateVenueDocument, isObjectLikeKind, VenueError } from "@ep/venue-model/viewer";
+import type { VenueDocument } from "@itagan/venue-model";
+import { validateVenueDocument, isObjectLikeKind, VenueError } from "@itagan/venue-model/viewer";
 import {
   objectGesture,
   align,
@@ -13,7 +13,7 @@ import {
   type SpaceItem,
   objectHandle,
   type EditObject,
-} from "@ep/venue-interaction";
+} from "@itagan/venue-interaction";
 import {
   draftingLayer,
   type DraftTools,
@@ -21,7 +21,7 @@ import {
   type Markup,
 } from "./drafting";
 export type { DraftTools, DraftEvent } from "./drafting";
-import { world, type Point } from "@ep/venue-geometry";
+import { world, type Point } from "@itagan/venue-geometry";
 import { createOverview } from "./overview";
 import { createLayer, fitScene } from "./layer";
 import type { DrawShape } from "./shape";

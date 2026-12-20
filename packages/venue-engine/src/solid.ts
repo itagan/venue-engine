@@ -1,4 +1,4 @@
-import type {Position3} from "@ep/venue-model"
+import type {Position3} from "@itagan/venue-model"
 type Point = Pick<Position3, "x" | "z">;
 function rotate(p: Point, origin: Point, degrees: number) {
   const a = (degrees * Math.PI) / 180,

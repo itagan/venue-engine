@@ -5,14 +5,14 @@ import {
   seats,
   createSeatStateStore,
   createSpatialIndex,
-} from "@ep/venue-model";
+} from "@itagan/venue-model";
 import {
   splitRows,
   mergeGrids,
   mergeCurved,
   createEditor,
   validate,
-} from "@ep/venue-core";
+} from "@itagan/venue-core";
 const ids = (b) =>
   seats(b)
     .map((s) => s.id)
@@ -37,8 +37,8 @@ for (const layout of ["linear", "arc", "fan"]) {
   left.cols++;
   assert.equal(ids(left).filter((id) => ids(right).includes(id)).length, 0);
 }
-import { identityError, toVenueDocument, world } from "@ep/venue-model";
-import { createViewer } from "@ep/venue-model/viewer";
+import { identityError, toVenueDocument, world } from "@itagan/venue-model";
+import { createViewer } from "@itagan/venue-model/viewer";
 const inventory = (plan) => plan.areas.flatMap((a) => a.blocks.flatMap((b) => seats(b)));
 const plan = sample();
 const row = block("rows", "东看台", 10, -10, "0", {
@@ -109,8 +109,8 @@ console.log(
 );
 
 import { projectDocument } from "../packages/venue-renderer/src/project.ts";
-import { polygonPoints, createSeatLookup } from "@ep/venue-geometry";
-import { geometry, buildStands } from "@ep/venue-placement";
+import { polygonPoints, createSeatLookup } from "@itagan/venue-geometry";
+import { geometry, buildStands } from "@itagan/venue-placement";
 
 const preview = sample();
 preview.metersPerUnit = 0.042;
@@ -248,7 +248,7 @@ console.log(
 }
 console.log("SeatStateStore and SpatialIndex unit assertions passed");
 
-import { readPlan } from "@ep/venue-model";
+import { readPlan } from "@itagan/venue-model";
 {
   const legacy = sample();
   legacy.vendor = { custom: true };

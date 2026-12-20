@@ -1,6 +1,6 @@
-import { isObjectLikeKind } from "@ep/venue-model/viewer";
+import { isObjectLikeKind } from "@itagan/venue-model/viewer";
 import { BitmapText, Container, Graphics, Text } from "pixi.js";
-import { polygonHolePoints, polygonPoints, world, type Point } from "@ep/venue-geometry";
+import { polygonHolePoints, polygonPoints, world, type Point } from "@itagan/venue-geometry";
 import type { DrawShape, Palette } from "./shape";
 import type {
   ViewerLabels,

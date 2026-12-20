@@ -14,12 +14,12 @@ export {
   type VisualBatch,
 } from "./session";
 
-import { VenueError as _VenueError } from "@ep/venue-model/viewer";
+import { VenueError as _VenueError } from "@itagan/venue-model/viewer";
 import type {
   VenueDocument,
   VenueSeat,
   SeatVisualState,
-} from "@ep/venue-model";
+} from "@itagan/venue-model";
 export type {
   SpatialPolicy,
   VenueGroup,
@@ -32,7 +32,7 @@ export type {
   VenueSpatialFeature,
   VenueLayer,
   VenueUnderlay,
-} from "@ep/venue-model";
+} from "@itagan/venue-model";
 export {
   CURRENT_SCHEMA_VERSION,
   migrateVenueDocument,
@@ -45,12 +45,12 @@ export {
   type VenueErrorCode,
   isCustomEntityKind,
   isObjectLikeKind,
-} from "@ep/venue-model/viewer";
-export type { EntityKind, BuiltinEntityKind, CustomEntityKind } from "@ep/venue-model";
+} from "@itagan/venue-model/viewer";
+export type { EntityKind, BuiltinEntityKind, CustomEntityKind } from "@itagan/venue-model";
 export {
   createSeatStateStore,
   diffSeatStates,
-} from "@ep/venue-model/seat-state";
+} from "@itagan/venue-model/seat-state";
 
 export function compareSeats(
   before: SceneSnapshot,
