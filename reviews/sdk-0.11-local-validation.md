@@ -24,3 +24,12 @@
 - 已在临时目录仅复制清单和锁文件，链接同一 .sdk-local 后对三个安装根分别执行 `npm ci --offline --ignore-scripts --no-audit --no-fund`。安装文件与压缩包逐字节对照，重新构建的 JS 也与压缩包一致。独立重建 core.d.ts 存在联合类型顺序差异，已安装声明与压缩包完全一致。
 - 从 SDK 根目录执行 `python3 scripts/check-local.py ../.sdk-local/0.11.0-audit.g2cb2e81571/manifest.json` 校验五处安装。消费端使用 file 依赖，禁用 VITE_LOCAL_VENUE_ENGINE 别名。换机器需携带对应临时包，正式合入前需更新为可分发版本并重新生成锁文件。
 - easy-events 运行 `npm run verify`、`npm run bench:h5`、`npm run build -w @ep/vue27-example && node examples/vue27/test.mjs`。会务两个应用各运行 `npm run check && npm test && npm run build`，管理端追加 `npm run test:sites && npm run sdk:check`，H5 追加 `node tests/sdk-canvas.mjs`。管理端 test-results 中保留 sdk-comparison.png、sdk-edit.png、sdk-10000.json、sdk-h5-markers.png 等本地证据。
+
+## 第二轮 · 场景预设与虚拟标记
+
+本轮三个应用安装根使用 `0.11.0-audit.gcbaa070fd9`，在脚本参数中使用 `../.sdk-local/0.11.0-audit.gcbaa070fd9/manifest.json`。SDK 修订 cbaa070，三处离线干净安装及五处实际安装校验通过。旧临时包保留。
+
+- SDK 的 `npm run verify`、`npm run test:viewer-e2e` 和 `npm run docs:check` 通过。新增 profiles 入口含共享 JS 逐文件 gzip 合计 36,657 字节，基础 viewer 为 32,730 字节。覆盖锚点投影、隐藏层、楼层、缩放、避让、点选穿透、优先级、批次失败回滚、局部配置合并及销毁。额外以一万条合成点、两层、20 个相机状态验证布局边界与无重叠，未测一万条同时可见的绘制性能。
+- 演出使用 performance 预设。首次全量流程在编辑器退出阶段等待过长，独立重新运行 `npm run verify` 与 Vue 2.7 示例构建及浏览器验证均通过。演出 H5 双座显示 1、2，清空后无序号，内置浏览器模拟被抢移除冲突后剩余座位重排为 1。运行 `node apps/h5/tests/bench.mjs`，390×844 无头 Chrome、6 万座合成场地、两条外部标记，单标记更新至下一帧 P95 为 18.6 ms（32 次，不含 Vue DOM 绘制）。20 次挂载销毁无残余画布。截图位于 apps/h5/test-results/sdk-order.png。
+- 会务管理端 306 项、Sites 4 项、双画布 47 席和万人编辑验证通过。会务 H5 使用 meeting 预设，类型检查、14 项测试、构建、390×844 组件浏览器测试通过。覆盖个人和换座来源同席避让、入口坐标、桌名去重、个人点击、主题热更新和连续切图。截图位于管理端 test-results/sdk-h5-markers.png。
+- 预设和新标记当前作用于二维 Viewer。旧覆盖层仍用于密集色环，3D 标记和生产后端未纳入本轮。两个宿主的 Vite 构建仍有分块体积告警。
