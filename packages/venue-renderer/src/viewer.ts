@@ -26,6 +26,7 @@ import {
   drawViewerRoutes,
   sameOverlay,
 } from "./viewer-overlays";
+import { createViewerPointerEvents } from "./viewer-hover";
 import type { DrawShape, Palette } from "./shape";
 import type {
   SeatRenderContext,
@@ -306,100 +307,10 @@ export function createPixiViewer(
 
   const picks = new Set<(id: string) => void>();
   const entityPicks = new Set<(entityId: string, kind: string) => void>();
-  const dblClickListeners = new Set<
-    (hit: {
-      clientX: number;
-      clientY: number;
-      placeId?: string;
-      entityId?: string;
-      kind?: string;
-    }) => void
-  >();
-  const contextMenuListeners = new Set<
-    (hit: {
-      clientX: number;
-      clientY: number;
-      placeId?: string;
-      entityId?: string;
-      kind?: string;
-    }) => void
-  >();
-  function handleDblClick(e: MouseEvent) {
-    if (closed || !dblClickListeners.size) return;
-    const hit = hitTest(e);
-    dblClickListeners.forEach((fn) =>
-      fn({ clientX: e.clientX, clientY: e.clientY, ...hit }),
-    );
-  }
-  function handleContextMenu(e: MouseEvent) {
-    if (closed || !contextMenuListeners.size) return;
-    e.preventDefault();
-    const hit = hitTest(e);
-    contextMenuListeners.forEach((fn) =>
-      fn({ clientX: e.clientX, clientY: e.clientY, ...hit }),
-    );
-  }
-  const hoverListeners = new Set<
-    (
-      id: string | undefined,
-      event?: { clientX: number; clientY: number },
-    ) => void
-  >();
-  const hoverEntityListeners = new Set<
-    (
-      hit: { entityId: string; kind: string } | undefined,
-      event?: { clientX: number; clientY: number },
-    ) => void
-  >();
-  let hoverFrame = 0;
-  let pendingHover: { clientX: number; clientY: number } | undefined;
-  let lastHoverId: string | undefined;
-  let lastHoverEntityId: string | undefined;
-  function clearHover() {
-    if (hoverFrame) {
-      cancelAnimationFrame(hoverFrame);
-      hoverFrame = 0;
-    }
-    pendingHover = undefined;
-    if (lastHoverId !== undefined) {
-      lastHoverId = undefined;
-      hoverListeners.forEach((fn) => fn(undefined));
-    }
-    if (lastHoverEntityId !== undefined) {
-      lastHoverEntityId = undefined;
-      hoverEntityListeners.forEach((fn) => fn(undefined));
-    }
-  }
-  function flushHover() {
-    hoverFrame = 0;
-    const e = pendingHover;
-    pendingHover = undefined;
-    if (closed || !e) return;
-    const hit = hitTest(e);
-    if (hit.placeId !== lastHoverId) {
-      lastHoverId = hit.placeId;
-      hoverListeners.forEach((fn) => fn(hit.placeId, e));
-    }
-    if (hit.entityId !== lastHoverEntityId) {
-      lastHoverEntityId = hit.entityId;
-      const entity =
-        hit.entityId && hit.kind
-          ? { entityId: hit.entityId, kind: hit.kind }
-          : undefined;
-      hoverEntityListeners.forEach((fn) => fn(entity, e));
-    }
-  }
-  function handlePointerMove(e: PointerEvent) {
-    if (
-      closed ||
-      e.pointerType === "touch" ||
-      e.buttons !== 0 ||
-      (!hoverListeners.size && !hoverEntityListeners.size)
-    )
-      return;
-    pendingHover = { clientX: e.clientX, clientY: e.clientY };
-    if (!hoverFrame) hoverFrame = requestAnimationFrame(flushHover);
-  }
+  const pointerEvents = createViewerPointerEvents(
+    (event) => hitTest(event),
+    () => closed,
+  );
   const viewportListeners = new Set<(state: ViewerViewportState) => void>();
   let lost = false,
     recovering = false,
@@ -690,7 +601,7 @@ export function createPixiViewer(
   function syncFloorShapes() {
     shapes = floors.get(floor) ?? [];
     visibleCache = undefined;
-    clearHover();
+    pointerEvents.clearHover();
   }
 
   syncFloorShapes();
@@ -790,23 +701,16 @@ export function createPixiViewer(
         handleContextRestored,
       );
       canvasEl.removeEventListener("webglcontextlost", handleContextLost);
-      canvasEl.removeEventListener("pointermove", handlePointerMove);
-      canvasEl.removeEventListener("pointerleave", clearHover);
-      canvasEl.removeEventListener("dblclick", handleDblClick);
-      canvasEl.removeEventListener("contextmenu", handleContextMenu);
+      pointerEvents.detach(canvasEl);
       canvasEl = undefined;
     }
     document.removeEventListener("visibilitychange", visibility);
     observer?.disconnect();
     cancelAnimationFrame(frame);
-    clearHover();
+    pointerEvents.destroy();
     pointers?.destroy();
     picks.clear();
     entityPicks.clear();
-    dblClickListeners.clear();
-    contextMenuListeners.clear();
-    hoverListeners.clear();
-    hoverEntityListeners.clear();
     viewportListeners.clear();
     contextLostListeners.clear();
     restoredListeners.clear();
@@ -916,10 +820,7 @@ export function createPixiViewer(
       canvasEl = app.canvas;
       canvasEl.addEventListener("webglcontextrestored", handleContextRestored);
       canvasEl.addEventListener("webglcontextlost", handleContextLost);
-      canvasEl.addEventListener("pointermove", handlePointerMove);
-      canvasEl.addEventListener("pointerleave", clearHover);
-      canvasEl.addEventListener("dblclick", handleDblClick);
-      canvasEl.addEventListener("contextmenu", handleContextMenu);
+      pointerEvents.attach(canvasEl);
       if (labels?.canvasAriaLabel)
         canvasEl.setAttribute("aria-label", labels.canvasAriaLabel);
       host.appendChild(app.canvas);
@@ -1009,56 +910,10 @@ export function createPixiViewer(
         entityPicks.delete(fn);
       };
     },
-    onHover(
-      fn: (
-        id: string | undefined,
-        event?: { clientX: number; clientY: number },
-      ) => void,
-    ) {
-      hoverListeners.add(fn);
-      return () => {
-        hoverListeners.delete(fn);
-      };
-    },
-    onHoverEntity(
-      fn: (
-        hit: { entityId: string; kind: string } | undefined,
-        event?: { clientX: number; clientY: number },
-      ) => void,
-    ) {
-      hoverEntityListeners.add(fn);
-      return () => {
-        hoverEntityListeners.delete(fn);
-      };
-    },
-    onDoubleClick(
-      fn: (hit: {
-        clientX: number;
-        clientY: number;
-        placeId?: string;
-        entityId?: string;
-        kind?: string;
-      }) => void,
-    ) {
-      dblClickListeners.add(fn);
-      return () => {
-        dblClickListeners.delete(fn);
-      };
-    },
-    onContextMenu(
-      fn: (hit: {
-        clientX: number;
-        clientY: number;
-        placeId?: string;
-        entityId?: string;
-        kind?: string;
-      }) => void,
-    ) {
-      contextMenuListeners.add(fn);
-      return () => {
-        contextMenuListeners.delete(fn);
-      };
-    },
+    onHover: pointerEvents.onHover,
+    onHoverEntity: pointerEvents.onHoverEntity,
+    onDoubleClick: pointerEvents.onDoubleClick,
+    onContextMenu: pointerEvents.onContextMenu,
     getCustomLayer() {
       return customLayer;
     },

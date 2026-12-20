@@ -55,6 +55,11 @@ type Options = {
   onRender?: (durationMs: number, dragging: boolean) => void;
   enabled: () => boolean;
   snap: () => boolean;
+  /** 可覆盖的无障碍标签与键盘微调提示文案 */
+  labels?: {
+    canvasAriaLabel?: string;
+    nudgeHint?: (stepM: number, ticks: number) => string;
+  };
 };
 type Gesture = ReturnType<typeof objectGesture>;
 
@@ -76,7 +81,10 @@ export async function mountObjectEditor(
   const canvas = app.canvas;
   canvas.style.touchAction = "none";
   canvas.tabIndex = 0;
-  canvas.setAttribute("aria-label", "二维桌椅编辑画布");
+  canvas.setAttribute(
+    "aria-label",
+    options.labels?.canvasAriaLabel ?? "二维桌椅编辑画布",
+  );
   const view = new CameraContainer();
   app.stage.addChild(view);
   const layer = createLayer(view.addChild(new Container()));
@@ -487,12 +495,13 @@ export async function mountObjectEditor(
           },
         };
         marks = {
-          hint:
-            "微调 " +
-            (hold.fast ? 1 : 0.1) +
-            " m × " +
-            hold.ticks +
-            " · 松键保存 / Esc 取消",
+          hint: options.labels?.nudgeHint
+            ? options.labels.nudgeHint(hold.fast ? 1 : 0.1, hold.ticks)
+            : "微调 " +
+              (hold.fast ? 1 : 0.1) +
+              " m × " +
+              hold.ticks +
+              " · 松键保存 / Esc 取消",
         };
         draw();
       },
