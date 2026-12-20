@@ -107,7 +107,7 @@ export function findStandingOverlaps(
       .map((s) => s.id);
     const seatCount = seatIds.length;
     if (seatCount > 0) {
-      const standingName = entity.section || entity.name || "站区";
+      const standingName = entity.section || entity.name || entity.id;
       issues.push({
         standingEntityId: entity.id,
         standingName,
@@ -145,7 +145,7 @@ export function summarizeVenueEntities(
         entityId: entity.id,
         floorId: entity.floorId,
         floorName: floorNames.get(entity.floorId) ?? entity.floorId,
-        name: entity.section || entity.name || "站区",
+        name: entity.section || entity.name || entity.id,
         kind: "standing",
         styleId: entity.styleId ?? "",
         totalCount: entity.capacity!,
@@ -161,7 +161,7 @@ export function summarizeVenueEntities(
       entityId: entity.id,
       floorId: entity.floorId,
       floorName: floorNames.get(entity.floorId) ?? entity.floorId,
-      name: entity.section || entity.name || "看台",
+      name: entity.section || entity.name || entity.id,
       kind: "stand",
       styleId: mid.styleId ?? entity.styleId ?? "",
       totalCount: seats.length,

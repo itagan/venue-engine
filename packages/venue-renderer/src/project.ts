@@ -34,7 +34,7 @@ export function projectDocument(doc: VenueDocument) {
       fontSize: v?.fontSize,
       mirrored: v?.mirrored,
       section: v?.caption ?? e.section,
-      layout: v?.fan ? "扇形" : undefined,
+      layout: v?.fan ? "fan" : undefined,
       stadiumId: v?.stadium ? e.id : undefined,
     };
     // Outlines already include mirroring. Invert it before normalizing to local units.

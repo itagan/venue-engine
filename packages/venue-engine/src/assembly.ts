@@ -32,7 +32,7 @@ function solids(e: VenueEntity): Solid[] {
     });
   const round =
     !e.outline?.length &&
-    e.appearance?.tableShape === "圆形" &&
+    e.appearance?.tableShape === "circle" &&
     e.width === e.depth;
   return [
     {

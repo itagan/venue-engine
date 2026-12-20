@@ -30,7 +30,7 @@ export function canSplitGrid(b: Block) {
     !b.rowWidths &&
     !b.extra &&
     !b.ellipse &&
-    b.layout !== "扇形" &&
+    b.layout !== "fan" &&
     !b.stadiumId &&
     b.numbering === "连续" &&
     !b.rowOffsets?.length
@@ -197,7 +197,7 @@ export function canSplitRows(b: Block) {
     (b.kind === "rows" &&
       !b.ellipse &&
       b.numbering === "连续" &&
-      (b.layout === "扇形" || !!b.curve || !!b.rowWidths))
+      (b.layout === "fan" || !!b.curve || !!b.rowWidths))
   );
 }
 export function splitRows(b: Block, after: number): Block[] {
@@ -209,7 +209,7 @@ export function splitRows(b: Block, after: number): Block[] {
     after >= b.cols
   )
     throw Error("请选连续编号的直排、弧形或扇形看台");
-  const fan = b.layout === "扇形",
+  const fan = b.layout === "fan",
     cuts = aisleCuts(b),
     sign = b.mirrored ? -1 : 1;
   const widths = Array.from({ length: b.rows }, (_, r) => rowCount(b, r));
@@ -308,7 +308,7 @@ export function splitRows(b: Block, after: number): Block[] {
 // Rebuild from both current segments, including changes made since the original split.
 export function mergeCurved(a: Block, b: Block): Block {
   const [left, right] = a.first < b.first !== a.reverse ? [a, b] : [b, a];
-  const fan = left.layout === "扇形";
+  const fan = left.layout === "fan";
   if (
     !left.rowWidths ||
     !right.rowWidths ||

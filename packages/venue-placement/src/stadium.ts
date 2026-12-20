@@ -2,7 +2,7 @@ import { ovalRow, ovalPoint, transform, type Point } from "@ep/venue-geometry";
 import { block, uid, placeFan, capacity, type Block } from "./base";
 import { ringTemplate, buildStands, type RingOptions } from "./stands";
 export type StadiumOptions = RingOptions & {
-  shape: "圆形" | "椭圆形" | "跑道式";
+  shape: "circle" | "ellipse" | "racetrack";
   length: number;
   width: number;
   aisle: number;
@@ -20,7 +20,7 @@ export function stadiumLayers(
   existing: Block[] = [],
 ) {
   const { shape, tiers, height, rise, setback, rotation, rows, count } = o;
-  if (!["圆形", "椭圆形", "跑道式"].includes(shape))
+  if (!["circle", "ellipse", "racetrack"].includes(shape))
     throw new RangeError("请选择看台类型");
   if (
     ![
@@ -49,7 +49,7 @@ export function stadiumLayers(
   )
     throw new RangeError("请检查楼座与排座参数");
   if (
-    shape !== "圆形" &&
+    shape !== "circle" &&
     (![o.length, o.width, o.aisle, o.straight].every(Number.isFinite) ||
       o.length <= o.width ||
       o.width < 6 ||
@@ -58,7 +58,7 @@ export function stadiumLayers(
       o.straight < 1 ||
       o.straight > 12 ||
       count < 4 ||
-      (shape === "跑道式" && count % 2))
+      (shape === "racetrack" && count % 2))
   )
     throw new RangeError("长轴需大于短轴，跑道弯道分区数须为偶数");
   if (tiers > 1 && height <= rise * (rows - 1))
@@ -102,11 +102,11 @@ export function stadiumLayers(
           ...attrs,
         },
       );
-      if (item.layout === "扇形")
+      if (item.layout === "fan")
         placeFan(item, { x: item.x, y: item.y }, item.rotation);
       blocks.push(item);
     }
-    if (shape === "圆形") {
+    if (shape === "circle") {
       const { b: template, rotations } = ringTemplate(o, band);
       const length =
         o.cols * template.gap + (shift * template.fanAngle! * Math.PI) / 180;
@@ -115,7 +115,7 @@ export function stadiumLayers(
         throw new RangeError("上层首排超过 150 座，请减小退距");
       template.gap = length / template.cols;
       blocks.push(...buildStands(template, center, rotations, taken));
-    } else if (shape === "椭圆形") {
+    } else if (shape === "ellipse") {
       const span = (Math.PI * 2) / count;
       for (let i = 0; i < count; i++) {
         const start = i * span,
@@ -139,7 +139,7 @@ export function stadiumLayers(
           mid.y,
           (-mid.angle * 180) / Math.PI,
           ovalRow(ellipse, 0).length,
-          { layout: "椭圆", ellipse },
+          { layout: "ellipse", ellipse },
         );
       }
     } else {
@@ -155,7 +155,7 @@ export function stadiumLayers(
             side * (b + (rows - 1) * 11),
             side === 1 ? 0 : 180,
             pitch - g,
-            { layout: "直排" },
+            { layout: "linear" },
           );
         for (let i = 0; i < count / 2; i++)
           add(
@@ -163,7 +163,7 @@ export function stadiumLayers(
             0,
             (side === 1 ? 0 : 180) - ((i + 0.5) * 360) / count,
             ((angle * Math.PI) / 180) * b,
-            { layout: "扇形", fanAngle: angle },
+            { layout: "fan", fanAngle: angle },
           );
       }
     }

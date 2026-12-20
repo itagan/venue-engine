@@ -665,7 +665,7 @@ import {
     depth: 2,
     height: 1,
     rotation: 0,
-    appearance: { tableShape: "圆形" },
+    appearance: { tableShape: "circle" },
   };
   const desk = {
     ...table,

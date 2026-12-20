@@ -274,7 +274,7 @@ export function createOverview(maxSide = 3072, compact = false) {
         if (b.parts?.length)
           for (const p of b.parts)
             ctx.fillRect(p.x - p.w / 2, p.y - p.h / 2, p.w, p.h);
-        else if (b.tableShape === "矩形")
+        else if (b.tableShape === "rect")
           ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
         else {
           ctx.beginPath();

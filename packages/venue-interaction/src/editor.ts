@@ -220,7 +220,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     const shift = transform({ x: 0, y: depth }, b.rotation);
     Object.assign(b, {
       curve: depth,
-      layout: depth ? "弧形" : "直排",
+      layout: depth ? "arc" : "linear",
       x: mid.x + shift.x,
       y: mid.y + shift.y,
     });
@@ -265,7 +265,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
           return { o, rotate: true };
         continue;
       }
-      if (o.b.layout === "扇形") {
+      if (o.b.layout === "fan") {
         if (
           tool.value === "select" &&
           (chosen.value.size === 1 ||
@@ -311,7 +311,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
       if (!seat && o.clipped) continue;
       if (
         !seat &&
-        (o.b.layout === "扇形" || o.b.ellipse) &&
+        (o.b.layout === "fan" || o.b.ellipse) &&
         o.list.length &&
         !o.list.some(
           (s) =>
@@ -415,7 +415,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
       d.mode = "create";
       d.draft = ed.make(t, p);
       if (t === "rows" && ed.freeRow.value)
-        Object.assign(d.draft, { layout: "直排", curve: 0, rows: 1, cols: 1 });
+        Object.assign(d.draft, { layout: "linear", curve: 0, rows: 1, cols: 1 });
     } else if (t === "select" && found) {
       const b = found.o.b;
       if (
@@ -687,7 +687,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
       } else {
         b.curve = Math.max(-200, Math.min(200, Math.round(curve - diff.y)));
         if (diff.y || b.layout !== undefined)
-          b.layout = b.curve ? "弧形" : "直排";
+          b.layout = b.curve ? "arc" : "linear";
         tooltip.value = "弧深 " + b.curve;
       }
       redraw();
@@ -738,7 +738,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
           return;
         }
         tooltip.value =
-          b.layout === "扇形"
+          b.layout === "fan"
             ? r + " 排 · 首排 " + n + " 座 · 共 " + capacity(b) + " 座"
             : r + " 排 × " + n + " 座";
         const offset = transform(
@@ -750,7 +750,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
         );
         b.x = x + offset.x;
         b.y = y + offset.y;
-      } else if (b.kind === "table" && b.tableShape !== "矩形") {
+      } else if (b.kind === "table" && b.tableShape !== "rect") {
         b.w = Math.min(
           500,
           Math.max(32, Math.round(w + delta.x * sx + delta.y * sy)),
@@ -860,14 +860,14 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
         } else if (b.kind === "rows") {
           b.cols = Math.min(150, 1 + Math.floor(rect.w / b.gap));
           b.rows = Math.min(100, 1 + Math.floor(rect.h / b.step));
-          if (b.layout === "扇形") while (capacity(b) > 15000) b.rows--;
+          if (b.layout === "fan") while (capacity(b) > 15000) b.rows--;
           // Snap the opposite edge to the pitch, keeping the pressed seat fixed.
           else if (!b.curve) {
             b.x = d.from.x + (Math.sign(dx) * (b.cols - 1) * b.gap) / 2;
             b.y = d.from.y + (Math.sign(dy) * (b.rows - 1) * b.step) / 2;
           }
           tooltip.value =
-            b.layout === "扇形"
+            b.layout === "fan"
               ? b.rows + " 排 · " + b.cols + " 起 · " + capacity(b) + " 座"
               : b.rows + " 排 × " + b.cols + " 座";
         } else {

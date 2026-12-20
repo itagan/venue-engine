@@ -153,7 +153,7 @@ export function rowSlots(b: Block, r: number, offset?: number) {
       .map(Number)
       .filter((c) => c > 0 && c < b.cols)
       .map((c) =>
-        b.layout === "扇形" || b.ellipse ? Math.round((c * n) / b.cols) : c,
+        b.layout === "fan" || b.ellipse ? Math.round((c * n) / b.cols) : c,
       ),
   );
   return Array.from({ length: n }, (_, i) => {

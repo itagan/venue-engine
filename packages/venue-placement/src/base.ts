@@ -50,7 +50,7 @@ export interface Block {
   step: number;
   curve: number;
   fanAngle?: number;
-  layout?: "直排" | "弧形" | "扇形" | "椭圆";
+  layout?: "linear" | "arc" | "fan" | "ellipse";
   ellipse?: Ellipse;
   stadiumId?: string;
   extra: number;
@@ -168,14 +168,14 @@ function tableSeat(w: number, h: number, i: number, count: number) {
 }
 export type Layout = NonNullable<Block["layout"]>;
 export const layoutOf = (b: Block): Layout =>
-  b.layout || (b.curve ? "弧形" : "直排");
+  b.layout || (b.curve ? "arc" : "linear");
 export function rowCount(b: Block, r: number) {
   if (b.kind !== "rows") return b.cols;
   if (r > 0 && b.rowWidths?.[r])
     return b.cols + Math.max(0, b.rowWidths[r] - b.rowWidths[0]);
   if (b.ellipse)
     return b.cols + Math.floor((r * b.step * ovalTurn(b.ellipse)) / b.gap);
-  if (b.layout !== "扇形") return b.cols + r * b.extra;
+  if (b.layout !== "fan") return b.cols + r * b.extra;
   return (
     b.cols +
     Math.floor((r * b.step * (((b.fanAngle ?? 90) * Math.PI) / 180)) / b.gap)
@@ -246,7 +246,7 @@ export function seats(b: Block) {
     ),
   ];
   const path = b.path ? samplePath(b.path, b.gap, b.cols) : undefined;
-  const fan = b.layout === "扇形" ? fanMetrics(b) : null;
+  const fan = b.layout === "fan" ? fanMetrics(b) : null;
   let offset = 0;
   for (let r = 0; r < (table ? 1 : b.rows); r++) {
     const oval = b.ellipse ? ovalRow(b.ellipse, r * b.step) : null;
@@ -266,7 +266,7 @@ export function seats(b: Block) {
       const a = (c * 2 * Math.PI) / n,
         radius = Math.max(b.w / 2 + 12, n * 3);
       const rect =
-        table && b.tableShape === "矩形" ? tableSeat(b.w, b.h, c, n) : null;
+        table && b.tableShape === "rect" ? tableSeat(b.w, b.h, c, n) : null;
       const x = rect
         ? rect.x
         : table
@@ -342,7 +342,7 @@ export function geometry(b: Block) {
   const handle =
     b.kind !== "rows" || b.ellipse || b.path || b.boundaryId
       ? undefined
-      : b.layout === "扇形"
+      : b.layout === "fan"
         ? fanHandle(b)
         : { x: w / 2 + 17, y: (-(b.rows - 1) * b.step) / 2 - b.curve };
   const clipped =

@@ -100,7 +100,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     seatMove = ref(false),
     avoid = ref(false);
   const repeat = ref(false);
-  const layout = ref<Layout>("直排"),
+  const layout = ref<Layout>("linear"),
     brush = ref("单座"),
     snap = ref(true);
   const brushCount = ref(0);
@@ -538,10 +538,10 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
   function make(kind: Kind, p: Point) {
     const defaults = {
       rows: {
-        rows: layout.value === "直排" ? 3 : 7,
-        cols: layout.value === "直排" ? 8 : 12,
+        rows: layout.value === "linear" ? 3 : 7,
+        cols: layout.value === "linear" ? 8 : 12,
         layout: layout.value,
-        curve: layout.value === "弧形" ? 24 : 0,
+        curve: layout.value === "arc" ? 24 : 0,
         fanAngle: 90,
       },
       table: { w: 56, h: 56 },
@@ -552,11 +552,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     };
     return block(
       kind,
-      kind === "stage"
-        ? "舞台"
-        : kind === "text"
-          ? "入口"
-          : unique(names[kind], area.value.blocks),
+      unique(names[kind], area.value.blocks),
       p.x,
       p.y,
       band.value,
@@ -596,12 +592,12 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     if (capacity({ ...b, layout: l }) > 15000)
       return notify("超过 15,000 座，请减小排数");
     edit(() => {
-      if (l !== "椭圆") delete b.ellipse;
+      if (l !== "ellipse") delete b.ellipse;
       b.layout = l;
-      if (l === "扇形") b.fanAngle ??= 90;
+      if (l === "fan") b.fanAngle ??= 90;
       else
         b.curve =
-          l === "直排" ? 0 : b.curve || Math.min(100, Math.round(b.cols * 2));
+          l === "linear" ? 0 : b.curve || Math.min(100, Math.round(b.cols * 2));
     });
   }
   function createFanSection(options: FanSection) {
@@ -621,7 +617,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     )
       throw new RangeError("扇形看台参数无效");
     const b = make("rows", { x, y });
-    b.layout = "扇形";
+    b.layout = "fan";
     b.fanAngle = angle;
     b.rows = rows;
     b.cols = firstRowSeats;
@@ -654,7 +650,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     const updates = blocks.map((b) => {
       const next = { ...b, [key]: value };
       if (key === "rows" && b.rows !== value) {
-        if (b.layout === "扇形") placeFan(next, fanCenter(b), b.rotation);
+        if (b.layout === "fan") placeFan(next, fanCenter(b), b.rotation);
         else if (!b.ellipse) {
           const d = transform(
             { x: 0, y: ((value - b.rows) * b.step) / 2 },
@@ -712,7 +708,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     const b = current.value;
     if (
       !b ||
-      b.layout !== "扇形" ||
+      b.layout !== "fan" ||
       !Number.isFinite(spacing) ||
       spacing < 0 ||
       spacing > 180

@@ -260,7 +260,6 @@ export function createSceneSession(
         const item = structuredClone(edit.entity);
         const outline = item.outline;
         if (
-          (item.kind !== "stage" && item.kind !== "object") ||
           !item.extension ||
           !outline ||
           outline.length > 512 ||

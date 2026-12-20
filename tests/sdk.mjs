@@ -17,12 +17,12 @@ const ids = (b) =>
   seats(b)
     .map((s) => s.id)
     .sort();
-for (const layout of ["直排", "弧形", "扇形"]) {
+for (const layout of ["linear", "arc", "fan"]) {
   const b = block("rows", "左区", 0, 0, "0", {
     layout,
     rows: 3,
     cols: 6,
-    curve: layout === "弧形" ? 12 : 0,
+    curve: layout === "arc" ? 12 : 0,
   });
   delete b.seatNamespace;
   b.overrides["0-4"] = { removed: true };
@@ -30,7 +30,7 @@ for (const layout of ["直排", "弧形", "扇形"]) {
   const [left, right] = JSON.parse(JSON.stringify(splitRows(b, 3)));
   assert.deepEqual([...ids(left), ...ids(right)].sort(), old);
   const merged =
-    layout === "直排" ? mergeGrids(left, right) : mergeCurved(left, right);
+    layout === "linear" ? mergeGrids(left, right) : mergeCurved(left, right);
   assert.deepEqual(ids(merged), old);
   delete merged.overrides["0-4"]?.removed;
   assert.ok(ids(merged).includes(b.id + "/0-4"));
@@ -115,7 +115,7 @@ import { geometry, buildStands } from "@ep/venue-placement";
 const preview = sample();
 preview.metersPerUnit = 0.042;
 const fan = block("rows", "扇区", 0, 0, "1", {
-  layout: "扇形",
+  layout: "fan",
   rows: 3,
   cols: 7,
   fanAngle: 35,
@@ -134,7 +134,7 @@ const shapes = [
     polygon,
     capacity: 456,
   }),
-  block("table", "桌位", -80, 12, "1", { tableShape: "矩形", rotation: 110 }),
+  block("table", "桌位", -80, 12, "1", { tableShape: "rect", rotation: 110 }),
   block("rows", "自由排", 20, 40, "1", {
     rotation: 23,
     rows: 3,
@@ -167,7 +167,7 @@ for (const area of preview.areas) {
       copy = layer[i];
     for (const key of ["w", "h", "cy"]) close(copy[key], original[key]);
     if (b.kind === "standing") assert.equal(copy.b.capacity, b.capacity);
-    if (b.layout === "扇形") assert.ok(copy.joined);
+    if (b.layout === "fan") assert.ok(copy.joined);
     polygonPoints(b)?.forEach((p, k) => {
       const q = polygonPoints(copy.b)[k];
       close(q.x, p.x);

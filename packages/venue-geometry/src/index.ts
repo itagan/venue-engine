@@ -109,7 +109,7 @@ export function shapeBounds(
     cy = 0;
   if (b.kind === "rows" || b.kind === "table") {
     let dx = b.kind === "table" ? w / 2 : 0,
-      top = b.tableShape === "矩形" ? -h / 2 : -dx,
+      top = b.tableShape === "rect" ? -h / 2 : -dx,
       bottom = -top;
     for (const s of list) {
       dx = Math.max(dx, Math.abs(s.x));

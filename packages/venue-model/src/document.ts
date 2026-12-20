@@ -114,10 +114,10 @@ export function toVenueDocument(plan: Plan): VenueDocument {
           objectType: b.objectType,
           fontSize: b.fontSize,
           mirrored: b.mirrored,
-          fan: b.layout === "扇形",
+          fan: b.layout === "fan",
           stadium: !!b.stadiumId,
           joined:
-            b.layout === "扇形" &&
+            b.layout === "fan" &&
             a.blocks.some((other) => other !== b && sameRing(b, other)),
           caption:
             b.section ||

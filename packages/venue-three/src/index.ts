@@ -163,7 +163,7 @@ function build(doc: VenueDocument, options: ThreeOptions) {
         solid,
         part,
         partId: part.id,
-        round: !parts?.length && e.appearance?.tableShape === "圆形",
+        round: !parts?.length && e.appearance?.tableShape === "circle",
         floorId: e.floorId,
         entityId: e.id,
         rotation: e.rotation,

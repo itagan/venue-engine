@@ -12,7 +12,7 @@ export function standEdge(b: Block, side: number) {
     );
     p = { x: b.mirrored ? -v.x : v.x, y: v.y };
     angle = ((b.mirrored ? 1 : -1) * v.angle * 180) / Math.PI;
-  } else if (b.layout === "扇形") {
+  } else if (b.layout === "fan") {
     const m = fanMetrics(b),
       a = (side * m.angle) / 2;
     p = {

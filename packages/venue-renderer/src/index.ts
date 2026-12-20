@@ -197,7 +197,7 @@ export function createScene(ed: Editor) {
     }
     const selection = preview.value ? new Set<string>() : chosen.value;
     for (const { b } of shapes.value) {
-      if (b.layout === "扇形" && selection.has(b.id))
+      if (b.layout === "fan" && selection.has(b.id))
         drawFan(
           overlay,
           b,

@@ -116,7 +116,7 @@ export function rowRaster(megapixels: number) {
     }
     if (!hideLabels) {
       const flip =
-        (b.stadiumId || b.layout === "扇形") &&
+        (b.stadiumId || b.layout === "fan") &&
         Math.cos((b.rotation * Math.PI) / 180) < 0;
       ctx.fillStyle = "white";
       for (const s of list) {

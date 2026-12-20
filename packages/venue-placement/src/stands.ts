@@ -35,8 +35,8 @@ export function ringTemplate(o: RingOptions, band: string) {
   const angle = (sweep - spacing * (sweep === 360 ? count : count - 1)) / count;
   if (angle < 10 || angle > 180)
     throw new RangeError("每区需为 10° 至 180°，请减少分区或缩小间隔");
-  const b = block("rows", "看台", 0, 0, band, {
-    layout: "扇形",
+  const b = block("rows", "", 0, 0, band, {
+    layout: "fan",
     rows,
     cols,
     fanAngle: angle,
@@ -49,7 +49,7 @@ export function ringTemplate(o: RingOptions, band: string) {
   return { b, rotations };
 }
 export function sameRing(a: Block, b: Block) {
-  if (a.layout !== "扇形" || b.layout !== "扇形") return false;
+  if (a.layout !== "fan" || b.layout !== "fan") return false;
   const p = fanCenter(a),
     q = fanCenter(b);
   return (
@@ -58,7 +58,7 @@ export function sameRing(a: Block, b: Block) {
   );
 }
 export function overlapsFan(a: Block, b: Block) {
-  if (a.layout !== "扇形" || b.layout !== "扇形") return false;
+  if (a.layout !== "fan" || b.layout !== "fan") return false;
   const p = fanCenter(a),
     q = fanCenter(b);
   if (Math.hypot(p.x - q.x, p.y - q.y) > 0.01) return false;
@@ -83,9 +83,9 @@ export function buildStands(
   let n = 1;
   const result: Block[] = [];
   for (const rotation of rotations) {
-    while (names.has("看台 " + n)) n++;
-    const b = block("rows", "看台 " + n++, 0, 0, template.band, {
-      layout: "扇形",
+    while (names.has("Section " + n)) n++;
+    const b = block("rows", "Section " + n++, 0, 0, template.band, {
+      layout: "fan",
       fanAngle: template.fanAngle,
       rows: template.rows,
       cols: template.cols,

@@ -87,13 +87,13 @@ export function createLayer(
           : "";
       const joined =
         o.joined ??
-        (b.layout === "扇形" &&
+        (b.layout === "fan" &&
           blocks.some(({ b: other }) => other !== b && sameRing?.(b, other)));
       const flipped =
-        (b.stadiumId || b.layout === "扇形") &&
+        (b.stadiumId || b.layout === "fan") &&
         Math.cos((b.rotation * Math.PI) / 180) < 0;
       const fanSelected =
-        b.layout === "扇形" && selection.size === 1 && marked === "block";
+        b.layout === "fan" && selection.size === 1 && marked === "block";
       const clipKey = clip
         ? `${clip.x},${clip.y},${clip.right},${clip.bottom},${b.x},${b.y},${b.rotation}`
         : "";

@@ -94,7 +94,7 @@ export function paintShape(
       ...(digits ? {} : { resolution: 2 }),
     });
     if (
-      (b.stadiumId || b.layout === "扇形") &&
+      (b.stadiumId || b.layout === "fan") &&
       Math.cos((b.rotation * Math.PI) / 180) < 0
     )
       t.angle = 180;
@@ -110,9 +110,9 @@ export function paintShape(
   if (b.kind === "stage") {
     const outline = polygonPoints(b);
     if (outline) g.poly(outline.flatMap((p) => [p.x, p.y])).fill(b.color);
-    else if (b.objectType && b.objectType !== "舞台") {
-      const soft = ["入口", "舞池"].includes(b.objectType);
-      g.roundRect(x, y, b.w, b.h, b.objectType === "墙" ? 0 : 4).fill({
+    else if (b.objectType && b.objectType !== "platform") {
+      const soft = b.objectType === "zone";
+      g.roundRect(x, y, b.w, b.h, b.objectType === "panel" ? 0 : 4).fill({
         color: b.color,
         alpha: soft ? 0.12 : 1,
       });
@@ -177,7 +177,7 @@ export function paintShape(
           p.h,
           Math.min(4, p.w / 2, p.h / 2),
         );
-    } else if (b.tableShape === "矩形") g.roundRect(x, y, b.w, b.h, 4);
+    } else if (b.tableShape === "rect") g.roundRect(x, y, b.w, b.h, 4);
     else g.circle(0, 0, b.w / 2);
     g.fill("#e6eeed").stroke({ color: "#9eb8b3", width: 1 });
     const occupied =
@@ -229,7 +229,7 @@ export function paintShape(
     ) {
       rows.add(s.autoRow);
       const offset = b.mirrored ? 24 : -24,
-        a = b.layout === "扇形" ? (s.angle * Math.PI) / 180 : 0;
+        a = b.layout === "fan" ? (s.angle * Math.PI) / 180 : 0;
       const labelY = s.y + offset * Math.sin(a);
       const top = cy - h / 2;
       label(
@@ -245,7 +245,7 @@ export function paintShape(
   if (
     b.kind === "rows" &&
     !(
-      (b.layout === "扇形" || b.ellipse) &&
+      (b.layout === "fan" || b.ellipse) &&
       selection.has(b.id) &&
       selection.size === 1
     ) &&
@@ -253,7 +253,7 @@ export function paintShape(
     (b.section || ((b.rows ?? 0) > 1 && (b.start !== 1 || !b.letters)))
   )
     label(b.section || b.name, 0, cy + h / 2 + 16, "#496166", 13, w);
-  if (selection.has(b.id) && b.layout !== "扇形" && !b.ellipse) {
+  if (selection.has(b.id) && b.layout !== "fan" && !b.ellipse) {
     if (o.handle) {
       const { x, y } = o.handle;
       g.moveTo(x - 16, y)
