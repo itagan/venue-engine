@@ -27,6 +27,7 @@ export default defineConfig({
         items: [
           { text: "1. SDK 整体架构设计", link: "/guide/architecture" },
           { text: "2. 模块划分与依赖关系", link: "/guide/modules" },
+          { text: "迭代路线图与重构计划", link: "/guide/roadmap" },
           { text: "3. 快速入门与安装指南", link: "/guide/getting-started" },
           { text: "5. 数据模型与坐标系", link: "/model" },
           { text: "核心概念与边界", link: "/guide/concepts" },
