@@ -1,0 +1,28 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "outDir": ".tsc",
+    "rootDir": "src"
+  },
+  "include": [
+    "src/**/*.ts"
+  ],
+  "references": [
+    {
+      "path": "../venue-model"
+    },
+    {
+      "path": "../venue-core"
+    },
+    {
+      "path": "../venue-geometry"
+    },
+    {
+      "path": "../venue-interaction"
+    }
+  ]
+}
