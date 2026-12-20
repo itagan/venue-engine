@@ -11,7 +11,7 @@ import {
   createStandingZoneEntity,
   contiguousRun,
   createLookup,
-} from "@itagan/venue-seating";
+} from "../../packages/venue-seating/dist/index.js";
 
 // 1. Host constructs metric entities with explicit business names (no SDK defaults)
 const stage = createStageEntity({
