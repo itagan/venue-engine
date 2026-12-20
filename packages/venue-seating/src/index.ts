@@ -20,7 +20,7 @@ export {
   type StandingZoneOptions,
   type StageOptions,
   type PresetEntity,
-} from "./presets";
+} from "./presets.js";
 
 export {
   contiguousRun,
