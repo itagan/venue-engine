@@ -64,9 +64,22 @@ export interface SeatRenderContext {
   graphics: Graphics;
 }
 
+export interface SeatCanvasContext {
+  seat: Readonly<DrawShape["list"][number]>;
+  color: string;
+  alpha: number;
+  showNumber: boolean;
+  ctx: CanvasRenderingContext2D;
+}
+
 export interface ViewerRenderHooks {
   /** 返回 true 表示宿主已接管该座位主体绘制，跳过默认形状 */
   drawSeat?: (ctx: SeatRenderContext) => boolean | void;
   /** 返回 true 表示宿主已接管选中态绘制，跳过默认描边与勾号 */
   drawSelection?: (ctx: SeatRenderContext) => boolean | void;
+  /**
+   * 面向万席级 `rowRaster` 栅格化快路径的自定义 Canvas2D 绘制钩子。
+   * 返回 true 表示宿主已接管该座位绘制；选中座位仍会走矢量 `drawSelection`。
+   */
+  drawSeatCanvas?: (ctx: SeatCanvasContext) => boolean | void;
 }
