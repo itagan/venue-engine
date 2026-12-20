@@ -2,7 +2,7 @@ import { rowRaster } from "./row-raster";
 import type { Application, Container } from "pixi.js";
 import type { CameraContainer } from "./camera";
 import { world, fitViewport } from "@itagan/venue-geometry";
-import type { DrawShape, Palette } from "./shape";
+import { shouldFlipLabels, type DrawShape, type Palette } from "./shape";
 import { paintShape } from "./render";
 import type {
   ViewerLabels,
@@ -101,7 +101,7 @@ export function createLayer(
         (b.layout === "fan" &&
           blocks.some(({ b: other }) => other !== b && sameRing?.(b, other)));
       const flipped =
-        (b.stadiumId || b.layout === "fan") &&
+        shouldFlipLabels(b) &&
         Math.cos((b.rotation * Math.PI) / 180) < 0;
       const fanSelected =
         b.layout === "fan" && selection.size === 1 && marked === "block";

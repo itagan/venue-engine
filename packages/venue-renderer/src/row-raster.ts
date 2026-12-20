@@ -1,5 +1,5 @@
 import { Container, Sprite, Texture } from "pixi.js";
-import type { DrawShape, Palette } from "./shape";
+import { shouldFlipLabels, shouldShowRowLabels, type DrawShape, type Palette } from "./shape";
 import type { ViewerLabels, ViewerTheme } from "./theme";
 
 /** Bounded, screen-resolution cache for local seat runs. Parent transforms stay on the container. */
@@ -34,7 +34,7 @@ export function rowRaster(megapixels: number) {
       list.some(
         (s) =>
           s.rowLabel ||
-          (!b.stadiumId && s.autoRow && !s.skipRowLabel) ||
+          (shouldShowRowLabels(b) && s.autoRow && !s.skipRowLabel) ||
           selection.has(s.id),
       )
     )
@@ -139,7 +139,7 @@ export function rowRaster(megapixels: number) {
     }
     if (!hideLabels) {
       const flip =
-        (b.stadiumId || b.layout === "fan") &&
+        shouldFlipLabels(b) &&
         Math.cos((b.rotation * Math.PI) / 180) < 0;
       ctx.fillStyle = "white";
       for (const s of list) {
