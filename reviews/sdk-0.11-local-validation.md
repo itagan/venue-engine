@@ -1,0 +1,26 @@
+# 0.11 审查整改与本地联调
+
+三个仓库的任务分支均为 `feat/venue-audit-local`。SDK 构建修订 `2cb2e81571`，演出端 `3348377`，会务端 `41ce61f`。临时版 `0.11.0-audit.g2cb2e81571` 只用于本地联调，未发布、合并或推送。演出基于 main 995e01d，原 feat/backlog-polish 仍保留。会务基于本地 main f757a7a。
+
+## 变更与验证
+
+| 范围 | 落地内容 | 验收结果 |
+|---|---|---|
+| SDK 可见性 | 2D 与 3D 复用 visibleEntities，覆盖层和定位校验可见座位，3D 座位继承父级拾取策略 | 隐藏层旧版可返回 private 和 hidden-seat，现仅返回 public，3D 中心射线不再命中。逻辑查询保留全量数据 |
+| SDK 交互 | 路线默认归属设置时的楼层，也可显式指定。主题颜色参与缓存。大座位、圆形和旋转命中使用相应几何 | Chrome 像素检查红线变绿后切层恢复蓝色座位。小集合和 501 座索引命中断言通过 |
+| 标记与编辑 | 按楼层、512 画布单位网格保留可见标记块。补丁只失效相关块，座位文本优先投影。响应式编辑器复用 Plan 序列化结果 | 5 万徽标单点更新 P95 从 91.1 ms 降至 18.6 ms。仍会检查当前层分块，缩放改变会重建可见块。历史继续保留快照 |
+| 演出 | PC、H5、场景、服务端、Vue 2.7 统一临时包。Vue 2.7 示例迁至公开 editor 入口 | PC 绘排、编号、拆合、库存、订单及 HTTP 模式通过。H5 360/390/430 宽度回归通过。内置浏览器用 demo-a 两连座模拟被抢，移除冲突后保留 E 排 9 座。Vue 2.7 创建 66 座、刷色、历史、导出和重挂通过 |
+| 会务 | 生产三维及空间错误适配器移入 src，查座索引随投影刷新。H5 增量更新标记、绑定路线楼层、忽略过期挂载 | 管理端 56 文件 306 项，Sites 4 项，H5 5 文件 14 项通过。双画布 47 席六类桌椅、四态、切换、历史、键盘定位与错误恢复通过。H5 390×844 个人和换座标记、点选、清除、连续切图通过。连座求解与预览校验在 SDK 适配器测试中通过 |
+
+## 测量范围
+
+同一探针的 5 万座创建为 31.1 ms，挂载加两帧 47.1 ms，单座改色 P95 18.4 ms，满场徽标改一项中位数 16.6 ms。更新计时截至下一动画帧回调。含图形依赖的独立 Viewer gzip 从 198,861 到 199,194 字节。原预算未放宽。演出 H5 合成 6 万座挂载 47.3 ms，20 次小图挂载销毁后画布残留 0。会务 1 万席编辑验证在 1440×900 SwiftShader 上记录加载 358 ms、预览提交 P95 0.5 ms、动画帧回调 54.4 次/秒。各基准口径不同。
+
+桌面浏览器及合成数据覆盖本地功能，不代表真机 WebView、真实库存或生产排座服务。未执行真实发布、支付和 Java/MySQL 全链路。宿主 Vite 构建仍报告较大分块。通用任意坐标标记、标记避让、底图和 3D 文本能力、键盘逐座导航以及大文档历史增量化仍是后续设计项。
+
+## 复验
+
+- SDK 运行 `npm run verify`、`npm run test:viewer-e2e`、`node reviews/sdk-0.11-probe.mjs`。本地包由 `node scripts/pack-local.mjs` 在干净的 SDK 修订上构建到同级 .sdk-local，已有版本目录不会被覆盖。三个包的私有版本和 peer 依赖同步，manifest.json 记录提交与 SHA-256。
+- 已在临时目录仅复制清单和锁文件，链接同一 .sdk-local 后对三个安装根分别执行 `npm ci --offline --ignore-scripts --no-audit --no-fund`。安装文件与压缩包逐字节对照，重新构建的 JS 也与压缩包一致。独立重建 core.d.ts 存在联合类型顺序差异，已安装声明与压缩包完全一致。
+- 从 SDK 根目录执行 `python3 scripts/check-local.py ../.sdk-local/0.11.0-audit.g2cb2e81571/manifest.json` 校验五处安装。消费端使用 file 依赖，禁用 VITE_LOCAL_VENUE_ENGINE 别名。换机器需携带对应临时包，正式合入前需更新为可分发版本并重新生成锁文件。
+- easy-events 运行 `npm run verify`、`npm run bench:h5`、`npm run build -w @ep/vue27-example && node examples/vue27/test.mjs`。会务两个应用各运行 `npm run check && npm test && npm run build`，管理端追加 `npm run test:sites && npm run sdk:check`，H5 追加 `node tests/sdk-canvas.mjs`。管理端 test-results 中保留 sdk-comparison.png、sdk-edit.png、sdk-10000.json、sdk-h5-markers.png 等本地证据。

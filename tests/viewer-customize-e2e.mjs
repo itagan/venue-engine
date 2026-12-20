@@ -36,6 +36,9 @@ const doc = {
     { id: "s1", floorId: "f1", entityId: "r1", position: { x: 0, y: 0, z: 0 }, rotation: 0, rowLabel: "1", seatLabel: "1", styleId: "vip", accessible: false, companion: false, aisleBefore: false },
   ],
 };
+doc.floors.push({id:"f2", name:"F2", elevation:4});
+doc.entities.push({...doc.entities[0], id:"other", floorId:"f2"});
+doc.seats.push({...doc.seats[0], id:"other-seat", entityId:"other", floorId:"f2"});
 doc.layers = [{id:"mask", name:"Mask", visible:false}];
 doc.entities.push({...doc.entities[0], id:"private", layerId:"mask"});
 doc.seats.push({...doc.seats[0], id:"secret", entityId:"private"});
@@ -101,6 +104,43 @@ try {
   await page.goto(server.resolvedUrls.local[0]);
   await page.waitForFunction(() => Boolean(window.__custom), null, { timeout: 20000 });
 
+  // Sample the center of the active seat, first with a route and then after switching floors.
+  const center = async () => {
+    const shot = await page.screenshot({clip:{x:150,y:150,width:1,height:1}});
+    return page.evaluate(async data => {
+      const img = new Image();
+      img.src = "data:image/png;base64," + data;
+      await img.decode();
+      const ctx = document.createElement("canvas").getContext("2d");
+      ctx.drawImage(img,0,0);
+      return [...ctx.getImageData(0,0,1,1).data].slice(0,3);
+    }, shot.toString("base64"));
+  };
+  await page.evaluate(async () => {
+    const {viewer, waitRaf} = window.__custom;
+    viewer.setTheme({routeColor:"#ff0000"});
+    viewer.setRouteOverlays([{id:"route", width:8, points:[{x:-1,z:0},{x:1,z:0}]}]);
+    await waitRaf();
+  });
+  assert.deepEqual(await center(), [255,0,0]);
+  await page.evaluate(async () => {
+    const {viewer, waitRaf} = window.__custom;
+    viewer.setTheme({routeColor:"#00ff00"});
+    await waitRaf();
+  });
+  assert.deepEqual(await center(), [0,255,0]);
+  await page.evaluate(async () => {
+    const {viewer, waitRaf} = window.__custom;
+    viewer.focusSeat("other-seat");
+    await waitRaf();
+  });
+  assert.deepEqual(await center(), [0,0,255]);
+  await page.evaluate(async () => {
+    const {viewer, waitRaf} = window.__custom;
+    viewer.focusSeat("s1");
+    viewer.setRouteOverlays([]);
+    await waitRaf();
+  });
   const pngB64 = (await page.screenshot({ type: "png" })).toString("base64");
   const res = await page.evaluate(async (b64) => {
     const { viewer, picked, dblHits, ctxHits, getCustomSeatCalls, setBlockPick, waitRaf } = window.__custom;
