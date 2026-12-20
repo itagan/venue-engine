@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`Cell`、`Editor`、`FanSection`、`Layout`、`Plan`、`StateFactory`、`Tool`
+`Cell`、`Editor`、`FanSection`、`Layout`、`Plan`、`StateFactory`、`Tool`、`ViewerLabels`、`ViewerTheme`
 
 ## 完整声明
 
