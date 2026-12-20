@@ -11,6 +11,15 @@ import {
   type SeatingRules,
 } from "./rules";
 import { workerSolver, solveJob } from "./worker";
+import {
+  createSolverRegistry as createRegistry,
+  type SolverBackend,
+  type SolverRegistry,
+} from "./backends";
+export type { SolverBackend, SolverRegistry };
+export function createSolverRegistry(fallback: Solver = solveAllocation) {
+  return createRegistry(fallback, validatePreview);
+}
 export type { SeatingRules, TableRule } from "./rules";
 export function createWorkerSolver(
   factory: () => Worker,
@@ -579,9 +588,10 @@ export function diagnoseAllocation(
 export async function solveWithDiagnostics(
   request: AllocationRequest,
   options?: Parameters<Solver>[1],
+  solver: Solver = solveAllocation,
 ) {
   const input = structuredClone(request);
-  const preview = await solveAllocation(input, options);
+  const preview = await solver(input, options);
   if (!preview.unassigned.length)
     return { complete: true, preview, witnesses: [] as AllocationWitness[] };
   const witnesses = diagnoseAllocation(input);

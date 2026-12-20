@@ -5,11 +5,11 @@
 
 ## 运行时导出
 
-`MAX_EXPANDED_CANDIDATES`、`adjacentRun`、`contiguousRun`、`createLookup`、`createRemoteSolver`、`createWorkerSolver`、`diagnoseAllocation`、`expandCandidates`、`solveAllocation`、`solveWithDiagnostics`、`solveWorkerJob`、`validatePreview`
+`MAX_EXPANDED_CANDIDATES`、`adjacentRun`、`contiguousRun`、`createLookup`、`createRemoteSolver`、`createSolverRegistry`、`createWorkerSolver`、`diagnoseAllocation`、`expandCandidates`、`solveAllocation`、`solveWithDiagnostics`、`solveWorkerJob`、`validatePreview`
 
 ## 类型导出
 
-`AllocationPreview`、`AllocationRequest`、`AllocationWitness`、`Assignment`、`SeatingRules`、`Solver`、`TableRule`
+`AllocationPreview`、`AllocationRequest`、`AllocationWitness`、`Assignment`、`SeatingRules`、`Solver`、`SolverBackend`、`SolverRegistry`、`TableRule`
 
 ## 完整声明
 

@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 
+- **可插拔求解后端**：`./seating` 新增 `createSolverRegistry`（支持按 `priority` 与 `supports(input)` 选择自定义后端，默认回退 `solveAllocation`，并对所有返回结果强制执行 `validatePreview`）；`solveWithDiagnostics` 新增可选 `solver` 参数。新增单元测试 `tests/solver-backends.mjs`。
 - **带孔多边形 `holes`**：`VenueEntity` 新增可选 `holes?: Position3[][]`（需配合 `outline` 使用）。覆盖模型校验（`validateVenueDocument`）、几何命中（`insidePolygon` / `polygonHolePoints`）、会话位姿变换与轮廓校验（`session.ts`）、Pixi 二维渲染（`.cut()`）、Overview 渲染（`evenodd`）、拾取穿透以及 Three.js 挤出建模（`Shape.holes`），新增单元测试 `tests/polygon-holes.mjs`。
 - **统一错误模型**：`seating`、`rules`、`runs`、`assembly`、`drawing`、`checkpoints`、`session`、`scene` 中的 `RangeError` 全部改为带稳定 `code` 的 `VenueError`（仍继承 `RangeError`，`instanceof RangeError` 保持兼容）。`./space` 与 Worker 内部保持原状以维持入口独立。
 - **文档事实门禁**：新增 `tests/docs-facts.mjs`，校验文档版本号与 `exports` 入口，并接入 `test:unit`。
