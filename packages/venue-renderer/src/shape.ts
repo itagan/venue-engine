@@ -23,6 +23,7 @@ export interface DrawShape {
     mirrored?: boolean;
     capacity?: number;
     objectType?: string;
+    pickable?: boolean;
     tableShape?: string;
     parts?: { x: number; y: number; w: number; h: number }[];
     fontSize?: number;

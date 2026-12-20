@@ -71,6 +71,7 @@ type Instance = Hit & {
   solid?: BufferGeometry;
   part?: { x: number; z: number };
   round?: boolean;
+  pickable?: boolean;
   label?: string;
   position: Position3;
   rotation: number;
@@ -164,6 +165,7 @@ function build(doc: VenueDocument, options: ThreeOptions) {
         part,
         partId: part.id,
         round: !parts?.length && e.appearance?.tableShape === "circle",
+        pickable: e.spatial?.pickable,
         floorId: e.floorId,
         entityId: e.id,
         rotation: e.rotation,
@@ -238,7 +240,7 @@ function build(doc: VenueDocument, options: ThreeOptions) {
   ): Hit | undefined {
     if (!Number.isSafeInteger(hit.instanceId)) return;
     const item = identities.get(hit.object)?.[hit.instanceId ?? -1];
-    if (item && visibleFloors.get(item.floorId)?.visible)
+    if (item && item.pickable !== false && visibleFloors.get(item.floorId)?.visible)
       return {
         floorId: item.floorId,
         entityId: item.entityId,
@@ -427,7 +429,10 @@ function build(doc: VenueDocument, options: ThreeOptions) {
       }
     }
     next.entities.forEach((e, i) => {
-      if (e !== previous.entities[i]) update(e.id, e.position, e.rotation, e);
+      if (e !== previous.entities[i]) {
+        for (const ref of refs.get(e.id) ?? []) ref.item.pickable = e.spatial?.pickable;
+        update(e.id, e.position, e.rotation, e);
+      }
     });
     next.seats.forEach((e, i) => {
       if (e !== previous.seats[i]) update(e.id, e.position, e.rotation);

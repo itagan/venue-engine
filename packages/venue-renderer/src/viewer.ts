@@ -636,6 +636,7 @@ export function createPixiViewer(
     for (let c = candidates.length - 1; c >= 0; c--) {
       const shape = shapes[candidates[c]];
       const b = shape.b;
+      if (b.pickable === false) continue;
       const q = local(b, p);
       if (
         Math.abs(q.x) > shape.w / 2 ||
