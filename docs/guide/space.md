@@ -65,3 +65,11 @@ const policy: SpatialPolicy = {
 - [组合、嵌套、吸附与碰撞检测指南](./assembly)
 - [模块划分与依赖关系](./modules)
 - [数据模型与坐标系](/model)
+
+## 2D/2.5D 视线遮挡检查
+
+`./space` 与 `./scene` 导出纯计算函数 `checkSightlines(volumes, sightlines)`，不依赖 Three.js 或 Pixi.js：
+
+- `volumes: SpatialVolume[]`：包含 `id`、`floorId?`、`shape: Solid`（多边形或 `radius` 圆柱体）、`baseY?`、`topY?` 及 `policy?: SpatialPolicy`。
+- `sightlines: Sightline[]`：显式定义的起点与终点射线 `from` / `to`（支持可选高度 `y`），可通过 `sourceId` / `targetId` 跳过起终点自身，通过 `floorId` 过滤楼层。
+- 仅评估 `blocksSight(volume.policy ?? {}) === true` 的对象，返回按射线参数 `t` 排序的 `OcclusionIssue[]`。

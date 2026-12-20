@@ -2,10 +2,13 @@
 
 本文档记录 `@itagan/venue-engine` 与 `@itagan/venue-three` 各轮迭代的核心变更。历史评审与验证报告保留在 `reviews/` 目录中，原始性能采样见 `reviews/sdk-*-metrics.json`。当前所有 `*-local.0` 版本均为本地验证版本，尚未发布至 npm。
 
-## [0.9.0-local.0] — 进行中（本地工作区）
+## [0.9.0-local.0] — 进行中（分支 `feat/sdk-spatial-decouple`）
 
 - 升级 `packages/venue-engine/package.json` 与 `packages/venue-three/package.json` 至 `0.9.0-local.0`。
-- 新增 `packages/venue-engine/src/solid.ts`（纯几何与碰撞原语），并在构建与文档校验配置中预置 `./space` 入口（`packages/venue-engine/src/space.ts` 尚未创建）。
+- **I1 空间策略与能力解耦**：在 `./space` 与 `SpatialPolicy` 中新增 `protected`、`stackable`、`pickable` 及 `isProtected`、`canStackOn`、`isPickable` 辅助函数；移除 `session.ts`、`handles.ts`、`chunks.ts` 对 `kind` 的硬编码限制。
+- **I2 破坏性重构（英文枚举与去默认业务名）**：将 `layout`（`"linear" | "arc" | "fan" | "ellipse"`）、`tableShape`（`"circle" | "rect"`）、`StadiumOptions.shape`（`"circle" | "ellipse" | "racetrack"`）及渲染器 `objectType`（`"platform" | "zone" | "panel"`）全部英文化；移除底层 SDK 硬编码中文默认业务名；`session.ts` 自定义对象校验仅按 `extension` + `outline` 能力判断。
+- **I3 视线遮挡检查**：在 `./space`（并由 `./scene` 重导出）新增 2D/2.5D `checkSightlines(volumes, sightlines)`（支持多边形/圆柱体、高程区间与 `blocksSight`），附单元测试 `tests/sightlines.mjs`。
+- **I4 轻量排座封装包**：新增 `packages/venue-seating`（`@itagan/venue-seating`），提供 `createRowBlock`、`createRoundTable`、`createRectTable`、`createStandingZone`、`createStage` 预设工厂（名称由宿主显式传入）并重导出排座求解与检索 API，不依赖 Pixi/Three。
 - 系统梳理 0.2 至 0.8 七轮迭代的正式 VitePress 开发文档（见 `docs/`）。
 
 ## [0.8.0-local.0] — 第七轮迭代（[`reviews/sdk-0.8.md`](reviews/sdk-0.8.md)）
