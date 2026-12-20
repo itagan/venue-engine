@@ -3,6 +3,7 @@ import { shouldFlipLabels, shouldShowRowLabels, type DrawShape, type Palette } f
 import {
   DEFAULT_FONT_FAMILY,
   type ViewerLabels,
+  type ViewerRenderHooks,
   type ViewerTheme,
 } from "./theme";
 
@@ -25,6 +26,7 @@ export function rowRaster(megapixels: number) {
     theme?: ViewerTheme,
     labels?: ViewerLabels,
     maxScale = 4,
+    drawSeatCanvas?: ViewerRenderHooks["drawSeatCanvas"],
   ) {
     const { b, list } = shape;
     if (
@@ -96,14 +98,29 @@ export function rowRaster(megapixels: number) {
     ctx.font = `500 8px ${fontFamily}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
+    const customDrawn = drawSeatCanvas ? new Set<string>() : undefined;
     for (const s of list) {
-      ctx.globalAlpha = s.opacity ?? 1;
-      ctx.fillStyle =
+      const seatAlpha = s.opacity ?? 1;
+      const fillColor =
         s.tint ??
         palette.get(s.band) ??
         b.tint ??
         palette.get(b.band) ??
         fallbackColor;
+      if (
+        drawSeatCanvas?.({
+          seat: s,
+          color: fillColor,
+          alpha: seatAlpha,
+          showNumber: detail,
+          ctx,
+        })
+      ) {
+        customDrawn!.add(s.id);
+        continue;
+      }
+      ctx.globalAlpha = seatAlpha;
+      ctx.fillStyle = fillColor;
       ctx.beginPath();
       if (seatShape === "circle") {
         ctx.arc(s.x, s.y, seatSize / 2, 0, 2 * Math.PI);
@@ -147,7 +164,7 @@ export function rowRaster(megapixels: number) {
         Math.cos((b.rotation * Math.PI) / 180) < 0;
       ctx.fillStyle = "white";
       for (const s of list) {
-        if (!s.companion && (!detail || s.accessible)) continue;
+        if (customDrawn?.has(s.id) || (!s.companion && (!detail || s.accessible))) continue;
         const value = s.companion ? companionText : String(s.num);
         if (!flip && !s.companion && value.length <= 2) {
           ctx.fillText(value, s.x, s.y, 13);

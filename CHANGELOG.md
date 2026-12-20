@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 
+- **栅格化快路径自定义钩子 `drawSeatCanvas`**：`ViewerRenderHooks` 新增可选 `drawSeatCanvas(ctx)`（Canvas2D），启用后未选中分块继续保留在高速 `rowRaster` 路径上，选中分块自动落入矢量 `paintShape` + `drawSelection`，兼顾万席性能与自定义座位绘制。
 - **渲染器 Token 收口、编辑手柄拆离与覆盖层 Text 池**：
   - `theme.ts` 导出 `DEFAULT_FONT_FAMILY`（`"system-ui, -apple-system, sans-serif"`），`ViewerTheme` 新增 `routeColor` / `overlayLabelColor`，`ViewerLodOptions` 新增 `overlayLabelMinScale`。
   - `render.ts` / `row-raster.ts` 默认字体统一为 `DEFAULT_FONT_FAMILY`；默认文案中性化（`companion: "C"`、`emptyBlock: "-"`、`standingCapacity: "${name} · ${capacity}"`）。

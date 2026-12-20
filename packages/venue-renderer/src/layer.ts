@@ -127,14 +127,16 @@ export function createLayer(
         entry.shape.b.polygon !== o.b.polygon ||
         entry.shape.b.holes !== o.b.holes
       ) {
-        const useCustom = !!(hooks?.drawSeat || hooks?.drawSelection);
+        // If drawSeatCanvas is supplied, unselected chunks stay on the fast rowRaster path
+        // (selected chunks automatically fall through to vector paintShape + drawSelection).
+        const useVectorCustom = !!(hooks?.drawSeat && !hooks?.drawSeatCanvas);
         const reuse =
-          !useCustom && o.chunk && entry?.shape === o && entry.key === key
+          !useVectorCustom && o.chunk && entry?.shape === o && entry.key === key
             ? entry.node
             : undefined;
         if (!reuse) entry?.node.destroy({ children: true });
         const node =
-          (!useCustom &&
+          (!useVectorCustom &&
             o.chunk &&
             raster(
               o,
@@ -148,6 +150,7 @@ export function createLayer(
               theme,
               labels,
               rasterMaxScale,
+              hooks?.drawSeatCanvas,
             )) ||
           paintShape(
             o,
