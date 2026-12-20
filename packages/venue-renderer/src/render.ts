@@ -2,10 +2,11 @@ import { isObjectLikeKind } from "@itagan/venue-model/viewer";
 import { BitmapText, Container, Graphics, Text } from "pixi.js";
 import { polygonHolePoints, polygonPoints, world, type Point } from "@itagan/venue-geometry";
 import { shouldFlipLabels, shouldShowRowLabels, type DrawShape, type Palette } from "./shape";
-import type {
-  ViewerLabels,
-  ViewerRenderHooks,
-  ViewerTheme,
+import {
+  DEFAULT_FONT_FAMILY,
+  type ViewerLabels,
+  type ViewerRenderHooks,
+  type ViewerTheme,
 } from "./theme";
 // Pick a wide interior span so the caption stays inside sloped or concave edges.
 function caption(points: Point[], height: number) {
@@ -74,12 +75,19 @@ export function paintShape(
   theme?: ViewerTheme,
   labels?: ViewerLabels,
   hooks?: ViewerRenderHooks,
+  drawBlockSelection?: (
+    g: Graphics,
+    o: DrawShape,
+    w: number,
+    h: number,
+    cy: number,
+  ) => void,
 ) {
   const { b, w, h, cy, list } = o;
   const seatSize = theme?.seat?.size ?? 14.8;
   const seatRadius = theme?.seat?.radius ?? 3.6;
   const seatShape = theme?.seat?.shape ?? "rounded-rect";
-  const fontFamily = theme?.fontFamily ?? "PingFang SC, sans-serif";
+  const fontFamily = theme?.fontFamily ?? DEFAULT_FONT_FAMILY;
   const fallbackColor = theme?.fallbackColor ?? "#70817c";
   const selStroke = theme?.selectionStroke ?? "#132c37";
   const selIcon = theme?.selectionIconColor ?? "#ffffff";
@@ -201,7 +209,7 @@ export function paintShape(
         ? b.name
         : labels?.standingCapacity
           ? labels.standingCapacity(b.name, b.capacity)
-          : b.name + " · " + b.capacity + " 人",
+          : b.name + " · " + b.capacity,
       pos.x,
       pos.y,
       theme?.standingLabelColor ?? "#203636",
@@ -243,10 +251,10 @@ export function paintShape(
   }
   if (!list.length && b.kind === "rows") {
     g.rect(-11, -11, 22, 22).stroke({ width: 1, color: "#95aca8" });
-    label(labels?.emptyBlock ?? "空", 0, 0, "#51645c", 10);
+    label(labels?.emptyBlock ?? "-", 0, 0, "#51645c", 10);
   }
   const rows = new Set<string>();
-  const companionText = labels?.companion ?? "伴";
+  const companionText = labels?.companion ?? "C";
   for (const s of list) {
     if (clip) {
       const p = world(b, s);
@@ -331,35 +339,13 @@ export function paintShape(
     (b.section || ((b.rows ?? 0) > 1 && (b.start !== 1 || !b.letters)))
   )
     label(b.section || b.name, 0, cy + h / 2 + 16, "#496166", 13, w);
-  if (selection.has(b.id) && b.layout !== "fan" && !b.ellipse) {
-    if (o.handle) {
-      const { x, y } = o.handle;
-      g.moveTo(x - 16, y)
-        .lineTo(x, y)
-        .stroke({ color: "#c4610b", width: 1.6 });
-      g.circle(x, y, 7).fill("#da6813").stroke({ color: "white", width: 1.5 });
-      g.moveTo(x - 3, y + 1.2)
-        .quadraticCurveTo(x, y - 3, x + 3, y + 1.2)
-        .stroke({ color: "white", width: 1.5 });
-    }
-    const y0 = cy - h / 2;
-    g.rect(-w / 2, y0, w, h).stroke({ width: 1.7, color: "#065e58" });
-    g.moveTo(0, y0)
-      .lineTo(0, y0 - 17)
-      .stroke({ width: 1.6, color: "#065e58" });
-    g.circle(0, y0 - 19, 5)
-      .fill("#fff")
-      .stroke({ width: 1.7, color: "#065e58" });
-    for (const v of polygonPoints(b) || [])
-      g.circle(v.x, v.y, 4.4)
-        .fill("#08776d")
-        .stroke({ width: 1.5, color: "white" });
-    if (!b.path && !b.boundaryId)
-      for (const dx of [-w / 2, w / 2])
-        for (const dy of [y0, y0 + h])
-          g.rect(dx - 3, dy - 3, 6, 6)
-            .fill("white")
-            .stroke({ width: 1.5, color: "#065e58" });
+  if (
+    drawBlockSelection &&
+    selection.has(b.id) &&
+    b.layout !== "fan" &&
+    !b.ellipse
+  ) {
+    drawBlockSelection(g, o, w, h, cy);
   }
   return group;
 }

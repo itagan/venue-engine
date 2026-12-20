@@ -24,6 +24,7 @@ export type { DraftTools, DraftEvent } from "./drafting";
 import { world, type Point } from "@itagan/venue-geometry";
 import { createOverview } from "./overview";
 import { createLayer, fitScene } from "./layer";
+import { drawBlockSelection } from "./editor-handles";
 import type { DrawShape } from "./shape";
 import { projectDocument } from "./project";
 
@@ -87,7 +88,12 @@ export async function mountObjectEditor(
   );
   const view = new CameraContainer();
   app.stage.addChild(view);
-  const layer = createLayer(view.addChild(new Container()));
+  const layer = createLayer(
+    view.addChild(new Container()),
+    undefined,
+    false,
+    drawBlockSelection,
+  );
   const overview = createOverview();
   view.addChild(overview.sprite);
   const overlay = view.addChild(new Graphics());

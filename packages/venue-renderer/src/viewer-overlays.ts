@@ -3,7 +3,7 @@ import { gridStep } from "@itagan/venue-geometry";
 import type { VenueSeat } from "@itagan/venue-model";
 import type { CameraContainer } from "./camera";
 import type { RouteOverlay, SeatOverlay } from "./viewer";
-import type { ViewerTheme } from "./theme";
+import { DEFAULT_FONT_FAMILY, type ViewerTheme } from "./theme";
 
 export function sameOverlay(a: SeatOverlay | undefined, b: SeatOverlay) {
   return (
@@ -64,6 +64,7 @@ export function drawViewerRoutes(
   routeVersion: number,
   metersPerUnit: number,
   prevKey: string,
+  defaultColor = "#1769ed",
 ): string {
   if (!view || routes.length === 0) {
     routeLayer.visible = false;
@@ -80,7 +81,7 @@ export function drawViewerRoutes(
   const px = 1 / scaleX;
   for (const r of routes) {
     if (r.points.length < 2) continue;
-    const color = r.color ?? "#1769ed";
+    const color = r.color ?? defaultColor;
     const width = (r.width ?? 2.5) * px;
     if (r.dashed) {
       const dash = 8 * px;
@@ -151,32 +152,34 @@ export function drawViewerOverlays(
   getSeat: (id: string) => Readonly<VenueSeat> | undefined,
   theme: ViewerTheme,
   prevKey: string,
+  labelMinScale = 0.85,
 ): string {
   if (!view || overlays.size === 0) {
     overlayLayer.visible = false;
     return "";
   }
   const scaleX = view.scale.x || 1;
-  const showLabels = scaleX >= 0.85;
+  const showLabels = scaleX >= labelMinScale;
   const unitSize = overscan / scaleX;
   const edge = (px: number) => Math.floor(px / overscan) * unitSize;
   const minX = edge(-view.x) - unitSize;
   const minY = edge(-view.y) - unitSize;
   const maxX = edge(screenWidth - view.x) + 2 * unitSize;
   const maxY = edge(screenHeight - view.y) + 2 * unitSize;
-  const key = `${floor}|${overlayVersion}|${showLabels ? 1 : 0}|${minX}|${minY}|${maxX}|${maxY}`;
+  const fontFamily = theme.fontFamily ?? DEFAULT_FONT_FAMILY;
+  const defaultLabelColor = theme.overlayLabelColor ?? "#17314d";
+  const key = `${floor}|${overlayVersion}|${fontFamily}|${defaultLabelColor}|${showLabels ? 1 : 0}|${minX}|${minY}|${maxX}|${maxY}`;
   if (key === prevKey) {
     overlayLayer.visible = true;
     return key;
   }
   overlayLayer.visible = true;
   overlayGfx.clear();
-  for (const child of overlayLabels.removeChildren()) {
-    child.destroy();
-  }
   const px = 1 / scaleX;
   const strokeW = Math.min(3, Math.max(1.2, 2 * px));
-  const fontFamily = theme.fontFamily ?? "system-ui, -apple-system, sans-serif";
+  // Pool existing Text nodes instead of destroying/recreating on every overlay patch.
+  const pool = overlayLabels.children as Text[];
+  let used = 0;
   for (const [id, ov] of overlays) {
     const seat = getSeat(id);
     if (!seat || seat.floorId !== floor) continue;
@@ -192,18 +195,26 @@ export function drawViewerOverlays(
       overlayGfx.circle(sx + 7, sy - 7, 3.5).fill(ov.badgeColor);
     }
     if (showLabels && ov.label) {
-      const text = new Text({
-        text: ov.label,
-        style: {
-          fontFamily,
-          fontSize: 9,
-          fill: ov.labelColor ?? "#17314d",
-        },
-      });
-      text.anchor.set(0.5, 0);
+      const fill = ov.labelColor ?? defaultLabelColor;
+      let text = pool[used];
+      if (!text) {
+        text = new Text({
+          text: ov.label,
+          style: { fontFamily, fontSize: 9, fill },
+        });
+        text.anchor.set(0.5, 0);
+        overlayLabels.addChild(text);
+      } else {
+        if (text.text !== ov.label) text.text = ov.label;
+        if (text.style.fontFamily !== fontFamily)
+          text.style.fontFamily = fontFamily;
+        if (text.style.fill !== fill) text.style.fill = fill;
+        text.visible = true;
+      }
       text.position.set(sx, sy + 11);
-      overlayLabels.addChild(text);
+      used++;
     }
   }
+  for (let i = used; i < pool.length; i++) pool[i]!.visible = false;
   return key;
 }

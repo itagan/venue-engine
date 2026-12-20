@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+- **渲染器 Token 收口、编辑手柄拆离与覆盖层 Text 池**：
+  - `theme.ts` 导出 `DEFAULT_FONT_FAMILY`（`"system-ui, -apple-system, sans-serif"`），`ViewerTheme` 新增 `routeColor` / `overlayLabelColor`，`ViewerLodOptions` 新增 `overlayLabelMinScale`。
+  - `render.ts` / `row-raster.ts` 默认字体统一为 `DEFAULT_FONT_FAMILY`；默认文案中性化（`companion: "C"`、`emptyBlock: "-"`、`standingCapacity: "${name} · ${capacity}"`）。
+  - 编辑器块级选中框/旋转柄/顶点柄拆离至 `editor-handles.ts`（`./viewer` 不再引入）。
+  - `overview.ts` 接入 `theme.fallbackColor` / `theme.tableFill`。
+  - `viewer-overlays.ts` 新增轻量 `Text` 对象复用池，避免每次 `overlayVersion` 变更反复销毁与重建节点。
 - **分层 `tsconfig` project references**：为 7 个内部包补充 `composite` `tsconfig.json` 与 `packages/tsconfig.refs.json`（输出至 `.tsc/`，已加入 `.gitignore`），并在 `typecheck` 中接入 `tsc -b packages/tsconfig.refs.json`，在编译期强约束包依赖层级。
 - **解耦渲染层业务语义**：在 `shape.ts` 中新增通用渲染标记 `flipLabels` / `showRowLabels` 及 `shouldFlipLabels` / `shouldShowRowLabels`，在 `project.ts` 投影边界映射；`render.ts`、`row-raster.ts`、`layer.ts` 不再直接判断 `stadiumId` 或 `layout === "fan"`；`venue-renderer/src/index.ts` 的 WebGL 初始化失败文案改为中性英文提示。
 - **破坏性重构（Phase 3）：统一内部包命名空间**：全部内部包由 `@ep/venue-*` 重命名为 `@itagan/venue-*`（`geometry`/`placement`/`model`/`interaction`/`core`/`renderer`），同步更新 `rollup.types.mjs`、`tests/package-boundaries.mjs`、`package-lock.json` 与文档。

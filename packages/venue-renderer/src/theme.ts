@@ -1,6 +1,8 @@
 import type { Graphics } from "pixi.js";
 import type { DrawShape } from "./shape";
 
+export const DEFAULT_FONT_FAMILY = "system-ui, -apple-system, sans-serif";
+
 export interface ViewerTheme {
   /** 画布背景颜色 */
   background?: string;
@@ -16,6 +18,8 @@ export interface ViewerTheme {
   standingLabelColor?: string;
   noteFill?: string;
   noteStroke?: string;
+  routeColor?: string;
+  overlayLabelColor?: string;
   seat?: {
     size?: number;
     radius?: number;
@@ -34,6 +38,7 @@ export interface ViewerLodOptions {
   overviewMinSeats?: number;
   overviewMaxScale?: number;
   detailLabelMinScale?: number;
+  overlayLabelMinScale?: number;
   rasterMaxScale?: number;
 }
 

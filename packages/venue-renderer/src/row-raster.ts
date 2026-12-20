@@ -1,6 +1,10 @@
 import { Container, Sprite, Texture } from "pixi.js";
 import { shouldFlipLabels, shouldShowRowLabels, type DrawShape, type Palette } from "./shape";
-import type { ViewerLabels, ViewerTheme } from "./theme";
+import {
+  DEFAULT_FONT_FAMILY,
+  type ViewerLabels,
+  type ViewerTheme,
+} from "./theme";
 
 /** Bounded, screen-resolution cache for local seat runs. Parent transforms stay on the container. */
 export function rowRaster(megapixels: number) {
@@ -81,14 +85,14 @@ export function rowRaster(megapixels: number) {
     ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
     ctx.clearRect(left, top, width / scale, height / scale);
     const palette = paletteMap ?? new Map(bands.map((band) => [band.id, band.color]));
-    const fontFamily = theme?.fontFamily ?? "PingFang SC,sans-serif";
+    const fontFamily = theme?.fontFamily ?? DEFAULT_FONT_FAMILY;
     const seatSize = theme?.seat?.size ?? 14.8;
     const seatRadius = theme?.seat?.radius ?? 3.6;
     const seatShape = theme?.seat?.shape ?? "rounded-rect";
     const fallbackColor = theme?.fallbackColor ?? "#70817c";
     const noteFill = theme?.noteFill ?? "#ffeb99";
     const noteStroke = theme?.noteStroke ?? "#5b4f29";
-    const companionText = labels?.companion ?? "伴";
+    const companionText = labels?.companion ?? "C";
     ctx.font = `500 8px ${fontFamily}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
