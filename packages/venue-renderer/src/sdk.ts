@@ -1,6 +1,8 @@
 import { createEditor, type Tool, validate } from "@itagan/venue-core";
 import { toVenueDocument, type Plan, type Layout } from "@itagan/venue-model";
 import { createScene } from "./index";
+import type { ViewerLabels, ViewerTheme } from "./theme";
+export type { ViewerLabels, ViewerTheme };
 export { readPlan } from "@itagan/venue-model";
 export { createScene };
 export {
@@ -30,9 +32,14 @@ export class VenueEditor {
     container: HTMLElement;
     data: Plan;
     notify?: (text: string) => void;
+    theme?: ViewerTheme;
+    labels?: ViewerLabels;
   }) {
     this.core = createEditor(options.data, { notify: options.notify });
-    this.scene = createScene(this.core);
+    this.scene = createScene(this.core, {
+      theme: options.theme,
+      labels: options.labels,
+    });
     this.ready = this.scene.mount(options.container).then(() => {
       if (!this.disposed && !this.scene.ready.value)
         throw new Error(this.scene.tooltip.value);

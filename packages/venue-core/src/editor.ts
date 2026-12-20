@@ -218,6 +218,13 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     ),
   );
   function expandSeats(scope: "row" | "block" | "section" | "style") {
+    if (
+      scope !== "row" &&
+      scope !== "block" &&
+      scope !== "section" &&
+      scope !== "style"
+    )
+      throw new RangeError(`Unknown expandSeats scope: ${String(scope)}`);
     if (tool.value !== "seat" || !picks.value.length) return;
     type Picked = (typeof picks.value)[number];
     function key(b: Block, s: Picked["s"]) {

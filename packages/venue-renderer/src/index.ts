@@ -15,8 +15,12 @@ import { drawFan } from "./fan";
 import { seatPath, paintShape } from "./render";
 import { drawBlockSelection } from "./editor-handles";
 import { createOverview } from "./overview";
+import type { ViewerLabels, ViewerTheme } from "./theme";
 
-export function createScene(ed: Editor) {
+export function createScene(
+  ed: Editor,
+  options?: { theme?: ViewerTheme; labels?: ViewerLabels },
+) {
   const { ref } = ed.state;
   let host: HTMLElement | undefined;
   const camera = ref({ x: 0, y: 0, scale: 1, width: 0, height: 0 });
@@ -260,6 +264,8 @@ export function createScene(ed: Editor) {
         false,
         sameRing,
         true,
+        options?.theme,
+        options?.labels,
       );
     } else {
       overview.sprite.visible = false;
@@ -271,6 +277,9 @@ export function createScene(ed: Editor) {
         selection,
         detail,
         sameRing,
+        false,
+        options?.theme,
+        options?.labels,
       );
     }
     if (
@@ -283,7 +292,18 @@ export function createScene(ed: Editor) {
             4))
     ) {
       draftNode = layer.addChild(
-        paintShape(geometry(draft), plan.value.bands, new Set(), false),
+        paintShape(
+          geometry(draft),
+          plan.value.bands,
+          new Set(),
+          false,
+          false,
+          undefined,
+          false,
+          undefined,
+          options?.theme,
+          options?.labels,
+        ),
       );
       draftNode.alpha = 0.76;
     }

@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 
+- **修复编辑器 `createScene` / `VenueEditor` 缺少 `labels`/`theme` 选项及 `expandSeats` 参数校验**：`createScene` 与 `VenueEditor` 支持传入可选 `theme` / `labels`（与 `createPixiViewer` 对齐，允许编辑器覆盖站区/陪同/空排块文案）；`expandSeats` 对未知 `scope` 主动报错，防止误选全场座位。
 - **对象编辑器与辅助层主题化**：新增 `EditorHandleTheme`（`editor-handles.ts`）与 `DraftingTheme`（`drafting.ts`），`mountObjectEditor` 新增可选 `theme` 配置手柄、对齐参考线、测量线、绘制框、提示与标尺配色；在 `docs/guide/viewer.md` 补充 `drawSeatCanvas` 快路径说明。
 - **栅格化快路径自定义钩子 `drawSeatCanvas`**：`ViewerRenderHooks` 新增可选 `drawSeatCanvas(ctx)`（Canvas2D），启用后未选中分块继续保留在高速 `rowRaster` 路径上，选中分块自动落入矢量 `paintShape` + `drawSelection`，兼顾万席性能与自定义座位绘制。
 - **渲染器 Token 收口、编辑手柄拆离与覆盖层 Text 池**：
