@@ -20,7 +20,7 @@ export function fixture(total: number): Plan {
       for (let i = -2; i <= 2; i++) {
         const section = "ABCD"[tier] + (i + 3);
         const b = block("rows", section, 0, 0, String(tier), {
-          layout: "扇形",
+          layout: "fan",
           fanAngle: angle,
           cols: 10,
           rows: 5,

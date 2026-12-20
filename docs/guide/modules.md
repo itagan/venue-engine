@@ -37,11 +37,13 @@
 | `@itagan/venue-three` | 浏览器（需 `three`） | 不反向打包主包运行时 | 三维查看、编辑、变换手柄 |
 
 
-## 构建时强校验规则
+## 构建时与编译期强校验规则
 
-1. **禁止引入业务与框架代码**：任何 SDK 模块若导入 `/apps/`、`/@ep/scenarios/` 或 `vue`、`react`、`element-plus`、`vant`，构建直接报错。
+1. **禁止引入业务与框架代码**：任何 SDK 模块若导入 `/apps/`、`/@ep/scenarios/`（宿主业务包路径）或 `vue`、`react`、`element-plus`、`vant`，构建直接报错。
 2. **禁止反向依赖渲染库**：除 `./viewer`、`./objects` 和 `./editor` 外，其余所有入口均不得间接加载 `pixi.js` 或 `venue-renderer`。
-3. **禁止类型泄露**：主包与三维包均通过 `rollup-plugin-dts` 或 `tsc` 输出独立 `.d.ts`，确保消费端无需内部 workspace 提升。
+3. **源码级边界与分层编译**：`tests/package-boundaries.mjs` 校验 `@itagan/venue-*` 依赖白名单、相对路径越界、外部渲染库与循环依赖；`packages/tsconfig.refs.json` 通过 `tsc -b` 提供编译期 project references 约束。
+4. **体积与性能预算**：`tests/budgets.mjs`（对照 `reviews/budgets.json`）在 `npm test` 中校验各入口 gzip 体积（+10%）及 CPU 校准性能比值（3×）。
+5. **禁止类型泄露**：主包与三维包均通过 `rollup-plugin-dts` 或 `tsc` 输出独立 `.d.ts`，确保消费端无需内部 workspace 提升。
 
 ## 单符号按需加载体积参考
 

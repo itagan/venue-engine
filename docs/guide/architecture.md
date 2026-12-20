@@ -71,7 +71,8 @@
 ```bash
 npm run docs:sync      # 构建并校验/同步 docs/reference/*.md
 npm run docs:check     # 构建文档、校验示例 TypeScript 类型并在浏览器运行示例
-npm run verify         # 完整类型检查、单元测试、Worker 与离线打包验证
+npm run verify         # 类型检查（含 project references）、单测、边界、预算、离线打包
+npm run test:viewer-e2e # 浏览器 WebGL 实测（holes、hover、overview、burst、定制 API）
 ```
 
 ## 相关文档
