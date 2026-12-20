@@ -1,0 +1,185 @@
+// Real-browser verification for Phase 1 viewer customization API:
+//   - ViewerTheme (background, seat.shape, selectionStroke) & ViewerLabels (canvasAriaLabel)
+//   - ViewerRenderHooks.drawSeat overriding default seat drawing
+//   - camera.wheel: false (does not hijack page scroll or zoom)
+//   - onBeforePick returning false blocks onPick
+//   - onDoubleClick & onContextMenu hit payloads
+//   - getCustomLayer() returns a mounted Pixi Container
+import assert from "node:assert/strict";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { chromium } from "playwright";
+import { createServer } from "vite";
+
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "venue-customize-e2e-")));
+const viewerEntry = resolve("packages/venue-engine/dist/viewer.js");
+
+writeFileSync(
+  join(tmp, "index.html"),
+  `<!doctype html><html><head><link rel="icon" href="data:,"></head><body style="margin:0"><div id="host" style="width:300px;height:300px"></div><script type="module" src="/main.js"></script></body></html>`,
+);
+writeFileSync(
+  join(tmp, "main.js"),
+  `import { createPixiViewer } from ${JSON.stringify("/@fs" + viewerEntry)};
+const doc = {
+  schemaVersion: 2,
+  id: "custom-e2e",
+  name: "Custom E2E",
+  coordinates: { unit: "m", up: "Y", plane: "XZ", rotation: "clockwise-degrees" },
+  presentation: { metersPerUnit: 0.05, palette: [{ id: "vip", color: "#00aa55" }] },
+  floors: [{ id: "f1", name: "F1", elevation: 0 }],
+  entities: [
+    { id: "r1", floorId: "f1", kind: "rows", name: "R1", position: { x: 0, y: 0, z: 0 }, rotation: 0, width: 2, depth: 2, height: 0.5 },
+  ],
+  seats: [
+    { id: "s1", floorId: "f1", entityId: "r1", position: { x: 0, y: 0, z: 0 }, rotation: 0, rowLabel: "1", seatLabel: "1", styleId: "vip", accessible: false, companion: false, aisleBefore: false },
+  ],
+};
+let blockPick = true;
+const picked = [];
+const dblHits = [];
+const ctxHits = [];
+let customSeatCalls = 0;
+
+const viewer = createPixiViewer(doc, {
+  theme: { background: "#ffffff", seat: { shape: "circle", size: 16 }, selectionStroke: "#ff00ff" },
+  labels: { canvasAriaLabel: "Custom Arena", companion: "C", emptyBlock: "E" },
+  camera: { wheel: false, minScale: 0.5, maxScale: 4 },
+  gesture: { mouseTapSlop: 6 },
+  onBeforePick: () => !blockPick,
+  renderHooks: {
+    drawSeat({ seat, graphics }) {
+      customSeatCalls++;
+      // Paint custom pure blue square overriding green VIP palette
+      graphics.rect(seat.x - 10, seat.y - 10, 20, 20).fill("#0000ff");
+      return true;
+    },
+  },
+});
+viewer.onPick((id) => picked.push(id));
+viewer.onDoubleClick((h) => dblHits.push(h));
+viewer.onContextMenu((h) => ctxHits.push(h));
+await viewer.mount(document.getElementById("host"));
+viewer.focusSeat("s1", { minScale: 2 });
+const waitRaf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+await waitRaf();
+window.__custom = {
+  viewer, picked, dblHits, ctxHits,
+  getCustomSeatCalls: () => customSeatCalls,
+  setBlockPick: (v) => { blockPick = v; },
+  waitRaf,
+};
+`,
+);
+
+const server = await createServer({
+  configFile: false,
+  root: tmp,
+  logLevel: "error",
+  server: {
+    host: "127.0.0.1",
+    port: 0,
+    fs: { allow: [tmp, resolve("packages/venue-engine/dist"), resolve("node_modules")] },
+  },
+  optimizeDeps: { exclude: [viewerEntry] },
+});
+await server.listen();
+let browser;
+try {
+  browser = await chromium.launch({
+    channel: "chrome",
+    args: ["--enable-unsafe-swiftshader"],
+  });
+  const page = await browser.newPage({ viewport: { width: 300, height: 300 } });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  await page.goto(server.resolvedUrls.local[0]);
+  await page.waitForFunction(() => Boolean(window.__custom), null, { timeout: 20000 });
+
+  const pngB64 = (await page.screenshot({ type: "png" })).toString("base64");
+  const res = await page.evaluate(async (b64) => {
+    const { viewer, picked, dblHits, ctxHits, getCustomSeatCalls, setBlockPick, waitRaf } = window.__custom;
+    const canvas = document.querySelector("canvas");
+    const rect = canvas.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+
+    const ariaLabel = canvas.getAttribute("aria-label");
+    const hasCustomLayer = Boolean(viewer.getCustomLayer()?.parent);
+
+    // Sample rendered pixel at seat center: should be custom blue (0, 0, 255)
+    const img = new Image();
+    img.src = "data:image/png;base64," + b64;
+    await img.decode();
+    const snap = document.createElement("canvas");
+    snap.width = img.width;
+    snap.height = img.height;
+    const ctx = snap.getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    const centerPixel = [...ctx.getImageData(Math.round(cx), Math.round(cy), 1, 1).data];
+
+    // Wheel disabled: should NOT preventDefault and zoom stays unchanged
+    const zoomBeforeWheel = viewer.zoom;
+    const wheelEv = new WheelEvent("wheel", { deltaY: -120, cancelable: true, bubbles: true });
+    canvas.dispatchEvent(wheelEv);
+    await waitRaf();
+    const wheelPrevented = wheelEv.defaultPrevented;
+    const zoomAfterWheel = viewer.zoom;
+
+    // onBeforePick returning false blocks onPick
+    const tap = () => {
+      canvas.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1, button: 0, pointerType: "mouse", clientX: cx, clientY: cy, bubbles: true }));
+      canvas.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, button: 0, pointerType: "mouse", clientX: cx, clientY: cy, bubbles: true }));
+    };
+    tap();
+    const pickedWhileBlocked = picked.length;
+    setBlockPick(false);
+    tap();
+
+    // dblclick and contextmenu
+    canvas.dispatchEvent(new MouseEvent("dblclick", { clientX: cx, clientY: cy, bubbles: true }));
+    const ctxEv = new MouseEvent("contextmenu", { clientX: cx, clientY: cy, cancelable: true, bubbles: true });
+    canvas.dispatchEvent(ctxEv);
+
+    viewer.destroy();
+    return {
+      ariaLabel,
+      hasCustomLayer,
+      customSeatCalls: getCustomSeatCalls(),
+      centerPixel,
+      wheelPrevented,
+      zoomBeforeWheel,
+      zoomAfterWheel,
+      pickedWhileBlocked,
+      picked,
+      dblHits,
+      ctxHits,
+      ctxPrevented: ctxEv.defaultPrevented,
+    };
+  }, pngB64);
+
+  assert.deepEqual(errors, [], "errors: " + errors.join("; "));
+  assert.equal(res.ariaLabel, "Custom Arena");
+  assert.equal(res.hasCustomLayer, true);
+  assert.ok(res.customSeatCalls > 0, "drawSeat hook must be called");
+  assert.ok(res.centerPixel[2] > 200 && res.centerPixel[0] < 40 && res.centerPixel[1] < 40, `seat should be custom blue, got ${res.centerPixel}`);
+  assert.equal(res.wheelPrevented, false, "wheel: false must not preventDefault");
+  assert.equal(res.zoomAfterWheel, res.zoomBeforeWheel, "wheel: false must not zoom");
+  assert.equal(res.pickedWhileBlocked, 0, "onBeforePick returning false must block onPick");
+  assert.deepEqual(res.picked, ["s1"]);
+  assert.equal(res.dblHits[0]?.placeId, "s1");
+  assert.equal(res.ctxHits[0]?.placeId, "s1");
+  assert.equal(res.ctxPrevented, true, "contextmenu calls preventDefault when subscribed");
+
+  console.log("viewer-customize-e2e tests passed", {
+    centerPixel: res.centerPixel,
+    customSeatCalls: res.customSeatCalls,
+    ariaLabel: res.ariaLabel,
+  });
+} finally {
+  await browser?.close();
+  await server.close();
+  rmSync(tmp, { recursive: true, force: true });
+}

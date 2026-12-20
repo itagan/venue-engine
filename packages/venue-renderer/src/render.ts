@@ -2,6 +2,11 @@ import { isObjectLikeKind } from "@ep/venue-model/viewer";
 import { BitmapText, Container, Graphics, Text } from "pixi.js";
 import { polygonHolePoints, polygonPoints, world, type Point } from "@ep/venue-geometry";
 import type { DrawShape, Palette } from "./shape";
+import type {
+  ViewerLabels,
+  ViewerRenderHooks,
+  ViewerTheme,
+} from "./theme";
 // Pick a wide interior span so the caption stays inside sloped or concave edges.
 function caption(points: Point[], height: number) {
   let best = { x: 0, y: 0, w: 0 },
@@ -32,8 +37,11 @@ export function seatPath(
   y: number,
   degrees: number,
   size = 14.8,
+  radius = 3.6,
+  shape: "rounded-rect" | "circle" = "rounded-rect",
 ) {
-  if (!degrees) return g.roundRect(x - size / 2, y - size / 2, size, size, 3.6);
+  if (shape === "circle") return g.circle(x, y, size / 2);
+  if (!degrees) return g.roundRect(x - size / 2, y - size / 2, size, size, radius);
   const angle = (degrees * Math.PI) / 180;
   // Build the path in world coordinates to avoid changing Pixi's transform.
   const c = Math.cos(angle),
@@ -63,8 +71,20 @@ export function paintShape(
   clip?: { x: number; y: number; right: number; bottom: number },
   hideLabels = false,
   reuse?: Container,
+  theme?: ViewerTheme,
+  labels?: ViewerLabels,
+  hooks?: ViewerRenderHooks,
 ) {
   const { b, w, h, cy, list } = o;
+  const seatSize = theme?.seat?.size ?? 14.8;
+  const seatRadius = theme?.seat?.radius ?? 3.6;
+  const seatShape = theme?.seat?.shape ?? "rounded-rect";
+  const fontFamily = theme?.fontFamily ?? "PingFang SC, sans-serif";
+  const fallbackColor = theme?.fallbackColor ?? "#70817c";
+  const selStroke = theme?.selectionStroke ?? "#132c37";
+  const selIcon = theme?.selectionIconColor ?? "#ffffff";
+  const noteFill = theme?.noteFill ?? "#ffeb99";
+  const noteStroke = theme?.noteStroke ?? "#5b4f29";
   const group = reuse ?? new Container();
   group.position.set(b.x, b.y);
   group.angle = b.rotation;
@@ -87,7 +107,7 @@ export function paintShape(
     const t = new Label({
       text: value,
       style: {
-        fontFamily: "PingFang SC, sans-serif",
+        fontFamily,
         fontSize: size,
         fill: color,
         fontWeight: "500",
@@ -105,7 +125,7 @@ export function paintShape(
     group.addChild(t);
   }
   const colors = new Map(bands.map((v) => [v.id, v.color]));
-  const color = b.tint ?? colors.get(b.band) ?? "#70817c";
+  const color = b.tint ?? colors.get(b.band) ?? fallbackColor;
   const x = -b.w / 2,
     y = -b.h / 2;
   if (isObjectLikeKind(b.kind)) {
@@ -177,10 +197,14 @@ export function paintShape(
         g.poly(h.flatMap((p) => [p.x, p.y])).stroke(strokeStyle);
     const pos = pts ? caption(pts, b.h) : { x: 0, y: 0, w: b.w };
     label(
-      b.capacity === undefined ? b.name : b.name + " · " + b.capacity + " 人",
+      b.capacity === undefined
+        ? b.name
+        : labels?.standingCapacity
+          ? labels.standingCapacity(b.name, b.capacity)
+          : b.name + " · " + b.capacity + " 人",
       pos.x,
       pos.y,
-      "#203636",
+      theme?.standingLabelColor ?? "#203636",
       14,
       pos.w * 0.76,
     );
@@ -201,17 +225,28 @@ export function paintShape(
         );
     } else if (b.tableShape === "rect") g.roundRect(x, y, b.w, b.h, 4);
     else g.circle(0, 0, b.w / 2);
-    g.fill("#e6eeed").stroke({ color: "#9eb8b3", width: 1 });
+    g.fill(theme?.tableFill ?? "#e6eeed").stroke({
+      color: theme?.tableStroke ?? "#9eb8b3",
+      width: 1,
+    });
     const occupied =
       b.parts?.length &&
       list.some((s) => Math.abs(s.y) < 14 && Math.abs(s.x) < b.w / 2);
-    label(b.name, 0, occupied ? y - 10 : 0, "#284944", 12, b.w - 6);
+    label(
+      b.name,
+      0,
+      occupied ? y - 10 : 0,
+      theme?.tableLabelColor ?? "#284944",
+      12,
+      b.w - 6,
+    );
   }
   if (!list.length && b.kind === "rows") {
     g.rect(-11, -11, 22, 22).stroke({ width: 1, color: "#95aca8" });
-    label("空", 0, 0, "#51645c", 10);
+    label(labels?.emptyBlock ?? "空", 0, 0, "#51645c", 10);
   }
   const rows = new Set<string>();
+  const companionText = labels?.companion ?? "伴";
   for (const s of list) {
     if (clip) {
       const p = world(b, s);
@@ -219,27 +254,48 @@ export function paintShape(
         continue;
     }
     const marked = selection.has(s.id);
-    seatPath(g, s.x, s.y, s.angle).fill({
-      color: s.tint ?? colors.get(s.band) ?? color,
-      alpha: s.opacity ?? 1,
-    });
-    if (marked) {
-      seatPath(g, s.x, s.y, s.angle, 16).stroke({
-        color: "#132c37",
-        width: 2,
+    const seatColor = s.tint ?? colors.get(s.band) ?? color;
+    const seatAlpha = s.opacity ?? 1;
+    const ctx =
+      hooks?.drawSeat || hooks?.drawSelection
+        ? {
+            seat: s,
+            selected: marked,
+            color: seatColor,
+            alpha: seatAlpha,
+            showNumber: showNumbers,
+            graphics: g,
+          }
+        : undefined;
+    const customSeat = ctx && hooks?.drawSeat?.(ctx);
+    if (!customSeat) {
+      seatPath(g, s.x, s.y, s.angle, seatSize, seatRadius, seatShape).fill({
+        color: seatColor,
+        alpha: seatAlpha,
       });
-      g.moveTo(s.x - 4, s.y)
-        .lineTo(s.x - 1, s.y + 3)
-        .lineTo(s.x + 4, s.y - 3)
-        .stroke({ color: "white", width: 2 });
-    } else if (s.companion) label("伴", s.x, s.y, "white", 10, 12);
-    else if (s.accessible)
-      g.circle(s.x, s.y, 3.6).stroke({ color: "white", width: 1.5 });
-    else if (showNumbers) label(String(s.num), s.x, s.y, "white", 8, 13);
-    if (s.note)
+    }
+    if (marked) {
+      const customSel = ctx && hooks?.drawSelection?.(ctx);
+      if (!customSel) {
+        seatPath(g, s.x, s.y, s.angle, seatSize + 1.2, seatRadius, seatShape).stroke({
+          color: selStroke,
+          width: 2,
+        });
+        g.moveTo(s.x - 4, s.y)
+          .lineTo(s.x - 1, s.y + 3)
+          .lineTo(s.x + 4, s.y - 3)
+          .stroke({ color: selIcon, width: 2 });
+      }
+    } else if (!customSeat) {
+      if (s.companion) label(companionText, s.x, s.y, "white", 10, 12);
+      else if (s.accessible)
+        g.circle(s.x, s.y, 3.6).stroke({ color: "white", width: 1.5 });
+      else if (showNumbers) label(String(s.num), s.x, s.y, "white", 8, 13);
+    }
+    if (s.note && !customSeat)
       g.circle(s.x + 5, s.y - 5, 2.4)
-        .fill("#ffeb99")
-        .stroke({ color: "#5b4f29", width: 0.7 });
+        .fill(noteFill)
+        .stroke({ color: noteStroke, width: 0.7 });
     if (s.rowLabel) label(s.rowLabel, s.x, s.y - 10, "#173b3b", 7, 17);
     if (
       b.kind === "rows" &&

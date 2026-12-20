@@ -22,6 +22,24 @@ import type { VenueDocument } from "@ep/venue-model";
 export type { VenueDocument, VenueSeat, VenueEntity } from "@ep/venue-model";
 export type { SeatVisualState } from "@ep/venue-model/seat-state";
 import type { DrawShape, Palette } from "./shape";
+import type {
+  SeatRenderContext,
+  ViewerCameraOptions,
+  ViewerGestureOptions,
+  ViewerLabels,
+  ViewerLodOptions,
+  ViewerRenderHooks,
+  ViewerTheme,
+} from "./theme";
+export type {
+  SeatRenderContext,
+  ViewerCameraOptions,
+  ViewerGestureOptions,
+  ViewerLabels,
+  ViewerLodOptions,
+  ViewerRenderHooks,
+  ViewerTheme,
+};
 import { projectDocument } from "./project";
 import { createLayer, fitScene } from "./layer";
 import { createOverview } from "./overview";
@@ -49,13 +67,6 @@ export interface ViewerBounds {
   maxX: number;
   minZ: number;
   maxZ: number;
-}
-
-export interface ViewerTheme {
-  /** 画布背景颜色 */
-  background?: string;
-  /** 自适应坐标网格线颜色 */
-  gridColor?: string;
 }
 
 export interface RouteOverlay {
@@ -138,8 +149,23 @@ export function createPixiViewer(
     ) => boolean;
     /** 显示自适应世界坐标网格（默认 false） */
     grid?: boolean;
-    /** 初始画布主题颜色（背景与网格） */
+    /** 初始画布主题颜色、字体与座位几何 Token */
     theme?: ViewerTheme;
+    /** 可覆盖的展示文案与无障碍标签 */
+    labels?: ViewerLabels;
+    /** LOD 切换与栅格化阈值 */
+    lod?: ViewerLodOptions;
+    /** 自定义座位与选中态绘制钩子 */
+    renderHooks?: ViewerRenderHooks;
+    /** 相机缩放范围与滚轮/捏合/平移开关 */
+    camera?: ViewerCameraOptions;
+    /** 手势点击容差配置 */
+    gesture?: ViewerGestureOptions;
+    /** 派发 onPick/onPickEntity 前的拦截钩子；返回 false 阻止默认派发 */
+    onBeforePick?: (
+      hit: { placeId?: string; entityId?: string; kind?: string },
+      event: PointerEvent,
+    ) => boolean | void;
   } = {},
 ) {
   const device = globalThis.navigator as Navigator & { deviceMemory?: number };
@@ -241,9 +267,17 @@ export function createPixiViewer(
     overview.invalidate();
   }
   let theme: ViewerTheme = {
-    background: options.theme?.background,
+    ...options.theme,
     gridColor: options.theme?.gridColor ?? "#dce5f2",
   };
+  let themeVersion = 0;
+  const labels = options.labels;
+  const renderHooks = options.renderHooks;
+  const lodOverviewMinSeats = options.lod?.overviewMinSeats ?? 2000;
+  const lodOverviewMaxScale = options.lod?.overviewMaxScale ?? 0.42;
+  const lodDetailLabelMinScale = options.lod?.detailLabelMinScale ?? 1.65;
+  const lodRasterMaxScale = options.lod?.rasterMaxScale ?? 4;
+  const customLayer = new Container();
   let showGrid = !!options.grid;
   const routes: RouteOverlay[] = [];
   let routeVersion = 0;
@@ -267,6 +301,39 @@ export function createPixiViewer(
 
   const picks = new Set<(id: string) => void>();
   const entityPicks = new Set<(entityId: string, kind: string) => void>();
+  const dblClickListeners = new Set<
+    (hit: {
+      clientX: number;
+      clientY: number;
+      placeId?: string;
+      entityId?: string;
+      kind?: string;
+    }) => void
+  >();
+  const contextMenuListeners = new Set<
+    (hit: {
+      clientX: number;
+      clientY: number;
+      placeId?: string;
+      entityId?: string;
+      kind?: string;
+    }) => void
+  >();
+  function handleDblClick(e: MouseEvent) {
+    if (closed || !dblClickListeners.size) return;
+    const hit = hitTest(e);
+    dblClickListeners.forEach((fn) =>
+      fn({ clientX: e.clientX, clientY: e.clientY, ...hit }),
+    );
+  }
+  function handleContextMenu(e: MouseEvent) {
+    if (closed || !contextMenuListeners.size) return;
+    e.preventDefault();
+    const hit = hitTest(e);
+    contextMenuListeners.forEach((fn) =>
+      fn({ clientX: e.clientX, clientY: e.clientY, ...hit }),
+    );
+  }
   const hoverListeners = new Set<
     (
       id: string | undefined,
@@ -627,8 +694,8 @@ export function createPixiViewer(
       closed ||
       lost ||
       document.hidden ||
-      view.scale.x < 0.42 ||
-      (floorSeatCount.get(floor) ?? 0) < 2000
+      view.scale.x < lodOverviewMaxScale ||
+      (floorSeatCount.get(floor) ?? 0) < lodOverviewMinSeats
     )
       return false;
     refreshOverview();
@@ -648,7 +715,8 @@ export function createPixiViewer(
     if (!closed && view && !lost) {
       const scale = view.scale.x;
       const overviewMode =
-        (floorSeatCount.get(floor) ?? 0) >= 2000 && scale < 0.42;
+        (floorSeatCount.get(floor) ?? 0) >= lodOverviewMinSeats &&
+        scale < lodOverviewMaxScale;
       const region = JSON.stringify([
         floor,
         scale,
@@ -677,8 +745,11 @@ export function createPixiViewer(
                 seat.position.z / metersPerUnit,
                 Math.max(10, 4 / scale),
               )
-              .fill("#132c37")
-              .stroke({ color: "#ffffff", width: 1.5 / scale });
+              .fill(theme.selectionStroke ?? "#132c37")
+              .stroke({
+                color: theme.selectionIconColor ?? "#ffffff",
+                width: 1.5 / scale,
+              });
           }
         } else {
           layer.visible = true;
@@ -689,7 +760,14 @@ export function createPixiViewer(
             visibleBlocks(view, region),
             colors,
             selected,
-            scale >= 1.65,
+            scale >= lodDetailLabelMinScale,
+            undefined,
+            false,
+            theme,
+            labels,
+            renderHooks,
+            lodRasterMaxScale,
+            themeVersion,
           );
         }
         lastDrawKey = drawKey;
@@ -830,6 +908,8 @@ export function createPixiViewer(
       canvasEl.removeEventListener("webglcontextlost", handleContextLost);
       canvasEl.removeEventListener("pointermove", handlePointerMove);
       canvasEl.removeEventListener("pointerleave", clearHover);
+      canvasEl.removeEventListener("dblclick", handleDblClick);
+      canvasEl.removeEventListener("contextmenu", handleContextMenu);
       canvasEl = undefined;
     }
     document.removeEventListener("visibilitychange", visibility);
@@ -839,6 +919,8 @@ export function createPixiViewer(
     pointers?.destroy();
     picks.clear();
     entityPicks.clear();
+    dblClickListeners.clear();
+    contextMenuListeners.clear();
     hoverListeners.clear();
     hoverEntityListeners.clear();
     viewportListeners.clear();
@@ -952,6 +1034,10 @@ export function createPixiViewer(
       canvasEl.addEventListener("webglcontextlost", handleContextLost);
       canvasEl.addEventListener("pointermove", handlePointerMove);
       canvasEl.addEventListener("pointerleave", clearHover);
+      canvasEl.addEventListener("dblclick", handleDblClick);
+      canvasEl.addEventListener("contextmenu", handleContextMenu);
+      if (labels?.canvasAriaLabel)
+        canvasEl.setAttribute("aria-label", labels.canvasAriaLabel);
       host.appendChild(app.canvas);
       view = new CameraContainer();
       app.stage.addChild(view);
@@ -961,13 +1047,24 @@ export function createPixiViewer(
       view.addChild(layer);
       view.addChild(marks);
       view.addChild(routeLayer);
+      view.addChild(customLayer);
       view.addChild(overlayLayer);
-      view
-        .wheel(app.canvas, { trackpadPinch: true })
-        .clampZoom({ minScale: 0.001, maxScale: 10 });
+      view.clampZoom({
+        minScale: options.camera?.minScale ?? 0.001,
+        maxScale: options.camera?.maxScale ?? 10,
+      });
+      if (options.camera?.wheel !== false) {
+        view.wheel(app.canvas, {
+          trackpadPinch: options.camera?.trackpadPinch ?? true,
+        });
+      }
       pointers = bindPointers(app.canvas, view, () => redraw(true), {
+        pan: options.camera?.pan,
+        mouseTapSlop: options.gesture?.mouseTapSlop,
+        touchTapSlop: options.gesture?.touchTapSlop,
         tap(e) {
           const hit = hitTest(e);
+          if (options.onBeforePick?.(hit, e) === false) return;
           if (hit.placeId) {
             picks.forEach((fn) => fn(hit.placeId!));
           }
@@ -1049,6 +1146,37 @@ export function createPixiViewer(
       return () => {
         hoverEntityListeners.delete(fn);
       };
+    },
+    onDoubleClick(
+      fn: (hit: {
+        clientX: number;
+        clientY: number;
+        placeId?: string;
+        entityId?: string;
+        kind?: string;
+      }) => void,
+    ) {
+      dblClickListeners.add(fn);
+      return () => {
+        dblClickListeners.delete(fn);
+      };
+    },
+    onContextMenu(
+      fn: (hit: {
+        clientX: number;
+        clientY: number;
+        placeId?: string;
+        entityId?: string;
+        kind?: string;
+      }) => void,
+    ) {
+      contextMenuListeners.add(fn);
+      return () => {
+        contextMenuListeners.delete(fn);
+      };
+    },
+    getCustomLayer() {
+      return customLayer;
     },
     onViewportChange(fn: (state: ViewerViewportState) => void) {
       viewportListeners.add(fn);
@@ -1139,7 +1267,13 @@ export function createPixiViewer(
       }
     },
     setTheme(next: ViewerTheme) {
-      theme = { ...theme, ...next };
+      theme = {
+        ...theme,
+        ...next,
+        ...(next.seat ? { seat: { ...theme.seat, ...next.seat } } : {}),
+      };
+      themeVersion++;
+      contentRevision++;
       if (initialized && next.background) {
         app.renderer.background.color = next.background;
       }

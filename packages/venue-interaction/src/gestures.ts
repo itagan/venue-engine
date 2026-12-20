@@ -13,6 +13,9 @@ export type Motion = {
 export interface GesturePort<T extends Contact> {
   camera(m: Motion): void;
   tap?(e: T): void;
+  pan?: boolean;
+  mouseTapSlop?: number;
+  touchTapSlop?: number;
   // Supplying tools delegates the first contact to the editing workflow.
   tools?: {
     down(e: T): void;
@@ -92,14 +95,18 @@ export function createGestures<T extends Contact = Contact>(
       return;
     }
     const wasMoving = moved;
-    moved ||= distance(first, e) > (e.pointerType === "touch" ? 8 : 4);
+    const slop =
+      e.pointerType === "touch"
+        ? (port.touchTapSlop ?? 8)
+        : (port.mouseTapSlop ?? 4);
+    moved ||= distance(first, e) > slop;
     if (port.tools && !multi) {
       if (!editing && moved) {
         editing = true;
         port.tools.down(first);
       }
       if (editing) port.tools.move(e);
-    } else if (multi || moved)
+    } else if ((multi || moved) && port.pan !== false)
       port.camera({
         from: point(wasMoving || multi ? last : first),
         to: point(e),
@@ -112,10 +119,11 @@ export function createGestures<T extends Contact = Contact>(
     const start = first,
       isEdit = editing,
       wasMulti = multi;
-    const tap =
-      !multi &&
-      !moved &&
-      distance(start, e) <= (e.pointerType === "touch" ? 8 : 4);
+    const slop =
+      e.pointerType === "touch"
+        ? (port.touchTapSlop ?? 8)
+        : (port.mouseTapSlop ?? 4);
+    const tap = !multi && !moved && distance(start, e) <= slop;
     reset();
     if (wasMulti) return;
     if (port.tools) {
