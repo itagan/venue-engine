@@ -4,6 +4,9 @@ import {
   migrateVenueDocument,
   parseVenueDocument,
   validateVenueDocument,
+  createSceneSession,
+  sceneSnapshot,
+  isVenueError,
 } from "../packages/venue-engine/dist/scene.js";
 
 const baseDoc = {
@@ -101,6 +104,27 @@ assert.equal(
     schemaVersion: 3,
   }).ok,
   false,
+);
+
+
+// Locked layer blocks entity edits in createSceneSession
+const lockedDoc = {
+  ...upgraded,
+  layers: [
+    ...upgraded.layers,
+    { id: "frozen", name: "Frozen", floorId: "f1", locked: true },
+  ],
+  entities: [{ ...upgraded.entities[0], layerId: "frozen" }],
+};
+const lockedSession = createSceneSession(sceneSnapshot(lockedDoc, 1));
+assert.throws(
+  () =>
+    lockedSession.commit({
+      documentId: lockedDoc.id,
+      baseRevision: 1,
+      edits: [{ entityId: "booth-a", position: { x: 10, y: 0, z: 2 }, rotation: 0 }],
+    }),
+  (e) => isVenueError(e, "ENTITY_LOCKED") && e.context?.layerId === "frozen",
 );
 
 console.log("document-v2 tests passed");

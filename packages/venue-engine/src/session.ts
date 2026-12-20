@@ -294,29 +294,46 @@ export function createSceneSession(
       entities: delta.structure?.items ?? document.entities.slice(),
       seats: delta.seats.size ? document.seats.slice() : document.seats,
     };
+    const lockedLayers = new Set(
+      (document.layers ?? []).filter((l) => l.locked).map((l) => l.id),
+    );
+    const entityLayer = (id: string) =>
+      document.entities.find((item) => item.id === id)?.layerId;
+    const isLayerLocked = (id: string) => {
+      const lid = entityLayer(id);
+      return lid !== undefined && lockedLayers.has(lid) ? lid : undefined;
+    };
     const inverse = empty();
     if (delta.parts) {
-      for (const { entityId, partId } of delta.parts)
-        if (policy.lockedPart?.(entityId, partId))
-          throw new VenueError("PART_LOCKED", "组件已锁定", { entityId, partId });
+      for (const { entityId, partId } of delta.parts) {
+        const lid = isLayerLocked(entityId);
+        if (lid || policy.lockedPart?.(entityId, partId))
+          throw new VenueError("PART_LOCKED", "组件已锁定", { entityId, partId, ...(lid ? { layerId: lid } : {}) });
+      }
       inverse.parts = delta.parts;
     }
     if (delta.structure) {
-      for (const id of delta.structure.ids)
-        if (policy.locked?.(id)) throw new VenueError("ENTITY_LOCKED", "实体已锁定", { entityId: id });
+      for (const id of delta.structure.ids) {
+        const lid = isLayerLocked(id);
+        if (lid || policy.locked?.(id))
+          throw new VenueError("ENTITY_LOCKED", "实体已锁定", { entityId: id, ...(lid ? { layerId: lid } : {}) });
+      }
       inverse.structure = {
         items: document.entities,
         ids: delta.structure.ids,
       };
     }
     for (const [i, e] of delta.entities) {
-      if (policy.locked?.(e.id)) throw new VenueError("ENTITY_LOCKED", "实体已锁定", { entityId: e.id });
+      const lid = isLayerLocked(e.id) ?? (e.layerId && lockedLayers.has(e.layerId) ? e.layerId : undefined);
+      if (lid || policy.locked?.(e.id))
+        throw new VenueError("ENTITY_LOCKED", "实体已锁定", { entityId: e.id, ...(lid ? { layerId: lid } : {}) });
       inverse.entities.set(i, document.entities[i]);
       next.entities[i] = immutable(e);
     }
     for (const [i, s] of delta.seats) {
-      if (policy.locked?.(s.id) || policy.locked?.(s.entityId))
-        throw new VenueError("SEAT_LOCKED", "座位已锁定", { seatId: s.id, entityId: s.entityId });
+      const lid = isLayerLocked(s.entityId);
+      if (lid || policy.locked?.(s.id) || policy.locked?.(s.entityId))
+        throw new VenueError("SEAT_LOCKED", "座位已锁定", { seatId: s.id, entityId: s.entityId, ...(lid ? { layerId: lid } : {}) });
       inverse.seats.set(i, document.seats[i]);
       next.seats[i] = immutable(s);
     }

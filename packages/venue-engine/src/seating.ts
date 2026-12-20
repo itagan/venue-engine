@@ -1,3 +1,4 @@
+import { VenueError } from "@ep/venue-model/viewer";
 import { matchRuns } from "./runs";
 export { adjacentRun } from "./runs";
 import { matchAdjacentPairs } from "./pair-matching";
@@ -145,7 +146,7 @@ function prepare(input: AllocationRequest) {
   }
   for (const { personId: p, seatId: s } of input.locked ?? []) {
     if (!people.delete(p) || !seats.delete(s) || !costs.get(p)?.has(s))
-      throw new RangeError("锁定冲突");
+      throw new VenueError("CONFLICT", "锁定冲突", { personId: p, seatId: s });
   }
   return { people, seats, costs };
 }
@@ -156,11 +157,11 @@ export function validatePreview(
   result: AllocationPreview,
 ) {
   if (result.revision !== input.revision)
-    throw new RangeError("排座结果已过期");
+    throw new VenueError("REVISION_MISMATCH", "排座结果已过期");
   const { costs } = prepare(input);
   validateRules(input);
   if (input.rules && conflictOf(input.rules, result.assignments))
-    throw new RangeError("分配违反桌组约束");
+    throw new VenueError("SOLVER_ERROR", "分配违反桌组约束");
   const used = new Set<string>(),
     assigned = new Map<string, string>();
   let total = 0;

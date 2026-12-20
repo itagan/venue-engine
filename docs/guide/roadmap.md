@@ -31,7 +31,7 @@
 
 ## 三、最新分阶段迭代计划（P1 → P4）
 
-### P1 · 空间几何下沉、体素桥接与 `objects.ts` 能力补齐（低风险，向后兼容）
+### P1 · 空间几何下沉、体素桥接与 `objects.ts` 能力补齐（已完成）
 
 - **目标**：复用已有内部算法形成完整空间检查闭环，补齐 2D 受控编辑器对通用对象与 `pickable` 的支持。
 - **具体任务**：
@@ -42,7 +42,7 @@
   5. 在 `tests/three.mjs` 与 2D 查看器/对象编辑器测试中补齐 `spatial.pickable: false`、`appearance.symbol` 回退与 `checkClearance` / `checkEntitySightlines` 回归测试。
 - **验收标准**：`npm run verify` 全绿；`vite.config.ts` 的 `./space` 独立边界校验通过（仅依赖 `venue-geometry` 与 `solid.ts`/`space.ts`）。
 
-### P2 · 通用文档模型演进（`VenueDocument` 能力扩展与 `kind` 解耦）
+### P2 · 通用文档模型演进（已完成）
 
 - **目标**：让展位、工位、宴会、考场等非传统看台场景无需借用 `standing` / `stage` 语义即可完整接入。
 - **具体任务**：
@@ -51,7 +51,7 @@
   3. 将 `packages/venue-renderer/src/render.ts` 绘制分支进一步收口至 `appearance.symbol` 与通用轮廓/样式规则。
 - **验收标准**：无需改动核心包代码，即可通过 `extension` + `layers` + `underlay` 搭建展位图或共享工位图。
 
-### P3 · 错误码标准化与国际化就绪
+### P3 · 错误码标准化与国际化就绪（已完成）
 
 - **目标**：让宿主按稳定错误码处理异常与多语言文案，不再依赖自然语言字符串匹配。
 - **具体任务**：
@@ -59,7 +59,7 @@
   2. 同步更新 `docs/guide/troubleshooting.md`、`docs/guide/api.md` 与自动 API 参考。
 - **验收标准**：所有公共校验、会话提交、求解器与 3D 编辑异常均携带稳定 `code`。
 
-### P4 · 包边界彻底清晰化与多场景最小模板（可选破坏性演进）
+### P4 · 多场景最小模板与包边界演进（模板已完成，求解器物理迁出留待 1.0）
 
 - **目标**：让 `@itagan/venue-engine` 保持纯粹的通用空间引擎定位，并用真实多场景模板持续检验抽象边界。
 - **具体任务**：
