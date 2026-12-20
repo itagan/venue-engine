@@ -6,6 +6,7 @@ import {
   type Point,
   type SpatialIndex,
 } from "@ep/venue-geometry";
+import { isObjectLikeKind } from "@ep/venue-model/viewer";
 import { uploadTiles, type PixelRect } from "./upload";
 import { Sprite, Texture, type Renderer } from "pixi.js";
 import type { DrawShape, Palette } from "./shape";
@@ -247,7 +248,7 @@ export function createOverview(maxSide = 3072, compact = false) {
       }
       ctx.translate(b.x, b.y);
       ctx.rotate((b.rotation * Math.PI) / 180);
-      if (!stamp && b.kind === "stage") {
+      if (!stamp && isObjectLikeKind(b.kind)) {
         ctx.fillStyle = b.color || "#1f2937";
         const points = polygonPoints(b);
         const holes = polygonHolePoints(b);
