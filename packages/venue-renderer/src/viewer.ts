@@ -2,7 +2,7 @@ import { splitDrawShape } from "./chunks";
 import { bindPointers } from "./pointers";
 import { Application, Container, Graphics, Text } from "pixi.js";
 import { CameraContainer } from "./camera";
-import { createViewer } from "@ep/venue-model/viewer";
+import { createViewer, VenueError } from "@ep/venue-model/viewer";
 import {
   createSeatStateStore,
   type SeatVisualState,
@@ -151,14 +151,14 @@ export function createPixiViewer(
   const warning =
     options.textureWarningBytes ?? (compact ? 20 : 56) * 1024 * 1024;
   if (!Number.isSafeInteger(warning) || warning < 1)
-    throw new RangeError("纹理告警阈值无效");
+    throw new VenueError("INVALID_ARGUMENT", "纹理告警阈值无效");
   const overscan = compact ? 96 : 192;
   const size = options.chunkSize ?? 256;
   if (!Number.isSafeInteger(size) || size < 1)
-    throw new RangeError("分块大小无效");
+    throw new VenueError("INVALID_ARGUMENT", "分块大小无效");
   const model = createViewer(data);
   const issues = options.validate?.(data);
-  if (issues?.length) throw new RangeError(issues.join(", "));
+  if (issues?.length) throw new VenueError("CONFLICT", issues.join(", "));
   const drawFloors = new Map<string, DrawShape[]>();
   const drawIndices = new Map<string, SpatialIndex<DrawShape>>();
   const { floors, scale: metersPerUnit } = projectDocument(data);
@@ -1132,7 +1132,7 @@ export function createPixiViewer(
     focusEntity(entityId: string, options?: FocusEntityOptions) {
       if (!view) throw new Error("Viewer is not mounted");
       const ref = entityIndex.get(entityId);
-      if (!ref) throw new RangeError("空间对象不存在");
+      if (!ref) throw new VenueError("UNKNOWN_ENTITY", "空间对象不存在");
       if (ref.floorId !== floor) {
         model.switchFloor(ref.floorId);
       }

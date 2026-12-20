@@ -94,11 +94,11 @@ export function createThreeVenue(
 function build(doc: VenueDocument, options: ThreeOptions) {
   const solids = new Set<BufferGeometry>();
   const error = validateVenueDocument(doc);
-  if (error) throw new RangeError(error);
+  if (error) throw new VenueError("INVALID_DOCUMENT", error);
   const issues = options.validate?.(doc);
-  if (issues?.length) throw new RangeError(issues.join(", "));
+  if (issues?.length) throw new VenueError("CONFLICT", issues.join(", "));
   const size = options.chunkSize ?? 32;
-  if (!Number.isFinite(size) || size <= 0) throw new RangeError("分块尺寸无效");
+  if (!Number.isFinite(size) || size <= 0) throw new VenueError("INVALID_ARGUMENT", "分块尺寸无效");
   const group = new Group(),
     marker = new Vector3();
   const palette = new Map(
@@ -262,7 +262,7 @@ function build(doc: VenueDocument, options: ThreeOptions) {
         !Number.isSafeInteger(limit) ||
         limit < 0
       )
-        throw new RangeError("标签视口无效");
+        throw new VenueError("INVALID_ARGUMENT", "标签视口无效");
       const sight = new Raycaster(),
         ndc = new Vector2(),
         target = new Vector3();
@@ -594,7 +594,7 @@ export function createThreeEditor(
       return (r: Raycaster, rotation = origin.rotation): SceneCommand => {
         check();
         const end = intersect(r);
-        if (!end) throw new RangeError("拖动射线无交点");
+        if (!end) throw new VenueError("INVALID_ARGUMENT", "拖动射线无交点");
         const dx = end.x - start.x,
           dz = end.z - start.z;
         const position = {
@@ -613,7 +613,7 @@ export function createThreeEditor(
           };
         if (part) {
           if (rotation !== e.rotation)
-            throw new RangeError("子矩形沿桌面局部轴移动");
+            throw new VenueError("INVALID_ARGUMENT", "子矩形沿桌面局部轴移动");
           const a = (e.rotation * Math.PI) / 180,
             c = Math.cos(a),
             s = Math.sin(a);
