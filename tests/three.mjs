@@ -342,3 +342,15 @@ import { reviewSceneCommand } from "@itagan/venue-engine/scene";
   assert.equal(s.pick(ray).seatId, "seata");
   s.dispose();
 }
+
+for (const hidden of [true, false]) {
+  const masked = createThreeVenue({
+    ...doc, schemaVersion: 2,
+    layers: [{ id: "mask", name: "Mask", visible: !hidden }],
+    entities: entities.map(e => ({ ...e, layerId: "mask", spatial: { pickable: hidden } })),
+  });
+  assert.equal(masked.pick(ray), undefined);
+  if (hidden) assert.throws(() => masked.focus("seata"));
+  else assert.ok(masked.focus("seata"));
+  masked.dispose();
+}

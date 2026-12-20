@@ -76,6 +76,8 @@ export interface ViewerBounds {
 }
 
 export interface RouteOverlay {
+  /** Defaults to the active floor when set. */
+  floorId?: string;
   id: string;
   /** 世界米制折线点列 */
   points: readonly { x: number; z: number }[];
@@ -422,7 +424,7 @@ export function createPixiViewer(
     renderedRouteKey = drawViewerRoutes(
       routeLayer,
       view,
-      routes,
+      routes.filter(r => r.floorId === floor),
       routeVersion,
       metersPerUnit,
       renderedRouteKey,
@@ -536,7 +538,7 @@ export function createPixiViewer(
           layer.visible = false;
           for (const id of selected) {
             const seat = model.getSeat(id);
-            if (!seat || seat.floorId !== floor) continue;
+            if (!seat || !placeOwner.has(id) || seat.floorId !== floor) continue;
             marks
               .circle(
                 seat.position.x / metersPerUnit,
@@ -604,6 +606,7 @@ export function createPixiViewer(
   function syncFloorShapes() {
     shapes = floors.get(floor) ?? [];
     visibleCache = undefined;
+    renderedRouteKey = "";
     pointerEvents.clearHover();
   }
 
@@ -986,7 +989,7 @@ export function createPixiViewer(
       const entries =
         next instanceof Map ? next.entries() : Object.entries(next);
       for (const [id, ov] of entries) {
-        if (ov) overlays.set(id, { ...ov });
+        if (ov && placeOwner.has(id)) overlays.set(id, { ...ov });
       }
       overlayVersion++;
       redraw();
@@ -998,7 +1001,7 @@ export function createPixiViewer(
       for (const [id, ov] of changes) {
         if (ov === null) {
           if (overlays.delete(id)) changed = true;
-        } else if (!sameOverlay(overlays.get(id), ov)) {
+        } else if (placeOwner.has(id) && !sameOverlay(overlays.get(id), ov)) {
           overlays.set(id, { ...ov });
           changed = true;
         }
@@ -1031,7 +1034,7 @@ export function createPixiViewer(
       routes.length = 0;
       for (const r of next) {
         if (r && r.points.length >= 2) {
-          routes.push({ ...r, points: r.points.map((p) => ({ x: p.x, z: p.z })) });
+          routes.push({ ...r, floorId: r.floorId ?? floor, points: r.points.map((p) => ({ x: p.x, z: p.z })) });
         }
       }
       routeVersion++;
@@ -1044,6 +1047,18 @@ export function createPixiViewer(
       const out: ProjectedLabel2D[] = [];
       const w = app.screen.width;
       const h = app.screen.height;
+      for (const [id, ov] of overlays) {
+        if (out.length >= limit) break;
+        if (!ov.label) continue;
+        const seat = model.getSeat(id);
+        if (!seat || !placeOwner.has(id) || seat.floorId !== floor) continue;
+        const p = view.toGlobal({
+          x: seat.position.x / metersPerUnit,
+          y: seat.position.z / metersPerUnit,
+        });
+        if (p.x < -40 || p.x > w + 40 || p.y < -24 || p.y > h + 24) continue;
+        out.push({ id, text: ov.label, kind: "seat", x: p.x, y: p.y });
+      }
       for (const f of data.features ?? []) {
         if (out.length >= limit) break;
         if (f.floorId !== floor || !f.name) continue;
@@ -1059,25 +1074,13 @@ export function createPixiViewer(
       }
       for (const e of data.entities) {
         if (out.length >= limit) break;
-        if (e.floorId !== floor || !e.name || e.kind === "boundary") continue;
+        if (!entityIndex.has(e.id) || e.floorId !== floor || !e.name || e.kind === "boundary") continue;
         const p = view.toGlobal({
           x: e.position.x / metersPerUnit,
           y: e.position.z / metersPerUnit,
         });
         if (p.x < -40 || p.x > w + 40 || p.y < -24 || p.y > h + 24) continue;
         out.push({ id: e.id, text: e.name, kind: "entity", x: p.x, y: p.y });
-      }
-      for (const [id, ov] of overlays) {
-        if (out.length >= limit) break;
-        if (!ov.label) continue;
-        const seat = model.getSeat(id);
-        if (!seat || seat.floorId !== floor) continue;
-        const p = view.toGlobal({
-          x: seat.position.x / metersPerUnit,
-          y: seat.position.z / metersPerUnit,
-        });
-        if (p.x < -40 || p.x > w + 40 || p.y < -24 || p.y > h + 24) continue;
-        out.push({ id, text: ov.label, kind: "seat", x: p.x, y: p.y });
       }
       return out;
     },
@@ -1102,6 +1105,7 @@ export function createPixiViewer(
     },
     focusSeat(id: string, focusOpts?: { bottomInset?: number; minScale?: number }) {
       if (!view) throw new Error("Viewer is not mounted");
+      if (!placeOwner.has(id)) throw new VenueError("UNKNOWN_SEAT", "座位不存在或不可见", { seatId: id });
       const p = model.focusSeat(id);
       const targetScale = Math.max(view.scale.x, focusOpts?.minScale ?? 2);
       const inset = Math.max(0, Math.min(app.screen.height * 0.7, focusOpts?.bottomInset ?? 0));

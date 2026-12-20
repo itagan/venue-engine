@@ -34,6 +34,7 @@ export type {
   VenueUnderlay,
 } from "@itagan/venue-model";
 export {
+  visibleEntities,
   CURRENT_SCHEMA_VERSION,
   migrateVenueDocument,
   validateVenueDocument,

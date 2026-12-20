@@ -71,7 +71,7 @@ export function drawViewerRoutes(
     return "";
   }
   const scaleX = view.scale.x || 1;
-  const key = `${routeVersion}|${Math.round(scaleX * 100)}`;
+  const key = `${defaultColor}|${routeVersion}|${Math.round(scaleX * 100)}`;
   if (key === prevKey) {
     routeLayer.visible = true;
     return key;

@@ -23,6 +23,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
+  visibleEntities,
   validateVenueDocument,
   createSceneSession,
   VenueError,
@@ -131,7 +132,8 @@ function build(doc: VenueDocument, options: ThreeOptions) {
     group.add(layer);
     visibleFloors.set(f.id, layer);
   }
-  for (const e of doc.entities) {
+  const visible = new Map(visibleEntities(doc).map(e => [e.id, e]));
+  for (const e of visible.values()) {
     centers.set(e.id, { ...e.position });
     if (e.kind === "rows" || e.kind === "text" || e.kind === "boundary")
       continue;
@@ -186,8 +188,11 @@ function build(doc: VenueDocument, options: ThreeOptions) {
     }
   }
   for (const s of doc.seats) {
+    const owner = visible.get(s.entityId);
+    if (!owner) continue;
     centers.set(s.id, { ...s.position });
     add({
+      pickable: owner.spatial?.pickable,
       floorId: s.floorId,
       entityId: s.entityId,
       asset: options.assetKey?.(s),
@@ -404,6 +409,7 @@ function build(doc: VenueDocument, options: ThreeOptions) {
       rotation: number,
       entity?: VenueEntity,
     ) {
+      if (!centers.has(id)) return;
       centers.set(id, { ...p });
       for (const { mesh, index, item } of refs.get(id) ?? []) {
         const a = (rotation * Math.PI) / 180,
@@ -470,7 +476,8 @@ export function createThreeEditor(
       next.entities.length !== displayed.entities.length ||
       next.entities.some((e, i) => {
         const old = displayed.entities[i];
-        return old.id !== e.id || old.extension !== e.extension;
+        return old.id !== e.id || old.extension !== e.extension ||
+          old.layerId !== e.layerId || old.spatial?.pickable !== e.spatial?.pickable;
       })
     );
   }

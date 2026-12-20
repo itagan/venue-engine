@@ -36,6 +36,9 @@ const doc = {
     { id: "s1", floorId: "f1", entityId: "r1", position: { x: 0, y: 0, z: 0 }, rotation: 0, rowLabel: "1", seatLabel: "1", styleId: "vip", accessible: false, companion: false, aisleBefore: false },
   ],
 };
+doc.layers = [{id:"mask", name:"Mask", visible:false}];
+doc.entities.push({...doc.entities[0], id:"private", layerId:"mask"});
+doc.seats.push({...doc.seats[0], id:"secret", entityId:"private"});
 let blockPick = true;
 const picked = [];
 const dblHits = [];
@@ -143,9 +146,18 @@ try {
     const ctxEv = new MouseEvent("contextmenu", { clientX: cx, clientY: cy, cancelable: true, bubbles: true });
     canvas.dispatchEvent(ctxEv);
 
+    viewer.setSeatOverlays({secret:{label:"hidden"}, s1:{label:"me"}});
+    await waitRaf();
+    const labels = viewer.projectLabels().map(l => l.id);
+    const first = viewer.projectLabels({limit:1})[0]?.id;
+    let rejected = false;
+    try { viewer.focusSeat("secret"); } catch { rejected = true; }
+    viewer.patchSeatOverlays([["s1",null]]);
+    await waitRaf();
+    const afterRemoval = viewer.projectLabels().map(l => l.id);
     viewer.destroy();
     return {
-      ariaLabel,
+      labels, first, rejected, afterRemoval, ariaLabel,
       hasCustomLayer,
       customSeatCalls: getCustomSeatCalls(),
       centerPixel,
@@ -161,6 +173,10 @@ try {
   }, pngB64);
 
   assert.deepEqual(errors, [], "errors: " + errors.join("; "));
+  assert.deepEqual(res.labels, ["s1","r1"]);
+  assert.equal(res.first,"s1");
+  assert.ok(res.rejected);
+  assert.deepEqual(res.afterRemoval,["r1"]);
   assert.equal(res.ariaLabel, "Custom Arena");
   assert.equal(res.hasCustomLayer, true);
   assert.ok(res.customSeatCalls > 0, "drawSeat hook must be called");

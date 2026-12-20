@@ -402,3 +402,9 @@ export function migrateVenueDocument(document: VenueDocument): VenueDocument {
   next.schemaVersion = CURRENT_SCHEMA_VERSION;
   return next;
 }
+
+/** Visual projections share layer visibility. Logical queries keep the complete document. */
+export function visibleEntities(doc: VenueDocument) {
+  const layers = new Map(doc.layers?.map(l => [l.id, l]));
+  return doc.entities.filter(e => !e.layerId || layers.get(e.layerId)?.visible !== false);
+}
