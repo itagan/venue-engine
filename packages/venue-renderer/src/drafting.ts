@@ -40,10 +40,23 @@ export type Markup = {
   hint?: string;
 };
 
+export interface DraftingTheme {
+  guideColor?: string;
+  guideBadgeColor?: string;
+  measureColor?: string;
+  draftFill?: string;
+  draftStroke?: string;
+  draftBadgeColor?: string;
+  hintColor?: string;
+  rulerFill?: string;
+  rulerTextColor?: string;
+}
+
 /** Screen-space annotations live outside the world transform and never participate in picking. */
 export function draftingLayer(
   canvas: HTMLCanvasElement,
   ariaLabel = "二维桌椅编辑画布",
+  theme?: DraftingTheme,
 ) {
   const sprite = new Sprite(),
     image = document.createElement("canvas"),
@@ -222,8 +235,8 @@ export function draftingLayer(
         { x: rect.x - rect.width / 2, y: rect.z - rect.depth / 2 },
         ppm,
       );
-      ctx.fillStyle = "#1769ed1c";
-      ctx.strokeStyle = "#1769ed";
+      ctx.fillStyle = theme?.draftFill ?? "#1769ed1c";
+      ctx.strokeStyle = theme?.draftStroke ?? "#1769ed";
       ctx.lineWidth = 2;
       ctx.fillRect(p.x, p.y, rect.width * ppm, rect.depth * ppm);
       ctx.strokeRect(p.x, p.y, rect.width * ppm, rect.depth * ppm);
@@ -231,19 +244,19 @@ export function draftingLayer(
         badge(
           rect.width + " × " + rect.depth + " m",
           { x: p.x + (rect.width * ppm) / 2, y: p.y - 14 },
-          "#165cbb",
+          theme?.draftBadgeColor ?? "#165cbb",
         );
     }
     canvas.dataset.guides = String(marks.guides?.length ?? 0);
     for (const g of marks.guides ?? []) {
       const a = screen(g.from),
         b = screen(g.to);
-      line(a, b, "#df4379", 1.4);
+      line(a, b, theme?.guideColor ?? "#df4379", 1.4);
       if (g.gap !== undefined)
         badge(
           Number((g.gap * unit).toFixed(3)) + " m",
           { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
-          "#a82957",
+          theme?.guideBadgeColor ?? "#a82957",
         );
     }
     let status = marks.hint ?? "";
@@ -252,27 +265,28 @@ export function draftingLayer(
         A = screen(a, ppm),
         B = screen(b, ppm);
       const distance = pointDistance({ x: a.x, z: a.y }, { x: b.x, z: b.y });
-      line(A, B, "#00766b", 2);
+      const measureColor = theme?.measureColor ?? "#00766b";
+      line(A, B, measureColor, 2);
       for (const p of [A, B]) {
         ctx.beginPath();
         ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
-        ctx.fillStyle = "#00766b";
+        ctx.fillStyle = measureColor;
         ctx.fill();
       }
       status = distance + " m";
-      badge(status, { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 - 15 }, "#00766b");
+      badge(status, { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 - 15 }, measureColor);
     }
     if (marks.hint)
-      badge(marks.hint, { x: width / 2, y: height - 32 }, "#164879");
+      badge(marks.hint, { x: width / 2, y: height - 32 }, theme?.hintColor ?? "#164879");
     canvas.setAttribute(
       "aria-label",
       ariaLabel + (status ? " · " + status : ""),
     );
     if (tools.rulers) {
-      ctx.fillStyle = "#edf3faf5";
+      ctx.fillStyle = theme?.rulerFill ?? "#edf3faf5";
       ctx.fillRect(0, 0, width, 23);
       ctx.fillRect(0, 0, 30, height);
-      ctx.fillStyle = "#49657e";
+      ctx.fillStyle = theme?.rulerTextColor ?? "#49657e";
       for (const t of xs) {
         const x = view.x + t.value * ppm;
         if (x < 32) continue;

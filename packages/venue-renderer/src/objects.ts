@@ -16,15 +16,17 @@ import {
 } from "@itagan/venue-interaction";
 import {
   draftingLayer,
+  type DraftingTheme,
   type DraftTools,
   type DraftEvent,
   type Markup,
 } from "./drafting";
-export type { DraftTools, DraftEvent } from "./drafting";
+export type { DraftTools, DraftEvent, DraftingTheme } from "./drafting";
+import { drawBlockSelection, type EditorHandleTheme } from "./editor-handles";
+export type { EditorHandleTheme } from "./editor-handles";
 import { world, type Point } from "@itagan/venue-geometry";
 import { createOverview } from "./overview";
 import { createLayer, fitScene } from "./layer";
-import { drawBlockSelection } from "./editor-handles";
 import type { DrawShape } from "./shape";
 import { projectDocument } from "./project";
 
@@ -61,6 +63,8 @@ type Options = {
     canvasAriaLabel?: string;
     nudgeHint?: (stepM: number, ticks: number) => string;
   };
+  /** 可覆盖编辑手柄与辅助标尺配色 */
+  theme?: EditorHandleTheme & DraftingTheme;
 };
 type Gesture = ReturnType<typeof objectGesture>;
 
@@ -92,13 +96,15 @@ export async function mountObjectEditor(
     view.addChild(new Container()),
     undefined,
     false,
-    drawBlockSelection,
+    options.theme
+      ? (g, o, w, h, cy) => drawBlockSelection(g, o, w, h, cy, options.theme)
+      : drawBlockSelection,
   );
   const overview = createOverview();
   view.addChild(overview.sprite);
   const overlay = view.addChild(new Graphics());
   const hud = options.tools
-    ? draftingLayer(canvas, options.labels?.canvasAriaLabel)
+    ? draftingLayer(canvas, options.labels?.canvasAriaLabel, options.theme)
     : undefined;
   if (hud) app.stage.addChild(hud.sprite);
   let marks: Markup = {},
