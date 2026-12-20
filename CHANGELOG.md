@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 
+- **孔洞感知碰撞与视线检测**：`solid.ts` 的 `contains`、`intersects`、`overlaps`、`separation` 支持 `holes`（含多边形/圆形完全位于孔洞内、跨孔洞边界及内壁净距）；`assembly.ts` 与 `space.ts`（`checkSightlines`）同步透传并变换 `holes`。扩充 `tests/polygon-holes.mjs`。
 - **可插拔求解后端**：`./seating` 新增 `createSolverRegistry`（支持按 `priority` 与 `supports(input)` 选择自定义后端，默认回退 `solveAllocation`，并对所有返回结果强制执行 `validatePreview`）；`solveWithDiagnostics` 新增可选 `solver` 参数。新增单元测试 `tests/solver-backends.mjs`。
 - **带孔多边形 `holes`**：`VenueEntity` 新增可选 `holes?: Position3[][]`（需配合 `outline` 使用）。覆盖模型校验（`validateVenueDocument`）、几何命中（`insidePolygon` / `polygonHolePoints`）、会话位姿变换与轮廓校验（`session.ts`）、Pixi 二维渲染（`.cut()`）、Overview 渲染（`evenodd`）、拾取穿透以及 Three.js 挤出建模（`Shape.holes`），新增单元测试 `tests/polygon-holes.mjs`。
 - **统一错误模型**：`seating`、`rules`、`runs`、`assembly`、`drawing`、`checkpoints`、`session`、`scene` 中的 `RangeError` 全部改为带稳定 `code` 的 `VenueError`（仍继承 `RangeError`，`instanceof RangeError` 保持兼容）。`./space` 与 Worker 内部保持原状以维持入口独立。

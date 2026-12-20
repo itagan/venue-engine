@@ -159,12 +159,16 @@ function hitVolumeT(
       }
     }
   } else {
-    const poly = shape.polygon;
-    for (let i = 0; i < poly.length; i++) {
-      const a = poly[i];
-      const b = poly[(i + 1) % poly.length];
-      const t = segmentIntersectionT(from.x, from.z, to.x, to.z, a.x, a.z, b.x, b.z);
-      if (t !== undefined) hits.push(t);
+    const rings = shape.holes?.length
+      ? [shape.polygon, ...shape.holes]
+      : [shape.polygon];
+    for (const poly of rings) {
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i];
+        const b = poly[(i + 1) % poly.length];
+        const t = segmentIntersectionT(from.x, from.z, to.x, to.z, a.x, a.z, b.x, b.z);
+        if (t !== undefined) hits.push(t);
+      }
     }
   }
 
@@ -182,7 +186,7 @@ function hitVolumeT(
     const inside =
       shape.radius !== undefined
         ? Math.hypot(mx - shape.center.x, mz - shape.center.z) <= shape.radius
-        : contains(shape.polygon, { x: mx, z: mz });
+        : contains(shape.polygon, { x: mx, z: mz }, shape.holes);
     if (inside) return 0.5;
   }
   return undefined;
