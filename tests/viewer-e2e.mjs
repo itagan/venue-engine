@@ -1,0 +1,187 @@
+// Real-browser verification for 2D viewer:
+//   1. Polygon holes: Pixi .cut() visual pixels + pickEntity pass-through
+//   2. onHover / onHoverEntity: hit, dedup, ignore during drag, clear on pointerleave
+//   3. Off-screen patchSeatStates culling: draws do not increase for off-screen changes
+import assert from "node:assert/strict";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { chromium } from "playwright";
+import { createServer } from "vite";
+
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "venue-viewer-e2e-")));
+const viewerEntry = resolve("packages/venue-engine/dist/viewer.js");
+
+writeFileSync(
+  join(tmp, "index.html"),
+  `<!doctype html><html><head><link rel="icon" href="data:,"></head><body style="margin:0"><div id="host" style="width:400px;height:400px"></div><script type="module" src="/main.js"></script></body></html>`,
+);
+writeFileSync(
+  join(tmp, "main.js"),
+  `import { createPixiViewer } from ${JSON.stringify("/@fs" + viewerEntry)};
+const sq = (r) => [[-r,-r],[r,-r],[r,r],[-r,r]].map(([x,z]) => ({ x, y: 0, z }));
+const doc = {
+  schemaVersion: 2,
+  id: "e2e-viewer",
+  name: "E2E",
+  coordinates: { unit: "m", up: "Y", plane: "XZ", rotation: "clockwise-degrees" },
+  presentation: { metersPerUnit: 0.05, palette: [{ id: "vip", color: "#00aa55" }] },
+  floors: [{ id: "f1", name: "F1", elevation: 0 }],
+  entities: [
+    {
+      id: "ring", floorId: "f1", kind: "stage", name: "",
+      position: { x: 0, y: 0, z: 0 }, rotation: 0, width: 20, depth: 20, height: 1,
+      outline: sq(10), holes: [sq(4)],
+      appearance: { color: "#ff0000" },
+    },
+    {
+      id: "rows1", floorId: "f1", kind: "rows", name: "R1",
+      position: { x: 0, y: 0, z: 0 }, rotation: 0, width: 2, depth: 2, height: 0.5,
+    },
+    {
+      id: "rows_far", floorId: "f1", kind: "rows", name: "RF",
+      position: { x: 200, y: 0, z: 200 }, rotation: 0, width: 2, depth: 2, height: 0.5,
+    },
+  ],
+  seats: [
+    { id: "s_center", floorId: "f1", entityId: "rows1", position: { x: 0, y: 0, z: 0 }, rotation: 0, rowLabel: "1", seatLabel: "1", styleId: "vip", accessible: false, companion: false, aisleBefore: false },
+    ...Array.from({ length: 2000 }, (_, i) => ({
+      id: i === 0 ? "s_far" : "sf_" + i,
+      floorId: "f1", entityId: "rows_far",
+      position: { x: 200 + (i % 50), y: 0, z: 200 + Math.floor(i / 50) },
+      rotation: 0, rowLabel: String(Math.floor(i / 50)), seatLabel: String(i % 50),
+      styleId: "vip", accessible: false, companion: false, aisleBefore: false,
+    })),
+  ],
+};
+const viewer = createPixiViewer(doc, { theme: { background: "#ffffff" } });
+const hovers = [];
+const entityHovers = [];
+viewer.onHover((id) => hovers.push(id ?? null));
+viewer.onHoverEntity((h) => entityHovers.push(h?.entityId ?? null));
+await viewer.mount(document.getElementById("host"));
+viewer.focusBounds({ minX: -12, minZ: -12, maxX: 12, maxZ: 12 }, { padding: 20 });
+const waitRaf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+await waitRaf();
+window.__e2e = { viewer, hovers, entityHovers, waitRaf };
+`,
+);
+
+const server = await createServer({
+  configFile: false,
+  root: tmp,
+  logLevel: "error",
+  server: {
+    host: "127.0.0.1",
+    port: 0,
+    fs: { allow: [tmp, resolve("packages/venue-engine/dist"), resolve("node_modules")] },
+  },
+  optimizeDeps: { exclude: [viewerEntry] },
+});
+await server.listen();
+let browser;
+try {
+  browser = await chromium.launch({
+    channel: "chrome",
+    args: ["--enable-unsafe-swiftshader"],
+  });
+  const page = await browser.newPage({ viewport: { width: 400, height: 400 } });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  await page.goto(server.resolvedUrls.local[0]);
+  await page.waitForFunction(() => Boolean(window.__e2e), null, { timeout: 20000 });
+
+  const pngBase64 = (await page.screenshot({ type: "png" })).toString("base64");
+  const result = await page.evaluate(async (pngB64) => {
+    const { viewer, hovers, entityHovers, waitRaf } = window.__e2e;
+    const canvas = document.querySelector("canvas");
+    const rect = canvas.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    // Hole is [-4, 4]m inside [-12, 12]m view -> center is hole, x=7m is ~105px right of center
+    const holeX = cx + 35; // ~2.3m inside hole, away from s_center
+    const ringX = cx + 105; // ~7m on the red ring
+
+    const pickHole = viewer.pickEntity({ clientX: holeX, clientY: cy });
+    const pickRing = viewer.pickEntity({ clientX: ringX, clientY: cy });
+
+    // Read real composited pixels from Playwright screenshot PNG
+    const img = new Image();
+    img.src = "data:image/png;base64," + pngB64;
+    await img.decode();
+    const snap = document.createElement("canvas");
+    snap.width = img.width;
+    snap.height = img.height;
+    const ctx = snap.getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    const px = (x, y) => [...ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data];
+    const holePixel = px(holeX, cy);
+    const ringPixel = px(ringX, cy);
+
+    // Hover flow: move to ring -> move again on ring (dedup) -> drag to hole (ignored) -> move to hole (clears) -> leave
+    const dispatch = (type, x, y, extra = {}) =>
+      canvas.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, bubbles: true, pointerType: "mouse", ...extra }));
+    dispatch("pointermove", ringX, cy);
+    await waitRaf();
+    dispatch("pointermove", ringX + 2, cy);
+    await waitRaf();
+    const countAfterDup = entityHovers.length;
+    dispatch("pointermove", holeX, cy, { buttons: 1 });
+    await waitRaf();
+    const countAfterDrag = entityHovers.length;
+    dispatch("pointermove", holeX, cy);
+    await waitRaf();
+    dispatch("pointermove", cx, cy); // onto seat s_center
+    await waitRaf();
+    dispatch("pointerleave", cx, cy);
+    await waitRaf();
+
+    // Off-screen patch culling: s_far is at (200, 200)m, completely outside [-12, 12]m view
+    const drawsBefore = viewer.textureBudget().draws;
+    viewer.patchSeatStates([["s_far", { color: "#0000ff" }]]);
+    await waitRaf();
+    const drawsAfterOffscreen = viewer.textureBudget().draws;
+
+    viewer.destroy();
+    return {
+      pickHole,
+      pickRing,
+      holePixel,
+      ringPixel,
+      hovers,
+      entityHovers,
+      countAfterDup,
+      countAfterDrag,
+      drawsBefore,
+      drawsAfterOffscreen,
+    };
+  }, pngBase64);
+
+  assert.deepEqual(errors, [], "console/page errors: " + errors.join("; "));
+  assert.equal(result.pickHole, undefined, "click inside hole must pass through");
+  assert.equal(result.pickRing?.entityId, "ring", "click on ring hits ring entity");
+  // Hole pixel should be white background (R,G,B > 240); ring pixel should be red (R > 200, G < 40, B < 40)
+  assert.ok(result.holePixel[0] > 240 && result.holePixel[1] > 240 && result.holePixel[2] > 240, `hole pixel should be white, got ${result.holePixel}`);
+  assert.ok(result.ringPixel[0] > 200 && result.ringPixel[1] < 40 && result.ringPixel[2] < 40, `ring pixel should be red, got ${result.ringPixel}`);
+  // Hover assertions
+  assert.equal(result.countAfterDup, 1, "duplicate pointermove on same entity deduplicates");
+  assert.equal(result.countAfterDrag, 1, "pointermove while dragging (buttons=1) is ignored");
+  assert.deepEqual(result.entityHovers, ["ring", null, "rows1", null]);
+  assert.deepEqual(result.hovers, ["s_center", null]);
+  // Off-screen patch culling
+  assert.equal(result.drawsAfterOffscreen, result.drawsBefore, "off-screen seat patch should not trigger a frame draw");
+
+  console.log("viewer-e2e tests passed", {
+    holePixel: result.holePixel,
+    ringPixel: result.ringPixel,
+    drawsBefore: result.drawsBefore,
+    drawsAfterOffscreen: result.drawsAfterOffscreen,
+  });
+} finally {
+  await browser?.close();
+  await server.close();
+  rmSync(tmp, { recursive: true, force: true });
+}
