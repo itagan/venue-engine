@@ -50,6 +50,7 @@ export interface VenueEntity {
   name: string;
   section?: string;
   regionId?: string;
+  layerId?: string;
   position: Position3;
   rotation: number;
   width: number;
@@ -106,10 +107,31 @@ export interface VenueGroup {
   name: string;
   members: string[];
 }
+export interface VenueLayer {
+  id: string;
+  name: string;
+  floorId?: string;
+  visible?: boolean;
+  locked?: boolean;
+  zIndex?: number;
+}
+export interface VenueUnderlay {
+  floorId: string;
+  url: string;
+  width: number;
+  depth: number;
+  position?: Position3;
+  rotation?: number;
+  opacity?: number;
+}
 export interface VenueDocument {
   /** Same-floor forest. Member IDs refer to entities or other groups. */
   groups?: VenueGroup[];
-  schemaVersion: 1;
+  /** Optional rendering/editing layers for visibility, lock and draw order. */
+  layers?: VenueLayer[];
+  /** Optional calibrated background floorplans/underlays in meters. */
+  underlays?: VenueUnderlay[];
+  schemaVersion: 1 | 2;
   id: string;
   name: string;
   coordinates: {

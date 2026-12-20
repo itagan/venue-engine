@@ -107,7 +107,7 @@ export function paintShape(
   const color = b.tint ?? colors.get(b.band) ?? "#70817c";
   const x = -b.w / 2,
     y = -b.h / 2;
-  if (b.kind === "stage") {
+  if (b.kind === "stage" || b.kind === "object") {
     const outline = polygonPoints(b);
     if (outline) g.poly(outline.flatMap((p) => [p.x, p.y])).fill(b.color);
     else if (b.objectType && b.objectType !== "platform") {

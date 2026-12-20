@@ -29,8 +29,12 @@ export type {
   SeatVisualState,
   VenueRoomBounds,
   VenueSpatialFeature,
+  VenueLayer,
+  VenueUnderlay,
 } from "@ep/venue-model";
 export {
+  CURRENT_SCHEMA_VERSION,
+  migrateVenueDocument,
   validateVenueDocument,
   parseVenueDocument,
   type SceneIssue,

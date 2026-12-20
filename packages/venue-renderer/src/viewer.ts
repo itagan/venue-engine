@@ -94,6 +94,10 @@ export function createPixiViewer(
     ) => string | undefined;
     validate?: (doc: VenueDocument) => readonly string[];
     style?: (id: string, state: Readonly<SeatVisualState>) => SeatVisualState;
+    /** Custom predicate for non-seat selectable areas (defaults to kind === "standing"). */
+    isSelectableArea?: (
+      entity: Readonly<import("@ep/venue-model").VenueEntity>,
+    ) => boolean;
   } = {},
 ) {
   const device = globalThis.navigator as Navigator & { deviceMemory?: number };
@@ -116,6 +120,11 @@ export function createPixiViewer(
   const drawFloors = new Map<string, DrawShape[]>();
   const drawIndices = new Map<string, SpatialIndex<DrawShape>>();
   const { floors, scale: metersPerUnit } = projectDocument(data);
+  const isSelectableArea =
+    options.isSelectableArea ?? ((e) => e.kind === "standing");
+  const selectableAreas = new Set(
+    data.entities.filter((e) => isSelectableArea(e)).map((e) => e.id),
+  );
   const stateStore = createSeatStateStore();
 
   // Map seatId / standing entityId -> owning { floorId, entityId } for dirty-block patching
@@ -139,7 +148,7 @@ export function createPixiViewer(
       const chunks = splitDrawShape(shape, size);
       for (const chunk of chunks) blocks.push(chunk);
       entityIndex.set(shape.b.id, { floorId, index, shape });
-      if (shape.b.kind === "standing") {
+      if (selectableAreas.has(shape.b.id)) {
         placeOwner.set(shape.b.id, {
           floorId,
           band: shape.b.band,
@@ -665,7 +674,7 @@ export function createPixiViewer(
       if (seat) {
         return { placeId: seat.id, entityId: b.id, kind: b.kind };
       }
-      if (b.kind === "standing") {
+      if (selectableAreas.has(b.id)) {
         return { placeId: b.id, entityId: b.id, kind: b.kind };
       }
       if (!fallbackEntity) {

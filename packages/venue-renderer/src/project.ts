@@ -10,7 +10,19 @@ export function projectDocument(doc: VenueDocument) {
   const point = (p: Position3) => ({ x: p.x / scale, y: p.z / scale });
   const floors = new Map(doc.floors.map((f) => [f.id, [] as DrawShape[]]));
   const entities = new Map<string, DrawShape>();
-  for (const e of doc.entities) {
+  const layerMap = new Map(doc.layers?.map((l) => [l.id, l]) ?? []);
+  const orderedEntities = doc.layers?.length
+    ? doc.entities
+        .map((e, index) => ({
+          e,
+          index,
+          z: e.layerId ? (layerMap.get(e.layerId)?.zIndex ?? 0) : 0,
+        }))
+        .sort((a, b) => a.z - b.z || a.index - b.index)
+        .map((x) => x.e)
+    : doc.entities;
+  for (const e of orderedEntities) {
+    if (e.layerId && layerMap.get(e.layerId)?.visible === false) continue;
     const v = e.appearance;
     const b: DrawShape["b"] = {
       ...point(e.position),
@@ -62,7 +74,8 @@ export function projectDocument(doc: VenueDocument) {
     cos = 1,
     sin = 0;
   for (const s of doc.seats) {
-    const shape = entities.get(s.entityId)!;
+    const shape = entities.get(s.entityId);
+    if (!shape) continue;
     const { b } = shape;
     if (previous !== shape) {
       previous = shape;

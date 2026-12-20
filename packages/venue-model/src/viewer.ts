@@ -34,7 +34,7 @@ export function parseVenueDocument(value: unknown) {
 function inspectDocument(document: VenueDocument): SceneIssue | undefined {
   if (
     !document ||
-    document.schemaVersion !== 1 ||
+    (document.schemaVersion !== 1 && document.schemaVersion !== 2) ||
     document.coordinates?.unit !== "m" ||
     document.coordinates.plane !== "XZ" ||
     document.coordinates.up !== "Y" ||
@@ -125,6 +125,54 @@ function inspectDocument(document: VenueDocument): SceneIssue | undefined {
     }
   }
 
+  const layerFloors = new Map<string, string | undefined>();
+  if (document.layers !== undefined) {
+    if (!Array.isArray(document.layers))
+      return issue("layer", "layers", "图层定义无效");
+    for (let i = 0; i < document.layers.length; i++) {
+      const l = document.layers[i];
+      if (
+        !validId(l?.id) ||
+        layerFloors.has(l.id) ||
+        typeof l.name !== "string" ||
+        (l.floorId !== undefined && !floorIds.has(l.floorId)) ||
+        (l.visible !== undefined && typeof l.visible !== "boolean") ||
+        (l.locked !== undefined && typeof l.locked !== "boolean") ||
+        (l.zIndex !== undefined && !Number.isFinite(l.zIndex))
+      )
+        return issue(
+          "layer",
+          "layers[" + i + "]",
+          "图层定义无效",
+          typeof l?.id === "string" ? l.id : undefined,
+        );
+      layerFloors.set(l.id, l.floorId);
+    }
+  }
+
+  if (document.underlays !== undefined) {
+    if (!Array.isArray(document.underlays))
+      return issue("underlay", "underlays", "底图配置无效");
+    for (let i = 0; i < document.underlays.length; i++) {
+      const u = document.underlays[i];
+      if (
+        !u ||
+        !floorIds.has(u.floorId) ||
+        typeof u.url !== "string" ||
+        !u.url.trim() ||
+        !Number.isFinite(u.width) ||
+        u.width <= 0 ||
+        !Number.isFinite(u.depth) ||
+        u.depth <= 0 ||
+        (u.position !== undefined && !validPoint(u.position)) ||
+        (u.rotation !== undefined && !Number.isFinite(u.rotation)) ||
+        (u.opacity !== undefined &&
+          (!Number.isFinite(u.opacity) || u.opacity < 0 || u.opacity > 1))
+      )
+        return issue("underlay", "underlays[" + i + "]", "底图配置无效");
+    }
+  }
+
   const entities = new Map<string, string>();
   if (!Array.isArray(document.entities))
     return issue("entity", "entities", "空间对象引用无效");
@@ -146,6 +194,10 @@ function inspectDocument(document: VenueDocument): SceneIssue | undefined {
       typeof e.name !== "string" ||
       entities.has(e.id) ||
       !floorIds.has(e.floorId) ||
+      (e.layerId !== undefined &&
+        (!layerFloors.has(e.layerId) ||
+          (layerFloors.get(e.layerId) !== undefined &&
+            layerFloors.get(e.layerId) !== e.floorId))) ||
       !validPoint(e.position) ||
       ![e.width, e.depth, e.height, e.rotation].every(Number.isFinite) ||
       e.width < 0 ||
@@ -321,4 +373,18 @@ export function createViewer(document: VenueDocument) {
       selection.clear();
     },
   };
+}
+
+export const CURRENT_SCHEMA_VERSION = 2 as const;
+
+/**
+ * Upgrade a validated v1/v2 VenueDocument to the current schemaVersion (2).
+ * Returns a fresh cloned document without mutating the input.
+ */
+export function migrateVenueDocument(document: VenueDocument): VenueDocument {
+  const error = validateVenueDocument(document);
+  if (error) throw new RangeError(error);
+  const next = structuredClone(document);
+  next.schemaVersion = CURRENT_SCHEMA_VERSION;
+  return next;
 }
