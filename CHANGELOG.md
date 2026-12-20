@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 
+- **二维查看器渲染与选座优化**：`viewer.ts` 在 `applyDirtyPlaces` 中新增视口外状态补丁裁剪（不可见分块的状态变更仅更新 `visualRevision` / 概览变更队列，跳过整帧重绘）并短路十六进制正则检测；`patchSeatOverlays` 增加字段级等值判断避免无效覆盖层重绘；`focusEntity` 补齐 `bottomInset` 适配移动端底部抽屉选座；`syncFloorShapes` 与 `resize` 同步清理 `visibleCache`。
 - **补全 `VenueError` 覆盖**：将 `venue-model`（`document.ts`、`spatial.ts`）、`venue-renderer`（`project.ts`、`viewer.ts`、`objects.ts`）与 `@itagan/venue-three`（`index.ts`、`handles.ts`）中剩余的裸 `RangeError` 全部替换为带稳定 `code` 的 `VenueError`（`INVALID_DOCUMENT`、`INVALID_ARGUMENT`、`CONFLICT`、`UNKNOWN_ENTITY`、`UNKNOWN_FLOOR`）。
 - **孔洞感知碰撞与视线检测**：`solid.ts` 的 `contains`、`intersects`、`overlaps`、`separation` 支持 `holes`（含多边形/圆形完全位于孔洞内、跨孔洞边界及内壁净距）；`assembly.ts` 与 `space.ts`（`checkSightlines`）同步透传并变换 `holes`。扩充 `tests/polygon-holes.mjs`。
 - **可插拔求解后端**：`./seating` 新增 `createSolverRegistry`（支持按 `priority` 与 `supports(input)` 选择自定义后端，默认回退 `solveAllocation`，并对所有返回结果强制执行 `validatePreview`）；`solveWithDiagnostics` 新增可选 `solver` 参数。新增单元测试 `tests/solver-backends.mjs`。
