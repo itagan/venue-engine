@@ -4,7 +4,7 @@
 
 ## 一、自定义多边形对象（`ObjectTool`）
 
-自定义对象底层借用 `VenueEntity.kind = "stage"`，通过 `extension` 保存类型、版本和扁平字段（字符串、有限数值或布尔值）。
+自定义对象支持使用 `VenueEntity.kind = "object"` 或命名空间自定义类型 `x-*`（如 `x-pillar`），也兼容历史借用 `"stage"` 的方式，通过 `extension` 保存类型、版本和扁平字段（字符串、有限数值或布尔值）。
 
 ### 注册与绘制完整示例
 
@@ -21,7 +21,7 @@
   - 退化多边形（共线或面积为零）
   - 自相交边
 - **草稿控制**：`draft.undo()` 回退上一个顶点，`draft.cancel()` 取消草稿。
-- **已知限制**：当前**不支持**带孔多边形、任意运行时脚本、以及跨 `ObjectTool.version` 的自动字段迁移。
+- **已知限制**：当前**不支持**任意运行时脚本、以及跨 `ObjectTool.version` 的自动字段迁移。
 
 ### 版本校验
 
@@ -71,3 +71,11 @@ const entity: VenueEntity = {
 ## 命名空间实体类型 `x-*`
 
 宿主可使用 `kind: "x-pillar"` 这类以 `x-` 开头的小写命名（`[a-z0-9-]`），无需借用 `"stage"`。要求带 `extension` 元数据且宽、深大于 0；渲染、拾取与会话编辑方式与 `"object"` 一致。可用 `isCustomEntityKind(kind)` 判断。不带 `x-` 前缀的未知 kind 仍会被 `validateVenueDocument` 拒绝。
+
+## 带孔多边形（`holes`）
+
+带有 `outline` 的实体可附带可选 `holes?: Position3[][]` 描述内孔洞（如中庭、立柱镂空），每个孔洞环至少 3 个世界米制坐标点：
+
+- 校验：`validateVenueDocument` 检查 `holes` 必须配合 `outline` 使用；会话编辑还会检查孔洞环顶点数、非退化与无重复点。
+- 二维：Pixi 渲染使用 `.cut()` 挖洞并描边，缩略图使用 `evenodd` 填充，拾取使用 `insidePolygon` 支持孔洞穿透。
+- 三维与空间：Three.js 挤出自动写入 `Shape.holes`；`./space` 与 `./assembly` 在碰撞、内壁净距与视线检测中自动扣除孔洞区域。

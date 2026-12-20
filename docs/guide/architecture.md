@@ -47,9 +47,11 @@
 
 ## 已知耦合与架构边界
 
-- `VenueEntity.kind` 当前固定为 `"rows" | "table" | "standing" | "stage" | "text" | "boundary"`，自定义多边形对象借用 `"stage"` 并附加 `extension` 元数据（type、version、fields）。
+- `VenueEntity.kind` 内置 `"object" | "rows" | "table" | "standing" | "stage" | "text" | "boundary"`，并支持以 `x-` 为前缀的命名空间自定义类型（如 `x-pillar`，需携带 `extension` 元数据且宽深大于 0）。
+- 多边形实体支持可选 `holes?: Position3[][]` 内孔洞，覆盖校验、几何命中、会话变换、Pixi `.cut()`、Overview `evenodd`、拾取穿透、Three.js `Shape.holes` 挤出以及 `./space` / `./assembly` 的孔洞感知碰撞、净距与视线检测。
+- `./seating` 提供 `createSolverRegistry` 支持按优先级与条件路由可插拔求解后端，所有返回结果均强制经 `validatePreview` 复验。
 - 部分渲染分支仍依赖“矩形”“舞台”等中文存储值，修改界面文案时必须保留原存储值。
-- 目前**不支持**：任意实体类型注册、带孔多边形、任意着色器注入、通用业务规则脚本、跨设备实时协同（CRDT/OT）或内置后端事务存储。
+- 目前**不支持**：非 `x-` 前缀的任意实体类型注册、任意着色器注入、通用业务规则脚本、跨设备实时协同（CRDT/OT）或内置后端事务存储。
 
 ## 每轮迭代文档同步与验收规范
 

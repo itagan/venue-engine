@@ -123,6 +123,28 @@ validatePreview(latestRequest, preview);
 - `"quota"`：硬性桌组配额 `limits` 导致无法全部排入
 - `"combined"`：局部证据不足以单独解释，属于组合约束冲突（不承诺最小冲突集）
 
+## 可插拔求解后端（`createSolverRegistry`）
+
+宿主可通过 `createSolverRegistry()` 注册自定义求解后端（如启发式、WASM、CP-SAT 或远程微服务），按 `priority`（降序，默认 `0`）与 `supports(input)` 自动路由，无匹配时回退至内置 `solveAllocation`：
+
+```ts
+import { createSolverRegistry, solveWithDiagnostics } from "@itagan/venue-engine/seating";
+
+const registry = createSolverRegistry();
+registry.register({
+  id: "custom-heuristic",
+  priority: 10,
+  supports: (req) => (req.rules?.limits?.length ?? 0) > 0,
+  solve: myHeuristicSolver,
+});
+
+const preview = await registry.solve(request);
+// 也可以直接传入 solveWithDiagnostics 获取不可行诊断
+const diag = await solveWithDiagnostics(request, undefined, registry.solve);
+```
+
+每次 `registry.solve` 都会克隆输入快照，并在返回前强制执行 `validatePreview`，确保自定义后端不会返回过期修订或违反约束的结果。
+
 ## 完整示例
 
 <<< ../../examples/docs/allocation.ts
