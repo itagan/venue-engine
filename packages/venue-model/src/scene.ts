@@ -1,3 +1,5 @@
+import type { EntityKind } from "./kinds";
+export type { EntityKind, BuiltinEntityKind, CustomEntityKind } from "./kinds";
 export interface Position3 {
   x: number;
   y: number;
@@ -46,7 +48,7 @@ export interface VenueEntity {
   };
   id: string;
   floorId: string;
-  kind: "object" | "rows" | "table" | "standing" | "stage" | "text" | "boundary";
+  kind: EntityKind;
   name: string;
   section?: string;
   regionId?: string;

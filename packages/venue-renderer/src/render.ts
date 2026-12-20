@@ -1,3 +1,4 @@
+import { isObjectLikeKind } from "@ep/venue-model/viewer";
 import { BitmapText, Container, Graphics, Text } from "pixi.js";
 import { polygonPoints, world, type Point } from "@ep/venue-geometry";
 import type { DrawShape, Palette } from "./shape";
@@ -107,7 +108,7 @@ export function paintShape(
   const color = b.tint ?? colors.get(b.band) ?? "#70817c";
   const x = -b.w / 2,
     y = -b.h / 2;
-  if (b.kind === "stage" || b.kind === "object") {
+  if (isObjectLikeKind(b.kind)) {
     const outline = polygonPoints(b);
     if (outline) g.poly(outline.flatMap((p) => [p.x, p.y])).fill(b.color);
     else if (b.objectType && b.objectType !== "platform") {

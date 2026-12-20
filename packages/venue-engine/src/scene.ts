@@ -43,7 +43,10 @@ export {
   VenueError,
   isVenueError,
   type VenueErrorCode,
+  isCustomEntityKind,
+  isObjectLikeKind,
 } from "@ep/venue-model/viewer";
+export type { EntityKind, BuiltinEntityKind, CustomEntityKind } from "@ep/venue-model";
 export {
   createSeatStateStore,
   diffSeatStates,
@@ -137,7 +140,7 @@ export function createExtensions(plugins: readonly SceneExtension[]) {
     begin(type: string) {
       active();
       const tool = tools.get(type);
-      if (!tool) throw new RangeError("未知绘制工具");
+      if (!tool) throw new _VenueError("INVALID_ARGUMENT", "未知绘制工具");
       return polygonDraft(tool, active);
     },
     validate(doc: VenueDocument) {

@@ -1,3 +1,4 @@
+import { VenueError } from "@ep/venue-model/viewer";
 import type {
   AllocationRequest,
   AllocationPreview,
@@ -72,7 +73,7 @@ export function validateRules(input: AllocationRequest) {
     priority.size !== (input.priority?.length ?? 0) ||
     [...priority].some((id) => !people.has(id))
   )
-    throw new RangeError("优先人员无效");
+    throw new VenueError("INVALID_ARGUMENT", "优先人员无效");
   const rules = input.rules;
   if (!rules) return;
   for (const id of input.seats) {
@@ -82,7 +83,7 @@ export function validateRules(input: AllocationRequest) {
       typeof key !== "string" ||
       !key.trim()
     )
-      throw new RangeError("缺少席位桌组");
+      throw new VenueError("INVALID_ARGUMENT", "缺少席位桌组");
   }
   const seats = new Set(input.seats);
   for (const edge of rules.neighbors ?? [])
@@ -93,7 +94,7 @@ export function validateRules(input: AllocationRequest) {
       !seats.has(edge[0]) ||
       !seats.has(edge[1])
     )
-      throw new RangeError("相邻席位无效");
+      throw new VenueError("INVALID_ARGUMENT", "相邻席位无效");
   for (const { left, right, kind } of rules.pairs)
     if (
       !people.has(left) ||
@@ -102,7 +103,7 @@ export function validateRules(input: AllocationRequest) {
       !["together", "apart", "adjacent", "nonadjacent"].includes(kind) ||
       (spatial(kind) && !rules.neighbors)
     )
-      throw new RangeError("同桌规则无效");
+      throw new VenueError("INVALID_ARGUMENT", "同桌规则无效");
   const tables = new Set(input.seats.map((id) => rules.tableBySeat[id]));
   for (const l of rules.limits ?? []) {
     if (
@@ -113,10 +114,10 @@ export function validateRules(input: AllocationRequest) {
       new Set(l.people).size !== l.people.length ||
       l.people.some((id) => !people.has(id))
     )
-      throw new RangeError("桌组人数上限无效");
+      throw new VenueError("INVALID_ARGUMENT", "桌组人数上限无效");
   }
   if (conflictOf(rules, input.locked ?? []))
-    throw new RangeError("锁定与桌组规则冲突");
+    throw new VenueError("CONFLICT", "锁定与桌组规则冲突");
 }
 
 /** 每个松弛子问题都给出可达到的最优上界。出现冲突才分裂候选集。 */
@@ -264,7 +265,7 @@ export async function solveTables(
       );
   }
   check();
-  if (!best) throw new RangeError("锁定与桌组规则冲突");
+  if (!best) throw new VenueError("CONFLICT", "锁定与桌组规则冲突");
   for (const missing of best.unassigned)
     if (
       candidatePeople.has(missing.personId) &&

@@ -1,3 +1,4 @@
+import { VenueError } from "@ep/venue-model/viewer";
 import { createSpatialIndex } from "@ep/venue-geometry";
 import type { VenueEntity, VenueSeat, Position3 } from "@ep/venue-model";
 import type { SceneCommand, SceneSnapshot } from "./session";
@@ -139,13 +140,13 @@ export function createAssemblyIndex({
       if (children) for (const child of children) ids.add(child);
       else {
         const item = byId.get(key);
-        if (!item) throw new RangeError("找不到组合或对象");
+        if (!item) throw new VenueError("UNKNOWN_ENTITY", "找不到组合或对象");
         result.push(item.e);
       }
     }
-    if (!result.length) throw new RangeError("空组合");
+    if (!result.length) throw new VenueError("INVALID_ARGUMENT", "空组合");
     if (result.some((e) => e.floorId !== result[0].floorId))
-      throw new RangeError("不能跨层移动");
+      throw new VenueError("INVALID_ARGUMENT", "不能跨层移动");
     return result;
   }
   function plan(id: AssemblyTarget, move: AssemblyMove) {
@@ -160,10 +161,10 @@ export function createAssemblyIndex({
       ) ||
       tolerance < 0
     )
-      throw new RangeError("变换参数无效");
+      throw new VenueError("INVALID_ARGUMENT", "变换参数无效");
     if (grid !== undefined) {
       if (!Number.isFinite(grid) || grid <= 0)
-        throw new RangeError("网格间距无效");
+        throw new VenueError("INVALID_ARGUMENT", "网格间距无效");
       x = Math.round((pivot.x + x) / grid) * grid - pivot.x;
       z = Math.round((pivot.z + z) / grid) * grid - pivot.z;
     }
@@ -262,10 +263,10 @@ export function createAssemblyIndex({
       seatRadius === 0 ||
       (seatClearance > 0 && seatRadius === undefined)
     )
-      throw new RangeError("席位半径或间距无效");
+      throw new VenueError("INVALID_ARGUMENT", "席位半径或间距无效");
     const room = document.room;
     const enforceRoom = move.enforceRoom ?? !!room;
-    if (enforceRoom && !room) throw new RangeError("缺少房间边界");
+    if (enforceRoom && !room) throw new VenueError("INVALID_ARGUMENT", "缺少房间边界");
     if (seatRadius !== undefined && !seatIndex) {
       seatIndex = createSpatialIndex(
         document.seats.map((value) => {
@@ -300,7 +301,7 @@ export function createAssemblyIndex({
         reach = Math.max(reach, Math.hypot(p.x - pivot.x, p.z - pivot.z));
       const speed =
         Math.hypot(x, z) + (reach * Math.abs(rotation) * Math.PI) / 180;
-      if (!Number.isFinite(speed)) throw new RangeError("变换溢出");
+      if (!Number.isFinite(speed)) throw new VenueError("INVALID_ARGUMENT", "变换溢出");
       const base = {
         entityId: e.id,
         ...(seat ? { seatId: seat.id } : {}),
@@ -443,7 +444,7 @@ export function createAssemblyIndex({
       };
     });
     if (move.rejectCollisions && collisions.length)
-      throw new RangeError("对象碰撞");
+      throw new VenueError("CONFLICT", "对象碰撞");
     const command: SceneCommand = {
       documentId: document.id,
       baseRevision: geometryRevision,
@@ -465,7 +466,7 @@ export function createAssemblyIndex({
       rings < 0 ||
       rings > 32
     )
-      throw new RangeError("避让搜索参数无效");
+      throw new VenueError("INVALID_ARGUMENT", "避让搜索参数无效");
     const first = plan(id, { ...move, rejectCollisions: false });
     if (!first.collisions.length) return first;
     const offsets: { x: number; z: number }[] = [];

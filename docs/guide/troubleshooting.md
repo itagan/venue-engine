@@ -61,9 +61,9 @@
 
 ## 9. `docs:sync` / `docs:build` 报告 `./space` 缺失
 
-**原因**：当前 0.9.0-local.0 本地工作区已提前在 `package.json`、`vite.config.ts`、`rollup.types.mjs` 与 `tests/docs-reference.mjs` 中配置了 `./space` 入口，而 `packages/venue-engine/src/solid.ts` 已创建但 `src/space.ts` 尚未创建。
+**原因**：`./space` 入口已在 `package.json`、`vite.config.ts`、`rollup.types.mjs` 与 `tests/docs-reference.mjs` 中配置，源码为 `src/space.ts` 与 `src/solid.ts`。出现该报错通常是尚未构建 `dist`，或 `src/space.ts` 被误删。
 
-**解决方案**：在下一轮重构完成 `packages/venue-engine/src/space.ts` 并构建后再运行 `npm run docs:sync && npm run docs:check`。
+**解决方案**：确认 `packages/venue-engine/src/space.ts` 存在，先执行 `npm run build`，再运行 `npm run docs:sync && npm run docs:check`。
 
 ## 10. `easy-events` 整库验证时 `test:docs` 和 `test:data` 失败
 

@@ -1,3 +1,4 @@
+import { VenueError } from "@ep/venue-model/viewer";
 import { sceneSnapshot, type SceneSnapshot } from "./session";
 
 /** Two confirmed revisions per document. Compare and replace in one IDB transaction. */
@@ -16,7 +17,7 @@ export async function openSceneCheckpoints(
   type Pair = { current: SceneSnapshot; previous?: SceneSnapshot };
   function checked(value: SceneSnapshot, id: string) {
     const snapshot = sceneSnapshot(value.document, value.geometryRevision);
-    if (snapshot.document.id !== id) throw new RangeError("快照身份不符");
+    if (snapshot.document.id !== id) throw new VenueError("SNAPSHOT_INVALID", "快照身份不符");
     return snapshot;
   }
   function transaction<T>(
@@ -58,7 +59,7 @@ export async function openSceneCheckpoints(
           (previous?.geometryRevision ?? null) !== expected ||
           (expected !== null && current.geometryRevision <= expected)
         )
-          throw new RangeError("快照修订冲突");
+          throw new VenueError("REVISION_MISMATCH", "快照修订冲突");
         store.put({ current, previous }, id);
         return current;
       });

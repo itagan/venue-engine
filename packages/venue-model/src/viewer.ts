@@ -1,5 +1,7 @@
 const validId = (id: unknown) => typeof id === "string" && !!id.trim();
 import type { Position3, VenueDocument, VenueSeat } from "./scene";
+import { isKnownEntityKind, isCustomEntityKind, isObjectLikeKind } from "./kinds";
+export { isKnownEntityKind, isCustomEntityKind, isObjectLikeKind };
 import { VenueError, isVenueError, type VenueErrorCode } from "./errors";
 export { VenueError, isVenueError, type VenueErrorCode };
 
@@ -190,9 +192,9 @@ function inspectDocument(document: VenueDocument): SceneIssue | undefined {
       (e.spatial !== undefined && (!e.spatial ||Object.getPrototypeOf(e.spatial)!==Object.prototype||Object.entries(e.spatial).some(([k,v])=>!["occupiesSpace","reserveFootprint","protected","stackable","pickable","blocksSight"].includes(k)||typeof v!=="boolean")))||
       (e.appearance?.symbol!==undefined&&!["box","panel","zone","platform"].includes(e.appearance.symbol))||
       (e.kind==="object"&&(!e.width||!e.depth))||
-      !["object","rows", "table", "standing", "stage", "text", "boundary"].includes(
-        e.kind,
-      ) ||
+      !isKnownEntityKind(e.kind) ||
+      (isCustomEntityKind(e.kind) &&
+        (!e.extension || !e.width || !e.depth)) ||
       typeof e.name !== "string" ||
       entities.has(e.id) ||
       !floorIds.has(e.floorId) ||

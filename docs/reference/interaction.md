@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 手势和制图
 
-`@itagan/venue-engine/interaction` · `0.9.0-local.0` · [使用指南](/guide/editing) · [入口速查](/guide/api)
+`@itagan/venue-engine/interaction` · `0.11.0-local.0` · [使用指南](/guide/editing) · [入口速查](/guide/api)
 
 ## 运行时导出
 

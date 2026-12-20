@@ -1,11 +1,11 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 排座与查座
 
-`@itagan/venue-engine/seating` · `0.9.0-local.0` · [使用指南](/guide/seating) · [入口速查](/guide/api)
+`@itagan/venue-engine/seating` · `0.11.0-local.0` · [使用指南](/guide/seating) · [入口速查](/guide/api)
 
 ## 运行时导出
 
-`adjacentRun`、`contiguousRun`、`createLookup`、`createRemoteSolver`、`createWorkerSolver`、`diagnoseAllocation`、`solveAllocation`、`solveWithDiagnostics`、`solveWorkerJob`、`validatePreview`
+`MAX_EXPANDED_CANDIDATES`、`adjacentRun`、`contiguousRun`、`createLookup`、`createRemoteSolver`、`createWorkerSolver`、`diagnoseAllocation`、`expandCandidates`、`solveAllocation`、`solveWithDiagnostics`、`solveWorkerJob`、`validatePreview`
 
 ## 类型导出
 

@@ -1,0 +1,21 @@
+{
+  "version": "0.11.0-local.0",
+  "sizes": {
+    ".": 17935,
+    "./core": 40750,
+    "./editor": 47428,
+    "./viewer": 29487,
+    "./geometry": 5039,
+    "./objects": 29921,
+    "./layout": 20224,
+    "./interaction": 9144,
+    "./scene": 22290,
+    "./seating": 9036,
+    "./space": 2396
+  },
+  "perf": {
+    "createViewer50k": 0.2595,
+    "patch100AndClear": 0.0008,
+    "solve2000x3": 0.0792
+  }
+}
