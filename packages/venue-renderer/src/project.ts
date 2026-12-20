@@ -1,12 +1,13 @@
 import { local, shapeBounds } from "@ep/venue-geometry";
 import type { VenueDocument, Position3 } from "@ep/venue-model";
+import { VenueError } from "@ep/venue-model/viewer";
 import type { DrawShape } from "./shape";
 
 // Positions are authoritative. No row generation, ID allocation or editor state.
 export function projectDocument(doc: VenueDocument) {
   const scale = doc.presentation?.metersPerUnit ?? 0.03;
   if (!Number.isFinite(scale) || scale <= 0)
-    throw new RangeError("展示比例无效");
+    throw new VenueError("INVALID_ARGUMENT", "展示比例无效");
   const point = (p: Position3) => ({ x: p.x / scale, y: p.z / scale });
   const floors = new Map(doc.floors.map((f) => [f.id, [] as DrawShape[]]));
   const entities = new Map<string, DrawShape>();
@@ -53,7 +54,7 @@ export function projectDocument(doc: VenueDocument) {
     // Outlines already include mirroring. Invert it before normalizing to local units.
     if (e.outline?.length) {
       if (b.w <= 0 || b.h <= 0 || e.outline.length < 3)
-        throw new RangeError("空间轮廓无效");
+        throw new VenueError("INVALID_ARGUMENT", "空间轮廓无效");
       const toNormalized = (p: Position3) => {
         const q = local(b, point(p));
         return { x: (q.x / b.w) * (b.mirrored ? -1 : 1), y: q.y / b.h };

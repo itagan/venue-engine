@@ -1,3 +1,4 @@
+import { VenueError } from "./errors";
 import {
   createSpatialIndex,
   inside,
@@ -49,7 +50,7 @@ export function findStandingOverlaps(
   seatRadius = 0.22,
 ): StandingOverlapIssue[] {
   if (!Number.isFinite(seatRadius) || seatRadius < 0)
-    throw new RangeError("非法座位半径");
+    throw new VenueError("INVALID_ARGUMENT", "非法座位半径");
   const issues: StandingOverlapIssue[] = [];
   const groups = new Map<string, VenueSeat[]>();
   for (const e of doc.entities)
@@ -140,7 +141,7 @@ export function summarizeVenueEntities(
   for (const entity of doc.entities) {
     if (entity.kind === "standing") {
       if (!Number.isSafeInteger(entity.capacity) || entity.capacity! < 1)
-        throw new RangeError("站区容量无效");
+        throw new VenueError("INVALID_ARGUMENT", "站区容量无效");
       summaries.push({
         entityId: entity.id,
         floorId: entity.floorId,

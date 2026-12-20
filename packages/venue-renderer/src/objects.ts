@@ -1,7 +1,7 @@
 import { Application, Container, Graphics } from "pixi.js";
 import { CameraContainer } from "./camera";
 import type { VenueDocument } from "@ep/venue-model";
-import { validateVenueDocument, isObjectLikeKind } from "@ep/venue-model/viewer";
+import { validateVenueDocument, isObjectLikeKind, VenueError } from "@ep/venue-model/viewer";
 import {
   objectGesture,
   align,
@@ -254,7 +254,7 @@ export async function mountObjectEditor(
     const projection = projectDocumentChecked(next.document);
     options.onProject?.();
     const list = projection.floors.get(floor);
-    if (!list) throw new RangeError("未知楼层");
+    if (!list) throw new VenueError("UNKNOWN_FLOOR", "未知楼层");
     const reset =
       !snapshot ||
       snapshot.draftId !== next.draftId ||
@@ -305,7 +305,7 @@ export async function mountObjectEditor(
   }
   function projectDocumentChecked(doc: VenueDocument) {
     const error = validateVenueDocument(doc);
-    if (error) throw new RangeError(error);
+    if (error) throw new VenueError("INVALID_DOCUMENT", error);
     return projectDocument(doc);
   }
   function point(e: MouseEvent) {

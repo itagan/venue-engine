@@ -1,3 +1,4 @@
+import { VenueError } from "@itagan/venue-engine/scene";
 import {
   Group,
   Mesh,
@@ -49,7 +50,7 @@ function resolveTarget(snapshot: SceneSnapshot, target: HandleTarget) {
     const ids = new Set(target.seats);
     const seats = document.seats.filter((s) => ids.has(s.id));
     if (seats.length !== target.seats.length)
-      throw new RangeError("座位不存在或重复");
+      throw new VenueError("INVALID_ARGUMENT", "座位不存在或重复");
     for (const seat of seats) {
       const p = seat.position;
       floors.add(seat.floorId);
@@ -80,7 +81,7 @@ function resolveTarget(snapshot: SceneSnapshot, target: HandleTarget) {
         p = e?.appearance?.parts?.find((v) => v.id === partId);
       const key = JSON.stringify([entityId, partId]);
       if (!e || !p || !partId || seen.has(key))
-        throw new RangeError("桌面组件不存在或重复");
+        throw new VenueError("INVALID_ARGUMENT", "桌面组件不存在或重复");
       seen.add(key);
       floors.add(e.floorId);
       const a = (e.rotation * Math.PI) / 180,
@@ -101,7 +102,7 @@ function resolveTarget(snapshot: SceneSnapshot, target: HandleTarget) {
     }
   }
   if (!points.length || floors.size !== 1)
-    throw new RangeError("请选择同层组件");
+    throw new VenueError("INVALID_ARGUMENT", "请选择同层组件");
   return {
     points,
     plan(pivot: Vector3, translation: Position3, rotation: number) {
@@ -132,7 +133,7 @@ export function createTransformHandles(
 ) {
   const pivot = options.pivot && { ...options.pivot };
   if (pivot && ![pivot.x, pivot.y, pivot.z].every(Number.isFinite))
-    throw new RangeError("枢轴无效");
+    throw new VenueError("INVALID_ARGUMENT", "枢轴无效");
   const { size = 1, step = 0, angleStep = 0 } = options;
   if (
     ![size, step, angleStep].every(Number.isFinite) ||
@@ -140,7 +141,7 @@ export function createTransformHandles(
     step < 0 ||
     angleStep < 0
   )
-    throw new RangeError("手柄尺寸或步长无效");
+    throw new VenueError("INVALID_ARGUMENT", "手柄尺寸或步长无效");
   const group = new Group();
   group.visible = false;
   editor.group.add(group);
@@ -196,7 +197,7 @@ export function createTransformHandles(
       typeof target !== "string" &&
       !("entities" in target)
     )
-      throw new RangeError("组件移动请使用宿主校验，碰撞拒绝仅支持实体与组合");
+      throw new VenueError("INVALID_ARGUMENT", "组件移动请使用宿主校验，碰撞拒绝仅支持实体与组合");
     cached = {
       snapshot: editor.snapshot,
       resolved: resolveTarget(editor.snapshot, target),
@@ -258,7 +259,7 @@ export function createTransformHandles(
     function update(r: Raycaster) {
       const point = intersect(r);
       if (!point || (axis === "yaw" && point.lengthSq() < 1e-10))
-        throw new RangeError("拖动射线无交点");
+        throw new VenueError("INVALID_ARGUMENT", "拖动射线无交点");
       const translation = { x: 0, y: 0, z: 0 };
       let rotation = 0;
       if (axis === "yaw")
