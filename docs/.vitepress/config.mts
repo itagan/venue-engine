@@ -91,6 +91,7 @@ export default defineConfig({
           "layout",
           "interaction",
           "viewer",
+          "profiles",
           "objects",
           "editor",
           "scene",

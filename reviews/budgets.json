@@ -5,6 +5,7 @@
     "./core": 40849,
     "./editor": 47736,
     "./viewer": 29883,
+    "./profiles": 36657,
     "./geometry": 5138,
     "./objects": 30302,
     "./layout": 20323,

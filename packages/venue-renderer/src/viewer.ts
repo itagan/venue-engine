@@ -138,6 +138,11 @@ function shapeWorldBounds(shape: DrawShape) {
 export function createPixiViewer(
   data: VenueDocument,
   options: {
+    /** Optional CSS-pixel layer, rendered after all world layers. */
+    screenOverlay?: {
+      layer: Container;
+      draw(frame: import("./markers").MarkerViewport, canvas: HTMLCanvasElement): void;
+    };
     chunkSize?: number;
     /** Compact caps the drawing buffer at CSS resolution and disables MSAA. */
     renderProfile?: "auto" | "quality" | "compact";
@@ -549,6 +554,10 @@ export function createPixiViewer(
       drawGrid();
       drawRoutes();
       overlays.draw(view, floor, overscan, app.screen.width, app.screen.height, theme, lodOverlayLabelMinScale);
+      options.screenOverlay?.draw({
+        floorId: floor, originX: view.x, originY: view.y, scale,
+        width: app.screen.width, height: app.screen.height,
+      }, app.canvas);
       app.render();
       draws++;
       if (recovering) {
@@ -808,6 +817,7 @@ export function createPixiViewer(
       host.appendChild(app.canvas);
       view = new CameraContainer();
       app.stage.addChild(view);
+      if (options.screenOverlay) app.stage.addChild(options.screenOverlay.layer);
       if (theme.background) app.renderer.background.color = theme.background;
       view.addChild(gridLayer);
       view.addChild(overview.sprite);
@@ -854,6 +864,7 @@ export function createPixiViewer(
   }
 
   const api = {
+    invalidate() { redraw(true); },
     prepareOverview,
     trimCaches,
     /** RGBA8 base-level estimate, excluding buffers, canvas copies and driver overhead. */

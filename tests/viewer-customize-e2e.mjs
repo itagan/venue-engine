@@ -22,6 +22,7 @@ writeFileSync(
 writeFileSync(
   join(tmp, "main.js"),
   `import { createPixiViewer } from ${JSON.stringify("/@fs" + viewerEntry)};
+import {createSceneViewer,resolveSceneConfig} from ${JSON.stringify("/@fs" + resolve("packages/venue-engine/dist/profiles.js"))};
 const doc = {
   schemaVersion: 2,
   id: "custom-e2e",
@@ -71,6 +72,7 @@ viewer.focusSeat("s1", { minScale: 2 });
 const waitRaf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 await waitRaf();
 window.__custom = {
+  doc,createSceneViewer,resolveSceneConfig,
   viewer, picked, dblHits, ctxHits,
   getCustomSeatCalls: () => customSeatCalls,
   setBlockPick: (v) => { blockPick = v; },
@@ -228,6 +230,79 @@ try {
   assert.equal(res.dblHits[0]?.placeId, "s1");
   assert.equal(res.ctxHits[0]?.placeId, "s1");
   assert.equal(res.ctxPrevented, true, "contextmenu calls preventDefault when subscribed");
+
+  const projection = await page.evaluate(async () => {
+    const { doc, createSceneViewer, resolveSceneConfig, waitRaf } = window.__custom;
+    const overrides = {theme:{seat:{size:22}},markers:{styles:{personal:{color:"#fedcba"}}}};
+    const cfg = resolveSceneConfig("meeting", overrides, {theme:{seat:{shape:"circle"}},grid:false});
+    overrides.theme.seat.size = 1;
+    const v = createSceneViewer(doc, {preset:"performance",markers:{limit:3}});
+    await v.mount(document.getElementById("host"));
+    v.focusSeat("s1");
+    const hits = [];
+    v.onPickMarker(id => hits.push(id));
+    v.onPick(id => hits.push(id));
+    const seat = {id:"pin",label:"Me",priority:9,interactive:true,anchor:{kind:"seat",id:"s1"},offset:{x:0,y:0}};
+    const point = {id:"point",label:"Here",anchor:{kind:"point",floorId:"f1",x:0,z:0},offset:{x:0,y:0}};
+    const entity = {id:"table",label:"Table",priority:2,anchor:{kind:"entity",id:"r1"},offset:{x:0,y:0}};
+    v.setMarkers([point,entity,seat,
+      {...seat,id:"hidden",anchor:{kind:"seat",id:"secret"}},
+      {...point,id:"other",anchor:{...point.anchor,floorId:"f2"}},
+      {...seat,id:"far",minScale:100},
+      {...seat,id:"near",maxScale:0.01},
+    ]);
+    await waitRaf();
+    const initial = v.projectMarkers();
+    const rejected = [];
+    for (const action of [
+      () => v.setMarkers([seat,seat]),
+      () => v.patchMarkers([["pin",null],["point",{...point,anchor:{...point.anchor,floorId:"x"}}]]),
+      () => v.patchAppearance({markers:{limit:-1}}),
+      () => resolveSceneConfig("missing"),
+      () => resolveSceneConfig("meeting",{camera:{minScale:5,maxScale:2}}),
+    ]) {
+      try { action(); } catch (e) { rejected.push(e.code); }
+    }
+    v.patchAppearance({markers:{limit:1,styles:{default:{background:"#ee1100"}}}});
+    await waitRaf();
+    window.__profile = {v, hits, seat, waitRaf};
+    return {cfg, initial, rejected, top:v.projectMarkers(),compact:v.textureBudget().compact};
+  });
+  assert.deepEqual(projection.cfg.theme.seat,{size:22,shape:"circle"});
+  assert.equal(projection.cfg.grid,false);
+  assert.deepEqual(projection.cfg.markers.styles.personal,{color:"#fedcba",background:"#e11d48"});
+  assert.equal(projection.compact,true);
+  assert.deepEqual(projection.rejected,Array(5).fill("INVALID_ARGUMENT"));
+  assert.deepEqual(projection.initial.map(m => m.id),["pin","table","point"]);
+  for (const a of projection.initial) for (const b of projection.initial) {
+    if (a !== b) assert.ok(Math.abs(a.y-b.y) >= 26);
+  }
+  assert.deepEqual(projection.top.map(m => m.id),["pin"]);
+  assert.equal(projection.top[0].background,"#ee1100");
+  await page.mouse.click(150,150);
+  await page.evaluate(async () => {
+    const {v, seat, waitRaf} = window.__profile;
+    v.patchMarkers([["pin",{...seat,interactive:false}]]);
+    await waitRaf();
+  });
+  await page.mouse.click(150,150);
+  const checks = await page.evaluate(async () => {
+    const {v,hits,waitRaf} = window.__profile;
+    v.patchMarkers([["pin",null]]);
+    await waitRaf();
+    const next = v.projectMarkers()[0]?.id;
+    v.switchFloor("f2");
+    await waitRaf();
+    const other = v.projectMarkers()[0]?.id;
+    v.panBy(1000,0);
+    await waitRaf();
+    const offscreen = v.projectMarkers().length;
+    v.destroy();
+    v.destroy();
+    return {hits,next,other,offscreen};
+  });
+  assert.deepEqual(checks,{hits:["pin","s1"],next:"table",other:"other",offscreen:0});
+  assert.deepEqual(errors,[]);
 
   console.log("viewer-customize-e2e tests passed", {
     centerPixel: res.centerPixel,

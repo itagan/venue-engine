@@ -11,6 +11,7 @@ const pages = {
   geometry: ["空间计算", "concepts"],
   layout: ["席位布局", "editing"],
   interaction: ["手势和制图", "editing"],
+  profiles: ["场景预设与虚拟标记", "viewer"],
   viewer: ["二维查看器", "show"],
   objects: ["受控编辑器", "editing"],
   editor: ["离线设计器", "editing"],

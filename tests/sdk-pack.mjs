@@ -66,7 +66,7 @@ try {
     import assert from "node:assert/strict";
     import { readFileSync } from "node:fs";
     const pkg = JSON.parse(readFileSync("./node_modules/@itagan/venue-engine/package.json", "utf8"));
-    assert.deepEqual(Object.keys(pkg.exports).sort(), [".", "./core", "./editor", "./geometry", "./interaction", "./layout", "./objects", "./scene", "./seating", "./space", "./viewer"]);
+    assert.deepEqual(Object.keys(pkg.exports).sort(), [".", "./core", "./editor", "./geometry", "./interaction", "./layout", "./objects", "./profiles", "./scene", "./seating", "./space", "./viewer"]);
     import * as sdk from "@itagan/venue-engine";
     import * as core from "@itagan/venue-engine/core";
     assert.equal(typeof core.createEditor, "function");
@@ -150,6 +150,7 @@ try {
  import {toVenueDocument,validateVenueDocument,type VenueDocument,type VenueRoomBounds,type VenueSpatialFeature,type Plan} from "@itagan/venue-engine";
  import {block} from "@itagan/venue-engine/layout";
  import {createPixiViewer} from "@itagan/venue-engine/viewer";
+ import {createSceneViewer} from "@itagan/venue-engine/profiles";
  import {mountObjectEditor} from "@itagan/venue-engine/objects";
  import {createWorkerSolver} from "@itagan/venue-engine/seating";
  import {createThreeVenue} from "@itagan/venue-three";
@@ -175,16 +176,18 @@ try {
  const snapshot:VenueDocument=JSON.parse(JSON.stringify(doc));
  // @ts-expect-error Editable plans must be projected by the host.
  if(false)createPixiViewer(data);
- const viewer=createPixiViewer(snapshot);
+ const viewer=createSceneViewer(snapshot,{preset:"performance"});
  await viewer.mount(container);
  const id=doc.seats.at(-1)!.id;
  viewer.focusSeat(id);
  viewer.select([id]);
+ viewer.setMarkers([{id:"pin",label:"VIP",anchor:{kind:"seat",id}}]);
  viewer.setSeatOverlays({[id]:{label:"VIP",ringColor:"#2563eb",badgeColor:"#e11d48"}});
  viewer.patchSeatOverlays([[id,null]]);
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  const rect=container.getBoundingClientRect();
  const hit=viewer.pick({clientX:rect.left+320,clientY:rect.top+240});
+ if(viewer.projectMarkers()[0]?.id!=="pin")throw Error("marker projection mismatch");
  if(hit!==id||viewer.selection[0]!==id||"undo" in viewer)throw Error("focus or selection mismatch");
  viewer.destroy();
  // Standalone document with room bounds and spatial features (no authoring parameters).
@@ -551,6 +554,7 @@ try {
         "@itagan/venue-engine",
         "@itagan/venue-engine/editor",
         "@itagan/venue-engine/viewer",
+        "@itagan/venue-engine/profiles",
         "@itagan/venue-engine/objects",
       ],
     },

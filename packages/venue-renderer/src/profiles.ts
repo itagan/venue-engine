@@ -1,0 +1,316 @@
+import { Container, Graphics, Text } from "pixi.js";
+import { VenueError } from "@itagan/venue-model/viewer";
+import { createPixiViewer, type VenueDocument } from "./viewer";
+import {
+  createMarkerStore,
+  type MarkerOptions,
+  type MarkerViewport,
+  type VenueMarker,
+  type ProjectedMarker,
+} from "./markers";
+export type {
+  MarkerAnchor,
+  MarkerOptions,
+  MarkerStyle,
+  ProjectedMarker,
+  VenueMarker,
+} from "./markers";
+
+type ViewerOptions = NonNullable<Parameters<typeof createPixiViewer>[1]>;
+export type SceneConfig = Pick<
+  ViewerOptions,
+  | "renderProfile"
+  | "textureWarningBytes"
+  | "chunkSize"
+  | "theme"
+  | "grid"
+  | "lod"
+  | "camera"
+  | "gesture"
+> & { markers?: MarkerOptions };
+export type SceneAppearance = Pick<SceneConfig, "theme" | "grid" | "markers">;
+export type ScenePreset = "default" | "performance" | "meeting";
+
+const presets: Record<ScenePreset, SceneConfig> = {
+  default: {
+    renderProfile: "auto",
+    grid: false,
+    markers: {
+      limit: 100,
+      gap: 4,
+      avoidOverlap: true,
+      labelMode: "canvas",
+      styles: { default: { background: "#1769ed", color: "#ffffff" } },
+    },
+  },
+  performance: {
+    renderProfile: "compact",
+    textureWarningBytes: 24 * 1024 * 1024,
+    markers: { limit: 20, styles: { selection: { background: "#17314d" } } },
+  },
+  meeting: {
+    grid: true,
+    textureWarningBytes: 24 * 1024 * 1024,
+    markers: {
+      styles: {
+        personal: { background: "#e11d48" },
+        source: { background: "#b45309" },
+        guide: { background: "#1769ed" },
+      },
+    },
+  },
+};
+
+/** Merge only data, keeping callbacks and rendering resources outside the preset. */
+export function resolveSceneConfig(
+  preset: ScenePreset = "default",
+  ...layers: SceneConfig[]
+): SceneConfig {
+  if (!Object.hasOwn(presets, preset))
+    throw new VenueError("INVALID_ARGUMENT", "未知场景预设");
+  let config: SceneConfig = {};
+  for (const next of [presets.default, presets[preset], ...layers]) {
+    if (
+      !next ||
+      Object.keys(next).some(
+        (k) =>
+          ![
+            "renderProfile",
+            "textureWarningBytes",
+            "chunkSize",
+            "theme",
+            "grid",
+            "lod",
+            "camera",
+            "gesture",
+            "markers",
+          ].includes(k),
+      )
+    )
+      throw new VenueError("INVALID_ARGUMENT", "未知场景配置项");
+    const styles = { ...config.markers?.styles };
+    for (const [key, value] of Object.entries(next.markers?.styles ?? {})) {
+      if (
+        !key.trim() ||
+        key === "__proto__" ||
+        !value ||
+        Object.values(value).some((v) => typeof v !== "string" || !v.trim())
+      )
+        throw new VenueError("INVALID_ARGUMENT", "标记样式键无效");
+      styles[key] = { ...styles[key], ...value };
+    }
+    config = {
+      ...config,
+      ...next,
+      camera: { ...config.camera, ...next.camera },
+      gesture: { ...config.gesture, ...next.gesture },
+      lod: { ...config.lod, ...next.lod },
+      theme: {
+        ...config.theme,
+        ...next.theme,
+        seat: { ...config.theme?.seat, ...next.theme?.seat },
+      },
+      markers: { ...config.markers, ...next.markers, styles },
+    };
+  }
+  const { limit, gap, labelMode, avoidOverlap } = config.markers!;
+  const { minScale = 0.001, maxScale = 10 } = config.camera!;
+  if (
+    typeof config.grid !== "boolean" ||
+    [config.textureWarningBytes, config.chunkSize].some(
+      (v) => v !== undefined && (!Number.isSafeInteger(v) || v < 1),
+    ) ||
+    [...Object.values(config.lod!), ...Object.values(config.gesture!)].some(
+      (v) => !Number.isFinite(v) || v < 0,
+    ) ||
+    !Number.isSafeInteger(limit) ||
+    limit! < 0 ||
+    !Number.isFinite(gap) ||
+    gap! < 0 ||
+    !["canvas", "external"].includes(labelMode!) ||
+    typeof avoidOverlap !== "boolean" ||
+    ![minScale, maxScale].every(Number.isFinite) ||
+    minScale <= 0 ||
+    maxScale < minScale ||
+    !["auto", "quality", "compact"].includes(config.renderProfile!)
+  )
+    throw new VenueError("INVALID_ARGUMENT", "场景配置无效");
+  return config;
+}
+
+export type SceneViewerOptions = Omit<ViewerOptions, "screenOverlay"> & {
+  preset?: ScenePreset;
+  config?: SceneConfig;
+  markers?: MarkerOptions;
+};
+
+export function createSceneViewer(
+  doc: VenueDocument,
+  options: SceneViewerOptions = {},
+) {
+  const {
+    preset,
+    config: base = {},
+    markers,
+    theme,
+    grid,
+    camera,
+    gesture,
+    lod,
+    chunkSize,
+    textureWarningBytes,
+    renderProfile,
+    ...hooks
+  } = options;
+  const override = Object.fromEntries(
+    Object.entries({
+      markers,
+      theme,
+      grid,
+      camera,
+      gesture,
+      lod,
+      chunkSize,
+      textureWarningBytes,
+      renderProfile,
+    }).filter(([, v]) => v !== undefined),
+  );
+  let config = resolveSceneConfig(preset, base, override);
+  const layer = new Container();
+  layer.eventMode = "none";
+  const graphics = new Graphics();
+  layer.addChild(graphics);
+  const texts: Text[] = [];
+  const listeners = new Set<(id: string) => void>();
+  let projected: ProjectedMarker[] = [];
+  let last = "";
+  let disposed = false;
+  let surface: HTMLCanvasElement | undefined;
+  let context: CanvasRenderingContext2D | null = null;
+
+  function measure(label: string) {
+    context ??= document.createElement("canvas").getContext("2d");
+    if (!context) return label.length * 12;
+    context.font = "600 12px system-ui, sans-serif";
+    return context.measureText(label).width;
+  }
+
+  function draw(frame: MarkerViewport, canvas: HTMLCanvasElement) {
+    const key = JSON.stringify(frame);
+    if (last === key) return;
+    last = key;
+    surface = canvas;
+    projected = store.project(frame, config.markers!, measure);
+    graphics.clear();
+    const count =
+      config.markers?.labelMode === "external" ? 0 : projected.length;
+    for (let i = 0; i < count; i++) {
+      const p = projected[count - 1 - i];
+      graphics
+        .roundRect(p.x - p.width / 2, p.y - p.height / 2, p.width, p.height, 11)
+        .fill(p.background);
+      if (!texts[i]) {
+        const text = new Text({
+          style: {
+            fontSize: 12,
+            fontWeight: "600",
+            fontFamily: "system-ui, sans-serif",
+          },
+        });
+        text.anchor.set(0.5);
+        texts.push(layer.addChild(text));
+      }
+      const text = texts[i];
+      text.visible = true;
+      text.text = p.label;
+      text.position.set(p.x, p.y);
+      text.style.fill = p.color;
+      text.scale.set(1);
+      if (text.width > p.width - 8)
+        text.scale.x = Math.max(0, p.width - 8) / text.width;
+    }
+    for (let i = count; i < texts.length; i++) texts[i].visible = false;
+  }
+
+  const viewer = createPixiViewer(doc, {
+    ...config,
+    ...hooks,
+    screenOverlay: { layer, draw },
+    onBeforePick(hit, event) {
+      if (hooks.onBeforePick?.(hit, event) === false) return false;
+      const rect = surface?.getBoundingClientRect();
+      if (!rect) return;
+      const x = event.clientX - rect.left,
+        y = event.clientY - rect.top;
+      const marker = projected.find(
+        (p) =>
+          p.interactive &&
+          Math.abs(p.x - x) <= p.width / 2 &&
+          Math.abs(p.y - y) <= p.height / 2,
+      );
+      if (!marker) return;
+      listeners.forEach((fn) => fn(marker.id));
+      return false;
+    },
+  });
+  const store = createMarkerStore(doc, viewer.getSeat);
+  const dispose = viewer.destroy;
+  function requireActive() {
+    if (disposed) throw new VenueError("DISPOSED", "场景已释放");
+  }
+  function refresh() {
+    last = "";
+    projected = [];
+    viewer.invalidate();
+  }
+  return Object.assign(viewer, {
+    setMarkers(items: readonly VenueMarker[]) {
+      requireActive();
+      store.update(
+        items.map((m) => [m?.id, m] as const),
+        true,
+      );
+      refresh();
+    },
+    patchMarkers(changes: Iterable<readonly [string, VenueMarker | null]>) {
+      requireActive();
+      store.update(changes);
+      refresh();
+    },
+    projectMarkers() {
+      return projected.map((p) => ({ ...p }));
+    },
+    onPickMarker(fn: (id: string) => void) {
+      requireActive();
+      listeners.add(fn);
+      return () => {
+        listeners.delete(fn);
+      };
+    },
+    patchAppearance(patch: SceneAppearance) {
+      requireActive();
+      if (
+        Object.keys(patch).some(
+          (k) => !["theme", "grid", "markers"].includes(k),
+        )
+      )
+        throw new VenueError("INVALID_ARGUMENT", "此配置需要重建场景");
+      config = resolveSceneConfig("default", config, patch);
+      if (patch.theme) viewer.setTheme(patch.theme);
+      if (patch.grid !== undefined) viewer.setGrid(patch.grid);
+      refresh();
+    },
+    destroy() {
+      if (disposed) return;
+      disposed = true;
+      listeners.clear();
+      store.clear();
+      projected = [];
+      texts.length = 0;
+      surface = undefined;
+      context = null;
+      dispose();
+      if (!layer.destroyed) layer.destroy({ children: true });
+    },
+  });
+}

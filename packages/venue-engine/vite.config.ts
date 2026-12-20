@@ -14,6 +14,7 @@ export default defineConfig({
         objects: "../venue-renderer/src/objects.ts",
         editor: "../venue-renderer/src/sdk.ts",
         viewer: "../venue-renderer/src/viewer.ts",
+        profiles: "../venue-renderer/src/profiles.ts",
       },
       formats: ["es"],
       fileName: (_format, entry) => entry + ".js",
@@ -45,7 +46,7 @@ export default defineConfig({
               "interaction",
               "geometry",
               "layout",
-              "viewer",
+              "viewer", "profiles",
             ]) {
               const seen = new Set<string>();
               const check = (file: string) => {
@@ -60,7 +61,7 @@ export default defineConfig({
                       (id.includes("/venue-core/src/editor.ts") ||
                         id.includes("/venue-interaction/src/editor.ts"))) ||
                     (name !== "objects" &&
-                      name !== "viewer" &&
+                      name !== "viewer" && name !== "profiles" &&
                       /pixi|venue-renderer/.test(id)) ||
                     ([
                       "space",
@@ -69,7 +70,7 @@ export default defineConfig({
                       "objects",
                       "geometry",
                       "interaction",
-                      "viewer",
+                      "viewer", "profiles",
                     ].includes(name) &&
                       /venue-placement|venue-core|venue-model\/src\/(document|index)\.ts/.test(
                         id,

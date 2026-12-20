@@ -34,7 +34,7 @@
 ```
 
 - **纯数据与算法层**：根入口 `.`、`./geometry`、`./layout`、`./interaction`、`./core`、`./scene`、`./seating` 均可在 Node.js 22 中无浏览器运行，不引入 DOM、PixiJS 或 Three.js。
-- **二维渲染层**：`./viewer`（只读查看）、`./objects`（受控无状态编辑）、`./editor`（自带撤销栈的离线设计器）依赖可选 peer `pixi.js >=8.14.0 <9`。
+- **二维渲染层**：`./profiles`（可选场景预设与虚拟标记）、`./viewer`（只读查看）、`./objects`（受控无状态编辑）、`./editor`（自带撤销栈的离线设计器）依赖可选 peer `pixi.js >=8.14.0 <9`。
 - **三维适配层**：独立包 `@itagan/venue-three` 依赖同版本 `@itagan/venue-engine` 与 `three ^0.186.1`。相机、WebGL 上下文、渲染循环和降级 UI 归宿主持有。
 
 ## 核心架构决策

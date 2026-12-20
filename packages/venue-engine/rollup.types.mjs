@@ -11,6 +11,7 @@ export default Object.entries({
   objects: "../venue-renderer/src/objects.ts",
   editor: "../venue-renderer/src/sdk.ts",
   viewer: "../venue-renderer/src/viewer.ts",
+        profiles: "../venue-renderer/src/profiles.ts",
 }).map(([entry, input]) => ({
   input,
   output: { file: "dist/" + entry + ".d.ts", format: "es" },
