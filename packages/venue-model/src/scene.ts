@@ -59,6 +59,8 @@ export interface VenueEntity {
   depth: number;
   height: number;
   outline?: Position3[];
+  /** Optional inner cutout rings in world meter coordinates (requires `outline`). */
+  holes?: Position3[][];
   styleId?: string;
   capacity?: number;
   rowSpacing?: number;

@@ -147,6 +147,7 @@ export function createSceneSession(
         position: { x, y, z },
         rotation: edit.rotation,
         ...(e.outline ? { outline: e.outline.map(move) } : {}),
+        ...(e.holes ? { holes: e.holes.map((h) => h.map(move)) } : {}),
       });
       for (const i of slots.get(e.id) ?? []) {
         const seat = current.document.seats[i];
@@ -270,6 +271,20 @@ export function createSceneSession(
             outline.length
         )
           throw new VenueError("INVALID_ARGUMENT", "自定义对象轮廓无效");
+        if (item.holes?.length) {
+          for (const hole of item.holes) {
+            if (
+              hole.length < 3 ||
+              hole.length > 512 ||
+              !polygonBounds(
+                hole.map((p) => ({ x: p.x * 1000, y: p.z * 1000 })),
+              ) ||
+              new Set(hole.map((p) => JSON.stringify([p.x, p.z]))).size !==
+                hole.length
+            )
+              throw new VenueError("INVALID_ARGUMENT", "自定义对象孔洞无效");
+          }
+        }
         if (edit.op === "add") additions.push(immutable(item));
         else replacements.set(id, immutable(item));
       }

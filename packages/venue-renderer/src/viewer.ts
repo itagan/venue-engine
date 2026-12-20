@@ -11,8 +11,9 @@ import {
   createSeatLookup,
   createSpatialIndex,
   gridStep,
-  inside,
+  insidePolygon,
   local,
+  polygonHolePoints,
   polygonPoints,
   world,
   type SpatialIndex,
@@ -810,7 +811,7 @@ export function createPixiViewer(
         continue;
       }
       const polygon = polygonPoints(b);
-      if (polygon && !inside(polygon, q)) continue;
+      if (polygon && !insidePolygon(polygon, q, polygonHolePoints(b))) continue;
       // Preserve original insertion order on overlap. Chunk lookup avoids building
       // a second 100k-entry hit grid on the first click.
       let seat: DrawShape["list"][number] | undefined;

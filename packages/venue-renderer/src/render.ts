@@ -1,6 +1,6 @@
 import { isObjectLikeKind } from "@ep/venue-model/viewer";
 import { BitmapText, Container, Graphics, Text } from "pixi.js";
-import { polygonPoints, world, type Point } from "@ep/venue-geometry";
+import { polygonHolePoints, polygonPoints, world, type Point } from "@ep/venue-geometry";
 import type { DrawShape, Palette } from "./shape";
 // Pick a wide interior span so the caption stays inside sloped or concave edges.
 function caption(points: Point[], height: number) {
@@ -110,7 +110,11 @@ export function paintShape(
     y = -b.h / 2;
   if (isObjectLikeKind(b.kind)) {
     const outline = polygonPoints(b);
-    if (outline) g.poly(outline.flatMap((p) => [p.x, p.y])).fill(b.color);
+    const holes = polygonHolePoints(b);
+    if (outline) {
+      g.poly(outline.flatMap((p) => [p.x, p.y])).fill(b.color);
+      for (const h of holes ?? []) g.poly(h.flatMap((p) => [p.x, p.y])).cut();
+    }
     else if (b.objectType && b.objectType !== "platform") {
       const soft = b.objectType === "zone";
       g.roundRect(x, y, b.w, b.h, b.objectType === "panel" ? 0 : 4).fill({
@@ -141,19 +145,36 @@ export function paintShape(
     } else g.roundRect(x, y, b.w, b.h, 3).fill(b.color);
   } else if (b.kind === "boundary") {
     const pts = polygonPoints(b);
+    const holes = polygonHolePoints(b);
     if (pts) g.poly(pts.flatMap((p) => [p.x, p.y]));
     else g.rect(x, y, b.w, b.h);
-    g.fill({ color, alpha: 0.07 }).stroke({ color, width: 2 });
+    g.fill({ color, alpha: 0.07 });
+    if (pts && holes?.length)
+      for (const h of holes) g.poly(h.flatMap((p) => [p.x, p.y])).cut();
+    if (pts) g.poly(pts.flatMap((p) => [p.x, p.y])).stroke({ color, width: 2 });
+    else g.stroke({ color, width: 2 });
+    if (pts && holes?.length)
+      for (const h of holes)
+        g.poly(h.flatMap((p) => [p.x, p.y])).stroke({ color, width: 2 });
     label(b.name, 0, y - 10, color, 12, b.w);
   } else if (b.kind === "standing") {
     const pts = polygonPoints(b);
+    const holes = polygonHolePoints(b);
     if (pts) g.poly(pts.flatMap((p) => [p.x, p.y]));
     else g.roundRect(x, y, b.w, b.h, 6);
-    g.fill({ color, alpha: 0.17 * (b.opacity ?? 1) }).stroke({
+    g.fill({ color, alpha: 0.17 * (b.opacity ?? 1) });
+    if (pts && holes?.length)
+      for (const h of holes) g.poly(h.flatMap((p) => [p.x, p.y])).cut();
+    const strokeStyle = {
       color,
       alpha: b.opacity ?? 1,
       width: 2,
-    });
+    };
+    if (pts) g.poly(pts.flatMap((p) => [p.x, p.y])).stroke(strokeStyle);
+    else g.stroke(strokeStyle);
+    if (pts && holes?.length)
+      for (const h of holes)
+        g.poly(h.flatMap((p) => [p.x, p.y])).stroke(strokeStyle);
     const pos = pts ? caption(pts, b.h) : { x: 0, y: 0, w: b.w };
     label(
       b.capacity === undefined ? b.name : b.name + " · " + b.capacity + " 人",

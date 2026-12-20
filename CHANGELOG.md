@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 
+- **带孔多边形 `holes`**：`VenueEntity` 新增可选 `holes?: Position3[][]`（需配合 `outline` 使用）。覆盖模型校验（`validateVenueDocument`）、几何命中（`insidePolygon` / `polygonHolePoints`）、会话位姿变换与轮廓校验（`session.ts`）、Pixi 二维渲染（`.cut()`）、Overview 渲染（`evenodd`）、拾取穿透以及 Three.js 挤出建模（`Shape.holes`），新增单元测试 `tests/polygon-holes.mjs`。
 - **统一错误模型**：`seating`、`rules`、`runs`、`assembly`、`drawing`、`checkpoints`、`session`、`scene` 中的 `RangeError` 全部改为带稳定 `code` 的 `VenueError`（仍继承 `RangeError`，`instanceof RangeError` 保持兼容）。`./space` 与 Worker 内部保持原状以维持入口独立。
 - **文档事实门禁**：新增 `tests/docs-facts.mjs`，校验文档版本号与 `exports` 入口，并接入 `test:unit`。
 - **源码级包边界门禁**：新增 `tests/package-boundaries.mjs`，按分层白名单检查 `@ep/*` 依赖、跨包相对路径、`pixi.js` / `three` / UI 框架泄漏、`package.json` 声明一致性与循环依赖，接入 `test:unit`。

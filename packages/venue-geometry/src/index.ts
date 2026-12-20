@@ -42,6 +42,17 @@ export function polygonPoints(b: {
     y: y * b.h,
   }));
 }
+export function polygonHolePoints(b: {
+  holes?: Point[][];
+  mirrored?: boolean;
+  w: number;
+  h: number;
+}) {
+  const sx = b.w * (b.mirrored ? -1 : 1);
+  return b.holes?.map((ring) =>
+    ring.map(({ x, y }) => ({ x: x * sx, y: y * b.h })),
+  );
+}
 export function inside(points: Point[], p: Point) {
   let result = false;
   for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
@@ -54,6 +65,11 @@ export function inside(points: Point[], p: Point) {
       result = !result;
   }
   return result;
+}
+/** Point-in-polygon test supporting optional cutout rings. */
+export function insidePolygon(outer: Point[], p: Point, holes?: Point[][]) {
+  if (!inside(outer, p)) return false;
+  return !holes?.some((ring) => inside(ring, p));
 }
 export function polygonBounds(points: Point[]) {
   if (points.length < 3) return;

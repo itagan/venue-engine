@@ -20,6 +20,7 @@ export interface DrawShape {
     tint?: string;
     opacity?: number;
     polygon?: Point[];
+    holes?: Point[][];
     mirrored?: boolean;
     capacity?: number;
     objectType?: string;

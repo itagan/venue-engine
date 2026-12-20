@@ -5,7 +5,7 @@
 
 ## 运行时导出
 
-`clockwiseDegToYawRad`、`createMinimapProjection`、`createSeatLookup`、`createSpatialIndex`、`documentBounds`、`entityBounds`、`fitViewport`、`focusViewport`、`gridStep`、`inside`、`local`、`ovalPoint`、`ovalRow`、`ovalTurn`、`pointDistance`、`pointerRotation`、`polygonBounds`、`polygonPoints`、`rulerTicks`、`samplePath`、`shapeBounds`、`transform`、`viewportCull`、`visibleSvgViewport`、`world`、`yawRadToClockwiseDeg`
+`clockwiseDegToYawRad`、`createMinimapProjection`、`createSeatLookup`、`createSpatialIndex`、`documentBounds`、`entityBounds`、`fitViewport`、`focusViewport`、`gridStep`、`inside`、`insidePolygon`、`local`、`ovalPoint`、`ovalRow`、`ovalTurn`、`pointDistance`、`pointerRotation`、`polygonBounds`、`polygonHolePoints`、`polygonPoints`、`rulerTicks`、`samplePath`、`shapeBounds`、`transform`、`viewportCull`、`visibleSvgViewport`、`world`、`yawRadToClockwiseDeg`
 
 ## 类型导出
 

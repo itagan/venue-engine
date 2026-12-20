@@ -228,6 +228,16 @@ function inspectDocument(document: VenueDocument): SceneIssue | undefined {
           e.outline.length < 3 ||
           !e.width ||
           !e.depth)) ||
+      (e.holes !== undefined &&
+        (!Array.isArray(e.holes) ||
+          !Array.isArray(e.outline) ||
+          e.outline.length < 3 ||
+          e.holes.some(
+            (ring) =>
+              !Array.isArray(ring) ||
+              ring.length < 3 ||
+              ring.some((p) => !validPoint(p)),
+          ))) ||
       (e.appearance?.parts !== undefined &&
         !Array.isArray(e.appearance.parts)) ||
       e.appearance?.parts?.some(

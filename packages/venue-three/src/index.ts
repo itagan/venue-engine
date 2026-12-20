@@ -1,5 +1,6 @@
 import {
   BoxGeometry,
+  Path,
   Shape,
   ExtrudeGeometry,
   Vector2,
@@ -142,16 +143,18 @@ function build(doc: VenueDocument, options: ThreeOptions) {
       asset && options.assets?.has(asset) ? undefined : e.appearance?.parts;
     let solid: BufferGeometry | undefined;
     if (e.outline && !parts?.length && !(asset && options.assets?.has(asset))) {
-      const shape = new Shape(
-        e.outline.map((p) => {
-          const x = p.x - e.position.x,
-            z = p.z - e.position.z;
-          return new Vector2(
-            (c * x + s * z) / e.width,
-            (s * x - c * z) / e.depth,
-          );
-        }),
-      );
+      const toLocal2 = (p: { x: number; z: number }) => {
+        const x = p.x - e.position.x,
+          z = p.z - e.position.z;
+        return new Vector2(
+          (c * x + s * z) / e.width,
+          (s * x - c * z) / e.depth,
+        );
+      };
+      const shape = new Shape(e.outline.map(toLocal2));
+      for (const hole of e.holes ?? []) {
+        shape.holes.push(new Path(hole.map(toLocal2)));
+      }
       solid = new ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false })
         .rotateX(-Math.PI / 2)
         .translate(0, -0.5, 0);
