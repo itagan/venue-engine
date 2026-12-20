@@ -9,6 +9,10 @@
 - **I2 破坏性重构**：`layout`（`"linear" | "arc" | "fan" | "ellipse"`）、`tableShape`（`"circle" | "rect"`）、`StadiumOptions.shape`（`"circle" | "ellipse" | "racetrack"`）及渲染器 `objectType`（`"platform" | "zone" | "panel"`）全部英文化；移除底层 SDK 硬编码中文默认业务名；`session.ts` 自定义对象校验仅按 `extension` + `outline` 能力判断。
 - **I3 视线遮挡检查**：在 `./space`（并由 `./scene` 重导出）新增 2D/2.5D `checkSightlines(volumes, sightlines)`（支持多边形/圆柱体、高程区间与 `blocksSight`），附单元测试 `tests/sightlines.mjs`。
 - **I4 轻量排座封装包**：新增 `packages/venue-seating`（`@itagan/venue-seating`），提供由宿主命名的预设工厂并重导出排座求解与检索 API，不依赖 Pixi/Three。
+- **P1 空间几何下沉与体素桥接**：`separation` 下沉至 `solid.ts`，`./space` 与 `./scene` 新增 `checkClearance`、`toSpatialVolumes`、`checkEntitySightlines`；`objects.ts` 接入 `kind === "object"` 与 `pickable: false`；`@itagan/venue-seating` 新增米制 `VenueEntity` 预设构造器。
+- **P2 通用文档模型演进**：`VenueDocument` 支持 `schemaVersion: 1 | 2`、`layers`、`underlays`、`VenueEntity.layerId` 与 `migrateVenueDocument`；`render.ts` 支持 `kind === "object"` 绘制；`project.ts` 尊重图层显隐与 `zIndex`；`viewer.ts` 新增 `isSelectableArea` 解耦硬编码 `standing`。
+- **P3 结构化错误码**：新增 `VenueError extends RangeError` 与 `isVenueError(err, code?)`，覆盖核心校验、会话锁定、修订不匹配与资源释放异常。
+- **P4 多场景最小集成示例**：新增仅消费公开 ESM 入口的 `examples/performance-ticketing/`（演出选座购票）与 `examples/exhibition-booths/`（非座位展位图）并接入单元测试。
 - 完成 0.2–0.8 七轮迭代的正式 VitePress 开发文档体系梳理。
 
 ## [0.8.0-local.0] — 第七轮迭代（`reviews/sdk-0.8.md`）
