@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`DraftEvent`、`DraftTools`、`ObjectIntent`、`ObjectSnapshot`
+`DraftEvent`、`DraftTools`、`DraftingTheme`、`EditorHandleTheme`、`ObjectIntent`、`ObjectSnapshot`
 
 ## 完整声明
 

@@ -140,7 +140,15 @@ const viewer = createPixiViewer(doc, {
   gesture: { mouseTapSlop: 4, touchTapSlop: 8 },
   onBeforePick: (hit) => canSelect(hit), // 返回 false 阻止默认 onPick/onPickEntity
   renderHooks: {
-    // 返回 true 表示宿主已接管绘制，跳过默认形状（会自动绕开 rowRaster 快路径）
+    // 面向万席级 rowRaster 快路径的 Canvas2D 自定义座位绘制（选中座位仍走矢量 drawSelection）
+    drawSeatCanvas({ seat, color, ctx }) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(seat.x, seat.y, 7, 0, Math.PI * 2);
+      ctx.fill();
+      return true;
+    },
+    // 或使用矢量钩子：返回 true 表示宿主已接管绘制，跳过默认形状
     drawSeat({ seat, color, graphics }) {
       graphics.circle(seat.x, seat.y, 7).fill(color);
       return true;
