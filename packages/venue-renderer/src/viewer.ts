@@ -1,6 +1,6 @@
 import { splitDrawShape } from "./chunks";
 import { bindPointers } from "./pointers";
-import { Application, Container, Graphics, Text } from "pixi.js";
+import { Application, Container, Graphics } from "pixi.js";
 import { CameraContainer } from "./camera";
 import { createViewer, VenueError } from "@ep/venue-model/viewer";
 import {
@@ -10,7 +10,6 @@ import {
 import {
   createSeatLookup,
   createSpatialIndex,
-  gridStep,
   insidePolygon,
   local,
   polygonHolePoints,
@@ -21,6 +20,13 @@ import {
 import type { VenueDocument } from "@ep/venue-model";
 export type { VenueDocument, VenueSeat, VenueEntity } from "@ep/venue-model";
 export type { SeatVisualState } from "@ep/venue-model/seat-state";
+import {
+  drawViewerGrid,
+  drawViewerOverlays,
+  drawViewerRoutes,
+  sameOverlay,
+} from "./viewer-overlays";
+import { createViewerPointerEvents } from "./viewer-hover";
 import type { DrawShape, Palette } from "./shape";
 import type {
   SeatRenderContext,
@@ -301,100 +307,10 @@ export function createPixiViewer(
 
   const picks = new Set<(id: string) => void>();
   const entityPicks = new Set<(entityId: string, kind: string) => void>();
-  const dblClickListeners = new Set<
-    (hit: {
-      clientX: number;
-      clientY: number;
-      placeId?: string;
-      entityId?: string;
-      kind?: string;
-    }) => void
-  >();
-  const contextMenuListeners = new Set<
-    (hit: {
-      clientX: number;
-      clientY: number;
-      placeId?: string;
-      entityId?: string;
-      kind?: string;
-    }) => void
-  >();
-  function handleDblClick(e: MouseEvent) {
-    if (closed || !dblClickListeners.size) return;
-    const hit = hitTest(e);
-    dblClickListeners.forEach((fn) =>
-      fn({ clientX: e.clientX, clientY: e.clientY, ...hit }),
-    );
-  }
-  function handleContextMenu(e: MouseEvent) {
-    if (closed || !contextMenuListeners.size) return;
-    e.preventDefault();
-    const hit = hitTest(e);
-    contextMenuListeners.forEach((fn) =>
-      fn({ clientX: e.clientX, clientY: e.clientY, ...hit }),
-    );
-  }
-  const hoverListeners = new Set<
-    (
-      id: string | undefined,
-      event?: { clientX: number; clientY: number },
-    ) => void
-  >();
-  const hoverEntityListeners = new Set<
-    (
-      hit: { entityId: string; kind: string } | undefined,
-      event?: { clientX: number; clientY: number },
-    ) => void
-  >();
-  let hoverFrame = 0;
-  let pendingHover: { clientX: number; clientY: number } | undefined;
-  let lastHoverId: string | undefined;
-  let lastHoverEntityId: string | undefined;
-  function clearHover() {
-    if (hoverFrame) {
-      cancelAnimationFrame(hoverFrame);
-      hoverFrame = 0;
-    }
-    pendingHover = undefined;
-    if (lastHoverId !== undefined) {
-      lastHoverId = undefined;
-      hoverListeners.forEach((fn) => fn(undefined));
-    }
-    if (lastHoverEntityId !== undefined) {
-      lastHoverEntityId = undefined;
-      hoverEntityListeners.forEach((fn) => fn(undefined));
-    }
-  }
-  function flushHover() {
-    hoverFrame = 0;
-    const e = pendingHover;
-    pendingHover = undefined;
-    if (closed || !e) return;
-    const hit = hitTest(e);
-    if (hit.placeId !== lastHoverId) {
-      lastHoverId = hit.placeId;
-      hoverListeners.forEach((fn) => fn(hit.placeId, e));
-    }
-    if (hit.entityId !== lastHoverEntityId) {
-      lastHoverEntityId = hit.entityId;
-      const entity =
-        hit.entityId && hit.kind
-          ? { entityId: hit.entityId, kind: hit.kind }
-          : undefined;
-      hoverEntityListeners.forEach((fn) => fn(entity, e));
-    }
-  }
-  function handlePointerMove(e: PointerEvent) {
-    if (
-      closed ||
-      e.pointerType === "touch" ||
-      e.buttons !== 0 ||
-      (!hoverListeners.size && !hoverEntityListeners.size)
-    )
-      return;
-    pendingHover = { clientX: e.clientX, clientY: e.clientY };
-    if (!hoverFrame) hoverFrame = requestAnimationFrame(flushHover);
-  }
+  const pointerEvents = createViewerPointerEvents(
+    (event) => hitTest(event),
+    () => closed,
+  );
   const viewportListeners = new Set<(state: ViewerViewportState) => void>();
   let lost = false,
     recovering = false,
@@ -420,16 +336,6 @@ export function createPixiViewer(
   let initialized = false;
   let floor = model.floorId;
   let base = 1;
-
-  function sameOverlay(a: SeatOverlay | undefined, b: SeatOverlay) {
-    return (
-      !!a &&
-      a.label === b.label &&
-      a.labelColor === b.labelColor &&
-      a.ringColor === b.ringColor &&
-      a.badgeColor === b.badgeColor
-    );
-  }
 
   // Only mutate our private projection. Preserve geometry and the WeakMap hit index.
   function applyDirtyPlaces(dirty: Set<string>) {
@@ -499,157 +405,46 @@ export function createPixiViewer(
   }
 
   function drawGrid() {
-    if (!view || !showGrid) {
-      gridLayer.visible = false;
-      renderedGridKey = "";
-      return;
-    }
-    const scaleX = view.scale.x || 1;
-    const worldPerPx = metersPerUnit / scaleX;
-    const stepM = gridStep(worldPerPx, 36);
-    const stepPx = stepM / metersPerUnit;
-    const minX = Math.floor((-view.x / scaleX) / stepPx) * stepPx - stepPx;
-    const minY = Math.floor((-view.y / scaleX) / stepPx) * stepPx - stepPx;
-    const maxX = Math.ceil(((app.screen.width - view.x) / scaleX) / stepPx) * stepPx + stepPx;
-    const maxY = Math.ceil(((app.screen.height - view.y) / scaleX) / stepPx) * stepPx + stepPx;
-    const key = `${theme.gridColor}|${stepPx}|${minX}|${minY}|${maxX}|${maxY}`;
-    if (key === renderedGridKey) {
-      gridLayer.visible = true;
-      return;
-    }
-    renderedGridKey = key;
-    gridLayer.visible = true;
-    gridLayer.clear();
-    const strokeW = Math.max(0.75 / scaleX, 0.5);
-    const color = theme.gridColor ?? "#dce5f2";
-    for (let x = minX; x <= maxX; x += stepPx) {
-      gridLayer.moveTo(x, minY).lineTo(x, maxY);
-    }
-    for (let y = minY; y <= maxY; y += stepPx) {
-      gridLayer.moveTo(minX, y).lineTo(maxX, y);
-    }
-    gridLayer.stroke({ color, width: strokeW, alpha: 0.7 });
+    renderedGridKey = drawViewerGrid(
+      gridLayer,
+      view,
+      showGrid,
+      app.screen.width,
+      app.screen.height,
+      metersPerUnit,
+      theme.gridColor ?? "#dce5f2",
+      renderedGridKey,
+    );
   }
 
   function drawRoutes() {
-    if (!view || routes.length === 0) {
-      routeLayer.visible = false;
-      renderedRouteKey = "";
-      return;
-    }
-    const scaleX = view.scale.x || 1;
-    const key = `${routeVersion}|${Math.round(scaleX * 100)}`;
-    if (key === renderedRouteKey) {
-      routeLayer.visible = true;
-      return;
-    }
-    renderedRouteKey = key;
-    routeLayer.visible = true;
-    routeLayer.clear();
-    const px = 1 / scaleX;
-    for (const r of routes) {
-      if (r.points.length < 2) continue;
-      const color = r.color ?? "#1769ed";
-      const width = (r.width ?? 2.5) * px;
-      if (r.dashed) {
-        const dash = 8 * px;
-        const gap = 5 * px;
-        for (let i = 1; i < r.points.length; i++) {
-          const a = r.points[i - 1]!;
-          const b = r.points[i]!;
-          const ax = a.x / metersPerUnit;
-          const ay = a.z / metersPerUnit;
-          const bx = b.x / metersPerUnit;
-          const by = b.z / metersPerUnit;
-          const len = Math.hypot(bx - ax, by - ay);
-          if (len <= 0) continue;
-          const ux = (bx - ax) / len;
-          const uy = (by - ay) / len;
-          for (let d = 0; d < len; d += dash + gap) {
-            const end = Math.min(len, d + dash);
-            routeLayer
-              .moveTo(ax + ux * d, ay + uy * d)
-              .lineTo(ax + ux * end, ay + uy * end);
-          }
-        }
-      } else {
-        routeLayer.moveTo(r.points[0]!.x / metersPerUnit, r.points[0]!.z / metersPerUnit);
-        for (let i = 1; i < r.points.length; i++) {
-          routeLayer.lineTo(r.points[i]!.x / metersPerUnit, r.points[i]!.z / metersPerUnit);
-        }
-      }
-      routeLayer.stroke({ color, width, cap: "round", join: "round" });
-      if (r.startMarker) {
-        routeLayer
-          .circle(r.points[0]!.x / metersPerUnit, r.points[0]!.z / metersPerUnit, 5 * px)
-          .fill(color);
-      }
-      if (r.endMarker) {
-        const last = r.points[r.points.length - 1]!;
-        routeLayer
-          .circle(last.x / metersPerUnit, last.z / metersPerUnit, 5.5 * px)
-          .fill("#ffffff")
-          .stroke({ color, width: 2 * px });
-      }
-    }
+    renderedRouteKey = drawViewerRoutes(
+      routeLayer,
+      view,
+      routes,
+      routeVersion,
+      metersPerUnit,
+      renderedRouteKey,
+    );
   }
 
   function drawOverlays() {
-    if (!view || overlays.size === 0) {
-      overlayLayer.visible = false;
-      renderedOverlayKey = "";
-      return;
-    }
-    const scaleX = view.scale.x || 1;
-    const showLabels = scaleX >= 0.85;
-    // Quantize overscan rect so small pans don't trigger unnecessary text rebuilds.
-    const unitSize = overscan / scaleX;
-    const edge = (px: number) => Math.floor(px / overscan) * unitSize;
-    const minX = edge(-view.x) - unitSize;
-    const minY = edge(-view.y) - unitSize;
-    const maxX = edge(app.screen.width - view.x) + 2 * unitSize;
-    const maxY = edge(app.screen.height - view.y) + 2 * unitSize;
-    const key = `${floor}|${overlayVersion}|${showLabels ? 1 : 0}|${minX}|${minY}|${maxX}|${maxY}`;
-    if (key === renderedOverlayKey) {
-      overlayLayer.visible = true;
-      return;
-    }
-    renderedOverlayKey = key;
-    overlayLayer.visible = true;
-    overlayGfx.clear();
-    for (const child of overlayLabels.removeChildren()) {
-      child.destroy();
-    }
-    const px = 1 / scaleX;
-    const strokeW = Math.min(3, Math.max(1.2, 2 * px));
-    for (const [id, ov] of overlays) {
-      const seat = model.getSeat(id);
-      if (!seat || seat.floorId !== floor) continue;
-      const sx = seat.position.x / metersPerUnit;
-      const sy = seat.position.z / metersPerUnit;
-      if (sx < minX || sx > maxX || sy < minY || sy > maxY) continue;
-      if (ov.ringColor) {
-        overlayGfx
-          .circle(sx, sy, 11)
-          .stroke({ color: ov.ringColor, width: strokeW });
-      }
-      if (ov.badgeColor) {
-        overlayGfx.circle(sx + 7, sy - 7, 3.5).fill(ov.badgeColor);
-      }
-      if (showLabels && ov.label) {
-        const text = new Text({
-          text: ov.label,
-          style: {
-            fontFamily: "system-ui, -apple-system, sans-serif",
-            fontSize: 9,
-            fill: ov.labelColor ?? "#17314d",
-          },
-        });
-        text.anchor.set(0.5, 0);
-        text.position.set(sx, sy + 11);
-        overlayLabels.addChild(text);
-      }
-    }
+    renderedOverlayKey = drawViewerOverlays(
+      overlayLayer,
+      overlayGfx,
+      overlayLabels,
+      view,
+      overlays,
+      overlayVersion,
+      floor,
+      overscan,
+      app.screen.width,
+      app.screen.height,
+      metersPerUnit,
+      model.getSeat,
+      theme,
+      renderedOverlayKey,
+    );
   }
 
   // Quantize like the layer overscan. Keep an extra margin for labels.
@@ -806,7 +601,7 @@ export function createPixiViewer(
   function syncFloorShapes() {
     shapes = floors.get(floor) ?? [];
     visibleCache = undefined;
-    clearHover();
+    pointerEvents.clearHover();
   }
 
   syncFloorShapes();
@@ -906,23 +701,16 @@ export function createPixiViewer(
         handleContextRestored,
       );
       canvasEl.removeEventListener("webglcontextlost", handleContextLost);
-      canvasEl.removeEventListener("pointermove", handlePointerMove);
-      canvasEl.removeEventListener("pointerleave", clearHover);
-      canvasEl.removeEventListener("dblclick", handleDblClick);
-      canvasEl.removeEventListener("contextmenu", handleContextMenu);
+      pointerEvents.detach(canvasEl);
       canvasEl = undefined;
     }
     document.removeEventListener("visibilitychange", visibility);
     observer?.disconnect();
     cancelAnimationFrame(frame);
-    clearHover();
+    pointerEvents.destroy();
     pointers?.destroy();
     picks.clear();
     entityPicks.clear();
-    dblClickListeners.clear();
-    contextMenuListeners.clear();
-    hoverListeners.clear();
-    hoverEntityListeners.clear();
     viewportListeners.clear();
     contextLostListeners.clear();
     restoredListeners.clear();
@@ -1032,10 +820,7 @@ export function createPixiViewer(
       canvasEl = app.canvas;
       canvasEl.addEventListener("webglcontextrestored", handleContextRestored);
       canvasEl.addEventListener("webglcontextlost", handleContextLost);
-      canvasEl.addEventListener("pointermove", handlePointerMove);
-      canvasEl.addEventListener("pointerleave", clearHover);
-      canvasEl.addEventListener("dblclick", handleDblClick);
-      canvasEl.addEventListener("contextmenu", handleContextMenu);
+      pointerEvents.attach(canvasEl);
       if (labels?.canvasAriaLabel)
         canvasEl.setAttribute("aria-label", labels.canvasAriaLabel);
       host.appendChild(app.canvas);
@@ -1125,56 +910,10 @@ export function createPixiViewer(
         entityPicks.delete(fn);
       };
     },
-    onHover(
-      fn: (
-        id: string | undefined,
-        event?: { clientX: number; clientY: number },
-      ) => void,
-    ) {
-      hoverListeners.add(fn);
-      return () => {
-        hoverListeners.delete(fn);
-      };
-    },
-    onHoverEntity(
-      fn: (
-        hit: { entityId: string; kind: string } | undefined,
-        event?: { clientX: number; clientY: number },
-      ) => void,
-    ) {
-      hoverEntityListeners.add(fn);
-      return () => {
-        hoverEntityListeners.delete(fn);
-      };
-    },
-    onDoubleClick(
-      fn: (hit: {
-        clientX: number;
-        clientY: number;
-        placeId?: string;
-        entityId?: string;
-        kind?: string;
-      }) => void,
-    ) {
-      dblClickListeners.add(fn);
-      return () => {
-        dblClickListeners.delete(fn);
-      };
-    },
-    onContextMenu(
-      fn: (hit: {
-        clientX: number;
-        clientY: number;
-        placeId?: string;
-        entityId?: string;
-        kind?: string;
-      }) => void,
-    ) {
-      contextMenuListeners.add(fn);
-      return () => {
-        contextMenuListeners.delete(fn);
-      };
-    },
+    onHover: pointerEvents.onHover,
+    onHoverEntity: pointerEvents.onHoverEntity,
+    onDoubleClick: pointerEvents.onDoubleClick,
+    onContextMenu: pointerEvents.onContextMenu,
     getCustomLayer() {
       return customLayer;
     },
