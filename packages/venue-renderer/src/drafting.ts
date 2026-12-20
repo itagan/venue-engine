@@ -41,7 +41,10 @@ export type Markup = {
 };
 
 /** Screen-space annotations live outside the world transform and never participate in picking. */
-export function draftingLayer(canvas: HTMLCanvasElement) {
+export function draftingLayer(
+  canvas: HTMLCanvasElement,
+  ariaLabel = "二维桌椅编辑画布",
+) {
   const sprite = new Sprite(),
     image = document.createElement("canvas"),
     ctx = image.getContext("2d")!;
@@ -263,7 +266,7 @@ export function draftingLayer(canvas: HTMLCanvasElement) {
       badge(marks.hint, { x: width / 2, y: height - 32 }, "#164879");
     canvas.setAttribute(
       "aria-label",
-      "二维桌椅编辑画布" + (status ? " · " + status : ""),
+      ariaLabel + (status ? " · " + status : ""),
     );
     if (tools.rulers) {
       ctx.fillStyle = "#edf3faf5";
