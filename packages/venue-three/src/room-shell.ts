@@ -1,8 +1,11 @@
 import {
   BoxGeometry,
   DoubleSide,
+  EdgesGeometry,
   GridHelper,
   Group,
+  LineBasicMaterial,
+  LineSegments,
   Mesh,
   MeshStandardMaterial,
   PlaneGeometry,
@@ -21,6 +24,8 @@ export interface RoomShellOptions {
   gridCenterColor?: string;
   wallColor?: string;
   wallOpacity?: number;
+  edgeColor?: string;
+  showEdges?: boolean;
   showGrid?: boolean;
   /** Automatically hide walls on the near side facing the camera. */
   hideNearWall?: boolean;
@@ -76,17 +81,30 @@ export function createRoomShell(
 
   const northGeo = new BoxGeometry(width, height, wallThickness);
   const eastGeo = new BoxGeometry(wallThickness, height, depth);
+  const showEdges = options.showEdges !== false;
+  const edgeMat = new LineBasicMaterial({
+    color: options.edgeColor ?? "#8ea1b9",
+    transparent: true,
+    opacity: 0.75,
+  });
+  const northEdgeGeo = showEdges ? new EdgesGeometry(northGeo) : undefined;
+  const eastEdgeGeo = showEdges ? new EdgesGeometry(eastGeo) : undefined;
 
-  const north = new Mesh(northGeo, wallMat);
-  north.position.set(width / 2, height / 2, -wallThickness / 2);
-  const south = new Mesh(northGeo, wallMat);
-  south.position.set(width / 2, height / 2, depth + wallThickness / 2);
-  const west = new Mesh(eastGeo, wallMat);
-  west.position.set(-wallThickness / 2, height / 2, depth / 2);
-  const east = new Mesh(eastGeo, wallMat);
-  east.position.set(width + wallThickness / 2, height / 2, depth / 2);
+  function addWall(geo: BoxGeometry, edgeGeo: EdgesGeometry | undefined, x: number, y: number, z: number) {
+    const wall = new Mesh(geo, wallMat);
+    wall.position.set(x, y, z);
+    if (edgeGeo) {
+      const edges = new LineSegments(edgeGeo, edgeMat);
+      wall.add(edges);
+    }
+    group.add(wall);
+    return wall;
+  }
 
-  group.add(north, south, west, east);
+  const north = addWall(northGeo, northEdgeGeo, width / 2, height / 2, -wallThickness / 2);
+  const south = addWall(northGeo, northEdgeGeo, width / 2, height / 2, depth + wallThickness / 2);
+  const west = addWall(eastGeo, eastEdgeGeo, -wallThickness / 2, height / 2, depth / 2);
+  const east = addWall(eastGeo, eastEdgeGeo, width + wallThickness / 2, height / 2, depth / 2);
 
   let hideNearWall = options.hideNearWall ?? true;
   const cx = width / 2;
@@ -117,6 +135,9 @@ export function createRoomShell(
     floorMat.dispose();
     northGeo.dispose();
     eastGeo.dispose();
+    northEdgeGeo?.dispose();
+    eastEdgeGeo?.dispose();
+    edgeMat.dispose();
     wallMat.dispose();
     if (grid) {
       grid.geometry.dispose();

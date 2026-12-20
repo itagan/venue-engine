@@ -71,7 +71,8 @@ export interface RouteOverlay {
 export interface ProjectedLabel2D {
   id: string;
   text: string;
-  kind: "entity" | "seat";
+  kind: "entity" | "seat" | "feature";
+  role?: string;
   x: number;
   y: number;
 }
@@ -1054,6 +1055,19 @@ export function createPixiViewer(
       const out: ProjectedLabel2D[] = [];
       const w = app.screen.width;
       const h = app.screen.height;
+      for (const f of data.features ?? []) {
+        if (out.length >= limit) break;
+        if (f.floorId !== floor || !f.name) continue;
+        const isZone = f.role === "zone";
+        const fz = isZone ? f.position.z - f.depth / 2 : f.position.z;
+        const p = view.toGlobal({
+          x: f.position.x / metersPerUnit,
+          y: fz / metersPerUnit,
+        });
+        const py = p.y + (isZone ? 14 : -14);
+        if (p.x < -60 || p.x > w + 60 || py < -30 || py > h + 30) continue;
+        out.push({ id: f.id, text: f.name, kind: "feature", role: f.role, x: p.x, y: py });
+      }
       for (const e of data.entities) {
         if (out.length >= limit) break;
         if (e.floorId !== floor || !e.name || e.kind === "boundary") continue;
