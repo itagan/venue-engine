@@ -89,6 +89,15 @@ function tool(t: Tool) {
       b.setAttribute("aria-pressed", String(b.dataset.tool === t)),
     );
 }
+const labels = {
+  companion: "伴",
+  emptyBlock: "空",
+  standingCapacity: (name: string, capacity: number) =>
+    `${name} · ${capacity} 人`,
+  canvasAriaLabel: "SDK Playground 画布",
+};
+const defaultHint =
+  "拖动平移，滚轮或双指缩放。再次点击同一座位可取消选择。";
 async function load(edit: boolean, reset = false) {
   if (busy) return;
   lock(true);
@@ -113,17 +122,27 @@ async function load(edit: boolean, reset = false) {
     el("editor").hidden = !editing;
     el("hint").textContent = editing
       ? "拖动排块或绘制新座排，双指缩放。切回浏览可试选，切换场景会重置修改。"
-      : "拖动平移，滚轮或双指缩放。再次点击同一座位可取消选择。";
+      : defaultHint;
     if (edit) {
-      editor = new VenueEditor({ container: host, data: plan });
+      editor = new VenueEditor({ container: host, data: plan, labels });
       await editor.ready;
       editor.on("change", updateCount);
       tool("select");
     } else {
       doc = toVenueDocument(plan);
       const start = performance.now();
-      viewer = createPixiViewer(doc);
+      viewer = createPixiViewer(doc, { labels });
       viewer.onPick(toggle);
+      viewer.onHover((id) => {
+        if (editing || !viewer) return;
+        const seat = id ? viewer.getSeat(id) : undefined;
+        if (!seat) {
+          el("hint").textContent = defaultHint;
+          return;
+        }
+        const name = doc.entities.find((e) => e.id === seat.entityId)?.name ?? "";
+        el("hint").textContent = `悬停：${name} · ${seat.rowLabel}排 ${seat.seatLabel}座`;
+      });
       await viewer.mount(host);
       await frame();
       await frame();
