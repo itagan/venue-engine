@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+- **错误回调与国际化文案覆盖**：
+  - `@itagan/venue-geometry`（并由 `venue-model` 重导出）新增 `DEFAULT_VENUE_ERROR_MESSAGES`、`setVenueErrorMessages(messages | null)`、`formatVenueError(error, messages?)` 与 `VenueErrorMessages` 类型，支持按错误码本地化文案，不改变现有默认 `message`；
+  - `createScene` 与 `VenueEditor` 新增可选 `onError?: (error: unknown) => void` 选项，初始化失败时优先交由宿主处理（未传时保留 `console.error` 回退）。
 - **错误模型收口**：将 `VenueError` / `VenueErrorCode` / `isVenueError` 下沉至 `packages/venue-geometry/src/errors.ts`（`venue-model/src/errors.ts` 保留重导出兼容）；清理全仓库全部 20 处裸 `throw Error(...)` 与 27 处 `throw new RangeError(...)`，统一为结构化 `VenueError`（继承 `RangeError`，完全向后兼容）。
 - **模块拆分与边界治理**：
   - `venue-interaction`：`editor.ts` 拆分 `down()` / `move()`、`Gesture` 收紧为 discriminated union，抽离 `editor-hit.ts`、`editor-drag.ts`；

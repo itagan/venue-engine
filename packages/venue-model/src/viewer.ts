@@ -6,8 +6,24 @@ import {
   isObjectLikeKind,
 } from "./kinds";
 export { isKnownEntityKind, isCustomEntityKind, isObjectLikeKind };
-import { VenueError, isVenueError, type VenueErrorCode } from "./errors";
-export { VenueError, isVenueError, type VenueErrorCode };
+import {
+  VenueError,
+  isVenueError,
+  DEFAULT_VENUE_ERROR_MESSAGES,
+  setVenueErrorMessages,
+  formatVenueError,
+  type VenueErrorCode,
+  type VenueErrorMessages,
+} from "./errors";
+export {
+  VenueError,
+  isVenueError,
+  DEFAULT_VENUE_ERROR_MESSAGES,
+  setVenueErrorMessages,
+  formatVenueError,
+  type VenueErrorCode,
+  type VenueErrorMessages,
+};
 
 /**
  * 校验任意宿主直接构造的 VenueDocument（含可选 room/features）。
