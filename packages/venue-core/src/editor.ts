@@ -1,5 +1,9 @@
 import { remember, restore } from "./history";
-import { bounds } from "@itagan/venue-interaction";
+import {
+  computeAlignShifts,
+  computeTierUpdates,
+  validateFanSection,
+} from "./stands";
 import {
   synchronizeFills,
   clearPosition,
@@ -20,8 +24,6 @@ import {
   polygonPoints,
   world,
   fanCenter,
-  placeFan,
-  transform,
   block,
   geometry,
   capacity,
@@ -617,21 +619,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     });
   }
   function createFanSection(options: FanSection) {
-    const { rows, firstRowSeats, angle, x = 0, y = 0 } = options;
-    if (
-      !Number.isInteger(rows) ||
-      rows < 1 ||
-      rows > 100 ||
-      !Number.isInteger(firstRowSeats) ||
-      firstRowSeats < 1 ||
-      firstRowSeats > 150 ||
-      !Number.isFinite(angle) ||
-      angle < 10 ||
-      angle > 180 ||
-      !Number.isFinite(x) ||
-      !Number.isFinite(y)
-    )
-      throw new RangeError("扇形看台参数无效");
+    const { rows, firstRowSeats, angle, x, y } = validateFanSection(options);
     const b = make("rows", { x, y });
     b.layout = "fan";
     b.fanAngle = angle;
@@ -656,30 +644,8 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
       !blocks.every((b) => b.stadiumId === blocks[0].stadiumId)
     )
       return;
-    if (
-      !Number.isFinite(value) ||
-      (key === "rows"
-        ? !Number.isInteger(value) || value < 1 || value > 100
-        : value < 0 || value > 10)
-    )
-      return notify("排数需为 1–100 的整数，逐排升高范围为 0–10 m");
-    const updates = blocks.map((b) => {
-      const next = { ...b, [key]: value };
-      if (key === "rows" && b.rows !== value) {
-        if (b.layout === "fan") placeFan(next, fanCenter(b), b.rotation);
-        else if (!b.ellipse) {
-          const d = transform(
-            { x: 0, y: ((value - b.rows) * b.step) / 2 },
-            b.rotation,
-          );
-          next.x += d.x;
-          next.y += d.y;
-        }
-      }
-      return next;
-    });
-    if (updates.some((b) => capacity(b) > 15000))
-      return notify("单区超过 15,000 座，请减少排数");
+    const { updates, error } = computeTierUpdates(blocks, key, value);
+    if (error || !updates) return notify(error!);
     edit(() => blocks.forEach((b, i) => Object.assign(b, updates[i])));
   }
   function createStadium(options: StadiumOptions, center: Point) {
@@ -748,27 +714,11 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     );
   }
   function align(axis: "x" | "y", edge: "min" | "center" | "max" = "center") {
-    // Treat linked fills and their boundaries as a single footprint.
-    const groups = new Map<string, typeof shapes.value>();
-    for (const shape of shapes.value) {
-      const key = shape.b.boundaryId || shape.b.id;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key)!.push(shape);
-    }
-    const units = [...groups.values()].filter((group) =>
-      group.some((o) => chosen.value.has(o.b.id)),
-    );
-    if (units.length < 2) return;
-    const anchor = (items: typeof shapes.value) => {
-      const [min, max] = bounds(items)[axis];
-      return edge === "min" ? min : edge === "max" ? max : (min + max) / 2;
-    };
-    const target = anchor(units.flat());
+    const shifts = computeAlignShifts(shapes.value, chosen.value, axis, edge);
+    if (!shifts.length) return;
     edit(() => {
-      for (const group of units) {
-        const shift = target - anchor(group);
-        if (Math.abs(shift) > 1e-8) for (const { b } of group) b[axis] += shift;
-      }
+      for (const { blocks, shift } of shifts)
+        for (const b of blocks) b[axis] += shift;
     });
   }
   return {
