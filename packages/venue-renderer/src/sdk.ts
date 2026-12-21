@@ -1,7 +1,12 @@
 import type { CacheBudget } from "./cache-budget";
 export type { CacheBudget } from "./cache-budget";
 import { createEditor, type Tool, validate } from "@itagan/venue-core";
-import { toVenueDocument, type Plan, type Layout } from "@itagan/venue-model";
+import {
+  toVenueDocument,
+  VenueError,
+  type Plan,
+  type Layout,
+} from "@itagan/venue-model";
 import { createScene } from "./index";
 import type { ViewerLabels, ViewerTheme } from "./theme";
 export type { ViewerLabels, ViewerTheme };
@@ -47,7 +52,7 @@ export class VenueEditor {
     });
     this.ready = this.scene.mount(options.container).then(() => {
       if (!this.disposed && !this.scene.ready.value)
-        throw new Error(this.scene.tooltip.value);
+        throw new VenueError("CONFLICT", this.scene.tooltip.value);
     });
   }
   on(

@@ -1,4 +1,5 @@
 import type { Point } from "./index";
+import { VenueError } from "./errors";
 
 // Catmull–Rom through the user anchors, resampled by cumulative arc length.
 export function samplePath(points: Point[], gap: number, count?: number) {
@@ -7,7 +8,7 @@ export function samplePath(points: Point[], gap: number, count?: number) {
     points.length > 64 ||
     !points.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))
   )
-    throw Error("曲线需要 2–64 个控制点");
+    throw new VenueError("INVALID_ARGUMENT", "曲线需要 2–64 个控制点");
   const samples = [{ ...points[0], distance: 0 }];
   let length = 0;
   for (let i = 0; i < points.length - 1; i++) {
@@ -45,10 +46,13 @@ export function samplePath(points: Point[], gap: number, count?: number) {
       samples.push({ x, y, distance: length });
     }
   }
-  if (!length) throw Error("请拉开控制点");
+  if (!length) throw new VenueError("INVALID_ARGUMENT", "请拉开控制点");
   const n = count ?? Math.max(2, Math.round(length / gap) + 1);
   if (n > 150 || n < 2 || !Number.isInteger(n))
-    throw Error("每条曲线支持 2–150 座，请调整座距或分段绘制");
+    throw new VenueError(
+      "INVALID_ARGUMENT",
+      "每条曲线支持 2–150 座，请调整座距或分段绘制",
+    );
   let j = 1;
   return Array.from({ length: n }, (_, i) => {
     const goal = (length * i) / (n - 1);

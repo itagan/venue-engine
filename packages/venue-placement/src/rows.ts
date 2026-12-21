@@ -1,4 +1,4 @@
-import { transform, world, local } from "@itagan/venue-geometry";
+import { transform, VenueError, world, local } from "@itagan/venue-geometry";
 import {
   uid,
   seatId,
@@ -63,7 +63,10 @@ export function splitGrid(b: Block, after: number): Block[] {
     after < 1 ||
     after >= b.cols
   )
-    throw Error("请选择连续编号的等宽直排和有效列间隙");
+    throw new VenueError(
+      "INVALID_ARGUMENT",
+      "请选择连续编号的等宽直排和有效列间隙",
+    );
   const cuts = aisleCuts(b);
   return [0, after].map((from, i) => {
     const to = i ? b.cols : after;
@@ -108,7 +111,8 @@ export function mergeGrids(a: Block, b: Block): Block {
     rowMode(a) !== rowMode(b) ||
     (a.section || a.name) !== (b.section || b.name)
   )
-    throw Error(
+    throw new VenueError(
+      "INVALID_ARGUMENT",
       "合并需要同分区、等排数、同排号方向和间距的连续编号直排，合计不超过 150 列",
     );
   const d = local(a, b);
@@ -120,13 +124,16 @@ export function mergeGrids(a: Block, b: Block): Block {
     Math.abs(gap - aisle * a.gap) > 0.01 ||
     ![0, 1].includes(aisle)
   )
-    throw Error("请对齐两块直排，接缝保留一个座距或一条过道");
+    throw new VenueError(
+      "CONFLICT",
+      "请对齐两块直排，接缝保留一个座距或一条过道",
+    );
   if (
     left.reverse
       ? right.first + right.cols !== left.first
       : left.first + left.cols !== right.first
   )
-    throw Error("请先使用同排座号接续，确保两块座号连续");
+    throw new VenueError("CONFLICT", "请先使用同排座号接续，确保两块座号连续");
   const cols = left.cols + right.cols;
   const overrides = {
     ...mapOverrides(left, 0, left.cols, 0),
@@ -176,7 +183,8 @@ export function joinWithAisle(a: Block, b: Block) {
   const start = left.first;
   const first = left.reverse ? start + right.cols : start;
   const second = left.reverse ? start : start + left.cols;
-  if (start + left.cols + right.cols - 1 > 9999) throw Error("请调低起始座号");
+  if (start + left.cols + right.cols - 1 > 9999)
+    throw new VenueError("INVALID_ARGUMENT", "请调低起始座号");
   return mergeGrids(
     { ...left, section, first },
     {
@@ -208,7 +216,10 @@ export function splitRows(b: Block, after: number): Block[] {
     after < 1 ||
     after >= b.cols
   )
-    throw Error("请选连续编号的直排、弧形或扇形看台");
+    throw new VenueError(
+      "INVALID_ARGUMENT",
+      "请选连续编号的直排、弧形或扇形看台",
+    );
   const fan = b.layout === "fan",
     cuts = aisleCuts(b),
     sign = b.mirrored ? -1 : 1;
@@ -217,7 +228,7 @@ export function splitRows(b: Block, after: number): Block[] {
     fan ? Math.round((n * after) / b.cols) : after,
   );
   if (split.some((n, r) => n < 1 || n >= widths[r]))
-    throw Error("切点需要在每排内保留两段座位");
+    throw new VenueError("INVALID_ARGUMENT", "切点需要在每排内保留两段座位");
   const original = seats({
     ...b,
     overrides: Object.fromEntries(
@@ -330,7 +341,8 @@ export function mergeCurved(a: Block, b: Block): Block {
     left.rise !== right.rise ||
     left.stadiumId !== right.stadiumId
   )
-    throw Error(
+    throw new VenueError(
+      "INVALID_ARGUMENT",
       "请选中同一分区中拆出的两段，保持排数、间距、方向和编号规则一致",
     );
   const sign = left.mirrored ? -1 : 1;
@@ -347,7 +359,7 @@ export function mergeCurved(a: Block, b: Block): Block {
         tail.first + (tail.rowOffsets?.[r] ?? 0),
     )
   )
-    throw Error("两段座号不连续，请检查每排起始座号");
+    throw new VenueError("CONFLICT", "两段座号不连续，请检查每排起始座号");
   const merged: Block = {
     ...left,
     name: left.name.replace(/ · 前段$/, ""),
@@ -360,7 +372,10 @@ export function mergeCurved(a: Block, b: Block): Block {
     overrides: {},
   };
   const mismatch = () => {
-    throw Error("两段的相对位置或曲率已变化，请先恢复拼接位置");
+    throw new VenueError(
+      "CONFLICT",
+      "两段的相对位置或曲率已变化，请先恢复拼接位置",
+    );
   };
   const al = left.fanAngle ?? 90,
     ar = right.fanAngle ?? 90;

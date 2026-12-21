@@ -3,6 +3,7 @@ import {
   local,
   inside,
   polygonPoints,
+  VenueError,
   type Point,
 } from "@itagan/venue-geometry";
 import { block, geometry, seats, type Block, type Shape } from "./base";
@@ -84,12 +85,16 @@ export function fillBoundary(
     b.kind !== "boundary" ||
     ![gap, step].every((n) => Number.isInteger(n) && n >= 16 && n <= 200)
   )
-    throw Error("座距和排距须为 16–200 的整数");
+    throw new VenueError("INVALID_ARGUMENT", "座距和排距须为 16–200 的整数");
   const cols = Math.floor((b.w - 20) / gap) + 1,
     rows = Math.floor((b.h - 20) / step) + 1;
-  if (cols < 1 || rows < 1) throw Error("边界太小，无法放置座位");
+  if (cols < 1 || rows < 1)
+    throw new VenueError("INVALID_ARGUMENT", "边界太小，无法放置座位");
   if (cols > 150 || rows > 100)
-    throw Error("超过 100 排或 150 列，请增大间距或分区填充");
+    throw new VenueError(
+      "INVALID_ARGUMENT",
+      "超过 100 排或 150 列，请增大间距或分区填充",
+    );
   const blocked = obstacles(shapes),
     contains = footprint(b);
   let name = b.name + " · 座席",
@@ -191,7 +196,8 @@ export function synchronizeFills(plan: FillScene, before: FillScene) {
         grid.gap,
         grid.step,
       );
-      if (!count) throw Error("分区内没有可用座位，已恢复原边界");
+      if (!count)
+        throw new VenueError("CONFLICT", "分区内没有可用座位，已恢复原边界");
       for (const [key, { excluded, ...meta }] of Object.entries(
         grid.overrides,
       )) {
