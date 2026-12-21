@@ -23,6 +23,7 @@ import {
   drawViewerRoutes,
 } from "./viewer-overlays";
 import { createViewerPointerEvents } from "./viewer-hover";
+import { computeFocusFrame, projectViewerLabels } from "./viewer-labels";
 import type { DrawShape, Palette } from "./shape";
 import type {
   SeatRenderContext,
@@ -810,61 +811,24 @@ export function createPixiViewer(
     },
     projectLabels(opts?: { limit?: number }): ProjectedLabel2D[] {
       if (!view) return [];
-      const limit = Math.max(1, opts?.limit ?? 120);
-      const out: ProjectedLabel2D[] = [];
       const w = app.screen.width;
       const h = app.screen.height;
-      for (const [id, ov] of overlayLayer.renderable
-        ? overlays.visibleLabels(floor, view, w, h)
-        : []) {
-        if (out.length >= limit) break;
-        if (!ov.label) continue;
-        const seat = model.getSeat(id);
-        if (!seat || !placeOwner.has(id) || seat.floorId !== floor) continue;
-        const p = view.toGlobal({
-          x: seat.position.x / metersPerUnit,
-          y: seat.position.z / metersPerUnit,
-        });
-        if (p.x < -40 || p.x > w + 40 || p.y < -24 || p.y > h + 24) continue;
-        out.push({ id, text: ov.label, kind: "seat", x: p.x, y: p.y });
-      }
-      for (const f of data.features ?? []) {
-        if (out.length >= limit) break;
-        if (f.floorId !== floor || !f.name) continue;
-        const isZone = f.role === "zone";
-        const fz = isZone ? f.position.z - f.depth / 2 : f.position.z;
-        const p = view.toGlobal({
-          x: f.position.x / metersPerUnit,
-          y: fz / metersPerUnit,
-        });
-        const py = p.y + (isZone ? 14 : -14);
-        if (p.x < -60 || p.x > w + 60 || py < -30 || py > h + 30) continue;
-        out.push({
-          id: f.id,
-          text: f.name,
-          kind: "feature",
-          role: f.role,
-          x: p.x,
-          y: py,
-        });
-      }
-      for (const e of data.entities) {
-        if (out.length >= limit) break;
-        if (
-          !entityIndex.has(e.id) ||
-          e.floorId !== floor ||
-          !e.name ||
-          e.kind === "boundary"
-        )
-          continue;
-        const p = view.toGlobal({
-          x: e.position.x / metersPerUnit,
-          y: e.position.z / metersPerUnit,
-        });
-        if (p.x < -40 || p.x > w + 40 || p.y < -24 || p.y > h + 24) continue;
-        out.push({ id: e.id, text: e.name, kind: "entity", x: p.x, y: p.y });
-      }
-      return out;
+      return projectViewerLabels({
+        floor,
+        limit: opts?.limit ?? 120,
+        screenWidth: w,
+        screenHeight: h,
+        metersPerUnit,
+        visibleSeatOverlays: overlayLayer.renderable
+          ? overlays.visibleLabels(floor, view, w, h)
+          : [],
+        getSeat: (id) => model.getSeat(id),
+        placeOwner,
+        features: data.features,
+        entities: data.entities,
+        entityIndex,
+        toGlobal: (p) => view!.toGlobal(p),
+      });
     },
     focusBounds(bounds: ViewerBounds, focusOpts?: FocusEntityOptions) {
       if (!view)
@@ -872,26 +836,19 @@ export function createPixiViewer(
           closed ? "DISPOSED" : "INVALID_ARGUMENT",
           "Viewer is not mounted",
         );
-      const pad = focusOpts?.padding ?? 48;
-      const inset = Math.max(
-        0,
-        Math.min(app.screen.height * 0.7, focusOpts?.bottomInset ?? 0),
+      const frame = computeFocusFrame(
+        {
+          minX: bounds.minX / metersPerUnit,
+          maxX: bounds.maxX / metersPerUnit,
+          minY: bounds.minZ / metersPerUnit,
+          maxY: bounds.maxZ / metersPerUnit,
+        },
+        app.screen.width,
+        app.screen.height,
+        focusOpts,
       );
-      const maxZoom = focusOpts?.maxZoom ?? 2.8;
-      const w = Math.max(20, (bounds.maxX - bounds.minX) / metersPerUnit);
-      const h = Math.max(20, (bounds.maxZ - bounds.minZ) / metersPerUnit);
-      const availW = Math.max(40, app.screen.width - pad * 2);
-      const availH = Math.max(40, app.screen.height - pad * 2 - inset);
-      const targetScale = Math.min(
-        maxZoom,
-        Math.max(0.001, Math.min(availW / w, availH / h)),
-      );
-      const cx = (bounds.minX + bounds.maxX) / 2 / metersPerUnit;
-      const cz =
-        (bounds.minZ + bounds.maxZ) / 2 / metersPerUnit +
-        inset / 2 / targetScale;
-      view.setZoom(targetScale, false);
-      view.moveCenter(cx, cz);
+      view.setZoom(frame.scale, false);
+      view.moveCenter(frame.cx, frame.cy);
       redraw(true);
     },
     focusSeat(
@@ -936,30 +893,14 @@ export function createPixiViewer(
       if (ref.floorId !== floor) {
         model.switchFloor(ref.floorId);
       }
-      const b = shapeWorldBounds(ref.shape);
-      const pad = options?.padding ?? 48;
-      const inset = Math.max(
-        0,
-        Math.min(app.screen.height * 0.7, options?.bottomInset ?? 0),
+      const frame = computeFocusFrame(
+        shapeWorldBounds(ref.shape),
+        app.screen.width,
+        app.screen.height,
+        options,
       );
-      const maxZoom = options?.maxZoom ?? 2.8;
-      const w = Math.max(20, b.maxX - b.minX);
-      const h = Math.max(20, b.maxY - b.minY);
-      const targetScale = Math.min(
-        maxZoom,
-        Math.max(
-          0.001,
-          Math.min(
-            (app.screen.width - pad * 2) / w,
-            (app.screen.height - pad * 2 - inset) / h,
-          ),
-        ),
-      );
-      view.setZoom(targetScale, false);
-      view.moveCenter(
-        (b.minX + b.maxX) / 2,
-        (b.minY + b.maxY) / 2 + inset / 2 / targetScale,
-      );
+      view.setZoom(frame.scale, false);
+      view.moveCenter(frame.cx, frame.cy);
       redraw(true);
     },
     scale(k: number) {
