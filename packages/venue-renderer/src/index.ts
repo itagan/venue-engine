@@ -1,3 +1,4 @@
+import { createFrameQueue } from "./frame";
 import { bindPointers } from "./pointers";
 import { createLayer, fitScene } from "./layer";
 import { Application, Container, Graphics, Text } from "pixi.js";
@@ -38,7 +39,6 @@ export function createScene(
     base = 1,
     closed = false,
     observer: ResizeObserver,
-    frame = 0,
     detail = false;
   const { shapes, preview, chosen, plan } = ed;
   const layer = new Container(),
@@ -315,12 +315,9 @@ export function createScene(
         .stroke({ width: 1.5 / view.scale.x, color: "#076e66" });
     }
   }
+  const queue = createFrameQueue(draw);
   function redraw() {
-    if (!closed && !frame)
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        draw();
-      });
+    queue.request();
   }
   function sync() {
     const { width, height } = app.screen;
@@ -442,7 +439,7 @@ export function createScene(
     cancel();
     closed = true;
     observer?.disconnect();
-    cancelAnimationFrame(frame);
+    queue.destroy();
     if (initialized) {
       const canvas = app.canvas;
       pointers?.destroy();

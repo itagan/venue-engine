@@ -81,3 +81,7 @@ npm run test:viewer-e2e # 浏览器 WebGL 实测（holes、hover、overview、bu
 - [数据模型与坐标系](/model)
 - [二维三维协同开发指南](./sync-2d-3d)
 - [破坏性变更及迁移说明](./migration)
+
+### 渲染调度与恢复
+
+演出编辑器、对象编辑器和 2D 查看器使用同一按需帧队列。每个实例最多挂起一帧，绘制中产生的更新进入下一帧，销毁后不接受新请求。查看器的 viewer-camera 管理缩放限制、适配和容器尺寸变化，viewer-pipeline 管理可见性、WebGL 丢失和恢复。恢复后首帧绘制成功才通知 onContextRestored。绘制失败经 onRenderError 交给宿主处理，避免失败时持续重试。

@@ -5,7 +5,7 @@
 
 ## 运行时导出
 
-`align`、`bounds`、`box`、`constrainFeature`、`createGestures`、`createSceneInput`、`drawFeature`、`featureAt`、`nudgeDelta`、`objectAt`、`objectGesture`、`objectHandle`、`placeCaptions`
+`align`、`bounds`、`box`、`constrainDrag`、`constrainFeature`、`createGestures`、`createSceneInput`、`drawFeature`、`editorCommand`、`featureAt`、`nudgeDelta`、`objectAt`、`objectGesture`、`objectHandle`、`placeCaptions`
 
 ## 类型导出
 

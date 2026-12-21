@@ -1,3 +1,4 @@
+import { constrainDrag } from "./editor-input";
 import {
   capacity,
   fanCenter,
@@ -615,11 +616,8 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
       dy = p.y - d.from.y;
     if (d.translateSeats) {
       const stay = Math.hypot(dx, dy) * port.scale() < 3;
-      const horizontal = Math.abs(dx) > Math.abs(dy);
-      d.translateSeats(
-        stay || (e.shiftKey && !horizontal) ? 0 : Math.round(dx),
-        stay || (e.shiftKey && horizontal) ? 0 : Math.round(dy),
-      );
+      const delta = constrainDrag(dx, dy, e.shiftKey);
+      d.translateSeats(stay ? 0 : Math.round(delta.x), stay ? 0 : Math.round(delta.y));
       redraw();
       return;
     }
@@ -768,10 +766,11 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     }
     if (d.mode === "move" && d.moving && d.targets) {
       d.last = e;
+      const delta = constrainDrag(dx, dy, e.shiftKey);
       if (d.join) {
         const { b, x, y, rotation } = d.poses[0];
         const joint =
-          ed.snap.value && !e.altKey && Math.hypot(dx, dy) * port.scale() > 3
+          ed.snap.value && !e.altKey && !delta.axis && Math.hypot(dx, dy) * port.scale() > 3
             ? d.join({ x: x + dx, y: y + dy }, Math.min(48, 14 / port.scale()))
             : null;
         tooltip.value = "";
@@ -791,8 +790,8 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
       }
       const result =
         ed.snap.value && !e.altKey && (dx || dy)
-          ? align(d.moving, d.targets, { x: dx, y: dy }, 6 / port.scale())
-          : { delta: { x: dx, y: dy }, guides: [] };
+          ? align(d.moving, d.targets, { x: delta.x, y: delta.y }, 6 / port.scale(), delta.axis)
+          : { delta, guides: [] };
       guides.value = result.guides;
       distances.value = result.guides.flatMap((g) => {
         if (!g.gap) return [];

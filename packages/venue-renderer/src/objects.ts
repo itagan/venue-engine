@@ -1,9 +1,11 @@
+import { createFrameQueue } from "./frame";
 import { Application, Container, Graphics } from "pixi.js";
 import { CameraContainer } from "./camera";
 import type { VenueDocument } from "@itagan/venue-model";
 import { validateVenueDocument, isObjectLikeKind, VenueError } from "@itagan/venue-model/viewer";
 import {
   objectGesture,
+  editorCommand,
   align,
   bounds,
   featureAt,
@@ -124,8 +126,7 @@ export async function mountObjectEditor(
   let snapshot: ObjectSnapshot, shapes: DrawShape[];
   let objects: EditObject[] = [],
     scale = 1,
-    selection: string[] = [],
-    frame = 0;
+    selection: string[] = [];
   const byId = new Map<string, EditObject>();
   let session: { pointer: number; gesture: Gesture } | undefined;
   let pan: { pointer: number; x: number; y: number } | undefined;
@@ -133,7 +134,6 @@ export async function mountObjectEditor(
   let tables: DrawShape[] = [];
   function paint() {
     const start = performance.now();
-    frame = 0;
     const zoom = view.scale.x;
     const ids = preview?.ids ?? selection,
       change = preview?.change;
@@ -225,8 +225,9 @@ export async function mountObjectEditor(
     app.render();
     options.onRender?.(performance.now() - start, !!change);
   }
+  const queue = createFrameQueue(paint);
   function draw() {
-    if (!frame) frame = requestAnimationFrame(paint);
+    queue.request();
   }
   function cancel() {
     const id = session?.pointer ?? pan?.pointer ?? space?.pointer;
@@ -339,7 +340,7 @@ export async function mountObjectEditor(
     events.abort();
     observer.disconnect();
     cancel();
-    cancelAnimationFrame(frame);
+    queue.destroy();
     hud?.destroy();
     overview.destroy();
     layer.clear();
@@ -461,17 +462,19 @@ export async function mountObjectEditor(
         rect,
       });
   }
+  // Consume history only while a preview is active, including editors without a HUD.
+  canvas.addEventListener("keydown", (e) => {
+    if (!(hold || session || pan || space)) return;
+    const command = editorCommand(e);
+    if (command !== "cancel" && command !== "undo" && command !== "redo") return;
+    e.preventDefault();
+    e.stopPropagation();
+    cancel();
+  }, config);
   if (hud) {
     canvas.addEventListener(
       "keydown",
       (e) => {
-        // Escape belongs to the active gesture. The host otherwise clears the selection.
-        if (e.key === "Escape" && (hold || session || pan || space)) {
-          e.preventDefault();
-          e.stopPropagation();
-          cancel();
-          return;
-        }
         const tools = options.tools?.();
         if (
           e.defaultPrevented ||
@@ -617,7 +620,7 @@ export async function mountObjectEditor(
         return;
       }
       if (session?.pointer !== e.pointerId) return;
-      preview = session.gesture(point(e), options.snap() && !e.altKey);
+      preview = session.gesture(point(e), options.snap() && !e.altKey, e.shiftKey);
       draw();
     },
     config,
@@ -637,6 +640,7 @@ export async function mountObjectEditor(
       const { ids, change } = session.gesture(
         point(e),
         options.snap() && !e.altKey,
+        e.shiftKey,
       );
       const { draftId, revision } = snapshot;
       cancel();

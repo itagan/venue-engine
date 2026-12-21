@@ -1,0 +1,65 @@
+import type { Application } from "pixi.js";
+import type { CameraContainer } from "./camera";
+import type { ViewerCameraOptions } from "./theme";
+import type { DrawShape } from "./shape";
+import { fitScene } from "./layer";
+
+/** Resize preserves the world centre in detail mode and refits an overview. */
+export function bindViewerCamera(
+  app: Application,
+  view: CameraContainer,
+  host: HTMLElement,
+  options: ViewerCameraOptions | undefined,
+  shapes: () => DrawShape[],
+  invalidate: () => void,
+  redraw: () => void,
+) {
+  let width = 0,
+    height = 0,
+    base = 1;
+  view.clampZoom({
+    minScale: options?.minScale ?? 0.001,
+    maxScale: options?.maxScale ?? 10,
+  });
+  if (options?.wheel !== false)
+    view.wheel(app.canvas, { trackpadPinch: options?.trackpadPinch ?? true });
+  view.on("zoomed", redraw);
+  view.on("moved", redraw);
+  function fit() {
+    base = fitScene(app, view, shapes());
+    redraw();
+  }
+  function resize() {
+    const { clientWidth: w, clientHeight: h } = host;
+    if (!w || !h || (width === w && height === h)) return;
+    const scale = view.scale.x;
+    const center = view.center;
+    const refit =
+      !width || Math.abs(scale - base) / Math.max(base, 0.001) < 0.05;
+    width = w;
+    height = h;
+    invalidate();
+    app.renderer.resize(w, h);
+    view.resize(w, h);
+    if (refit) fit();
+    else {
+      view.setZoom(scale, false);
+      view.moveCenter(center.x, center.y);
+      redraw();
+    }
+  }
+  resize();
+  const observer = new ResizeObserver(resize);
+  observer.observe(host);
+  return {
+    fit,
+    get zoom() {
+      return Math.round((view.scale.x / base) * 100);
+    },
+    destroy() {
+      observer.disconnect();
+      view.off("zoomed", redraw);
+      view.off("moved", redraw);
+    },
+  };
+}

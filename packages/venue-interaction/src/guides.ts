@@ -56,9 +56,11 @@ export function align(
   targets: Bounds[],
   delta: Point,
   tolerance: number,
+  only?: "x" | "y",
 ) {
   const guides: Guide[] = [];
   for (const axis of axes) {
+    if (only && axis !== only) continue;
     const other = axis === "x" ? "y" : "x";
     let best = tolerance,
       adjust = 0,

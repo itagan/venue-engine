@@ -5,7 +5,7 @@
 
 ## 运行时导出
 
-`aisleCuts`、`align`、`block`、`bounds`、`box`、`buildStands`、`canSplitGrid`、`canSplitRows`、`capacity`、`clearPosition`、`clone`、`constrainFeature`、`createEditor`、`createGestures`、`createInteraction`、`createSceneInput`、`describeRow`、`drawFeature`、`fanCenter`、`fanControls`、`fanHandle`、`fanMetrics`、`fanTips`、`featureAt`、`fillBoundary`、`fitFanArc`、`geometry`、`joinTargets`、`joinWithAisle`、`layoutOf`、`mergeCurved`、`mergeGrids`、`names`、`nudgeDelta`、`numberConflict`、`numberingPreview`、`objectAt`、`objectGesture`、`objectHandle`、`obstacles`、`overlapsFan`、`placeCaptions`、`placeFan`、`plainState`、`resetSeatIds`、`reshapeFan`、`ringTemplate`、`rowCount`、`rowIndex`、`rowMode`、`rowSlots`、`rowText`、`sameRing`、`seatId`、`seatNumber`、`seats`、`splitGrid`、`splitRows`、`stadiumLayers`、`standEdge`、`synchronizeFills`、`tools`、`uid`、`uniformRing`、`validate`
+`aisleCuts`、`align`、`block`、`bounds`、`box`、`buildStands`、`canSplitGrid`、`canSplitRows`、`capacity`、`clearPosition`、`clone`、`constrainDrag`、`constrainFeature`、`createEditor`、`createGestures`、`createInteraction`、`createSceneInput`、`describeRow`、`drawFeature`、`editorCommand`、`fanCenter`、`fanControls`、`fanHandle`、`fanMetrics`、`fanTips`、`featureAt`、`fillBoundary`、`fitFanArc`、`geometry`、`joinTargets`、`joinWithAisle`、`layoutOf`、`mergeCurved`、`mergeGrids`、`names`、`nudgeDelta`、`numberConflict`、`numberingPreview`、`objectAt`、`objectGesture`、`objectHandle`、`obstacles`、`overlapsFan`、`placeCaptions`、`placeFan`、`plainState`、`resetSeatIds`、`reshapeFan`、`ringTemplate`、`rowCount`、`rowIndex`、`rowMode`、`rowSlots`、`rowText`、`sameRing`、`seatId`、`seatNumber`、`seats`、`splitGrid`、`splitRows`、`stadiumLayers`、`standEdge`、`synchronizeFills`、`tools`、`uid`、`uniformRing`、`validate`
 
 ## 类型导出
 

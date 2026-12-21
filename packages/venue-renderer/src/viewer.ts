@@ -35,7 +35,8 @@ export type {
   ViewerTheme,
 };
 import { projectDocument } from "./project";
-import { fitScene } from "./layer";
+import { bindViewerCamera } from "./viewer-camera";
+import { createViewerPipeline } from "./viewer-pipeline";
 import { createViewerSpace, shapeWorldBounds } from "./viewer-space";
 import { createViewerCache } from "./viewer-cache";
 
@@ -213,30 +214,34 @@ export function createPixiViewer(
     () => closed,
   );
   const viewportListeners = new Set<(state: ViewerViewportState) => void>();
-  let lost = false,
-    recovering = false,
-    losses = 0,
-    restores = 0,
-    peakBytes = 0,
-    pressure = false,
-    draws = 0;
-  const restoredListeners = new Set<() => void>();
-  const contextLostListeners = new Set<() => void>();
+  let peakBytes = 0, pressure = false;
+  const pipeline = createViewerPipeline(compact, {
+    paint: draw, afterPaint: trackTextures, viewport: emitViewport, trim: trimCaches, error: emitError,
+    resetInput() {
+      pointers?.cancel();
+      pointerEvents.clearHover();
+      options.screenOverlay?.resetInput?.();
+    },
+    rebuild() {
+      pressure = false;
+      cache.reset();
+      overlays.invalidate();
+    },
+  });
+  const { redraw, state, lost: contextLostListeners, restored: restoredListeners } = pipeline;
   const errorListeners = new Set<(error: unknown) => void>();
 
   let pointers: ReturnType<typeof bindPointers> | undefined;
   let view: CameraContainer | undefined;
   let host: HTMLElement | undefined;
-  let observer: ResizeObserver | undefined;
+  let camera: ReturnType<typeof bindViewerCamera> | undefined;
   let canvasEl: HTMLCanvasElement | undefined;
   let shapes: DrawShape[] = [];
   let colors: Palette = data.presentation?.palette.map((c) => ({ ...c })) ?? [];
-  let frame = 0;
-  let viewportDirty = false;
   let closed = false;
   let initialized = false;
   let floor = model.floorId;
-  let base = 1;
+
 
   // Only mutate our private projection. Preserve geometry and the WeakMap hit index.
   function applyDirtyPlaces(dirty: Set<string>) {
@@ -281,7 +286,7 @@ export function createPixiViewer(
     if (!view || viewportListeners.size === 0) return;
     const center = view.center;
     const snapshot: ViewerViewportState = {
-      zoom: Math.round((view.scale.x / base) * 100),
+      zoom: camera?.zoom ?? 100,
       scale: view.scale.x,
       center: {
         x: center.x * metersPerUnit,
@@ -321,7 +326,7 @@ export function createPixiViewer(
     if (
       !view ||
       closed ||
-      lost ||
+      state.lost ||
       document.hidden ||
       view.scale.x < lodOverviewMaxScale ||
       (floorSeatCount.get(floor) ?? 0) < lodOverviewMinSeats
@@ -340,8 +345,7 @@ export function createPixiViewer(
     if (notify && !closed) options.onTexturePressure?.(bytes);
   }
   function draw() {
-    frame = 0;
-    if (!closed && view && !lost) {
+    if (!closed && view && !state.lost) {
       const scale = view.scale.x;
       const overviewMode =
         (floorSeatCount.get(floor) ?? 0) >= lodOverviewMinSeats &&
@@ -408,31 +412,11 @@ export function createPixiViewer(
         width: app.screen.width, height: app.screen.height,
       }, app.canvas);
       app.render();
-      draws++;
-      if (recovering) {
-        recovering = false;
-        restores++;
-        restoredListeners.forEach((fn) => fn());
-      }
-      trackTextures();
-      if (viewportDirty) {
-        viewportDirty = false;
-        emitViewport();
-      }
     }
-  }
-
-  function redraw(notifyViewport = false) {
-    if (notifyViewport) viewportDirty = true;
-    if (view && !closed && !lost && !frame && !(compact && document.hidden))
-      frame = requestAnimationFrame(draw);
   }
 
   function fit() {
-    if (view) {
-      base = fitScene(app, view, shapes);
-      redraw(true);
-    }
+    camera?.fit();
   }
 
   function syncFloorShapes() {
@@ -457,54 +441,6 @@ export function createPixiViewer(
     }
   });
 
-  let lastWidth = 0;
-  let lastHeight = 0;
-  function resize() {
-    if (!host || !view) return;
-    const { clientWidth: w, clientHeight: h } = host;
-    if (!w || !h || (lastWidth === w && lastHeight === h)) return;
-    const isFirst = lastWidth === 0 || lastHeight === 0;
-    const prevCenter = isFirst ? undefined : view.center;
-    const prevScale = view.scale.x;
-    const wasOverview =
-      !isFirst && Math.abs(prevScale - base) / Math.max(base, 0.001) < 0.05;
-    lastWidth = w;
-    lastHeight = h;
-    cache.dropVisible();
-    app.renderer.resize(w, h);
-    view.resize(w, h);
-    if (isFirst || wasOverview) {
-      fit();
-    } else if (prevCenter) {
-      view.setZoom(prevScale, false);
-      view.moveCenter(prevCenter.x, prevCenter.y);
-      redraw(true);
-    }
-  }
-
-  function handleContextLost(e: Event) {
-    e.preventDefault();
-    if (closed || lost) return;
-    lost = true;
-    losses++;
-    recovering = false;
-    cancelAnimationFrame(frame);
-    frame = 0;
-    pointers?.cancel();
-    options.screenOverlay?.resetInput?.();
-    contextLostListeners.forEach((fn) => fn());
-  }
-
-  function handleContextRestored() {
-    if (closed || !lost) return;
-    lost = false;
-    recovering = true;
-    pressure = false;
-    // Pixi restores its context first. Rebuild GPU-backed caches from CPU state.
-    cache.reset();
-    overlays.invalidate();
-    redraw(true);
-  }
   function emitError(error: unknown) {
     errorListeners.forEach((fn) => fn(error));
   }
@@ -512,35 +448,21 @@ export function createPixiViewer(
   function trimCaches() {
     if (!closed) cache.trimCaches(document.hidden);
   }
-  function visibility() {
-    if (document.hidden) {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      trimCaches();
-    } else redraw(true);
-  }
   function destroy() {
     if (closed) return;
     closed = true;
     if (canvasEl) {
-      canvasEl.removeEventListener(
-        "webglcontextrestored",
-        handleContextRestored,
-      );
-      canvasEl.removeEventListener("webglcontextlost", handleContextLost);
       pointerEvents.detach(canvasEl);
       canvasEl = undefined;
     }
-    document.removeEventListener("visibilitychange", visibility);
-    observer?.disconnect();
-    cancelAnimationFrame(frame);
+    camera?.destroy();
+    camera = undefined;
+    pipeline.destroy();
     pointerEvents.destroy();
     pointers?.destroy();
     picks.clear();
     entityPicks.clear();
     viewportListeners.clear();
-    contextLostListeners.clear();
-    restoredListeners.clear();
     errorListeners.clear();
     model.destroy();
     stateStore.clear();
@@ -594,10 +516,8 @@ export function createPixiViewer(
         return;
       }
       initialized = true;
-      if (compact) document.addEventListener("visibilitychange", visibility);
       canvasEl = app.canvas;
-      canvasEl.addEventListener("webglcontextrestored", handleContextRestored);
-      canvasEl.addEventListener("webglcontextlost", handleContextLost);
+      pipeline.attach(canvasEl);
       pointerEvents.attach(canvasEl);
       if (labels?.canvasAriaLabel)
         canvasEl.setAttribute("aria-label", labels.canvasAriaLabel);
@@ -614,15 +534,6 @@ export function createPixiViewer(
       view.addChild(routeLayer);
       view.addChild(customLayer);
       view.addChild(overlayLayer);
-      view.clampZoom({
-        minScale: options.camera?.minScale ?? 0.001,
-        maxScale: options.camera?.maxScale ?? 10,
-      });
-      if (options.camera?.wheel !== false) {
-        view.wheel(app.canvas, {
-          trackpadPinch: options.camera?.trackpadPinch ?? true,
-        });
-      }
       pointers = bindPointers(app.canvas, view, () => redraw(true), {
         pan: options.camera?.pan,
         mouseTapSlop: options.gesture?.mouseTapSlop,
@@ -638,12 +549,8 @@ export function createPixiViewer(
           }
         },
       });
-      view.on("zoomed", () => redraw(true));
-      view.on("moved", () => redraw(true));
-      resize();
+      camera = bindViewerCamera(app, view, host, options.camera, () => shapes, () => cache.dropVisible(), () => redraw(true));
       redraw(true);
-      observer = new ResizeObserver(resize);
-      observer.observe(host);
     } catch (error) {
       emitError(error);
       destroy();
@@ -654,7 +561,7 @@ export function createPixiViewer(
   const api = {
     hitTest,
     visitTargets(offer: Parameters<typeof space.visitTargets>[6]) {
-      if (view && !closed && !lost)
+      if (view && !closed && !state.lost)
         space.visitTargets(floor,view.x,view.y,app.screen.width,app.screen.height,view.scale.x,offer);
     },
     get floorId() { return floor; },
@@ -667,16 +574,16 @@ export function createPixiViewer(
         compact,
         status: closed
           ? "disposed"
-          : lost
+          : state.lost
             ? "lost"
-            : recovering
+            : state.recovering
               ? "restoring"
               : !initialized
                 ? "idle"
                 : "ready",
-        draws,
-        losses,
-        restores,
+        draws: state.draws,
+        losses: state.losses,
+        restores: state.restores,
         peakBytes,
         warningBytes: warning,
         canvasBytes: (canvasEl?.width ?? 0) * (canvasEl?.height ?? 0) * 4,
@@ -729,7 +636,7 @@ export function createPixiViewer(
       };
     },
     get zoom() {
-      return view ? Math.round((view.scale.x / base) * 100) : 100;
+      return camera?.zoom ?? 100;
     },
     panBy(dx: number, dy: number) {
       if (view && Number.isFinite(dx) && Number.isFinite(dy)) {

@@ -71,9 +71,11 @@ export function featureAt(
       return f;
   }
 }
-export function nudgeDelta(key: string, fast: boolean, ticks: number) {
+/** Distance from the original pose. One fast step defaults to one metre. */
+export function nudgeDelta(key: string, fast: boolean, ticks: number, fastStep = 1) {
   if (!Number.isSafeInteger(ticks) || ticks < 1) return;
-  const d = fast ? ticks : ticks / 10;
+  const d = (fastStep * ticks) / (fast ? 1 : 10);
+  if (!(d > 0 && Number.isFinite(d))) return;
   switch (key) {
     case "ArrowUp":
       return { x: 0, y: -d };
