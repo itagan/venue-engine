@@ -188,7 +188,10 @@ function checkStructure(plan: Plan) {
     !Array.isArray(plan.bands) ||
     !plan.bands.length
   )
-    throw new TypeError("Plan 结构无效，请检查 id、areas 和 bands");
+    throw new VenueError(
+      "INVALID_DOCUMENT",
+      "Plan 结构无效，请检查 id、areas 和 bands",
+    );
   const bands = new Set<string>();
   for (const band of plan.bands) {
     if (!validId(band?.id) || bands.has(band.id))
@@ -200,7 +203,10 @@ function checkStructure(plan: Plan) {
   }
   for (const [index, area] of plan.areas.entries()) {
     if (!validId(area?.id) || !Array.isArray(area.blocks))
-      throw new TypeError("区域或对象列表无效 · " + (index + 1));
+      throw new VenueError(
+        "INVALID_DOCUMENT",
+        "区域或对象列表无效 · " + (index + 1),
+      );
     if (!Number.isFinite(area.elevation))
       throw new VenueError(
         "INVALID_ARGUMENT",
@@ -213,7 +219,10 @@ function checkStructure(plan: Plan) {
           b.kind,
         )
       )
-        throw new TypeError(area.name + " 第 " + (i + 1) + " 个对象无效");
+        throw new VenueError(
+          "INVALID_DOCUMENT",
+          area.name + " 第 " + (i + 1) + " 个对象无效",
+        );
       const where = area.name + " / " + b.name + " / " + b.id;
       for (const field of [
         "x",

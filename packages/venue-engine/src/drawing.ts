@@ -1,4 +1,5 @@
-import { VenueError } from "@itagan/venue-model/viewer";
+import { VenueError, isObjectLikeKind } from "@itagan/venue-model/viewer";
+import type { CustomEntityKind } from "@itagan/venue-model";
 import { polygonBounds } from "@itagan/venue-geometry";
 import type { VenueEntity } from "@itagan/venue-model";
 
@@ -6,6 +7,8 @@ type Fields = NonNullable<VenueEntity["extension"]>["fields"];
 export interface ObjectTool {
   type: string;
   version: number;
+  /** Optional entity kind (`object`, `stage`, or `x-*` custom kind). Defaults to `object`. */
+  kind?: CustomEntityKind | "object" | "stage";
   describe: (fields: Readonly<Fields>) => {
     color: string;
     height: number;
@@ -77,12 +80,15 @@ export function polygonDraft(tool: ObjectTool, active: () => void) {
         typeof name !== "string"
       )
         throw new VenueError("INVALID_ARGUMENT", "对象外观无效");
+      const kind = tool.kind ?? "object";
+      if (!isObjectLikeKind(kind))
+        throw new VenueError("INVALID_ARGUMENT", "对象类型无效");
       check();
       closed = true;
       return {
         id,
         floorId,
-        kind: "stage",
+        kind,
         name,
         rotation: 0,
         position: { x: bounds.x / 1000, y, z: bounds.y / 1000 },
