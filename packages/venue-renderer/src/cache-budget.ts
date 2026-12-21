@@ -37,6 +37,20 @@ export function cacheLimits(compact: boolean, options: CacheBudget = {}) {
   };
 }
 
+export function resolveRenderResolution(
+  maxResolution: number | undefined,
+  compact: boolean,
+  dpr = globalThis.devicePixelRatio || 1,
+): number {
+  if (
+    maxResolution !== undefined &&
+    (!Number.isFinite(maxResolution) || maxResolution < 1 || maxResolution > 4)
+  )
+    throw new VenueError("INVALID_ARGUMENT", "最大渲染倍率无效");
+  const safeDpr = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
+  return Math.min(Math.max(1, safeDpr), maxResolution ?? (compact ? 1 : 2));
+}
+
 export function cacheUsage(
   limits: ReturnType<typeof cacheLimits>,
   overview: { pixels: number; stampPixels: number },
