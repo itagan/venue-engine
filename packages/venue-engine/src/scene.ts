@@ -48,7 +48,11 @@ export {
   isCustomEntityKind,
   isObjectLikeKind,
 } from "@itagan/venue-model/viewer";
-export type { EntityKind, BuiltinEntityKind, CustomEntityKind } from "@itagan/venue-model";
+export type {
+  EntityKind,
+  BuiltinEntityKind,
+  CustomEntityKind,
+} from "@itagan/venue-model";
 export {
   createSeatStateStore,
   diffSeatStates,
@@ -134,7 +138,9 @@ export function createExtensions(plugins: readonly SceneExtension[]) {
     try {
       dispose();
     } catch (error) {
-      throw new AggregateError([e, error], "扩展初始化及清理失败");
+      throw new AggregateError([e, error], "扩展初始化及清理失败", {
+        cause: error,
+      });
     }
     throw e;
   }

@@ -1,4 +1,4 @@
-import type {Position3} from "@itagan/venue-model"
+import type { Position3 } from "@itagan/venue-model";
 type Point = Pick<Position3, "x" | "z">;
 function rotate(p: Point, origin: Point, degrees: number) {
   const a = (degrees * Math.PI) / 180,
@@ -8,7 +8,13 @@ function rotate(p: Point, origin: Point, degrees: number) {
     z = p.z - origin.z;
   return { x: origin.x + c * x - s * z, z: origin.z + s * x + c * z };
 }
-function footprint(e: {position:Position3;rotation:number;width:number;depth:number;outline?:Position3[]}): Point[] {
+function footprint(e: {
+  position: Position3;
+  rotation: number;
+  width: number;
+  depth: number;
+  outline?: Position3[];
+}): Point[] {
   if (e.outline?.length) return e.outline;
   return [
     [-1, -1],
@@ -142,7 +148,6 @@ function overlaps(a: Solid, b: Solid) {
   return intersects(a.polygon, b.polygon, a.holes, b.holes);
 }
 
-
 /** Euclidean distance to the nearest edge of a closed polygon (including holes). */
 function edgeGap(p: Point, poly: Point[], holes?: Point[][]) {
   let min = Infinity;
@@ -184,4 +189,14 @@ function separation(a: Solid, b: Solid) {
   return gap;
 }
 
-export {rotate,footprint,bounds,overlaps,separation,contains,intersects,type Point,type Solid}
+export {
+  rotate,
+  footprint,
+  bounds,
+  overlaps,
+  separation,
+  contains,
+  intersects,
+  type Point,
+  type Solid,
+};

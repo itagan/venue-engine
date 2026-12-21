@@ -414,7 +414,12 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
       d.mode = "create";
       d.draft = ed.make(t, p);
       if (t === "rows" && ed.freeRow.value)
-        Object.assign(d.draft, { layout: "linear", curve: 0, rows: 1, cols: 1 });
+        Object.assign(d.draft, {
+          layout: "linear",
+          curve: 0,
+          rows: 1,
+          cols: 1,
+        });
     } else if (t === "select" && found) {
       const b = found.o.b;
       if (
@@ -615,7 +620,10 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     if (d.translateSeats) {
       const stay = Math.hypot(dx, dy) * port.scale() < 3;
       const delta = constrainDrag(dx, dy, e.shiftKey);
-      d.translateSeats(stay ? 0 : Math.round(delta.x), stay ? 0 : Math.round(delta.y));
+      d.translateSeats(
+        stay ? 0 : Math.round(delta.x),
+        stay ? 0 : Math.round(delta.y),
+      );
       redraw();
       return;
     }
@@ -767,7 +775,10 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
       if (d.join) {
         const { b, x, y, rotation } = d.poses[0];
         const joint =
-          ed.snap.value && !e.altKey && !delta.axis && Math.hypot(dx, dy) * port.scale() > 3
+          ed.snap.value &&
+          !e.altKey &&
+          !delta.axis &&
+          Math.hypot(dx, dy) * port.scale() > 3
             ? d.join({ x: x + dx, y: y + dy }, Math.min(48, 14 / port.scale()))
             : null;
         tooltip.value = "";
@@ -787,7 +798,13 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
       }
       const result =
         ed.snap.value && !e.altKey && (dx || dy)
-          ? align(d.moving, d.targets, { x: delta.x, y: delta.y }, 6 / port.scale(), delta.axis)
+          ? align(
+              d.moving,
+              d.targets,
+              { x: delta.x, y: delta.y },
+              6 / port.scale(),
+              delta.axis,
+            )
           : { delta, guides: [] };
       guides.value = result.guides;
       distances.value = result.guides.flatMap((g) => {

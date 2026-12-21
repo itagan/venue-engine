@@ -79,11 +79,7 @@ export function focusViewport(
  */
 export function viewportCull<
   T extends { minX: number; maxX: number; minZ: number; maxZ: number },
->(
-  objects: readonly T[],
-  view: Viewport,
-  marginFraction = 0.25,
-): readonly T[] {
+>(objects: readonly T[], view: Viewport, marginFraction = 0.25): readonly T[] {
   if (
     ![view.x, view.z, view.width, view.depth, marginFraction].every(
       Number.isFinite,

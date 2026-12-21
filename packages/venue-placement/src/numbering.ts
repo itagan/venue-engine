@@ -8,10 +8,7 @@ import {
   seatNumber,
 } from "./base";
 export type BatchOrder =
-  | "top-to-bottom"
-  | "bottom-to-top"
-  | "left-to-right"
-  | "right-to-left";
+  "top-to-bottom" | "bottom-to-top" | "left-to-right" | "right-to-left";
 export type NumberingOptions = {
   order: BatchOrder;
   mode: "number" | "letter" | "letter-no-io";
@@ -30,8 +27,7 @@ export function numberingPreview(blocks: Block[], options: NumberingOptions) {
   const axis =
     order === "top-to-bottom" || order === "bottom-to-top" ? "y" : "x";
   const other = axis === "x" ? "y" : "x";
-  const sign =
-    order === "bottom-to-top" || order === "right-to-left" ? -1 : 1;
+  const sign = order === "bottom-to-top" || order === "right-to-left" ? -1 : 1;
   const sorted = blocks
     .filter((b) => b.kind === "rows")
     .sort((a, b) => sign * (a[axis] - b[axis]) || a[other] - b[other]);

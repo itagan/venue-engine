@@ -1,6 +1,10 @@
 const validId = (id: unknown) => typeof id === "string" && !!id.trim();
 import type { Position3, VenueDocument, VenueSeat } from "./scene";
-import { isKnownEntityKind, isCustomEntityKind, isObjectLikeKind } from "./kinds";
+import {
+  isKnownEntityKind,
+  isCustomEntityKind,
+  isObjectLikeKind,
+} from "./kinds";
 export { isKnownEntityKind, isCustomEntityKind, isObjectLikeKind };
 import { VenueError, isVenueError, type VenueErrorCode } from "./errors";
 export { VenueError, isVenueError, type VenueErrorCode };
@@ -189,12 +193,25 @@ function inspectDocument(document: VenueDocument): SceneIssue | undefined {
     }
     if (
       !validId(e?.id) ||
-      (e.spatial !== undefined && (!e.spatial ||Object.getPrototypeOf(e.spatial)!==Object.prototype||Object.entries(e.spatial).some(([k,v])=>!["occupiesSpace","reserveFootprint","protected","stackable","pickable","blocksSight"].includes(k)||typeof v!=="boolean")))||
-      (e.appearance?.symbol!==undefined&&!["box","panel","zone","platform"].includes(e.appearance.symbol))||
-      (e.kind==="object"&&(!e.width||!e.depth))||
+      (e.spatial !== undefined &&
+        (!e.spatial ||
+          Object.getPrototypeOf(e.spatial) !== Object.prototype ||
+          Object.entries(e.spatial).some(
+            ([k, v]) =>
+              ![
+                "occupiesSpace",
+                "reserveFootprint",
+                "protected",
+                "stackable",
+                "pickable",
+                "blocksSight",
+              ].includes(k) || typeof v !== "boolean",
+          ))) ||
+      (e.appearance?.symbol !== undefined &&
+        !["box", "panel", "zone", "platform"].includes(e.appearance.symbol)) ||
+      (e.kind === "object" && (!e.width || !e.depth)) ||
       !isKnownEntityKind(e.kind) ||
-      (isCustomEntityKind(e.kind) &&
-        (!e.extension || !e.width || !e.depth)) ||
+      (isCustomEntityKind(e.kind) && (!e.extension || !e.width || !e.depth)) ||
       typeof e.name !== "string" ||
       entities.has(e.id) ||
       !floorIds.has(e.floorId) ||
@@ -349,7 +366,8 @@ export function createViewer(document: VenueDocument) {
   const listeners = new Set<() => void>();
   const emit = () => listeners.forEach((fn) => fn());
   function switchFloor(id: string) {
-    if (!floors.includes(id)) throw new VenueError("UNKNOWN_FLOOR", "楼层不存在", { floorId: id });
+    if (!floors.includes(id))
+      throw new VenueError("UNKNOWN_FLOOR", "楼层不存在", { floorId: id });
     floorId = id;
     emit();
   }
@@ -364,14 +382,16 @@ export function createViewer(document: VenueDocument) {
       return index.get(id);
     },
     select(ids: readonly string[]) {
-      if (ids.some((id) => !index.has(id))) throw new VenueError("UNKNOWN_SEAT", "座位不存在");
+      if (ids.some((id) => !index.has(id)))
+        throw new VenueError("UNKNOWN_SEAT", "座位不存在");
       selection = new Set(ids);
       emit();
     },
     switchFloor,
     focusSeat(id: string) {
       const seat = index.get(id);
-      if (!seat) throw new VenueError("UNKNOWN_SEAT", "座位不存在", { seatId: id });
+      if (!seat)
+        throw new VenueError("UNKNOWN_SEAT", "座位不存在", { seatId: id });
       switchFloor(seat.floorId);
       return { ...seat.position };
     },
@@ -405,6 +425,8 @@ export function migrateVenueDocument(document: VenueDocument): VenueDocument {
 
 /** Visual projections share layer visibility. Logical queries keep the complete document. */
 export function visibleEntities(doc: VenueDocument) {
-  const layers = new Map(doc.layers?.map(l => [l.id, l]));
-  return doc.entities.filter(e => !e.layerId || layers.get(e.layerId)?.visible !== false);
+  const layers = new Map(doc.layers?.map((l) => [l.id, l]));
+  return doc.entities.filter(
+    (e) => !e.layerId || layers.get(e.layerId)?.visible !== false,
+  );
 }

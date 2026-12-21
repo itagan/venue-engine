@@ -4,8 +4,7 @@ import { overlapsFan } from "./stands";
 
 export function standEdge(b: Block, side: number) {
   const depth = (b.rows - 1) * b.step;
-  let p: Point,
-    angle = 0;
+  let p: Point, angle: number;
   if (b.ellipse) {
     const v = ovalRow(b.ellipse, 0).at(
       b.mirrored ? (1 - side) / 2 : (1 + side) / 2,

@@ -63,7 +63,7 @@ export function isPickable(policy: SpatialPolicy): boolean {
 
 /** Whether a spatial policy blocks explicit sightlines (defaults to `occupiesSpace`). */
 export function blocksSight(policy: SpatialPolicy): boolean {
-  return policy.blocksSight ?? (policy.occupiesSpace ?? true);
+  return policy.blocksSight ?? policy.occupiesSpace ?? true;
 }
 
 export interface SightlinePoint {
@@ -132,7 +132,7 @@ function hitVolumeT(
   volume: SpatialVolume,
 ): number | undefined {
   const baseY = volume.baseY ?? 0;
-    const y0 = from.y ?? 0;
+  const y0 = from.y ?? 0;
   const y1 = to.y ?? 0;
   const hits: number[] = [];
 
@@ -166,7 +166,16 @@ function hitVolumeT(
       for (let i = 0; i < poly.length; i++) {
         const a = poly[i];
         const b = poly[(i + 1) % poly.length];
-        const t = segmentIntersectionT(from.x, from.z, to.x, to.z, a.x, a.z, b.x, b.z);
+        const t = segmentIntersectionT(
+          from.x,
+          from.z,
+          to.x,
+          to.z,
+          a.x,
+          a.z,
+          b.x,
+          b.z,
+        );
         if (t !== undefined) hits.push(t);
       }
     }

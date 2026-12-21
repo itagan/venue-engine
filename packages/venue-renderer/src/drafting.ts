@@ -274,10 +274,18 @@ export function draftingLayer(
         ctx.fill();
       }
       status = distance + " m";
-      badge(status, { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 - 15 }, measureColor);
+      badge(
+        status,
+        { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 - 15 },
+        measureColor,
+      );
     }
     if (marks.hint)
-      badge(marks.hint, { x: width / 2, y: height - 32 }, theme?.hintColor ?? "#164879");
+      badge(
+        marks.hint,
+        { x: width / 2, y: height - 32 },
+        theme?.hintColor ?? "#164879",
+      );
     canvas.setAttribute(
       "aria-label",
       ariaLabel + (status ? " · " + status : ""),

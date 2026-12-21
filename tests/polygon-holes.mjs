@@ -73,7 +73,16 @@ assert.ok(
   "holes require outline",
 );
 assert.ok(
-  validateVenueDocument(makeDoc({ holes: [[{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }]] })),
+  validateVenueDocument(
+    makeDoc({
+      holes: [
+        [
+          { x: 0, y: 0, z: 0 },
+          { x: 1, y: 0, z: 0 },
+        ],
+      ],
+    }),
+  ),
   "hole ring requires >= 3 vertices",
 );
 
@@ -101,7 +110,12 @@ const { overlaps, separation, contains, intersects, checkSightlines } =
   await import("../packages/venue-engine/dist/space.js");
 const outerXZ = outer.map(({ x, y }) => ({ x, z: y }));
 const holeXZ = hole.map(({ x, y }) => ({ x, z: y }));
-const ring = { polygon: outerXZ, holes: [holeXZ], center: { x: 0, z: 0 }, height: 2 };
+const ring = {
+  polygon: outerXZ,
+  holes: [holeXZ],
+  center: { x: 0, z: 0 },
+  height: 2,
+};
 const insideHoleBox = {
   polygon: [
     { x: -1, z: -1 },
@@ -124,28 +138,50 @@ const crossingHoleBox = {
 };
 assert.equal(contains(outerXZ, { x: 0, z: 0 }, [holeXZ]), false);
 assert.equal(contains(outerXZ, { x: 5, z: 0 }, [holeXZ]), true);
-assert.equal(overlaps(ring, insideHoleBox), false, "object inside hole does not collide");
+assert.equal(
+  overlaps(ring, insideHoleBox),
+  false,
+  "object inside hole does not collide",
+);
 assert.equal(intersects(outerXZ, insideHoleBox.polygon, [holeXZ]), false);
-assert.ok(Math.abs(separation(ring, insideHoleBox) - 2) < 1e-6, "gap to inner hole wall is 2m");
-assert.equal(overlaps(ring, crossingHoleBox), true, "object crossing hole wall collides");
+assert.ok(
+  Math.abs(separation(ring, insideHoleBox) - 2) < 1e-6,
+  "gap to inner hole wall is 2m",
+);
+assert.equal(
+  overlaps(ring, crossingHoleBox),
+  true,
+  "object crossing hole wall collides",
+);
 assert.equal(
   overlaps(ring, { polygon: [], center: { x: 0, z: 0 }, radius: 1, height: 2 }),
   false,
   "small circle inside hole does not collide",
 );
 assert.equal(
-  overlaps(ring, { polygon: [], center: { x: 0, z: 0 }, radius: 3.1, height: 2 }),
+  overlaps(ring, {
+    polygon: [],
+    center: { x: 0, z: 0 },
+    radius: 3.1,
+    height: 2,
+  }),
   true,
   "large circle crossing hole wall collides",
 );
 const vol = { id: "ring", shape: ring, baseY: 0, topY: 2 };
 assert.equal(
-  checkSightlines([vol], [{ from: { x: -1, y: 1, z: 0 }, to: { x: 1, y: 1, z: 0 } }]).length,
+  checkSightlines(
+    [vol],
+    [{ from: { x: -1, y: 1, z: 0 }, to: { x: 1, y: 1, z: 0 } }],
+  ).length,
   0,
   "sightline entirely inside hole is unobstructed",
 );
 assert.equal(
-  checkSightlines([vol], [{ from: { x: 0, y: 1, z: 0 }, to: { x: 5, y: 1, z: 0 } }]).length,
+  checkSightlines(
+    [vol],
+    [{ from: { x: 0, y: 1, z: 0 }, to: { x: 5, y: 1, z: 0 } }],
+  ).length,
   1,
   "sightline exiting through hole wall is blocked",
 );

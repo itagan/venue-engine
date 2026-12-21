@@ -28,7 +28,7 @@ export function projectDocument(doc: VenueDocument) {
       ...point(e.position),
       id: e.id,
       kind: e.kind,
-      name: e.kind === "text" ? v?.caption ?? e.name : e.name,
+      name: e.kind === "text" ? (v?.caption ?? e.name) : e.name,
       rotation: e.rotation,
       w: e.width / scale,
       h: e.depth / scale,
@@ -61,7 +61,8 @@ export function projectDocument(doc: VenueDocument) {
         return { x: (q.x / b.w) * (b.mirrored ? -1 : 1), y: q.y / b.h };
       };
       b.polygon = e.outline.map(toNormalized);
-      if (e.holes?.length) b.holes = e.holes.map((ring) => ring.map(toNormalized));
+      if (e.holes?.length)
+        b.holes = e.holes.map((ring) => ring.map(toNormalized));
     }
     const shape: DrawShape = {
       b,

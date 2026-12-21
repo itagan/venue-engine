@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { objectGesture, objectAt, objectHandle } from "@itagan/venue-interaction";
+import {
+  objectGesture,
+  objectAt,
+  objectHandle,
+} from "@itagan/venue-interaction";
 const a = { id: "a", x: 0, y: 0, w: 40, h: 20, rotation: 0 };
 const b = { ...a, id: "b", x: 100, y: 100 };
 const items = [a, b, { ...b, id: "c", x: 200, locked: true }];
@@ -94,17 +98,38 @@ assert.equal(wallSnap.change.delta.x, 100);
 assert.ok(wallSnap.guides.some((g) => g.gap > 0));
 
 import { editorCommand, constrainDrag } from "@itagan/venue-interaction";
-assert.equal(editorCommand({key:"Z", metaKey:true, shiftKey:true}), "redo");
-assert.equal(editorCommand({key:"z", ctrlKey:true}), "undo");
-assert.equal(editorCommand({key:"Delete", isComposing:true}), undefined);
-assert.equal(editorCommand({key:"Backspace", defaultPrevented:true}), undefined);
-assert.equal(editorCommand({key:"a", ctrlKey:true, altKey:true}), undefined);
-assert.deepEqual(nudgeDelta("ArrowRight", false, 3, 10), {x:3,y:0});
+assert.equal(
+  editorCommand({ key: "Z", metaKey: true, shiftKey: true }),
+  "redo",
+);
+assert.equal(editorCommand({ key: "z", ctrlKey: true }), "undo");
+assert.equal(editorCommand({ key: "Delete", isComposing: true }), undefined);
+assert.equal(
+  editorCommand({ key: "Backspace", defaultPrevented: true }),
+  undefined,
+);
+assert.equal(
+  editorCommand({ key: "a", ctrlKey: true, altKey: true }),
+  undefined,
+);
+assert.deepEqual(nudgeDelta("ArrowRight", false, 3, 10), { x: 3, y: 0 });
 assert.equal(nudgeDelta("ArrowLeft", true, 2, -1), undefined);
-assert.deepEqual(constrainDrag(2,-2,true), {x:2,y:0,axis:"x"});
+assert.deepEqual(constrainDrag(2, -2, true), { x: 2, y: 0, axis: "x" });
 // A nearby guide on the locked axis must not pull the object off its row.
-const lockedDrag = objectGesture([a,{...b,y:2}],[],a,1);
-assert.deepEqual(lockedDrag({x:98,y:15},true,true).change.delta,{x:100,y:0});
-assert.deepEqual(lockedDrag({x:98,y:15},false,true).change.delta,{x:98,y:0});
-assert.deepEqual(lockedDrag({x:1,y:12},false,true).change.delta,{x:0,y:12});
-assert.deepEqual(lockedDrag({x:1,y:12},false).change.delta,{x:1,y:12});
+const lockedDrag = objectGesture([a, { ...b, y: 2 }], [], a, 1);
+assert.deepEqual(lockedDrag({ x: 98, y: 15 }, true, true).change.delta, {
+  x: 100,
+  y: 0,
+});
+assert.deepEqual(lockedDrag({ x: 98, y: 15 }, false, true).change.delta, {
+  x: 98,
+  y: 0,
+});
+assert.deepEqual(lockedDrag({ x: 1, y: 12 }, false, true).change.delta, {
+  x: 0,
+  y: 12,
+});
+assert.deepEqual(lockedDrag({ x: 1, y: 12 }, false).change.delta, {
+  x: 1,
+  y: 12,
+});

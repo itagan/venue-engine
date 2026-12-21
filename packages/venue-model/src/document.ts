@@ -92,7 +92,10 @@ export function toVenueDocument(plan: Plan): VenueDocument {
     for (const b of a.blocks) {
       const location = a.name + " / " + b.name + " / " + b.id;
       if (b.kind === "standing" && !styles.has(b.band))
-        throw new VenueError("INVALID_ARGUMENT", location + " 引用了未知样式组");
+        throw new VenueError(
+          "INVALID_ARGUMENT",
+          location + " 引用了未知样式组",
+        );
       const shape = geometry(b);
       doc.entities.push({
         id: b.id,
@@ -128,7 +131,10 @@ export function toVenueDocument(plan: Plan): VenueDocument {
       });
       for (const s of shape.list) {
         if (!styles.has(s.band))
-          throw new VenueError("INVALID_ARGUMENT", location + " / " + s.id + " 引用了未知样式组");
+          throw new VenueError(
+            "INVALID_ARGUMENT",
+            location + " / " + s.id + " 引用了未知样式组",
+          );
         const point = world(b, s);
         doc.seats.push({
           rowIndex: s.rowIndex,
@@ -182,7 +188,8 @@ function checkStructure(plan: Plan) {
   const bands = new Set<string>();
   for (const band of plan.bands) {
     if (!validId(band?.id) || bands.has(band.id))
-      throw new VenueError("INVALID_ARGUMENT", 
+      throw new VenueError(
+        "INVALID_ARGUMENT",
         "样式组 ID 无效或重复 · " + (band?.id ?? bands.size + 1),
       );
     bands.add(band.id);
@@ -191,7 +198,10 @@ function checkStructure(plan: Plan) {
     if (!validId(area?.id) || !Array.isArray(area.blocks))
       throw new TypeError("区域或对象列表无效 · " + (index + 1));
     if (!Number.isFinite(area.elevation))
-      throw new VenueError("INVALID_ARGUMENT", area.name + " / " + area.id + " elevation 无效");
+      throw new VenueError(
+        "INVALID_ARGUMENT",
+        area.name + " / " + area.id + " elevation 无效",
+      );
     for (const [i, b] of area.blocks.entries()) {
       if (
         !validId(b?.id) ||
@@ -211,14 +221,23 @@ function checkStructure(plan: Plan) {
         "h",
       ] as const)
         if (!Number.isFinite(b[field]))
-          throw new VenueError("INVALID_ARGUMENT", where + " " + field + " 无效");
+          throw new VenueError(
+            "INVALID_ARGUMENT",
+            where + " " + field + " 无效",
+          );
       if (b.kind === "rows") {
         for (const field of ["gap", "step"] as const)
           if (!Number.isFinite(b[field]) || b[field] <= 0)
-            throw new VenueError("INVALID_ARGUMENT", where + " " + field + " 必须大于零");
+            throw new VenueError(
+              "INVALID_ARGUMENT",
+              where + " " + field + " 必须大于零",
+            );
         for (const field of ["extra", "curve", "rise"] as const)
           if (!Number.isFinite(b[field]))
-            throw new VenueError("INVALID_ARGUMENT", where + " " + field + " 无效");
+            throw new VenueError(
+              "INVALID_ARGUMENT",
+              where + " " + field + " 无效",
+            );
       }
       for (const field of ["polygon", "path"] as const) {
         const points = b[field];
@@ -229,7 +248,10 @@ function checkStructure(plan: Plan) {
               (p) => !Number.isFinite(p?.x) || !Number.isFinite(p?.y),
             ))
         )
-          throw new VenueError("INVALID_ARGUMENT", where + " " + field + " 坐标无效");
+          throw new VenueError(
+            "INVALID_ARGUMENT",
+            where + " " + field + " 坐标无效",
+          );
       }
       if (
         (b.kind === "rows" && (!Number.isSafeInteger(b.rows) || b.rows < 1)) ||
@@ -238,7 +260,10 @@ function checkStructure(plan: Plan) {
         (b.kind === "standing" &&
           (!Number.isSafeInteger(b.capacity) || b.capacity < 1))
       )
-        throw new VenueError("INVALID_ARGUMENT", area.name + " / " + b.id + " 行列或容量无效");
+        throw new VenueError(
+          "INVALID_ARGUMENT",
+          area.name + " / " + b.id + " 行列或容量无效",
+        );
     }
   }
   return bands;

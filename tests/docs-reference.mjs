@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 
 const pages = {
-  space:["通用空间对象","space"],
+  space: ["通用空间对象", "space"],
   root: ["数据模型与查询", "concepts"],
   core: ["离线编辑核心", "editing"],
   geometry: ["空间计算", "concepts"],

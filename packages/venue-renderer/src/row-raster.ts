@@ -1,5 +1,10 @@
 import { Container, Sprite, Texture } from "pixi.js";
-import { shouldFlipLabels, shouldShowRowLabels, type DrawShape, type Palette } from "./shape";
+import {
+  shouldFlipLabels,
+  shouldShowRowLabels,
+  type DrawShape,
+  type Palette,
+} from "./shape";
 import {
   DEFAULT_FONT_FAMILY,
   type ViewerLabels,
@@ -64,8 +69,7 @@ export function rowRaster(bytes: number, compact: boolean) {
     const node = reuse ?? new Container();
     let state = cache.get(node);
     if (!state) {
-      if (reuse || (allocated + width * height) * 4 > bytes)
-        return;
+      if (reuse || (allocated + width * height) * 4 > bytes) return;
       const canvas = document.createElement("canvas");
       canvas.width = width;
       canvas.height = height;
@@ -87,7 +91,8 @@ export function rowRaster(bytes: number, compact: boolean) {
     })!;
     ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
     ctx.clearRect(left, top, width / scale, height / scale);
-    const palette = paletteMap ?? new Map(bands.map((band) => [band.id, band.color]));
+    const palette =
+      paletteMap ?? new Map(bands.map((band) => [band.id, band.color]));
     const fontFamily = theme?.fontFamily ?? DEFAULT_FONT_FAMILY;
     const seatSize = theme?.seat?.size ?? 14.8;
     const seatRadius = theme?.seat?.radius ?? 3.6;
@@ -139,7 +144,14 @@ export function rowRaster(bytes: number, compact: boolean) {
         ctx.lineTo(-7.4, -4.4);
         ctx.closePath();
         ctx.restore();
-      } else ctx.roundRect(s.x - seatSize / 2, s.y - seatSize / 2, seatSize, seatSize, seatRadius);
+      } else
+        ctx.roundRect(
+          s.x - seatSize / 2,
+          s.y - seatSize / 2,
+          seatSize,
+          seatSize,
+          seatRadius,
+        );
       ctx.fill();
       ctx.globalAlpha = 1;
       if (s.accessible && !s.companion) {
@@ -161,11 +173,14 @@ export function rowRaster(bytes: number, compact: boolean) {
     }
     if (!hideLabels) {
       const flip =
-        shouldFlipLabels(b) &&
-        Math.cos((b.rotation * Math.PI) / 180) < 0;
+        shouldFlipLabels(b) && Math.cos((b.rotation * Math.PI) / 180) < 0;
       ctx.fillStyle = "white";
       for (const s of list) {
-        if (customDrawn?.has(s.id) || (!s.companion && (!detail || s.accessible))) continue;
+        if (
+          customDrawn?.has(s.id) ||
+          (!s.companion && (!detail || s.accessible))
+        )
+          continue;
         const value = s.companion ? companionText : String(s.num);
         if (!flip && !s.companion && value.length <= 2) {
           ctx.fillText(value, s.x, s.y, 13);

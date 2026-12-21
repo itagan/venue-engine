@@ -1,3 +1,4 @@
+import { createYielder } from "./yield";
 import { VenueError } from "@itagan/venue-model/viewer";
 import { matchRuns } from "./runs";
 export { adjacentRun } from "./runs";
@@ -172,7 +173,8 @@ function unique(ids: readonly string[]) {
   return set;
 }
 function prepare(input: AllocationRequest) {
-  if (!input.revision.trim()) throw new VenueError("INVALID_ARGUMENT", "缺少修订");
+  if (!input.revision.trim())
+    throw new VenueError("INVALID_ARGUMENT", "缺少修订");
   const people = unique(input.people),
     seats = unique(input.seats);
   const costs = new Map<string, Map<string, number>>();
@@ -384,7 +386,7 @@ export const solveAllocation: Solver = async (
         links.push({ personId, seatId, edge: connect(n, to, cost) });
     }
   }
-  let last = performance.now();
+  const pause = createYielder();
   for (;;) {
     check();
     const dist = new Float64Array(graph.length).fill(Infinity),
@@ -393,11 +395,7 @@ export const solveAllocation: Solver = async (
     const queue = [source];
     dist[source] = 0;
     for (let j = 0; j < queue.length; j++) {
-      if (j % 128 === 0 && performance.now() - last > 8) {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        check();
-        last = performance.now();
-      }
+      if (j % 128 === 0 && (await pause())) check();
       const u = queue[j];
       queued[u] = 0;
       for (const edge of graph[u]) {

@@ -90,7 +90,13 @@ export function createRoomShell(
   const northEdgeGeo = showEdges ? new EdgesGeometry(northGeo) : undefined;
   const eastEdgeGeo = showEdges ? new EdgesGeometry(eastGeo) : undefined;
 
-  function addWall(geo: BoxGeometry, edgeGeo: EdgesGeometry | undefined, x: number, y: number, z: number) {
+  function addWall(
+    geo: BoxGeometry,
+    edgeGeo: EdgesGeometry | undefined,
+    x: number,
+    y: number,
+    z: number,
+  ) {
     const wall = new Mesh(geo, wallMat);
     wall.position.set(x, y, z);
     if (edgeGeo) {
@@ -101,10 +107,34 @@ export function createRoomShell(
     return wall;
   }
 
-  const north = addWall(northGeo, northEdgeGeo, width / 2, height / 2, -wallThickness / 2);
-  const south = addWall(northGeo, northEdgeGeo, width / 2, height / 2, depth + wallThickness / 2);
-  const west = addWall(eastGeo, eastEdgeGeo, -wallThickness / 2, height / 2, depth / 2);
-  const east = addWall(eastGeo, eastEdgeGeo, width + wallThickness / 2, height / 2, depth / 2);
+  const north = addWall(
+    northGeo,
+    northEdgeGeo,
+    width / 2,
+    height / 2,
+    -wallThickness / 2,
+  );
+  const south = addWall(
+    northGeo,
+    northEdgeGeo,
+    width / 2,
+    height / 2,
+    depth + wallThickness / 2,
+  );
+  const west = addWall(
+    eastGeo,
+    eastEdgeGeo,
+    -wallThickness / 2,
+    height / 2,
+    depth / 2,
+  );
+  const east = addWall(
+    eastGeo,
+    eastEdgeGeo,
+    width + wallThickness / 2,
+    height / 2,
+    depth / 2,
+  );
 
   let hideNearWall = options.hideNearWall ?? true;
   const cx = width / 2;

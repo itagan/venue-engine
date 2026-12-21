@@ -1,7 +1,17 @@
 import { isObjectLikeKind } from "@itagan/venue-model/viewer";
 import { BitmapText, Container, Graphics, Text } from "pixi.js";
-import { polygonHolePoints, polygonPoints, world, type Point } from "@itagan/venue-geometry";
-import { shouldFlipLabels, shouldShowRowLabels, type DrawShape, type Palette } from "./shape";
+import {
+  polygonHolePoints,
+  polygonPoints,
+  world,
+  type Point,
+} from "@itagan/venue-geometry";
+import {
+  shouldFlipLabels,
+  shouldShowRowLabels,
+  type DrawShape,
+  type Palette,
+} from "./shape";
 import {
   DEFAULT_FONT_FAMILY,
   type ViewerLabels,
@@ -42,7 +52,8 @@ export function seatPath(
   shape: "rounded-rect" | "circle" = "rounded-rect",
 ) {
   if (shape === "circle") return g.circle(x, y, size / 2);
-  if (!degrees) return g.roundRect(x - size / 2, y - size / 2, size, size, radius);
+  if (!degrees)
+    return g.roundRect(x - size / 2, y - size / 2, size, size, radius);
   const angle = (degrees * Math.PI) / 180;
   // Build the path in world coordinates to avoid changing Pixi's transform.
   const c = Math.cos(angle),
@@ -122,10 +133,7 @@ export function paintShape(
       },
       ...(digits ? {} : { resolution: 2 }),
     });
-    if (
-      shouldFlipLabels(b) &&
-      Math.cos((b.rotation * Math.PI) / 180) < 0
-    )
+    if (shouldFlipLabels(b) && Math.cos((b.rotation * Math.PI) / 180) < 0)
       t.angle = 180;
     t.anchor.set(0.5);
     t.position.set(x, y);
@@ -142,8 +150,7 @@ export function paintShape(
     if (outline) {
       g.poly(outline.flatMap((p) => [p.x, p.y])).fill(b.color);
       for (const h of holes ?? []) g.poly(h.flatMap((p) => [p.x, p.y])).cut();
-    }
-    else if (b.objectType && b.objectType !== "platform") {
+    } else if (b.objectType && b.objectType !== "platform") {
       const soft = b.objectType === "zone";
       g.roundRect(x, y, b.w, b.h, b.objectType === "panel" ? 0 : 4).fill({
         color: b.color,
@@ -285,7 +292,15 @@ export function paintShape(
     if (marked) {
       const customSel = ctx && hooks?.drawSelection?.(ctx);
       if (!customSel) {
-        seatPath(g, s.x, s.y, s.angle, seatSize + 1.2, seatRadius, seatShape).stroke({
+        seatPath(
+          g,
+          s.x,
+          s.y,
+          s.angle,
+          seatSize + 1.2,
+          seatRadius,
+          seatShape,
+        ).stroke({
           color: selStroke,
           width: 2,
         });

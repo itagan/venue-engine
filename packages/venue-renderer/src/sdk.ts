@@ -75,9 +75,15 @@ export class VenueEditor {
   get tool() {
     return this.core.tool.value;
   }
-  get toolkit() { return this.scene.toolkit; }
-  textureBudget() { return this.scene.textureBudget(); }
-  trimCaches() { this.scene.trimCaches(); }
+  get toolkit() {
+    return this.scene.toolkit;
+  }
+  textureBudget() {
+    return this.scene.textureBudget();
+  }
+  trimCaches() {
+    this.scene.trimCaches();
+  }
   get zone() {
     return this.core.band.value;
   }

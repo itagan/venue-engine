@@ -39,7 +39,8 @@ for (const layout of ["linear", "arc", "fan"]) {
 }
 import { identityError, toVenueDocument, world } from "@itagan/venue-model";
 import { createViewer } from "@itagan/venue-model/viewer";
-const inventory = (plan) => plan.areas.flatMap((a) => a.blocks.flatMap((b) => seats(b)));
+const inventory = (plan) =>
+  plan.areas.flatMap((a) => a.blocks.flatMap((b) => seats(b)));
 const plan = sample();
 const row = block("rows", "东看台", 10, -10, "0", {
   cols: 5,
@@ -303,10 +304,14 @@ for (const [key, value] of [
 
 const lookupSeat = createSeatLookup();
 for (const n of [1, 501]) {
-  const list = Array.from({length:n}, (_,i) => ({x:31+i*100, y:0, angle:45}));
-  const block = {list};
-  assert.equal(lookupSeat(block, {x:49,y:0}, 15), list[0]);
-  assert.equal(lookupSeat(block, {x:43,y:0}, 15, true), list[0]);
-  assert.equal(lookupSeat(block, {x:43,y:12}, 15, true), undefined);
-  assert.equal(lookupSeat(block, {x:49,y:0}), undefined);
+  const list = Array.from({ length: n }, (_, i) => ({
+    x: 31 + i * 100,
+    y: 0,
+    angle: 45,
+  }));
+  const block = { list };
+  assert.equal(lookupSeat(block, { x: 49, y: 0 }, 15), list[0]);
+  assert.equal(lookupSeat(block, { x: 43, y: 0 }, 15, true), list[0]);
+  assert.equal(lookupSeat(block, { x: 43, y: 12 }, 15, true), undefined);
+  assert.equal(lookupSeat(block, { x: 49, y: 0 }), undefined);
 }

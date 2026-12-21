@@ -42,9 +42,7 @@ export function drawBlockSelection(
     .fill("#fff")
     .stroke({ width: 1.7, color: stroke });
   for (const v of polygonPoints(b) || [])
-    g.circle(v.x, v.y, 4.4)
-      .fill(vertex)
-      .stroke({ width: 1.5, color: "white" });
+    g.circle(v.x, v.y, 4.4).fill(vertex).stroke({ width: 1.5, color: "white" });
   if (!b.path && !b.boundaryId)
     for (const dx of [-w / 2, w / 2])
       for (const dy of [y0, y0 + h])

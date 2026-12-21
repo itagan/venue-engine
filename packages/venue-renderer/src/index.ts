@@ -24,7 +24,11 @@ import type { ViewerLabels, ViewerTheme } from "./theme";
 
 export function createScene(
   ed: Editor,
-  options?: { cacheBudget?: CacheBudget; theme?: ViewerTheme; labels?: ViewerLabels },
+  options?: {
+    cacheBudget?: CacheBudget;
+    theme?: ViewerTheme;
+    labels?: ViewerLabels;
+  },
 ) {
   const { ref } = ed.state;
   let host: HTMLElement | undefined;
@@ -48,7 +52,13 @@ export function createScene(
   const layer = new Container(),
     overlay = new Graphics();
   const limits = cacheLimits(false, options?.cacheBudget);
-  const painted = createLayer(layer, undefined, false, drawBlockSelection, limits.rowBytes);
+  const painted = createLayer(
+    layer,
+    undefined,
+    false,
+    drawBlockSelection,
+    limits.rowBytes,
+  );
   const overview = createOverview(Math.sqrt(limits.overviewBytes / 4));
   let overviewVersion = 0;
   let draftNode: Container | undefined;
@@ -94,7 +104,8 @@ export function createScene(
   const toolsPort = createEditorTools({
     native: () => ed.tool.value,
     project(e) {
-      const p = position(e), m = plan.value.metersPerUnit;
+      const p = position(e),
+        m = plan.value.metersPerUnit;
       return { x: p.x * m, y: p.y * m };
     },
     cancel() {
@@ -249,16 +260,14 @@ export function createScene(
     let totalSeats = 0;
     for (const s of shapes.value) totalSeats += s.list.length;
     const useOverview =
-      !preview.value &&
-      !draft &&
-      totalSeats >= 2000 &&
-      view.scale.x < 0.42;
+      !preview.value && !draft && totalSeats >= 2000 && view.scale.x < 0.42;
     if (useOverview) {
       if (limits.releaseInactive && !overview.sprite.visible) painted.release();
       const vectorBlocks = selection.size
         ? shapes.value.filter(
             (s) =>
-              selection.has(s.b.id) || s.list.some((seat) => selection.has(seat.id)),
+              selection.has(s.b.id) ||
+              s.list.some((seat) => selection.has(seat.id)),
           )
         : [];
       const vectorIds = new Set(vectorBlocks.map((s) => s.b.id));
@@ -385,14 +394,19 @@ export function createScene(
   function resize() {
     if (!host || !ready.value) return;
     const { clientWidth: w, clientHeight: h } = host;
-    if (!w || !h || (camera.value.width === w && camera.value.height === h)) return;
+    if (!w || !h || (camera.value.width === w && camera.value.height === h))
+      return;
     if (camera.value.width) cancel();
     app.renderer.resize(w, h);
     view.resize(w, h);
     fit();
   }
   function position(e: PointerInput) {
-    const p = view.local(app.canvas.getBoundingClientRect(), e.clientX, e.clientY);
+    const p = view.local(
+      app.canvas.getBoundingClientRect(),
+      e.clientX,
+      e.clientY,
+    );
     return view.toWorld(p.x, p.y);
   }
 
@@ -435,7 +449,9 @@ export function createScene(
             prior = e.pointerType === "touch" ? [...ed.ids.value] : undefined;
             down(e);
           },
-          move(e) { if (!toolsPort.route(e)) move(e); },
+          move(e) {
+            if (!toolsPort.route(e)) move(e);
+          },
           end(e) {
             prior = undefined;
             if (!toolsPort.route(e, true)) end(e);
@@ -456,8 +472,10 @@ export function createScene(
       observer.observe(host);
     } catch (e) {
       destroy();
+      // eslint-disable-next-line no-console -- 初始化失败需保留原始错误供宿主排查
       console.error(e);
-      tooltip.value = "WebGL initialization failed; ensure WebGL is enabled in the browser.";
+      tooltip.value =
+        "WebGL initialization failed; ensure WebGL is enabled in the browser.";
     }
   }
   function destroy() {

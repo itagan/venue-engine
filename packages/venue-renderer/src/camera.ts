@@ -78,8 +78,12 @@ export class CameraContainer extends Container {
   /** Convert viewport CSS pixels to logical canvas pixels, independent of DPR. */
   local(rect: DOMRect, clientX: number, clientY: number) {
     return {
-      x: (clientX - rect.left) * (rect.width ? this.screenWidth / rect.width : 1),
-      y: (clientY - rect.top) * (rect.height ? this.screenHeight / rect.height : 1),
+      x:
+        (clientX - rect.left) *
+        (rect.width ? this.screenWidth / rect.width : 1),
+      y:
+        (clientY - rect.top) *
+        (rect.height ? this.screenHeight / rect.height : 1),
     };
   }
 

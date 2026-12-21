@@ -63,12 +63,17 @@ try {
   const tiny = join(cwd, "only-diff.js");
   writeFileSync(tiny, 'export {diffMarkers} from "@itagan/venue-engine/scene"');
   const bundle = await build({
-    root: cwd, configFile: false, logLevel: "silent",
-    build: { write: false, lib: { entry: tiny, formats: ["es"], fileName:"tiny" } },
+    root: cwd,
+    configFile: false,
+    logLevel: "silent",
+    build: {
+      write: false,
+      lib: { entry: tiny, formats: ["es"], fileName: "tiny" },
+    },
   });
-  const output = [bundle].flat().flatMap(b=>b.output);
-  assert.equal(output.length,1);
-  assert.deepEqual(output[0].exports,["diffMarkers"]);
+  const output = [bundle].flat().flatMap((b) => b.output);
+  assert.equal(output.length, 1);
+  assert.deepEqual(output[0].exports, ["diffMarkers"]);
   assert.ok(output[0].code.length < 2000, "unused scene code retained");
   run(process.execPath, [
     "--input-type=module",
