@@ -1,6 +1,6 @@
 # CHANGELOG 版本变更记录
 
-所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.11.0-alpha.0` 为首个计划发布至 npm 的预发布版本（dist-tag `alpha`）；此前的 `*-local.0` 均为本地验证版本，未发布。完整的逐项变更见仓库根目录 `CHANGELOG.md` 的 `[Unreleased]` 小节。
+所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.11.0-alpha.0` 为已发布至 npm 的首个预发布版本（dist-tag `alpha`）；此前的 `*-local.0` 均为本地验证版本，未发布。完整的逐项变更见仓库根目录 `CHANGELOG.md` 的 `[Unreleased]` 小节。
 
 ## [0.11.0-alpha.0] — 首个 npm 预发布
 
