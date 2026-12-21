@@ -57,11 +57,14 @@ npm run pack:sdk    # 生成本地 .tgz 包，便于联调验证
    - `version`
    - `publishConfig`（若发布到 GitHub Packages 或私有源，请修改 `registry` 与 `access`）
    - `license`、`repository` 字段
-3. 执行发包前门禁并发布：
+3. 执行发包前门禁并发布（预发布版本必须带 `--tag`，否则会占用 `latest`）：
    ```bash
    npm run verify
-   npm publish -w @itagan/venue-engine
+   npm publish -w @itagan/venue-engine --access public --tag alpha --dry-run   # 先演练
+   npm publish -w @itagan/venue-engine --access public --tag alpha
    ```
+   本机发布不能使用 `--provenance`。若已在本机发布某版本，不要再推送同名 `v*` 标签，否则 CI 会因版本已存在而失败。
+   仅 `@itagan/venue-engine` 发布到 npm，`venue-three` 与 `venue-seating` 目前为 `private`。
 
 ## 自动发包（GitHub Actions）
 
@@ -70,9 +73,9 @@ npm run pack:sdk    # 生成本地 .tgz 包，便于联调验证
 发版流程：
 
 ```bash
-# 1. 更新 packages/venue-engine/package.json 的 version（例如 0.1.0-alpha.1 或 0.1.0）
+# 1. 更新 packages/venue-engine/package.json 的 version（例如 0.11.0-alpha.1 或 0.11.0）
 # 2. 提交并打 tag 推送（tag 必须与 version 一致）
-git tag v0.1.0-alpha.1
+git tag v0.11.0-alpha.1
 git push origin main --tags
 ```
 

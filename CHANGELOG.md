@@ -1,8 +1,10 @@
 # CHANGELOG
 
-本文档记录 `@itagan/venue-engine` 与 `@itagan/venue-three` 各轮迭代的核心变更。历史评审与验证报告保留在 `reviews/` 目录中，原始性能采样见 `reviews/sdk-*-metrics.json`。当前所有 `*-local.0` 版本均为本地验证版本，尚未发布至 npm。
+本文档记录 `@itagan/venue-engine` 与 `@itagan/venue-three` 各轮迭代的核心变更。历史评审与验证报告保留在 `reviews/` 目录中，原始性能采样见 `reviews/sdk-*-metrics.json`。`*-local.0` 版本均为本地验证版本，未发布至 npm；`0.11.0-alpha.0` 为计划发布的首个预发布版本（dist-tag `alpha`）。
 
 ## [Unreleased]
+
+- **工程化与发布流程**：CI、发布流程使用 `npm ci` 并启用 npm 缓存，CI 增加并发取消；`reviews/budgets.json` 版本基线对齐 `0.11.0-alpha.0`；README 与文档补充本机发布步骤和从 npm 安装 alpha 版本的方式。
 
 - **修复编辑器 `createScene` / `VenueEditor` 缺少 `labels`/`theme` 选项及 `expandSeats` 参数校验**：`createScene` 与 `VenueEditor` 支持传入可选 `theme` / `labels`（与 `createPixiViewer` 对齐，允许编辑器覆盖站区/陪同/空排块文案）；`expandSeats` 对未知 `scope` 主动报错，防止误选全场座位。
 - **对象编辑器与辅助层主题化**：新增 `EditorHandleTheme`（`editor-handles.ts`）与 `DraftingTheme`（`drafting.ts`），`mountObjectEditor` 新增可选 `theme` 配置手柄、对齐参考线、测量线、绘制框、提示与标尺配色；在 `docs/guide/viewer.md` 补充 `drawSeatCanvas` 快路径说明。

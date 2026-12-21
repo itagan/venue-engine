@@ -1,8 +1,14 @@
 # CHANGELOG 版本变更记录
 
-所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。以下版本均为本地候选验证版本，尚未发布至 npm。
+所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.11.0-alpha.0` 为首个计划发布至 npm 的预发布版本（dist-tag `alpha`）；此前的 `*-local.0` 均为本地验证版本，未发布。完整的逐项变更见仓库根目录 `CHANGELOG.md` 的 `[Unreleased]` 小节。
 
-## [0.9.0-local.0] — 进行中（分支 `feat/sdk-spatial-decouple`）
+## [0.11.0-alpha.0] — 首个 npm 预发布
+
+- 发布前审查：CI 与发布流程改用 `npm ci`（按锁文件可复现安装）并启用 npm 缓存；CI 对同一分支的重复触发自动取消旧任务；`reviews/budgets.json` 基线版本与 `package.json` 对齐。
+- 仅 `@itagan/venue-engine` 发布到 npm；`@itagan/venue-three` 与 `@itagan/venue-seating` 仍为 `private`，随仓库源码使用。
+- 后续重构计划见 [路线图](/guide/roadmap)。
+
+## [0.9.0-local.0] — 已合入主线（分支 `feat/sdk-spatial-decouple`）
 
 - `packages/venue-engine/package.json` 与 `packages/venue-three/package.json` 升至 `0.9.0-local.0`。
 - **I1 空间策略与能力解耦**：在 `./space` 与 `SpatialPolicy` 新增 `protected`、`stackable`、`pickable` 与辅助函数 `isProtected`、`canStackOn`、`isPickable`；移除 `session.ts`、`handles.ts`、`chunks.ts` 对 `kind` 的硬编码限制。

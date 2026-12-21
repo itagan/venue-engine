@@ -38,16 +38,22 @@ npm pack --offline --ignore-scripts -w @itagan/venue-engine
 npm pack --offline --ignore-scripts -w @itagan/venue-three
 ```
 
-在业务项目中按实际版本安装（下方假设两个仓库位于同一父目录；若使用当前 0.9 工作区打包请将文件名替换为实际生成的版本号）：
+`@itagan/venue-engine` 发布到 npm 后，可直接安装预发布版本：
 
 ```bash
-npm install ../venue-engine/itagan-venue-engine-0.8.0-local.0.tgz
+npm install @itagan/venue-engine@alpha
+```
+
+未发布或需联调本地改动时，按实际版本安装 tgz（下方假设两个仓库位于同一父目录，请将文件名替换为实际生成的版本号，当前为 `0.11.0-alpha.0`）：
+
+```bash
+npm install ../venue-engine/itagan-venue-engine-0.11.0-alpha.0.tgz
 
 # 需要二维画布时追加
 npm install 'pixi.js@>=8.14.0 <9'
 
 # 需要三维画布时追加（保持主包与三维包版本完全一致）
-npm install ../venue-engine/itagan-venue-three-0.8.0-local.0.tgz 'three@^0.186.1'
+npm install ../venue-engine/itagan-venue-three-0.11.0-alpha.0.tgz 'three@^0.186.1'
 ```
 
 ::: tip 临时本地联调缓存提醒
