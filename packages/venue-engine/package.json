@@ -61,6 +61,10 @@
     "./space": {
       "types": "./dist/space.d.ts",
       "import": "./dist/space.js"
+    },
+    "./routing": {
+      "types": "./dist/routing.d.ts",
+      "import": "./dist/routing.js"
     }
   },
   "scripts": {

@@ -82,7 +82,7 @@ try {
     import assert from "node:assert/strict";
     import { readFileSync } from "node:fs";
     const pkg = JSON.parse(readFileSync("./node_modules/@itagan/venue-engine/package.json", "utf8"));
-    assert.deepEqual(Object.keys(pkg.exports).sort(), [".", "./core", "./editor", "./geometry", "./interaction", "./layout", "./objects", "./profiles", "./scene", "./seating", "./space", "./viewer"]);
+    assert.deepEqual(Object.keys(pkg.exports).sort(), [".", "./core", "./editor", "./geometry", "./interaction", "./layout", "./objects", "./profiles", "./routing", "./scene", "./seating", "./space", "./viewer"]);
     import * as sdk from "@itagan/venue-engine";
     import * as core from "@itagan/venue-engine/core";
     assert.equal(typeof core.createEditor, "function");
