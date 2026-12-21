@@ -224,3 +224,9 @@ const off = viewer.onPickTarget(hit => {
 补丁保留同优先级标记的插入顺序。调整顺序时可改 priority 或调用 setMarkers 全量替换。可交互标记优先，其次是座位和实体。非交互标记允许点击穿透。统一回调每次点选至多派发一个目标，站区按实体返回。旧 onPick、onPickEntity 和 onPickMarker 仍可用，同一业务操作只订阅一套回调。onBeforePick 返回 false 可取消点选。
 
 `viewer.pickTarget(event)` 只查询，不派发，传入 clientX 和 clientY。仅查标记时使用 `viewer.pickMarker(x, y)`，传入相对视口左上角的 CSS 像素，返回标记 ID 或 undefined。命中使用最近投影帧，按标记矩形边界和展示优先级判断。补丁影响当前画面时，需等待下一帧再查询。
+
+### 统一输入
+
+`createSceneViewer` 挂载时自动绑定画布。用 `viewer.onInteraction(type, listener)` 订阅，每次订阅返回取消函数。事件提供 type、source、画布内 CSS 像素 x/y 与可选 target。hover 每帧最多查询一次，目标变化时通知。离开或失焦时清除提示。contextMenu 仅在订阅时接管菜单。longPress 默认 500 ms，可用 input.longPressMs 修改，触发后抬起不再点选。拖动阈值沿用 gesture。
+
+订阅 focus 后画布进入 Tab 顺序，宿主负责画焦点。首个方向键从视口中心开始，之后按方向移动。可用 input.focusable 过滤业务不可选对象。Enter 或空格确认，Escape 清除。视口变化会清除焦点。activate 用于观察输入来源，业务选择统一放在 onPickTarget，避免重复执行。原有 onPick 仍用于指针点座。doubleClick 沿用浏览器顺序，前两次轻点仍分别派发。input.enabled 返回 false 时禁用场景输入，镜头控制独立。

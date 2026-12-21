@@ -5,11 +5,11 @@
 
 ## 运行时导出
 
-`align`、`bounds`、`box`、`constrainFeature`、`createGestures`、`drawFeature`、`featureAt`、`nudgeDelta`、`objectAt`、`objectGesture`、`objectHandle`、`placeCaptions`
+`align`、`bounds`、`box`、`constrainFeature`、`createGestures`、`createSceneInput`、`drawFeature`、`featureAt`、`nudgeDelta`、`objectAt`、`objectGesture`、`objectHandle`、`placeCaptions`
 
 ## 类型导出
 
-`Caption`、`Contact`、`EditObject`、`FeatureBox`、`GesturePort`、`Guide`、`Motion`、`ObjectChange`、`Size`、`SpaceItem`
+`Caption`、`Contact`、`EditObject`、`FeatureBox`、`GesturePort`、`Guide`、`InputPoint`、`Motion`、`ObjectChange`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`Size`、`SpaceItem`
 
 ## 完整声明
 

@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`MarkerAnchor`、`MarkerOptions`、`MarkerStyle`、`ProjectedMarker`、`SceneAppearance`、`SceneConfig`、`ScenePreset`、`SceneTarget`、`SceneViewerOptions`、`VenueMarker`
+`MarkerAnchor`、`MarkerOptions`、`MarkerStyle`、`ProjectedMarker`、`SceneAppearance`、`SceneConfig`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`ScenePreset`、`SceneTarget`、`SceneViewerOptions`、`VenueMarker`
 
 ## 完整声明
 

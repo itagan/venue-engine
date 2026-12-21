@@ -1,7 +1,12 @@
 import {
+  createSceneInput,
+  type SceneInputOptions,
+} from "@itagan/venue-engine/interaction";
+import {
   Box3,
   Frustum,
-  type Raycaster,
+  Raycaster,
+  Vector2,
   Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
@@ -14,6 +19,9 @@ import {
 } from "three";
 import {
   createMarkerStore,
+  findSceneFocus,
+  type SceneTarget,
+  type ProjectedMarker,
   createSceneInteraction,
   VenueError,
   visibleEntities,
@@ -108,6 +116,13 @@ export function createAnnotations(
     }
   }
   let captions: VenueDocument["entities"] = [];
+  const input = createSceneInput<SceneTarget>(check);
+  let focusPins: ProjectedMarker[] = [];
+  function invalidate() {
+    focusPins = [];
+    interaction.frame();
+    input.reset();
+  }
   const interaction = createSceneInteraction(check, (id) => store?.anchor(id));
   function pickTarget(x: number, y: number, ray: Raycaster) {
     return interaction.resolve(x, y, () => {
@@ -168,7 +183,7 @@ export function createAnnotations(
     replace = false,
   ) {
     const batch = [...changes];
-    if (markers().update(batch, replace)) interaction.frame();
+    if (markers().update(batch, replace)) invalidate();
     if (replace) {
       requests.clear();
       attached?.clear();
@@ -240,7 +255,7 @@ export function createAnnotations(
     return { point, clip };
   }
   return {
-    invalidate: interaction.frame,
+    invalidate,
     // A pose change keeps topology and visibility. Structural changes still
     // reconstruct the index lazily, so deletion and undo restore dormant pins.
     poses(previous: VenueDocument, next: VenueDocument) {
@@ -264,6 +279,8 @@ export function createAnnotations(
       };
     },
     clear() {
+      input.destroy();
+      focusPins = [];
       interaction.clear();
       requests.clear();
       attached?.clear();
@@ -277,6 +294,81 @@ export function createAnnotations(
     },
     api: {
       ...interaction.api,
+      onInteraction: input.onInteraction,
+      resetInput: () => input.reset(),
+      bindInput(
+        canvas: HTMLCanvasElement,
+        camera: Camera,
+        options: SceneInputOptions = {},
+      ) {
+        const ray = new Raycaster(),
+          ndc = new Vector2();
+        return input.attach(canvas, {
+          ...options,
+          pick(e) {
+            const rect = canvas.getBoundingClientRect();
+            const u = (e.clientX - rect.left) / rect.width,
+              v = (e.clientY - rect.top) / rect.height;
+            if (!(u >= 0 && u <= 1 && v >= 0 && v <= 1)) return;
+            camera.updateWorldMatrix(true, false);
+            ray.setFromCamera(ndc.set(u * 2 - 1, 1 - v * 2), camera);
+            return pickTarget(
+              u * canvas.clientWidth,
+              v * canvas.clientHeight,
+              ray,
+            );
+          },
+          activate: interaction.dispatch,
+          navigate(from, key) {
+            const w = canvas.clientWidth,
+              h = canvas.clientHeight;
+            if (!w || !h) return;
+            const project = projector(camera, w, h, 0);
+            const next = ensure();
+            return findSceneFocus(w, h, from, key, (offer) => {
+              for (const pin of focusPins) {
+                const anchor = store?.anchor(pin.id);
+                if (anchor)
+                  offer(pin.x, pin.y, { kind: "marker", id: pin.id, anchor });
+              }
+              const owners = new Set<string>();
+              for (const e of visibleEntities(next)) {
+                if (
+                  e.spatial?.pickable === false ||
+                  e.kind === "boundary" ||
+                  e.kind === "text"
+                )
+                  continue;
+                owners.add(e.id);
+                if (e.kind === "rows") continue;
+                const point = project.point({
+                  ...e.position,
+                  floorId: e.floorId,
+                });
+                if (point)
+                  offer(point.x, point.y, {
+                    kind: "entity",
+                    id: e.id,
+                    entityKind: e.kind,
+                  });
+              }
+              for (const seat of next.seats) {
+                if (!owners.has(seat.entityId)) continue;
+                const point = project.point({
+                  ...seat.position,
+                  floorId: seat.floorId,
+                });
+                if (point)
+                  offer(point.x, point.y, {
+                    kind: "seat",
+                    id: seat.id,
+                    entityId: seat.entityId,
+                  });
+              }
+            });
+          },
+        });
+      },
       pickTarget,
       activateTarget: (x: number, y: number, ray: Raycaster) =>
         interaction.dispatch(pickTarget(x, y, ray)),
@@ -322,6 +414,7 @@ export function createAnnotations(
           },
         );
         interaction.frame(result);
+        focusPins = result.filter((p) => p.interactive).map((p) => ({ ...p }));
         return result;
       },
       /** Billboard text stays upright. Rotation is available to hosts drawing oriented labels. */

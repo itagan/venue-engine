@@ -1,4 +1,3 @@
-import { splitDrawShape } from "./chunks";
 import { bindPointers } from "./pointers";
 import { Application, Container, Graphics } from "pixi.js";
 import { CameraContainer } from "./camera";
@@ -7,16 +6,6 @@ import {
   createSeatStateStore,
   type SeatVisualState,
 } from "@itagan/venue-model/seat-state";
-import {
-  createSeatLookup,
-  createSpatialIndex,
-  insidePolygon,
-  local,
-  polygonHolePoints,
-  polygonPoints,
-  world,
-  type SpatialIndex,
-} from "@itagan/venue-geometry";
 import type { VenueDocument } from "@itagan/venue-model";
 export type { VenueDocument, VenueSeat, VenueEntity } from "@itagan/venue-model";
 export type { SeatVisualState } from "@itagan/venue-model/seat-state";
@@ -46,8 +35,9 @@ export type {
   ViewerTheme,
 };
 import { projectDocument } from "./project";
-import { createLayer, fitScene } from "./layer";
-import { createOverview } from "./overview";
+import { fitScene } from "./layer";
+import { createViewerSpace, shapeWorldBounds } from "./viewer-space";
+import { createViewerCache } from "./viewer-cache";
 
 export interface ViewerViewportState {
   /** 相对适屏倍率的百分比（100 = 适屏） */
@@ -111,29 +101,6 @@ export interface SeatOverlay {
   badgeColor?: string;
 }
 
-type EntityRef = {
-  floorId: string;
-  index: number;
-  shape: DrawShape;
-};
-
-function shapeWorldBounds(shape: DrawShape) {
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  for (const x of [-shape.w / 2, shape.w / 2]) {
-    for (const y of [shape.cy - shape.h / 2, shape.cy + shape.h / 2]) {
-      const p = world(shape.b, { x, y });
-      if (p.x < minX) minX = p.x;
-      if (p.x > maxX) maxX = p.x;
-      if (p.y < minY) minY = p.y;
-      if (p.y > maxY) maxY = p.y;
-    }
-  }
-  return { minX, minY, maxX, maxY };
-}
-
 // This adapter has no editing tools, command history or document mutation API.
 export function createPixiViewer(
   data: VenueDocument,
@@ -141,6 +108,7 @@ export function createPixiViewer(
     /** Optional CSS-pixel layer, rendered after all world layers. */
     screenOverlay?: {
       background?: Container;
+      resetInput?(): void;
       layer: Container;
       draw(frame: import("@itagan/venue-model/markers").MarkerViewport, canvas: HTMLCanvasElement): void;
     };
@@ -198,71 +166,10 @@ export function createPixiViewer(
   const model = createViewer(data);
   const issues = options.validate?.(data);
   if (issues?.length) throw new VenueError("CONFLICT", issues.join(", "));
-  const drawFloors = new Map<string, DrawShape[]>();
-  const drawIndices = new Map<string, SpatialIndex<DrawShape>>();
   const { floors, scale: metersPerUnit } = projectDocument(data);
-  const isSelectableArea =
-    options.isSelectableArea ?? ((e) => e.kind === "standing");
-  const selectableAreas = new Set(
-    data.entities.filter((e) => isSelectableArea(e)).map((e) => e.id),
-  );
+  const space = createViewerSpace(data, floors, size, model, options);
+  const {placeOwner, entityIndex, floorSeatCount} = space;
   const stateStore = createSeatStateStore();
-
-  // Map seatId / standing entityId -> owning { floorId, entityId } for dirty-block patching
-  // and keep original immutable base band per seat/standing so clearing state restores colorKey.
-  const placeOwner = new Map<
-    string,
-    {
-      floorId: string;
-      band: string;
-      draw: DrawShape;
-      target: DrawShape["b"] | DrawShape["list"][number];
-    }
-  >();
-  const entityIndex = new Map<string, EntityRef>();
-  const floorSpatial = new Map<string, SpatialIndex<number>>();
-
-  for (const [floorId, list] of floors) {
-    const blocks: DrawShape[] = [];
-    drawFloors.set(floorId, blocks);
-    const entries = list.map((shape, index) => {
-      const chunks = splitDrawShape(shape, size);
-      for (const chunk of chunks) blocks.push(chunk);
-      entityIndex.set(shape.b.id, { floorId, index, shape });
-      if (selectableAreas.has(shape.b.id)) {
-        placeOwner.set(shape.b.id, {
-          floorId,
-          band: shape.b.band,
-          draw: shape,
-          target: shape.b,
-        });
-      }
-      for (const draw of chunks)
-        for (const s of draw.list) {
-          if (options.label)
-            s.num = options.label(model.getSeat(s.id)!) ?? s.num;
-          placeOwner.set(s.id, {
-            floorId,
-            band: s.band,
-            draw,
-            target: s,
-          });
-        }
-      return { bounds: shapeWorldBounds(shape), value: index };
-    });
-    floorSpatial.set(floorId, createSpatialIndex(entries));
-    if (blocks.length > 64)
-      drawIndices.set(
-        floorId,
-        createSpatialIndex(
-          blocks.map((value) => ({
-            value,
-            bounds: value.chunk?.bounds ?? shapeWorldBounds(value),
-          })),
-        ),
-      );
-  }
-
   const app = new Application();
   const layer = new Container();
   // Selection is independent of the low-resolution atlas: never promote an entire stand.
@@ -270,15 +177,6 @@ export function createPixiViewer(
   marks.eventMode = "none";
   let selected = new Set<string>();
   let contentRevision = 0;
-  let lastDrawKey = "";
-  let visibleCache: { key: string; blocks: DrawShape[] } | undefined;
-  let atlasFloor: string | undefined;
-  const atlasChanges = new Map<string, { x: number; y: number }>();
-  function invalidateAtlas() {
-    atlasFloor = undefined;
-    atlasChanges.clear();
-    overview.invalidate();
-  }
   let theme: ViewerTheme = {
     ...options.theme,
     gridColor: options.theme?.gridColor ?? "#dce5f2",
@@ -303,9 +201,9 @@ export function createPixiViewer(
   overlayLayer.eventMode = "none";
   const overlays = createOverlayTiles(overlayLayer, metersPerUnit,
     id => placeOwner.has(id) ? model.getSeat(id) : undefined);
-  const painted = createLayer(layer, options.onPaint, compact);
-  const overview = createOverview(compact ? 1280 : 3072, compact);
-  const seatAt = createSeatLookup();
+  const cache = createViewerCache(app, layer, space, compact, overscan, options.onPaint);
+  const {painted, overview} = cache;
+
   let paletteVersion = 0;
 
   const picks = new Set<(id: string) => void>();
@@ -345,7 +243,7 @@ export function createPixiViewer(
     const changed = new Set<string>();
     const overviewVisible = overview.sprite.visible;
     const visibleSet =
-      !overviewVisible && visibleCache ? new Set(visibleCache.blocks) : undefined;
+      !overviewVisible && cache.visible ? new Set(cache.visible) : undefined;
     let visibleDirty = false;
     for (const id of dirty) {
       const owner = placeOwner.get(id);
@@ -370,14 +268,7 @@ export function createPixiViewer(
         (overviewVisible || !visibleSet || visibleSet.has(shape))
       )
         visibleDirty = true;
-      if (atlasFloor === owner.floorId) {
-        if (
-          target === shape.b ||
-          atlasChanges.size >= (overviewVisible ? 256 : 2048)
-        )
-          invalidateAtlas();
-        else atlasChanges.set(id, world(shape.b, target));
-      }
+      cache.changed(owner.floorId, id, shape, target);
     }
 
     if (changed.has(floor) && visibleDirty) {
@@ -398,13 +289,6 @@ export function createPixiViewer(
       },
     };
     viewportListeners.forEach((fn) => fn(snapshot));
-  }
-
-  const floorSeatCount = new Map<string, number>();
-  for (const [fId, list] of floors) {
-    let total = 0;
-    for (const s of list) total += s.list.length;
-    floorSeatCount.set(fId, total);
   }
 
   function drawGrid() {
@@ -432,41 +316,6 @@ export function createPixiViewer(
     );
   }
 
-  // Quantize like the layer overscan. Keep an extra margin for labels.
-  function visibleBlocks(camera: CameraContainer, key: string) {
-    const index = drawIndices.get(floor);
-    if (!index) return drawFloors.get(floor)!;
-    const scale = camera.scale.x;
-    const edge = (px: number) => (Math.floor(px / overscan) * overscan) / scale;
-    if (visibleCache?.key === key) return visibleCache.blocks;
-    const blocks = index.queryRect({
-      minX: edge(-camera.x) - overscan / scale - 40,
-      minY: edge(-camera.y) - overscan / scale - 40,
-      maxX: edge(app.screen.width - camera.x) + (2 * overscan) / scale + 40,
-      maxY: edge(app.screen.height - camera.y) + (2 * overscan) / scale + 40,
-    });
-    visibleCache = { key, blocks };
-    return blocks;
-  }
-  function refreshOverview() {
-    const index = drawIndices.get(floor);
-    const version = JSON.stringify([floor, paletteVersion, themeVersion]);
-    if (
-      atlasFloor === floor &&
-      atlasChanges.size &&
-      (!index ||
-        !overview.patch(
-          atlasChanges.values(),
-          drawFloors.get(floor)!,
-          index,
-          app.renderer,
-        ))
-    )
-      overview.invalidate();
-    overview.draw(shapes, colors, new Set(), version, theme);
-    atlasFloor = floor;
-    atlasChanges.clear();
-  }
   /** Prepaint the CPU atlas at the end of a gesture, without changing the camera. */
   function prepareOverview() {
     if (
@@ -478,7 +327,7 @@ export function createPixiViewer(
       (floorSeatCount.get(floor) ?? 0) < lodOverviewMinSeats
     )
       return false;
-    refreshOverview();
+    cache.refreshOverview(floor, shapes, colors, theme, paletteVersion, themeVersion);
     overview.sprite.visible = false;
     trackTextures();
     return true;
@@ -506,14 +355,13 @@ export function createPixiViewer(
         Math.floor((app.screen.height - view.y) / overscan),
       ]);
       const drawKey = region + "|" + paletteVersion + "|" + contentRevision;
-      if (drawKey !== lastDrawKey) {
+      if (drawKey !== cache.lastDrawKey) {
         marks.clear();
         if (overviewMode) {
-          refreshOverview();
+          cache.refreshOverview(floor, shapes, colors, theme, paletteVersion, themeVersion);
           overview.sprite.visible = true;
           if (compact && layer.visible) {
-            painted.release();
-            visibleCache = undefined;
+            cache.releaseDetail();
           }
           layer.visible = false;
           for (const id of selected) {
@@ -537,7 +385,7 @@ export function createPixiViewer(
           painted.draw(
             app,
             view,
-            visibleBlocks(view, region),
+            cache.visibleBlocks(floor, view, region),
             colors,
             selected,
             scale >= lodDetailLabelMinScale,
@@ -550,7 +398,7 @@ export function createPixiViewer(
             themeVersion,
           );
         }
-        lastDrawKey = drawKey;
+        cache.lastDrawKey = drawKey;
       }
       drawGrid();
       drawRoutes();
@@ -589,9 +437,10 @@ export function createPixiViewer(
 
   function syncFloorShapes() {
     shapes = floors.get(floor) ?? [];
-    visibleCache = undefined;
+    cache.dropVisible();
     renderedRouteKey = "";
     pointerEvents.clearHover();
+    options.screenOverlay?.resetInput?.();
   }
 
   syncFloorShapes();
@@ -621,7 +470,7 @@ export function createPixiViewer(
       !isFirst && Math.abs(prevScale - base) / Math.max(base, 0.001) < 0.05;
     lastWidth = w;
     lastHeight = h;
-    visibleCache = undefined;
+    cache.dropVisible();
     app.renderer.resize(w, h);
     view.resize(w, h);
     if (isFirst || wasOverview) {
@@ -642,6 +491,7 @@ export function createPixiViewer(
     cancelAnimationFrame(frame);
     frame = 0;
     pointers?.cancel();
+    options.screenOverlay?.resetInput?.();
     contextLostListeners.forEach((fn) => fn());
   }
 
@@ -651,12 +501,8 @@ export function createPixiViewer(
     recovering = true;
     pressure = false;
     // Pixi restores its context first. Rebuild GPU-backed caches from CPU state.
-    invalidateAtlas();
-    overview.release();
-    painted.release();
-    visibleCache = undefined;
+    cache.reset();
     overlays.invalidate();
-    lastDrawKey = "";
     redraw(true);
   }
   function emitError(error: unknown) {
@@ -664,16 +510,7 @@ export function createPixiViewer(
   }
 
   function trimCaches() {
-    if (closed) return;
-    if (!layer.visible || document.hidden) {
-      painted.release();
-      visibleCache = undefined;
-    }
-    if (!overview.sprite.visible || document.hidden) {
-      invalidateAtlas();
-      overview.release();
-    }
-    lastDrawKey = "";
+    if (!closed) cache.trimCaches(document.hidden);
   }
   function visibility() {
     if (document.hidden) {
@@ -707,18 +544,10 @@ export function createPixiViewer(
     errorListeners.clear();
     model.destroy();
     stateStore.clear();
-    painted.clear();
-    overview.destroy();
+    cache.destroy();
+    space.clear();
     shapes = [];
     floors.clear();
-    drawFloors.clear();
-    drawIndices.clear();
-    floorSeatCount.clear();
-    atlasChanges.clear();
-    entityIndex.clear();
-    floorSpatial.clear();
-    placeOwner.clear();
-    visibleCache = undefined;
     selected.clear();
     overlays.clear();
     renderedRouteKey = "";
@@ -745,54 +574,7 @@ export function createPixiViewer(
       ((event.clientX - rect.left) * app.screen.width) / rect.width,
       ((event.clientY - rect.top) * app.screen.height) / rect.height,
     );
-    const spatial = floorSpatial.get(floor);
-    const half = Math.max(9, (theme.seat?.size ?? 0) / 2);
-    const circle = theme.seat?.shape === "circle";
-    const reach = half * Math.SQRT2;
-    const pad = half > 9 ? reach : 0;
-    const candidates = spatial
-      ? pad ? spatial.queryRect({ minX: p.x-pad, maxX: p.x+pad, minY: p.y-pad, maxY: p.y+pad })
-        : spatial.queryPoint(p.x, p.y)
-      : shapes.map((_, idx) => idx);
-    let fallbackEntity: { entityId: string; kind: string } | undefined;
-    for (let c = candidates.length - 1; c >= 0; c--) {
-      const shape = shapes[candidates[c]];
-      const b = shape.b;
-      if (b.pickable === false) continue;
-      const q = local(b, p);
-      const dx = Math.abs(q.x) - shape.w / 2;
-      const dy = Math.abs(q.y - shape.cy) - shape.h / 2;
-      if (dx > pad || dy > pad) continue;
-      const polygon = polygonPoints(b);
-      if (polygon && !insidePolygon(polygon, q, polygonHolePoints(b))) continue;
-      // Preserve original insertion order on overlap. Chunk lookup avoids building
-      // a second 100k-entry hit grid on the first click.
-      let seat: DrawShape["list"][number] | undefined;
-      const chunks = drawIndices.get(floor);
-      if (chunks && shape.list.length > size && b.kind === "rows") {
-        for (const chunk of chunks.queryRect({
-          minX: p.x - reach,
-          maxX: p.x + reach,
-          minY: p.y - reach,
-          maxY: p.y + reach,
-        })) {
-          if (chunk.b !== b) continue;
-          seat = seatAt(chunk, q, half, circle);
-          if (seat) break;
-        }
-      } else seat = seatAt(shape, q, half, circle);
-      if (seat) {
-        return { placeId: seat.id, entityId: b.id, kind: b.kind };
-      }
-      if (dx > 0 || dy > 0) continue;
-      if (selectableAreas.has(b.id)) {
-        return { placeId: b.id, entityId: b.id, kind: b.kind };
-      }
-      if (!fallbackEntity) {
-        fallbackEntity = { entityId: b.id, kind: b.kind };
-      }
-    }
-    return fallbackEntity ?? {};
+    return space.hit(floor, p, theme);
   }
 
   async function mount(element: HTMLElement) {
@@ -871,6 +653,10 @@ export function createPixiViewer(
 
   const api = {
     hitTest,
+    visitTargets(offer: Parameters<typeof space.visitTargets>[6]) {
+      if (view && !closed && !lost)
+        space.visitTargets(floor,view.x,view.y,app.screen.width,app.screen.height,view.scale.x,offer);
+    },
     get floorId() { return floor; },
     invalidate() { redraw(true); },
     prepareOverview,
@@ -963,7 +749,7 @@ export function createPixiViewer(
     setPalette(palette: Palette) {
       colors = palette.map((c) => ({ ...c }));
       paletteVersion++;
-      invalidateAtlas();
+      cache.invalidateAtlas();
       redraw();
     },
     setSeatStates(

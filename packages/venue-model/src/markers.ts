@@ -403,3 +403,51 @@ export function diffMarkers(
   for (const id of previous.keys()) if (!next.has(id)) changes.push([id, null]);
   return changes;
 }
+
+export interface SceneFocusPoint {
+  x: number;
+  y: number;
+  target: SceneTarget;
+}
+
+/** First arrow starts at the nearest visible centre. Subsequent moves favour straight rows. */
+export function findSceneFocus(
+  width: number,
+  height: number,
+  from: SceneFocusPoint | undefined,
+  key: string,
+  visit: (offer: (x: number, y: number, target: SceneTarget) => void) => void,
+): SceneFocusPoint | undefined {
+  let best: SceneFocusPoint | undefined;
+  let score = Infinity;
+  visit((x, y, target) => {
+    if (x < 0 || y < 0 || x > width || y > height) return;
+    if (
+      from &&
+      target.kind === from.target.kind &&
+      target.id === from.target.id
+    ) {
+      if (key === "current") best = { x, y, target };
+      return;
+    }
+    if (key === "current") return;
+    const dx = x - (from?.x ?? width / 2),
+      dy = y - (from?.y ?? height / 2);
+    const ahead =
+      key === "ArrowLeft"
+        ? -dx
+        : key === "ArrowRight"
+          ? dx
+          : key === "ArrowUp"
+            ? -dy
+            : dy;
+    if (from && ahead < 0.01) return;
+    const cross = key === "ArrowLeft" || key === "ArrowRight" ? dy : dx;
+    const cost = dx * dx + dy * dy + (from ? 3 * cross * cross : 0);
+    if (cost < score) {
+      score = cost;
+      best = { x, y, target };
+    }
+  });
+  return best ?? (key === "current" ? undefined : from);
+}

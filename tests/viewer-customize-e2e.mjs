@@ -326,6 +326,47 @@ try {
     return {hits,next,other,offscreen};
   });
   assert.deepEqual(after,{hits:["pin","s1"],next:"table",other:"other",offscreen:0});
+  await page.evaluate(async () => {
+    const {doc,createSceneViewer,waitRaf}=window.__custom;
+    const v=createSceneViewer(doc,{preset:"performance",input:{longPressMs:100},camera:{pan:false}});
+    const log=[];
+    for(const type of ["hover","activate","longPress","contextMenu","doubleClick"])
+      v.onInteraction(type,e=>log.push([e.type,e.target?.id,e.source].join("/")));
+    v.onPickTarget(t=>log.push("pick/"+t.id));
+    await v.mount(document.getElementById("host"));
+    v.focusSeat("s1");
+    v.setMarkers([{id:"pin",label:"Me",interactive:true,anchor:{kind:"seat",id:"s1"},offset:{x:0,y:0}}]);
+    await waitRaf();
+    window.inputs={v,log};
+  });
+  const read=()=>page.evaluate(()=>window.inputs.log.splice(0).filter(e=>!e.startsWith("hover/")));
+  await page.mouse.move(151,150);
+  await page.waitForFunction(()=>window.inputs.log.includes("hover/pin/mouse"));
+  await page.mouse.click(150,150,{button:"right"});
+  assert.ok((await read()).includes("contextMenu/pin/mouse"));
+  await page.mouse.click(150,150,{delay:250});
+  assert.deepEqual(await read(),["longPress/pin/mouse"]);
+  await page.mouse.down();
+  await page.mouse.move(175,150);
+  await page.waitForTimeout(180);
+  await page.mouse.up();
+  assert.deepEqual(await read(),[]);
+  await page.mouse.dblclick(150,150);
+  const dbl=await read();
+  assert.ok(dbl.includes("doubleClick/pin/mouse"));
+  assert.equal(dbl.filter(e=>e==="pick/pin").length,2);
+  const canvas=page.locator("#host canvas");
+  const saved=await canvas.getAttribute("tabindex");
+  await page.evaluate(()=>{
+    const {v,log}=window.inputs;
+    window.inputs.off=v.onInteraction("focus",e=>log.push("focus/"+(e.target?.id??"")));
+  });
+  await canvas.focus();
+  for(const key of ["ArrowRight","Enter","Space","Escape"]) await page.keyboard.press(key);
+  assert.deepEqual(await read(),["focus/pin","activate/pin/keyboard","pick/pin","activate/pin/keyboard","pick/pin","focus/"]);
+  await page.evaluate(()=>window.inputs.off());
+  assert.equal(await canvas.getAttribute("tabindex"),saved);
+  await page.evaluate(()=>window.inputs.v.destroy());
   assert.deepEqual(errors,[]);
 
   console.log("viewer-customize-e2e tests passed", {

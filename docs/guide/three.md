@@ -123,3 +123,7 @@ venue3d.patchMarkers([["mine", null]])
 每次相机、视口、标记或几何变化后重新执行 `projectMarkers`。SDK 先用相机视锥裁剪标记分块，再投影锚点。位姿预览按反向索引更新跟随移动对象的标记，结构变化在下次投影时重建。标记依然以屏幕提示呈现。
 
 宿主负责判断拖动、手势和点击。点击时将视口内的 CSS 像素和同一相机的 Raycaster 传给 `venue3d.activateTarget(x, y, ray)`，以 `venue3d.onPickTarget(fn)` 接收一次选中事件。交互标记优先，命中后跳过射线拾取。仅查询可调用 `pickTarget(x, y, ray)` 或 `pickMarker(x, y)`。原 pick(ray) 仅查几何。实体子件命中保留 partId，座位命中保留 entityId。跨端业务以标记的 anchor 或对象 ID 关联数据。
+
+### 画布输入
+
+创建场景后调用 `const unbind = venue.bindInput(renderer.domElement, camera, { mouseTapSlop: 5 })`，配合 [统一输入](./viewer#统一输入) 的 onInteraction 和 onPickTarget。3D 的拖动阈值直接传给 bindInput。宿主继续管理相机、渲染和标记投影，镜头切换时调用 `venue.resetInput()` 清除旧焦点。方向键导航使用当前投影与可见楼层对象的中心，不逐个做遮挡检测。重新绑定或 dispose 自动解除旧绑定，也可主动调用 unbind。

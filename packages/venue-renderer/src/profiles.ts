@@ -1,4 +1,13 @@
 import {
+  createSceneInput,
+  type SceneInputOptions,
+} from "@itagan/venue-interaction";
+export type {
+  SceneInputEvent,
+  SceneInputType,
+  SceneInputOptions,
+} from "@itagan/venue-interaction";
+import {
   Container,
   Graphics,
   Text,
@@ -11,6 +20,7 @@ import { createPixiViewer, type VenueDocument } from "./viewer";
 import {
   createMarkerStore,
   createSceneInteraction,
+  findSceneFocus,
   type SceneTarget,
   type MarkerOptions,
   type MarkerViewport,
@@ -150,6 +160,9 @@ export function resolveSceneConfig(
 }
 
 export type SceneViewerOptions = Omit<ViewerOptions, "screenOverlay"> & {
+  input?: Omit<SceneInputOptions, "mouseTapSlop" | "touchTapSlop"> & {
+    focusable?: (target: SceneTarget) => boolean;
+  };
   preset?: ScenePreset;
   config?: SceneConfig;
   markers?: MarkerOptions;
@@ -161,6 +174,7 @@ export function createSceneViewer(
 ) {
   const {
     preset,
+    input: inputOptions,
     config: base = {},
     markers,
     theme,
@@ -208,6 +222,8 @@ export function createSceneViewer(
   let surface: HTMLCanvasElement | undefined;
   let context: CanvasRenderingContext2D | null = null;
 
+  const input = createSceneInput<SceneTarget>(requireActive);
+
   function measure(label: string) {
     context ??= document.createElement("canvas").getContext("2d");
     if (!context) return label.length * 12;
@@ -219,6 +235,38 @@ export function createSceneViewer(
     const key = JSON.stringify(frame);
     if (last === key) return;
     last = key;
+    if (surface !== canvas)
+      input.attach(canvas, {
+        ...config.gesture,
+        ...inputOptions,
+        enabled: () =>
+          viewer.textureBudget().status === "ready" &&
+          inputOptions?.enabled?.() !== false,
+        externalTap: true,
+        pick: (e) => pickTarget(e),
+        navigate(from, key) {
+          if (!viewport || viewer.floorId !== viewport.floorId) return;
+          return findSceneFocus(
+            viewport.width,
+            viewport.height,
+            from,
+            key,
+            (accept) => {
+              const offer = (x: number, y: number, target: SceneTarget) => {
+                if (inputOptions?.focusable?.(target) !== false) accept(x, y, target);
+              };
+              for (const m of projected) {
+                const anchor = m.interactive && store.anchor(m.id);
+                if (anchor)
+                  offer(m.x, m.y, { kind: "marker", id: m.id, anchor });
+              }
+              viewer.visitTargets(offer);
+            },
+          );
+        },
+        activate: interaction.dispatch,
+      });
+    if (viewport && JSON.stringify(viewport) !== key) input.reset();
     surface = canvas;
     viewport = frame;
     for (const [sprite, floor] of plans)
@@ -259,11 +307,21 @@ export function createSceneViewer(
   const viewer = createPixiViewer(doc, {
     ...config,
     ...hooks,
-    screenOverlay: { layer, draw, background },
+    screenOverlay: { layer, draw, background, resetInput: () => input.reset() },
     onBeforePick(hit, event) {
-      if (hooks.onBeforePick?.(hit, event) === false) return false;
-      if (interaction.dispatch(pickTarget(event, hit))?.kind === "marker")
+      if (input.consume(event) || inputOptions?.enabled?.() === false)
         return false;
+      if (hooks.onBeforePick?.(hit, event) === false) return false;
+      const target = pickTarget(event, hit);
+      if (target && surface) {
+        const rect = surface.getBoundingClientRect();
+        input.emit("activate", event.pointerType, {
+          target,
+          x: ((event.clientX - rect.left) * surface.clientWidth) / rect.width,
+          y: ((event.clientY - rect.top) * surface.clientHeight) / rect.height,
+        });
+      }
+      if (interaction.dispatch(target)?.kind === "marker") return false;
     },
   });
   const store = createMarkerStore(doc, viewer.getSeat);
@@ -344,6 +402,7 @@ export function createSceneViewer(
         : [];
     },
     ...interaction.api,
+    onInteraction: input.onInteraction,
     pickTarget: (event: { clientX: number; clientY: number }) =>
       pickTarget(event),
     patchAppearance(patch: SceneAppearance) {
@@ -362,6 +421,7 @@ export function createSceneViewer(
     destroy() {
       if (disposed) return;
       disposed = true;
+      input.destroy();
       interaction.clear();
       viewport = undefined;
       store.clear();
