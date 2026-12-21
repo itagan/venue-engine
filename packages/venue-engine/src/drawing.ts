@@ -19,7 +19,7 @@ export function polygonDraft(tool: ObjectTool, active: () => void) {
   let closed = false;
   function check() {
     active();
-    if (closed) throw new Error("绘制已结束");
+    if (closed) throw new VenueError("DISPOSED", "绘制已结束");
   }
   return {
     add(x: number, z: number) {

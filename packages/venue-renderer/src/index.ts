@@ -8,6 +8,7 @@ import { createLayer, fitScene } from "./layer";
 import { Application, Container, Graphics, Text } from "pixi.js";
 import { CameraContainer } from "./camera";
 import { geometry, ovalRow, world, focusViewport } from "@itagan/venue-model";
+import { VenueError } from "@itagan/venue-model/viewer";
 import {
   sameRing,
   bounds as groupBounds,
@@ -411,7 +412,11 @@ export function createScene(
   }
 
   async function mount(element: HTMLElement) {
-    if (closed || host) throw new Error("Scene already mounted or disposed");
+    if (closed || host)
+      throw new VenueError(
+        closed ? "DISPOSED" : "CONFLICT",
+        "Scene already mounted or disposed",
+      );
     host = element;
     app = new Application();
     try {
