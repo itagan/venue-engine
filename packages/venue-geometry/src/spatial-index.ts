@@ -96,8 +96,14 @@ export function createSpatialIndex<T>(
     Math.max(Math.abs(minX), Math.abs(minY), Math.abs(maxX), Math.abs(maxY)) *
       Number.EPSILON,
   );
-  const key = (cx: number, cy: number) => cx * 100003 + cy;
-  const cells = new Map<number, SpatialItem<T>[]>();
+  const KEY_OFFSET = 0x2000000;
+  const KEY_STRIDE = 0x4000000;
+  const key = (cx: number, cy: number): number | string =>
+    cx >= -KEY_OFFSET && cx < KEY_OFFSET && cy >= -KEY_OFFSET && cy < KEY_OFFSET
+      ? (cx + KEY_OFFSET) * KEY_STRIDE + (cy + KEY_OFFSET)
+      : `${cx},${cy}`;
+  const cells = new Map<number | string, SpatialItem<T>[]>();
+  const globals: SpatialItem<T>[] = [];
 
   for (const it of items) {
     const x0 = Math.floor(it.bounds.minX / step);
@@ -106,9 +112,7 @@ export function createSpatialIndex<T>(
     const y1 = Math.floor(it.bounds.maxY / step);
     // Guard against degenerate giant items covering thousands of cells
     if ((x1 - x0 + 1) * (y1 - y0 + 1) > 256) {
-      const fallback = cells.get(Number.MAX_SAFE_INTEGER) ?? [];
-      fallback.push(it);
-      cells.set(Number.MAX_SAFE_INTEGER, fallback);
+      globals.push(it);
       continue;
     }
     for (let cx = x0; cx <= x1; cx++) {
@@ -124,7 +128,6 @@ export function createSpatialIndex<T>(
     }
   }
 
-  const globals = cells.get(Number.MAX_SAFE_INTEGER) ?? [];
   let stamp = 0;
   const seen = new Int32Array(items.length);
 
