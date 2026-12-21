@@ -1,28 +1,38 @@
 import { describe, expect, it } from "vitest";
 import { toVenueDocument } from "@itagan/venue-model";
 import { block } from "@itagan/venue-placement";
-import { sceneSnapshot } from "../../packages/venue-engine/src/session";
+import {
+  createSceneSession,
+  createVisualFeed,
+  reviewSceneCommand,
+  sceneSnapshot,
+} from "../../packages/venue-engine/src/session";
+import { isVenueError } from "@itagan/venue-geometry";
+
+function makeDoc() {
+  return toVenueDocument({
+    id: "plan-1",
+    name: "Test Hall",
+    version: 1,
+    metersPerUnit: 0.05,
+    bands: [{ id: "b1", name: "Standard", color: "#3b82f6" }],
+    areas: [
+      {
+        id: "a1",
+        name: "Main",
+        elevation: 0,
+        blocks: [
+          block("rows", "R1", 0, 0, "b1", { rows: 2, cols: 3 }),
+          block("stage", "Stage", 0, -100, "b1", { w: 120, h: 40 }),
+        ],
+      },
+    ],
+  });
+}
 
 describe("sceneSnapshot", () => {
   it("clones and deeply freezes documents without mutating the source", () => {
-    const doc = toVenueDocument({
-      id: "plan-1",
-      name: "Test Hall",
-      version: 1,
-      metersPerUnit: 0.05,
-      bands: [{ id: "b1", name: "Standard", color: "#3b82f6" }],
-      areas: [
-        {
-          id: "a1",
-          name: "Main",
-          elevation: 0,
-          blocks: [
-            block("rows", "R1", 0, 0, "b1", { rows: 2, cols: 3 }),
-            block("stage", "Stage", 0, -100, "b1", { w: 120, h: 40 }),
-          ],
-        },
-      ],
-    });
+    const doc = makeDoc();
     const snap = sceneSnapshot(doc, 1);
 
     expect(snap.geometryRevision).toBe(1);
@@ -34,5 +44,238 @@ describe("sceneSnapshot", () => {
     expect(Object.isFrozen(snap.document.seats[0].position)).toBe(true);
     expect(Object.isFrozen(doc)).toBe(false);
     expect(snap.document).not.toBe(doc);
+  });
+
+  it("rejects negative or non-integer revisions", () => {
+    const doc = makeDoc();
+    expect(() => sceneSnapshot(doc, -1)).toThrow();
+    expect(() => sceneSnapshot(doc, 1.5)).toThrow();
+  });
+});
+
+describe("createSceneSession", () => {
+  it("commits pose edits, moves child seats, and supports undo/redo", () => {
+    const doc = makeDoc();
+    const rowEntity = doc.entities.find((e) => e.kind === "rows")!;
+    const childSeat = doc.seats.find((s) => s.entityId === rowEntity.id)!;
+    const initialSeatX = childSeat.position.x;
+
+    const session = createSceneSession(sceneSnapshot(doc, 0));
+    const cmd = {
+      documentId: doc.id,
+      baseRevision: 0,
+      edits: [
+        {
+          entityId: rowEntity.id,
+          position: {
+            x: rowEntity.position.x + 10,
+            y: rowEntity.position.y,
+            z: rowEntity.position.z,
+          },
+          rotation: rowEntity.rotation,
+        },
+      ],
+    };
+
+    const previewed = session.preview(cmd);
+    expect(
+      previewed.seats.find((s) => s.id === childSeat.id)!.position.x,
+    ).toBeCloseTo(initialSeatX + 10, 6);
+    expect(session.snapshot.geometryRevision).toBe(0);
+
+    const committed = session.commit(cmd);
+    expect(committed.geometryRevision).toBe(1);
+    expect(
+      committed.document.seats.find((s) => s.id === childSeat.id)!.position.x,
+    ).toBeCloseTo(initialSeatX + 10, 6);
+
+    const undone = session.undo(1);
+    expect(undone.geometryRevision).toBe(2);
+    expect(
+      undone.document.seats.find((s) => s.id === childSeat.id)!.position.x,
+    ).toBeCloseTo(initialSeatX, 6);
+
+    const redone = session.redo(2);
+    expect(redone.geometryRevision).toBe(3);
+    expect(
+      redone.document.seats.find((s) => s.id === childSeat.id)!.position.x,
+    ).toBeCloseTo(initialSeatX + 10, 6);
+  });
+
+  it("rejects mismatched revisions and locked entity edits with VenueError", () => {
+    const doc = makeDoc();
+    const rowEntity = doc.entities.find((e) => e.kind === "rows")!;
+    const session = createSceneSession(sceneSnapshot(doc, 5), {
+      locked: (id) => id === rowEntity.id,
+    });
+
+    try {
+      session.commit({
+        documentId: doc.id,
+        baseRevision: 4,
+        edits: [
+          {
+            entityId: rowEntity.id,
+            position: rowEntity.position,
+            rotation: 0,
+          },
+        ],
+      });
+      expect.unreachable("should throw REVISION_MISMATCH");
+    } catch (err) {
+      expect(isVenueError(err, "REVISION_MISMATCH")).toBe(true);
+    }
+
+    try {
+      session.commit({
+        documentId: doc.id,
+        baseRevision: 5,
+        edits: [
+          {
+            entityId: rowEntity.id,
+            position: { x: 100, y: 0, z: 0 },
+            rotation: 0,
+          },
+        ],
+      });
+      expect.unreachable("should throw ENTITY_LOCKED");
+    } catch (err) {
+      expect(isVenueError(err, "ENTITY_LOCKED")).toBe(true);
+    }
+  });
+
+  it("supports seat component edits and reviewSceneCommand conflict review", () => {
+    const doc = makeDoc();
+    const seat = doc.seats[0];
+    const stage = doc.entities.find((e) => e.kind === "stage")!;
+    const before = sceneSnapshot(doc, 0);
+    // Advance unrelated stage entity on the latest snapshot.
+    const latestSession = createSceneSession(before);
+    const latest = latestSession.commit({
+      documentId: doc.id,
+      baseRevision: 0,
+      edits: [
+        {
+          entityId: stage.id,
+          position: { x: stage.position.x + 5, y: 0, z: stage.position.z },
+          rotation: 0,
+        },
+      ],
+    });
+
+    const seatCmd = {
+      documentId: doc.id,
+      baseRevision: 0,
+      components: [
+        {
+          kind: "seat" as const,
+          seatId: seat.id,
+          position: {
+            x: seat.position.x + 1,
+            y: seat.position.y,
+            z: seat.position.z,
+          },
+          rotation: seat.rotation,
+        },
+      ],
+    };
+    const reviewed = reviewSceneCommand(before, latest, seatCmd);
+    expect(reviewed.command.baseRevision).toBe(latest.geometryRevision);
+    expect(reviewed.command.components?.[0].kind).toBe("seat");
+  });
+
+  it("supports object add/replace/remove lifecycle for custom x- entities", () => {
+    const doc = makeDoc();
+    const session = createSceneSession(sceneSnapshot(doc, 0));
+    const addedEntity = {
+      id: "obj-1",
+      floorId: doc.floors[0].id,
+      kind: "x-podium" as const,
+      name: "Podium",
+      position: { x: 50, y: 0, z: 50 },
+      rotation: 0,
+      width: 2,
+      depth: 2,
+      height: 1,
+      outline: [
+        { x: 49, y: 0, z: 49 },
+        { x: 51, y: 0, z: 49 },
+        { x: 51, y: 0, z: 51 },
+        { x: 49, y: 0, z: 51 },
+      ],
+      extension: { type: "podium", version: 1, fields: {} },
+    };
+    const s1 = session.commit({
+      documentId: doc.id,
+      baseRevision: 0,
+      objects: [{ op: "add", entity: addedEntity }],
+    });
+    expect(s1.document.entities.some((e) => e.id === "obj-1")).toBe(true);
+
+    const s2 = session.commit({
+      documentId: doc.id,
+      baseRevision: 1,
+      objects: [
+        { op: "replace", entity: { ...addedEntity, name: "Podium Updated" } },
+      ],
+    });
+    expect(s2.document.entities.find((e) => e.id === "obj-1")?.name).toBe(
+      "Podium Updated",
+    );
+
+    const s3 = session.commit({
+      documentId: doc.id,
+      baseRevision: 2,
+      objects: [{ op: "remove", entityId: "obj-1" }],
+    });
+    expect(s3.document.entities.some((e) => e.id === "obj-1")).toBe(false);
+  });
+});
+
+describe("createVisualFeed", () => {
+  it("applies full/incremental batches and flags stale or out-of-order updates", () => {
+    const doc = makeDoc();
+    const seatId = doc.seats[0].id;
+    let lastFull = 0;
+    let lastPatch = 0;
+    const feed = createVisualFeed(doc.id, {
+      setSeatStates: (states) => {
+        lastFull = states.size;
+      },
+      patchSeatStates: (changes) => {
+        lastPatch = [...changes].length;
+      },
+    });
+
+    expect(feed.revision).toBe(-1);
+    expect(
+      feed.push({ scope: doc.id, revision: 1, changes: [[seatId, null]] }),
+    ).toBe("resync");
+    expect(
+      feed.push(
+        {
+          scope: doc.id,
+          revision: 1,
+          changes: [[seatId, { color: "#ff0000" }]],
+        },
+        true,
+      ),
+    ).toBe("applied");
+    expect(lastFull).toBe(1);
+    expect(feed.revision).toBe(1);
+    expect(
+      feed.push({
+        scope: doc.id,
+        revision: 2,
+        changes: [[seatId, { color: "#00ff00" }]],
+      }),
+    ).toBe("applied");
+    expect(lastPatch).toBe(1);
+    expect(feed.push({ scope: doc.id, revision: 1, changes: [] })).toBe(
+      "stale",
+    );
+    expect(feed.push({ scope: doc.id, revision: 5, changes: [] })).toBe(
+      "resync",
+    );
   });
 });
