@@ -155,7 +155,8 @@ export function createAssemblyIndex({
       excluded = new Set(items.map((e) => e.id));
     const { rotation = 0, translation, grid, tolerance = 0 } = move;
     const pivot = move.pivot ?? items[0].position;
-    let { x, y, z } = translation;
+    const { y } = translation;
+    let { x, z } = translation;
     if (
       ![x, y, z, rotation, tolerance, pivot.x, pivot.z].every(
         Number.isFinite,

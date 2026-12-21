@@ -8,6 +8,9 @@
   ],
   "scripts": {
     "build": "npm run build -w @itagan/venue-engine && npm run build -w @itagan/venue-three && npm run build -w @itagan/venue-seating",
+    "lint": "eslint packages/*/src tests scripts",
+    "format": "prettier --write \"packages/*/src/**/*.ts\" \"tests/**/*.{mjs,ts}\" \"scripts/**/*.mjs\"",
+    "format:check": "prettier --check \"packages/*/src/**/*.ts\" \"tests/**/*.{mjs,ts}\" \"scripts/**/*.mjs\"",
     "typecheck": "npm run build && tsc -p packages && tsc -b packages/tsconfig.refs.json",
     "test:unit": "tsx tests/object-gestures.mjs && tsx tests/viewer-pipeline.mjs && tsx tests/editor-tools.mjs && tsx tests/viewer-tiles.mjs && tsx tests/gestures.mjs && tsx tests/sdk.mjs && tsx tests/next.mjs && node tests/three.mjs && node tests/marker-index.mjs && node tests/solver-limits.mjs && node tests/solver-pool.mjs && node tests/solver-backends.mjs && node tests/sightlines.mjs && node tests/seating-presets.mjs && node tests/document-v2.mjs && node tests/venue-error.mjs && node tests/polygon-holes.mjs && node tests/docs-facts.mjs && node tests/package-boundaries.mjs && node examples/performance-ticketing/demo.mjs && node examples/exhibition-booths/demo.mjs",
     "test:pack": "npm run build && node tests/sdk-pack.mjs",
@@ -30,10 +33,15 @@
     "predocs:dev": "npm run build && node tests/docs-reference.mjs"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
     "playwright": "^1.51.1",
+    "prettier": "^3.10.3",
     "rollup-plugin-dts": "^6.2.3",
     "tsx": "^4.23.15",
     "typescript": "^5.6.3",
+    "typescript-eslint": "^8.76.0",
     "vite": "^5.4.21",
     "vitepress": "^1.6.3"
   }

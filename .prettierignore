@@ -1,0 +1,11 @@
+node_modules
+dist
+_site
+.tsc
+docs
+examples
+reviews
+apps
+workflows
+*.md
+package-lock.json

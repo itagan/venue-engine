@@ -134,7 +134,9 @@ export function createExtensions(plugins: readonly SceneExtension[]) {
     try {
       dispose();
     } catch (error) {
-      throw new AggregateError([e, error], "扩展初始化及清理失败");
+      throw new AggregateError([e, error], "扩展初始化及清理失败", {
+        cause: error,
+      });
     }
     throw e;
   }
