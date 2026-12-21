@@ -119,3 +119,21 @@
 - 演出 H5 使用内置浏览器访问 http://127.0.0.1:54117/#/shows/demo-a/seats 模拟场次。找 2 座选中正厅中区 A 排 5、6 座，从 244% 放大到 317%，切到楼座再返回，仍为 2 张 1,760 元。node apps/h5/tests/bench.mjs 验证同一底图可隐藏、恢复、移除，画布和序号保持稳定。390×844 Chrome 的 6 万座用例给所有座位设置角标，更新屏外首座新增绘制 0 帧，更新可见末座新增 1 帧、底层 onPaint 0 次，切回首座读到新标签。20 次卸载残留画布为 0。两条选座标记中更新一条到下一帧 P95 为 17.6 ms，上一轮为 16.7 ms，未见端到端提速。npm run verify、360/390/430 像素移动端 E2E 和 Vue 2.7 示例通过，截图在 apps/h5/test-results/sdk-order.png。
 - 会务 H5 通过类型检查、14 项单测、构建及 node tests/sdk-canvas.mjs。分别关闭路线和座位提示，画面各有变化，重新打开后截图字节与初始一致，4 个外部标记及原画布保持。管理端通过检查、306 项单测、构建、4 项 Sites 测试、npm run sdk:check 和 3D 标记测试。万人场景 1440×900 SwiftShader 预览 CPU 提交 P95 为 0.5 ms，帧间隔 P95 为 16.8 ms。截图在 apps/admin-web/test-results/sdk-h5-markers.png 和 sdk-10000.png。文档检查通过。
 - 本轮使用本机模拟数据，未验证真机、独立硬件 GPU、在线库存或排座服务。宿主仍有 Vite 大分块提示。图层扩展入口限 2D 查看器，未改造 Three 的场景图。
+
+## 第八轮 · 通用编辑工具与单实例缓存预算
+
+三个仓库都在 feat/venue-audit-local。SDK 运行时 6107732183，演出 3f86432，会务 72184de。node scripts/pack-local.mjs 生成 0.11.0-audit.g6107732183，三个依赖树均通过临时目录 npm ci --offline --ignore-scripts。scripts/check-local.py 核对五处安装通过。未推送、合并或发布。
+
+### 接口与边界
+
+- VenueEditor、createScene 和 mountObjectEditor 共用 toolkit。扩展工具提供楼层米制坐标和指针信息，支持注册、激活、取消、切回内置、注销与销毁。原有绘排、刷区、桌椅变换等内置操作仍走各自命令，宿主负责草稿权限、历史和提交。演出工具变化自动同步，会务适配器在工具或吸附改变时同步。
+- cacheBudget 分项约束概览、座位行和紧凑模式静态图章，保留按模式设置的硬上限。行纹理不足时使用矢量路径。编辑器开启 releaseInactive，H5 保留预热能力。textureBudget().limits 可读取生效值，trimCaches() 用于主动清理。主画布、外部底图、文字、索引、JS 堆和驱动副本不在分项限额内。textureWarningBytes 仍仅监测概览和行纹理之和。
+- SDK 的 npm run verify、npm run test:viewer-e2e 和 npm run docs:check 通过。覆盖指针丢失、Esc、注销、切换、禁用、过期松手和销毁。5 万座浏览器用例限制概览 1 MiB，行和图章为零，核对细节模式释放、跳过预热和返回概览重建。原 gzip 预算不变，editor 45033、objects 29892、viewer 31510、profiles 39458、interaction 9894 字节。
+
+### 两端回归
+
+- 演出 npm run verify、Vue 2.7 示例构建及浏览器回归通过，H5 覆盖 360、390、430 像素宽。使用内置浏览器在模拟剧院切换测距、绘排、选择并核对各自面板。PC 和会务管理端采用 16 MiB 概览与 12 MiB 行纹理。两端 H5 采用 4 MiB 概览、12 MiB 行纹理、2 MiB 图章上限，仍受实际渲染模式约束。
+- 演出 node apps/h5/tests/bench.mjs 在 Chrome 390×844 运行 500 至 6 万座。最后一轮 6 万座挂载 74.5 ms，100 条状态补丁 1.6 ms，标记更新 P95 18.1 ms。首帧和操作后概览均为 974848 字节。屏外补丁绘制 0 帧，可见角标更新底层重绘 0 次。20 次挂载销毁残留画布 0。各分项均未超限。
+- 会务管理端 npm run check、npm test（306 项）、npm run build、npm run build:pixi、npm run test:sites（4 项）、npm run sdk:check 和 node sdk-validation/three-markers.mjs 通过。验证页新增取点工具，Esc 取消后松手无提交，点击中心得到 X 9.0、Z 6.0 米并返回选择，修订仍为 1。原有双画布、锁定、吸附、批量移动及历史回归通过。万人场景 1440×900 SwiftShader 采样 57 个预览帧，CPU 提交 P95 0.4 ms，帧间隔 P95 16.8 ms。
+- 会务 H5 检查、14 项测试、构建、node tests/sdk-canvas.mjs 与仓库 python3 docs/scripts/check_docs.py 通过。首次新增覆盖测试按请求字节数直接比较导致失败，改为按可容纳的整数边长断言。2 MiB 实例配置覆盖 1 MiB 场景配置后生效值为 724² × 4 字节，场景禁用行纹理仍然生效。
+- 本轮基于模拟数据和本机浏览器，未测真实库存、线上排座、移动真机或硬件 GPU 专项。单次采样仅用于回归观察。Vite 仍提示部分分块超过 500 kB，管理端已有单测出现 Vue onScopeDispose 作用域警告。
