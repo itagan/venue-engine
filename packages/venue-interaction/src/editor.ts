@@ -535,311 +535,306 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     port.capture(e.pointerId);
     redraw();
   }
-  function move(e: PointerInput) {
-    const p = position(e),
-      d = drag;
-    if (!d) {
-      if (bending) {
-        bend(p);
-        return;
+  function hoverMove(e: PointerInput, p: Point) {
+    if (bending) {
+      bend(p);
+      return;
+    }
+    if (tool.value === "measure" && !space.value && !preview.value) {
+      port.hint("", "crosshair");
+      const last = measurement.value;
+      if (last && !last.done) measure(last.from, p, false, e.shiftKey);
+      return;
+    }
+    if (corners.value.length) {
+      cursor = p;
+      redraw();
+    }
+    const h = hit(p),
+      s = h?.seat;
+    if (tool.value === "brush" && !preview.value && !space.value) {
+      const id = e.altKey ? "" : s?.id || "";
+      if (id !== hovered) {
+        clearHover();
+        if (id) {
+          hovered = id;
+          sweep(p, p);
+        }
       }
-      if (tool.value === "measure" && !space.value && !preview.value) {
-        port.hint("", "crosshair");
-        const last = measurement.value;
-        if (last && !last.done) measure(last.from, p, false, e.shiftKey);
-        return;
+    }
+    const tip = h?.grip
+      ? fanTips[h.grip]
+      : s && h
+        ? [
+            h.o.b.section || h.o.b.name,
+            (s.row ? s.row + " 排 " : "") + s.num + " 座",
+            plan.value.bands.find((v) => v.id === s.band)?.name,
+            s.companion ? "陪同座位" : s.accessible ? "轮椅位" : "",
+            s.note,
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        : "";
+    port.hint(
+      tip,
+      preview.value || space.value || tool.value === "pan"
+        ? "grab"
+        : s && tool.value === "seat" && ed.seatMove.value
+          ? "move"
+          : tool.value !== "select"
+            ? "crosshair"
+            : h?.grip
+              ? "grab"
+              : h?.bend
+                ? "ns-resize"
+                : h?.vertex !== undefined
+                  ? "crosshair"
+                  : h?.corner
+                    ? h.corner.x === h.corner.y
+                      ? "nwse-resize"
+                      : "nesw-resize"
+                    : h?.rotate
+                      ? "crosshair"
+                      : h
+                        ? "move"
+                        : "default",
+    );
+    return;
+  }
+  function dragBend(
+    d: Gesture,
+    p: Point,
+    dx: number,
+    dy: number,
+    e: PointerInput,
+  ) {
+    const { b, ...start } = d.poses[0];
+    const { curve } = start;
+    const diff = transform({ x: dx, y: dy }, -b.rotation);
+    if (d.grip) {
+      try {
+        const next = reshapeFan(
+          { ...b, ...start },
+          d.grip,
+          d.from,
+          p,
+          e.shiftKey,
+        );
+        const updates = d.poses.map(({ b: target, ...pose }, i) => {
+          if (!i) return next;
+          const projected = {
+            ...target,
+            ...pose,
+            rows: next.rows,
+            cols: next.cols,
+          };
+          placeFan(
+            projected,
+            fanCenter(next),
+            pose.rotation + next.rotation - start.rotation,
+          );
+          return projected;
+        });
+        const others = ed.area.value.blocks.filter(
+          (other) => !chosen.value.has(other.id),
+        );
+        if (
+          updates.some((candidate) =>
+            others.some((other) => overlapsFan(candidate, other)),
+          )
+        ) {
+          tooltip.value = "已到相邻看台边界";
+          return;
+        }
+        updates.forEach((update, i) => Object.assign(d.poses[i].b, update));
+        tooltip.value =
+          (d.grip === "turn"
+            ? "旋转 " + b.rotation.toFixed(1)
+            : "扇形 · " + Number((b.fanAngle ?? 90).toFixed(2))) +
+          "° · " +
+          b.rows +
+          " 排 · 首排 " +
+          b.cols +
+          " 座 · 共 " +
+          capacity(b) * updates.length +
+          " 座";
+      } catch (error) {
+        tooltip.value = (error as Error).message;
       }
-      if (corners.value.length) {
-        cursor = p;
+    } else {
+      b.curve = Math.max(-200, Math.min(200, Math.round(curve - diff.y)));
+      if (diff.y || b.layout !== undefined)
+        b.layout = b.curve ? "arc" : "linear";
+      tooltip.value = "弧深 " + b.curve;
+    }
+    redraw();
+    return;
+  }
+  /** 返回 true 表示本次拖拽应立即结束，不再执行后续分支与重绘。 */
+  function dragVertex(
+    d: Gesture,
+    index: number,
+    dx: number,
+    dy: number,
+  ): boolean {
+    const { b, x, y, w, h, polygon } = d.poses[0];
+    const direction = b.mirrored ? -1 : 1;
+    const vertices = polygon!.map((v) => ({ x: v.x * w, y: v.y * h }));
+    const delta = transform({ x: dx, y: dy }, -b.rotation);
+    vertices[index].x += delta.x * direction;
+    vertices[index].y += delta.y;
+    const bounds = polygonBounds(vertices);
+    if (!bounds) {
+      tooltip.value = "边线不能交叉，保留最近的有效位置";
+      return true;
+    }
+    tooltip.value = "";
+    const shift = transform(
+      { x: bounds.x * direction, y: bounds.y },
+      b.rotation,
+    );
+    Object.assign(b, bounds, { x: x + shift.x, y: y + shift.y });
+    return false;
+  }
+  function dragResize(d: Gesture, dx: number, dy: number): boolean {
+    if (d.mode !== "resize" || !d.corner) return false;
+    const { b, w, h, rows, cols, x, y } = d.poses[0];
+    const delta = transform({ x: dx, y: dy }, -b.rotation);
+    const sx = d.corner.x,
+      sy = d.corner.y;
+    if (b.kind === "rows") {
+      const n = Math.min(
+        150,
+        Math.max(1, cols + Math.round((delta.x * sx) / b.gap)),
+      );
+      const r = Math.min(
+        100,
+        Math.max(1, rows + Math.round((delta.y * sy) / b.step)),
+      );
+      if (capacity({ ...b, cols: n, rows: r }) > 15000) {
+        tooltip.value = "单组座位超过 15,000，请分区绘制";
+        return true;
+      }
+      b.cols = n;
+      b.rows = r;
+      if (b.ellipse) {
+        tooltip.value = "椭圆 · " + r + " 排 · " + capacity(b) + " 座";
         redraw();
+        return true;
       }
-      const h = hit(p),
-        s = h?.seat;
-      if (tool.value === "brush" && !preview.value && !space.value) {
-        const id = e.altKey ? "" : s?.id || "";
-        if (id !== hovered) {
-          clearHover();
-          if (id) {
-            hovered = id;
-            sweep(p, p);
-          }
-        }
-      }
-      const tip = h?.grip
-        ? fanTips[h.grip]
-        : s && h
-          ? [
-              h.o.b.section || h.o.b.name,
-              (s.row ? s.row + " 排 " : "") + s.num + " 座",
-              plan.value.bands.find((v) => v.id === s.band)?.name,
-              s.companion ? "陪同座位" : s.accessible ? "轮椅位" : "",
-              s.note,
-            ]
-              .filter(Boolean)
-              .join(" · ")
-          : "";
-      port.hint(
-        tip,
-        preview.value || space.value || tool.value === "pan"
-          ? "grab"
-          : s && tool.value === "seat" && ed.seatMove.value
-            ? "move"
-            : tool.value !== "select"
-              ? "crosshair"
-              : h?.grip
-                ? "grab"
-                : h?.bend
-                  ? "ns-resize"
-                  : h?.vertex !== undefined
-                    ? "crosshair"
-                    : h?.corner
-                      ? h.corner.x === h.corner.y
-                        ? "nwse-resize"
-                        : "nesw-resize"
-                      : h?.rotate
-                        ? "crosshair"
-                        : h
-                          ? "move"
-                          : "default",
-      );
-      return;
-    }
-    if (d.id !== e.pointerId) return;
-    if (d.mode === "measure") {
-      measure(d.from, p, false, e.shiftKey);
-      return;
-    }
-    if (d.mode === "brush") {
-      sweep(d.to, p);
-      d.to = p;
-      return;
-    }
-    d.to = p;
-    const dx = p.x - d.from.x,
-      dy = p.y - d.from.y;
-    if (d.translateSeats) {
-      const stay = Math.hypot(dx, dy) * port.scale() < 3;
-      const delta = constrainDrag(dx, dy, e.shiftKey);
-      d.translateSeats(
-        stay ? 0 : Math.round(delta.x),
-        stay ? 0 : Math.round(delta.y),
-      );
-      redraw();
-      return;
-    }
-    if (d.mode === "pan") {
-      // Keep the grabbed world point under the pointer even on a scaled canvas.
-      const origin = port.origin();
-      port.pan(origin.x + dx * port.scale(), origin.y + dy * port.scale());
-      return;
-    }
-    if (d.mode === "bend") {
-      const { b, ...start } = d.poses[0];
-      const { curve } = start;
-      const diff = transform({ x: dx, y: dy }, -b.rotation);
-      if (d.grip) {
-        try {
-          const next = reshapeFan(
-            { ...b, ...start },
-            d.grip,
-            d.from,
-            p,
-            e.shiftKey,
-          );
-          const updates = d.poses.map(({ b: target, ...pose }, i) => {
-            if (!i) return next;
-            const projected = {
-              ...target,
-              ...pose,
-              rows: next.rows,
-              cols: next.cols,
-            };
-            placeFan(
-              projected,
-              fanCenter(next),
-              pose.rotation + next.rotation - start.rotation,
-            );
-            return projected;
-          });
-          const others = ed.area.value.blocks.filter(
-            (other) => !chosen.value.has(other.id),
-          );
-          if (
-            updates.some((candidate) =>
-              others.some((other) => overlapsFan(candidate, other)),
-            )
-          ) {
-            tooltip.value = "已到相邻看台边界";
-            return;
-          }
-          updates.forEach((update, i) => Object.assign(d.poses[i].b, update));
-          tooltip.value =
-            (d.grip === "turn"
-              ? "旋转 " + b.rotation.toFixed(1)
-              : "扇形 · " + Number((b.fanAngle ?? 90).toFixed(2))) +
-            "° · " +
-            b.rows +
-            " 排 · 首排 " +
-            b.cols +
-            " 座 · 共 " +
-            capacity(b) * updates.length +
-            " 座";
-        } catch (error) {
-          tooltip.value = (error as Error).message;
-        }
-      } else {
-        b.curve = Math.max(-200, Math.min(200, Math.round(curve - diff.y)));
-        if (diff.y || b.layout !== undefined)
-          b.layout = b.curve ? "arc" : "linear";
-        tooltip.value = "弧深 " + b.curve;
-      }
-      redraw();
-      return;
-    }
-    if (d.mode === "vertex" && d.vertex !== undefined) {
-      const { b, x, y, w, h, polygon } = d.poses[0];
-      const direction = b.mirrored ? -1 : 1;
-      const vertices = polygon!.map((v) => ({ x: v.x * w, y: v.y * h }));
-      const delta = transform({ x: dx, y: dy }, -b.rotation);
-      vertices[d.vertex].x += delta.x * direction;
-      vertices[d.vertex].y += delta.y;
-      const bounds = polygonBounds(vertices);
-      if (!bounds) {
-        tooltip.value = "边线不能交叉，保留最近的有效位置";
-        return;
-      }
-      tooltip.value = "";
-      const shift = transform(
-        { x: bounds.x * direction, y: bounds.y },
+      tooltip.value =
+        b.layout === "fan"
+          ? r + " 排 · 首排 " + n + " 座 · 共 " + capacity(b) + " 座"
+          : r + " 排 × " + n + " 座";
+      const offset = transform(
+        {
+          x: ((n - cols) * b.gap * sx) / 2,
+          y: ((r - rows) * b.step * sy) / 2,
+        },
         b.rotation,
       );
-      Object.assign(b, bounds, { x: x + shift.x, y: y + shift.y });
+      b.x = x + offset.x;
+      b.y = y + offset.y;
+    } else if (b.kind === "table" && b.tableShape !== "rect") {
+      b.w = Math.min(
+        500,
+        Math.max(32, Math.round(w + delta.x * sx + delta.y * sy)),
+      );
+    } else {
+      b.w = Math.min(5000, Math.max(24, Math.round(w + delta.x * sx)));
+      b.h = Math.min(5000, Math.max(24, Math.round(h + delta.y * sy)));
+      const offset = transform(
+        { x: ((b.w - w) * sx) / 2, y: ((b.h - h) * sy) / 2 },
+        b.rotation,
+      );
+      b.x = x + offset.x;
+      b.y = y + offset.y;
     }
-    if (d.mode === "resize" && d.corner) {
-      const { b, w, h, rows, cols, x, y } = d.poses[0];
-      const delta = transform({ x: dx, y: dy }, -b.rotation);
-      const sx = d.corner.x,
-        sy = d.corner.y;
-      if (b.kind === "rows") {
-        const n = Math.min(
-          150,
-          Math.max(1, cols + Math.round((delta.x * sx) / b.gap)),
-        );
-        const r = Math.min(
-          100,
-          Math.max(1, rows + Math.round((delta.y * sy) / b.step)),
-        );
-        if (capacity({ ...b, cols: n, rows: r }) > 15000) {
-          tooltip.value = "单组座位超过 15,000，请分区绘制";
-          return;
-        }
-        b.cols = n;
-        b.rows = r;
-        if (b.ellipse) {
-          tooltip.value = "椭圆 · " + r + " 排 · " + capacity(b) + " 座";
-          redraw();
-          return;
-        }
-        tooltip.value =
-          b.layout === "fan"
-            ? r + " 排 · 首排 " + n + " 座 · 共 " + capacity(b) + " 座"
-            : r + " 排 × " + n + " 座";
-        const offset = transform(
-          {
-            x: ((n - cols) * b.gap * sx) / 2,
-            y: ((r - rows) * b.step * sy) / 2,
-          },
-          b.rotation,
-        );
-        b.x = x + offset.x;
-        b.y = y + offset.y;
-      } else if (b.kind === "table" && b.tableShape !== "rect") {
-        b.w = Math.min(
-          500,
-          Math.max(32, Math.round(w + delta.x * sx + delta.y * sy)),
-        );
-      } else {
-        b.w = Math.min(5000, Math.max(24, Math.round(w + delta.x * sx)));
-        b.h = Math.min(5000, Math.max(24, Math.round(h + delta.y * sy)));
-        const offset = transform(
-          { x: ((b.w - w) * sx) / 2, y: ((b.h - h) * sy) / 2 },
-          b.rotation,
-        );
-        b.x = x + offset.x;
-        b.y = y + offset.y;
+    return false;
+  }
+  function dragMove(
+    d: Gesture,
+    dx: number,
+    dy: number,
+    e: PointerInput,
+  ): boolean {
+    if (!d.moving || !d.targets) return false;
+    d.last = e;
+    const delta = constrainDrag(dx, dy, e.shiftKey);
+    if (d.join) {
+      const { b, x, y, rotation } = d.poses[0];
+      const joint =
+        ed.snap.value &&
+        !e.altKey &&
+        !delta.axis &&
+        Math.hypot(dx, dy) * port.scale() > 3
+          ? d.join({ x: x + dx, y: y + dy }, Math.min(48, 14 / port.scale()))
+          : null;
+      tooltip.value = "";
+      if (joint) {
+        Object.assign(b, {
+          x: joint.x,
+          y: joint.y,
+          rotation: joint.rotation,
+        });
+        guides.value = [{ from: joint.from, to: joint.to, seam: true }];
+        distances.value = [];
+        tooltip.value = "已吸附 · " + joint.name + " · Alt 取消拼接";
+        redraw();
+        return true;
       }
+      b.rotation = rotation;
     }
-    if (d.mode === "move" && d.moving && d.targets) {
-      d.last = e;
-      const delta = constrainDrag(dx, dy, e.shiftKey);
-      if (d.join) {
-        const { b, x, y, rotation } = d.poses[0];
-        const joint =
-          ed.snap.value &&
-          !e.altKey &&
-          !delta.axis &&
-          Math.hypot(dx, dy) * port.scale() > 3
-            ? d.join({ x: x + dx, y: y + dy }, Math.min(48, 14 / port.scale()))
-            : null;
-        tooltip.value = "";
-        if (joint) {
-          Object.assign(b, {
-            x: joint.x,
-            y: joint.y,
-            rotation: joint.rotation,
-          });
-          guides.value = [{ from: joint.from, to: joint.to, seam: true }];
-          distances.value = [];
-          tooltip.value = "已吸附 · " + joint.name + " · Alt 取消拼接";
-          redraw();
-          return;
-        }
-        b.rotation = rotation;
-      }
-      const result =
-        ed.snap.value && !e.altKey && (dx || dy)
-          ? align(
-              d.moving,
-              d.targets,
-              { x: delta.x, y: delta.y },
-              6 / port.scale(),
-              delta.axis,
-            )
-          : { delta, guides: [] };
-      guides.value = result.guides;
-      distances.value = result.guides.flatMap((g) => {
-        if (!g.gap) return [];
-        const p = port.screenAt(
-          (g.from.x + g.to.x) / 2,
-          (g.from.y + g.to.y) / 2,
-        );
-        return [
-          {
-            x: p.x,
-            y: p.y,
-            value: (g.gap * plan.value.metersPerUnit).toFixed(2) + " m",
-          },
-        ];
-      });
-      for (const { b, x, y } of d.poses) {
-        b.x = x + result.delta.x;
-        b.y = y + result.delta.y;
-      }
+    const result =
+      ed.snap.value && !e.altKey && (dx || dy)
+        ? align(
+            d.moving,
+            d.targets,
+            { x: delta.x, y: delta.y },
+            6 / port.scale(),
+            delta.axis,
+          )
+        : { delta, guides: [] };
+    guides.value = result.guides;
+    distances.value = result.guides.flatMap((g) => {
+      if (!g.gap) return [];
+      const p = port.screenAt((g.from.x + g.to.x) / 2, (g.from.y + g.to.y) / 2);
+      return [
+        {
+          x: p.x,
+          y: p.y,
+          value: (g.gap * plan.value.metersPerUnit).toFixed(2) + " m",
+        },
+      ];
+    });
+    for (const { b, x, y } of d.poses) {
+      b.x = x + result.delta.x;
+      b.y = y + result.delta.y;
     }
-    if (d.mode === "rotate" && (dx || dy))
-      for (const { b, x, y, rotation } of d.poses) {
-        b.rotation =
-          -Math.round(
-            (pointerRotation(
-              { x, z: y, rotationY: (-rotation * Math.PI) / 180 },
-              { x: d.from.x, z: d.from.y },
-              { x: p.x, z: p.y },
-              e.shiftKey,
-            ) *
-              1800) /
-              Math.PI,
-          ) / 10;
-      }
+    return false;
+  }
+  function dragRotate(d: Gesture, p: Point, e: PointerInput) {
+    for (const { b, x, y, rotation } of d.poses) {
+      b.rotation =
+        -Math.round(
+          (pointerRotation(
+            { x, z: y, rotationY: (-rotation * Math.PI) / 180 },
+            { x: d.from.x, z: d.from.y },
+            { x: p.x, z: p.y },
+            e.shiftKey,
+          ) *
+            1800) /
+            Math.PI,
+        ) / 10;
+    }
+  }
+  function dragShape(
+    d: Gesture,
+    p: Point,
+    dx: number,
+    dy: number,
+    e: PointerInput,
+  ) {
     const rect = box(d.from, p);
     if (Math.abs(dx) + Math.abs(dy) > 3) {
       if (d.mode === "box") {
@@ -897,6 +892,57 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
         }
       }
     }
+  }
+  function move(e: PointerInput) {
+    const p = position(e),
+      d = drag;
+    if (!d) {
+      hoverMove(e, p);
+      return;
+    }
+    if (d.id !== e.pointerId) return;
+    if (d.mode === "measure") {
+      measure(d.from, p, false, e.shiftKey);
+      return;
+    }
+    if (d.mode === "brush") {
+      sweep(d.to, p);
+      d.to = p;
+      return;
+    }
+    d.to = p;
+    const dx = p.x - d.from.x,
+      dy = p.y - d.from.y;
+    if (d.translateSeats) {
+      const stay = Math.hypot(dx, dy) * port.scale() < 3;
+      const delta = constrainDrag(dx, dy, e.shiftKey);
+      d.translateSeats(
+        stay ? 0 : Math.round(delta.x),
+        stay ? 0 : Math.round(delta.y),
+      );
+      redraw();
+      return;
+    }
+    if (d.mode === "pan") {
+      // Keep the grabbed world point under the pointer even on a scaled canvas.
+      const origin = port.origin();
+      port.pan(origin.x + dx * port.scale(), origin.y + dy * port.scale());
+      return;
+    }
+    if (d.mode === "bend") {
+      dragBend(d, p, dx, dy, e);
+      return;
+    }
+    if (
+      d.mode === "vertex" &&
+      d.vertex !== undefined &&
+      dragVertex(d, d.vertex, dx, dy)
+    )
+      return;
+    if (dragResize(d, dx, dy)) return;
+    if (d.mode === "move" && dragMove(d, dx, dy, e)) return;
+    if (d.mode === "rotate" && (dx || dy)) dragRotate(d, p, e);
+    dragShape(d, p, dx, dy, e);
     redraw();
   }
   function end(e: PointerInput) {
