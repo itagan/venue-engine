@@ -20,7 +20,8 @@ export function createViewerCache(
   const painted = createLayer(layer, onPaint, compact);
   const overview = createOverview(compact ? 1280 : 3072, compact);
   let lastDrawKey = "";
-  let visibleCache: { key: string; blocks: DrawShape[] } | undefined;
+  let visibleCache:
+    { key: string; blocks: DrawShape[]; members?: Set<DrawShape> } | undefined;
   let atlasFloor: string | undefined;
   const atlasChanges = new Map<string, { x: number; y: number }>();
   function invalidateAtlas() {
@@ -96,7 +97,8 @@ export function createViewerCache(
       lastDrawKey = value;
     },
     get visible() {
-      return visibleCache?.blocks;
+      if (!visibleCache) return;
+      return (visibleCache.members ??= new Set(visibleCache.blocks));
     },
     dropVisible() {
       visibleCache = undefined;

@@ -280,6 +280,47 @@ try {
     return {cfg, initial, rejected, top:v.projectMarkers(),compact:v.textureBudget().compact};
   });
   assert.deepEqual(await center(12,12),[255,0,255]);
+  const layers = await page.evaluate(async () => {
+    const {v,waitRaf} = window.__profile;
+    let calls = 0;
+    const custom = v.registerLayer("aisles", {before:"venue",draw:()=>calls++});
+    const second = v.registerLayer("highlight", {before:"venue"});
+    await waitRaf();
+    const parent = custom.container.parent;
+    if(parent.getChildIndex(custom.container)>=parent.getChildIndex(second.container)) throw Error("wrong stack");
+    const order = v.layerOrder();
+    v.patchSeatOverlays([["s1",{label:"S"}]]);
+    await waitRaf();
+    if(!v.projectLabels().some(item=>item.text==="S")) throw Error("missing overlay");
+    v.patchAppearance({layers:{underlay:false,overlays:false}});
+    v.setLayerVisible("aisles",false);
+    custom.invalidate();
+    await waitRaf();
+    if(v.projectLabels().some(item=>item.text==="S") || calls!==1) throw Error("hidden layer repainted");
+    for (const bad of [()=>v.registerLayer("aisles"),()=>v.patchAppearance({layers:{venue:false}}),()=>v.registerLayer("x",{before:"missing"})]){
+      try { bad(); throw Error("accepted invalid layer"); }
+      catch(e) { if(e.code!=="INVALID_ARGUMENT") throw e; }
+    }
+    v.setLayerVisible("aisles",true);
+    custom.invalidate();
+    custom.invalidate();
+    await waitRaf();
+    custom.dispose();
+    custom.dispose();
+    second.dispose();
+    if(!custom.container.destroyed) throw Error("layer not released");
+    await waitRaf();
+    return {calls,order};
+  });
+  assert.deepEqual(layers,{calls:2,order:["underlay","grid","aisles","highlight","venue","routes","custom","overlays"]});
+  assert.notDeepEqual(await center(12,12),[255,0,255]);
+  await page.evaluate(async()=>{
+    const {v,waitRaf}=window.__profile;
+    v.patchAppearance({layers:{underlay:true,overlays:true}});
+    v.patchSeatOverlays([["s1",null]]);
+    await waitRaf();
+  });
+  assert.deepEqual(await center(12,12),[255,0,255]);
   assert.deepEqual(projection.cfg.theme.seat,{size:22,shape:"circle"});
   assert.equal(projection.cfg.grid,false);
   assert.deepEqual(projection.cfg.markers.styles.personal,{color:"#fedcba",background:"#e11d48"});

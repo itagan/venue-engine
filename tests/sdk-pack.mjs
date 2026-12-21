@@ -322,6 +322,9 @@ try {
    const canvas=container.querySelector("canvas")!
    const gl=canvas.getContext("webgl2")!
    const ext=gl.getExtension("WEBGL_lose_context")!
+   let draws=0
+   const extLayer=big.registerLayer("aisles",{before:"venue",draw(){draws++}})
+   await frames()
    const prior=big.textureBudget()
    const ready=new Promise<void>(resolve=>{const off=big.onContextRestored(()=>{off();resolve()})})
    const lost=new Promise<void>(resolve=>{const off=big.onContextLost(()=>{off();resolve()})})
@@ -332,6 +335,8 @@ try {
    ext.restoreContext()
    await Promise.race([ready,new Promise((_,reject)=>setTimeout(()=>reject(Error("restore timeout")),10000))])
    if(big.textureBudget().restores!==prior.restores+1||big.selection[0]!=="s"+center||gl.isContextLost())throw Error("lost state")
+   if(draws!==2) throw Error("layer recovery mismatch: "+draws)
+   extLayer.dispose()
    big.select([]);await frames()
  }
  if(params.has("restore")){

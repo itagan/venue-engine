@@ -16,6 +16,8 @@ import {
   ImageSource,
 } from "pixi.js";
 import { VenueError } from "@itagan/venue-model/viewer";
+import { validateLayers } from "./viewer-layers";
+export type { LayerVisibility, WorldLayerOptions } from "./viewer-layers";
 import { createPixiViewer, type VenueDocument } from "./viewer";
 import {
   createMarkerStore,
@@ -44,12 +46,13 @@ export type SceneConfig = Pick<
   | "textureWarningBytes"
   | "chunkSize"
   | "theme"
+  | "layers"
   | "grid"
   | "lod"
   | "camera"
   | "gesture"
 > & { markers?: MarkerOptions };
-export type SceneAppearance = Pick<SceneConfig, "theme" | "grid" | "markers">;
+export type SceneAppearance = Pick<SceneConfig, "theme" | "grid" | "markers" | "layers">;
 export type ScenePreset = "default" | "performance" | "meeting";
 
 const presets: Record<ScenePreset, SceneConfig> = {
@@ -101,6 +104,7 @@ export function resolveSceneConfig(
             "chunkSize",
             "theme",
             "grid",
+            "layers",
             "lod",
             "camera",
             "gesture",
@@ -109,6 +113,7 @@ export function resolveSceneConfig(
       )
     )
       throw new VenueError("INVALID_ARGUMENT", "未知场景配置项");
+    if (next.layers !== undefined) validateLayers(next.layers);
     const styles = { ...config.markers?.styles };
     for (const [key, value] of Object.entries(next.markers?.styles ?? {})) {
       if (
@@ -123,6 +128,7 @@ export function resolveSceneConfig(
     config = {
       ...config,
       ...next,
+      layers: { ...config.layers, ...next.layers },
       camera: { ...config.camera, ...next.camera },
       gesture: { ...config.gesture, ...next.gesture },
       lod: { ...config.lod, ...next.lod },
@@ -179,6 +185,7 @@ export function createSceneViewer(
     markers,
     theme,
     grid,
+    layers,
     camera,
     gesture,
     lod,
@@ -192,6 +199,7 @@ export function createSceneViewer(
       markers,
       theme,
       grid,
+      layers,
       camera,
       gesture,
       lod,
@@ -380,9 +388,10 @@ export function createSceneViewer(
         sprite.alpha = u.opacity ?? 1;
         sprite.width = u.width / unit;
         sprite.height = u.depth / unit;
+        sprite.visible = viewer.floorId === u.floorId;
         plans.set(background.addChild(sprite), u.floorId);
       }
-      refresh();
+      viewer.invalidate();
     },
     setMarkers(items: readonly VenueMarker[]) {
       requireActive();
@@ -409,14 +418,15 @@ export function createSceneViewer(
       requireActive();
       if (
         Object.keys(patch).some(
-          (k) => !["theme", "grid", "markers"].includes(k),
+          (k) => !["theme", "grid", "markers", "layers"].includes(k),
         )
       )
         throw new VenueError("INVALID_ARGUMENT", "此配置需要重建场景");
       config = resolveSceneConfig("default", config, patch);
+      for (const [id, visible] of Object.entries(patch.layers ?? {})) viewer.setLayerVisible(id, visible);
       if (patch.theme) viewer.setTheme(patch.theme);
       if (patch.grid !== undefined) viewer.setGrid(patch.grid);
-      refresh();
+      if (patch.theme || patch.markers) refresh();
     },
     destroy() {
       if (disposed) return;

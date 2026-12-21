@@ -132,20 +132,36 @@ export async function mountObjectEditor(
   let pan: { pointer: number; x: number; y: number } | undefined;
   let preview: ReturnType<Gesture> | undefined;
   let tables: DrawShape[] = [];
+  const projected = new Map<string, DrawShape["b"]>();
+  let previous = new Set<string>();
+  let compactShapes: DrawShape[] | undefined;
+  // Restore objects that just left the preview. Uninvolved geometry stays untouched.
+  function updatePreview(moved: Set<string>, change: ReturnType<Gesture>["change"]) {
+    let membershipChanged = moved.size !== previous.size;
+    for (const id of previous) {
+      if (moved.has(id)) continue;
+      membershipChanged = true;
+      const b = projected.get(id)!, base = byId.get(id)!;
+      b.x = base.x;
+      b.y = base.y;
+      b.rotation = base.rotation;
+    }
+    if (change) for (const id of moved) {
+      const b = projected.get(id)!, base = byId.get(id)!;
+      b.x = base.x + change.delta.x;
+      b.y = base.y + change.delta.y;
+      b.rotation = base.rotation + change.degrees;
+    }
+    if (membershipChanged) compactShapes = undefined;
+    previous = moved;
+  }
   function paint() {
     const start = performance.now();
     const zoom = view.scale.x;
     const ids = preview?.ids ?? selection,
       change = preview?.change;
     const moved = new Set(change?.ids);
-    for (const { b } of shapes) {
-      const o = byId.get(b.id);
-      if (!o) continue;
-      const edit = moved.has(b.id) ? change : undefined;
-      b.x = o.x + (edit?.delta.x ?? 0);
-      b.y = o.y + (edit?.delta.y ?? 0);
-      b.rotation = o.rotation + (edit?.degrees ?? 0);
-    }
+    updatePreview(moved, change);
     const compact = tables.length > 0 && zoom < 0.42;
     overview.sprite.visible = compact;
     if (compact)
@@ -158,10 +174,10 @@ export async function mountObjectEditor(
       app,
       view,
       compact
-        ? shapes.filter(
+        ? (compactShapes ??= shapes.filter(
             ({ b }) =>
               moved.has(b.id) || !(b.kind === "table" || b.kind === "rows"),
-          )
+          ))
         : shapes,
       snapshot.document.presentation?.palette ?? [],
       new Set(),
@@ -172,8 +188,9 @@ export async function mountObjectEditor(
     overlay.clear();
     const stroke = { color: 0x156bea, width: 1.8 / zoom };
     const chosen = new Set(ids);
-    for (const { b } of shapes) {
-      if (!chosen.has(b.id)) continue;
+    for (const id of chosen) {
+      const b = projected.get(id);
+      if (!b) continue;
       const base = byId.get(b.id)!;
       const o = { ...base, x: b.x, y: b.y, rotation: b.rotation };
       const w = o.w / 2,
@@ -295,6 +312,9 @@ export async function mountObjectEditor(
     const locked = new Set(next.locked);
     objects = [];
     byId.clear();
+    projected.clear();
+    previous.clear();
+    compactShapes = undefined;
     for (const { b, w, h, cy } of list)
       if ((b.kind === "rows" || b.kind === "table" || isObjectLikeKind(b.kind)) && b.pickable !== false) {
         const o = {
@@ -309,6 +329,7 @@ export async function mountObjectEditor(
         };
         objects.push(o);
         byId.set(o.id, o);
+        projected.set(o.id, b);
       }
     references = hud
       ? list

@@ -1,3 +1,5 @@
+import { createViewerLayers, type LayerVisibility } from "./viewer-layers";
+export type { LayerVisibility, WorldLayerOptions } from "./viewer-layers";
 import { bindPointers } from "./pointers";
 import { Application, Container, Graphics } from "pixi.js";
 import { CameraContainer } from "./camera";
@@ -113,6 +115,7 @@ export function createPixiViewer(
       layer: Container;
       draw(frame: import("@itagan/venue-model/markers").MarkerViewport, canvas: HTMLCanvasElement): void;
     };
+    layers?: LayerVisibility;
     chunkSize?: number;
     /** Compact caps the drawing buffer at CSS resolution and disables MSAA. */
     renderProfile?: "auto" | "quality" | "compact";
@@ -192,7 +195,7 @@ export function createPixiViewer(
   const lodRasterMaxScale = options.lod?.rasterMaxScale ?? 4;
   const customLayer = new Container();
   let showGrid = !!options.grid;
-  const routes: RouteOverlay[] = [];
+  const routes = new Map<string, RouteOverlay[]>();
   let routeVersion = 0;
   let renderedRouteKey = "";
   let renderedGridKey = "";
@@ -226,6 +229,7 @@ export function createPixiViewer(
       pressure = false;
       cache.reset();
       overlays.invalidate();
+      layers.invalidate();
     },
   });
   const { redraw, state, lost: contextLostListeners, restored: restoredListeners } = pipeline;
@@ -241,14 +245,20 @@ export function createPixiViewer(
   let closed = false;
   let initialized = false;
   let floor = model.floorId;
+  const layers = createViewerLayers({
+    underlay: options.screenOverlay?.background ? [options.screenOverlay.background] : [],
+    grid: [gridLayer],
+    venue: [overview.sprite, layer, marks],
+    routes: [routeLayer],
+    custom: [customLayer],
+    overlays: [overlayLayer],
+  }, options.layers ?? {}, redraw);
 
 
   // Only mutate our private projection. Preserve geometry and the WeakMap hit index.
   function applyDirtyPlaces(dirty: Set<string>) {
-    const changed = new Set<string>();
-    const overviewVisible = overview.sprite.visible;
-    const visibleSet =
-      !overviewVisible && cache.visible ? new Set(cache.visible) : undefined;
+    if (!dirty.size) return;
+    const visibleSet = overview.sprite.visible ? undefined : cache.visible;
     let visibleDirty = false;
     for (const id of dirty) {
       const owner = placeOwner.get(id);
@@ -267,16 +277,15 @@ export function createPixiViewer(
         : 1;
       const shape = owner.draw;
       shape.visualRevision = (shape.visualRevision ?? 0) + 1;
-      changed.add(owner.floorId);
       if (
         owner.floorId === floor &&
-        (overviewVisible || !visibleSet || visibleSet.has(shape))
+        (!visibleSet || visibleSet.has(shape))
       )
         visibleDirty = true;
       cache.changed(owner.floorId, id, shape, target);
     }
 
-    if (changed.has(floor) && visibleDirty) {
+    if (visibleDirty) {
       contentRevision++;
       redraw();
     }
@@ -313,7 +322,7 @@ export function createPixiViewer(
     renderedRouteKey = drawViewerRoutes(
       routeLayer,
       view,
-      routes.filter(r => r.floorId === floor),
+      routes.get(floor) ?? [],
       routeVersion,
       metersPerUnit,
       renderedRouteKey,
@@ -404,13 +413,15 @@ export function createPixiViewer(
         }
         cache.lastDrawKey = drawKey;
       }
-      drawGrid();
-      drawRoutes();
-      overlays.draw(view, floor, overscan, app.screen.width, app.screen.height, theme, lodOverlayLabelMinScale);
-      options.screenOverlay?.draw({
+      if (gridLayer.renderable) drawGrid();
+      if (routeLayer.renderable) drawRoutes();
+      if (overlayLayer.renderable) overlays.draw(view, floor, overscan, app.screen.width, app.screen.height, theme, lodOverlayLabelMinScale);
+      const frame = {
         floorId: floor, originX: view.x, originY: view.y, scale,
         width: app.screen.width, height: app.screen.height,
-      }, app.canvas);
+      };
+      layers.draw(frame);
+      options.screenOverlay?.draw(frame, app.canvas);
       app.render();
     }
   }
@@ -472,16 +483,13 @@ export function createPixiViewer(
     floors.clear();
     selected.clear();
     overlays.clear();
+    routes.clear();
     renderedRouteKey = "";
     renderedGridKey = "";
     host = undefined;
     view = undefined;
+    layers.destroy();
     if (initialized) app.destroy(true, { children: true });
-    else {
-      gridLayer.destroy();
-      routeLayer.destroy();
-      overlayLayer.destroy({ children: true });
-    }
   }
 
   function hitTest(event: { clientX: number; clientY: number }): {
@@ -526,14 +534,7 @@ export function createPixiViewer(
       app.stage.addChild(view);
       if (options.screenOverlay) app.stage.addChild(options.screenOverlay.layer);
       if (theme.background) app.renderer.background.color = theme.background;
-      if (options.screenOverlay?.background) view.addChild(options.screenOverlay.background);
-      view.addChild(gridLayer);
-      view.addChild(overview.sprite);
-      view.addChild(layer);
-      view.addChild(marks);
-      view.addChild(routeLayer);
-      view.addChild(customLayer);
-      view.addChild(overlayLayer);
+      layers.attach(view);
       pointers = bindPointers(app.canvas, view, () => redraw(true), {
         pan: options.camera?.pan,
         mouseTapSlop: options.gesture?.mouseTapSlop,
@@ -559,6 +560,7 @@ export function createPixiViewer(
   }
 
   const api = {
+    ...layers.api,
     hitTest,
     visitTargets(offer: Parameters<typeof space.visitTargets>[6]) {
       if (view && !closed && !state.lost)
@@ -682,7 +684,7 @@ export function createPixiViewer(
     patchSeatOverlays(
       changes: Iterable<readonly [string, SeatOverlay | null]>,
     ) {
-      if (overlays.patch(changes)) redraw();
+      if (overlays.patch(changes) && overlayLayer.renderable) redraw();
     },
     setTheme(next: ViewerTheme) {
       theme = {
@@ -704,10 +706,13 @@ export function createPixiViewer(
       redraw();
     },
     setRouteOverlays(next: readonly RouteOverlay[]) {
-      routes.length = 0;
+      routes.clear();
       for (const r of next) {
         if (r && r.points.length >= 2) {
-          routes.push({ ...r, floorId: r.floorId ?? floor, points: r.points.map((p) => ({ x: p.x, z: p.z })) });
+          const id = r.floorId ?? floor;
+          let list = routes.get(id);
+          if (!list) routes.set(id, list = []);
+          list.push({ ...r, floorId: id, points: r.points.map((p) => ({ x: p.x, z: p.z })) });
         }
       }
       routeVersion++;
@@ -720,7 +725,7 @@ export function createPixiViewer(
       const out: ProjectedLabel2D[] = [];
       const w = app.screen.width;
       const h = app.screen.height;
-      for (const [id, ov] of overlays.labels) {
+      for (const [id, ov] of overlayLayer.renderable ? overlays.visibleLabels(floor, view, w, h) : []) {
         if (out.length >= limit) break;
         if (!ov.label) continue;
         const seat = model.getSeat(id);

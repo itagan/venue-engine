@@ -154,9 +154,19 @@ export function createOverlayTiles(
 ) {
   const floors = new Map<string, Map<string, Tile>>();
   const active = new Set<Tile>();
-  const labels = new Map<string, SeatOverlay>();
+  // Stable label order must not depend on the direction of a pan or tile traversal.
+  let sequence = 0;
+  const labels = new Map<string, SeatOverlay & { order: number }>();
   let lastFloor: string | undefined;
   let lastStyle = "";
+  const dirty = new Set<Tile>();
+  let range:
+    { left: number; right: number; top: number; bottom: number } | undefined;
+  function invalidate() {
+    dirty.clear();
+    active.forEach(release);
+    range = undefined;
+  }
 
   function release(tile: Tile) {
     tile.node?.destroy({ children: true });
@@ -165,9 +175,10 @@ export function createOverlayTiles(
   }
 
   function clear() {
-    active.forEach(release);
+    invalidate();
     floors.clear();
     labels.clear();
+    sequence = 0;
   }
 
   function patch(changes: Iterable<readonly [string, SeatOverlay | null]>) {
@@ -175,8 +186,10 @@ export function createOverlayTiles(
     for (const [id, ov] of changes) {
       const seat = getSeat(id);
       if (!seat) continue;
-      const x = Math.floor(seat.position.x / metersPerUnit / tileSize) * tileSize;
-      const y = Math.floor(seat.position.z / metersPerUnit / tileSize) * tileSize;
+      const x =
+        Math.floor(seat.position.x / metersPerUnit / tileSize) * tileSize;
+      const y =
+        Math.floor(seat.position.z / metersPerUnit / tileSize) * tileSize;
       const key = x + ":" + y;
       let tiles = floors.get(seat.floorId);
       let tile = tiles?.get(key);
@@ -186,22 +199,69 @@ export function createOverlayTiles(
         if (!tile.entries.size) tiles!.delete(key);
       } else {
         if (sameOverlay(tile?.entries.get(id), ov)) continue;
-        if (!tiles) floors.set(seat.floorId, tiles = new Map());
-        if (!tile) tiles.set(key, tile = { x, y, entries: new Map() });
-        const copy = { ...ov };
+        if (!tiles) floors.set(seat.floorId, (tiles = new Map()));
+        if (!tile) tiles.set(key, (tile = { x, y, entries: new Map() }));
+        const copy = {
+          ...ov,
+          order: ov.label ? (labels.get(id)?.order ?? ++sequence) : 0,
+        };
         tile.entries.set(id, copy);
         if (ov.label) labels.set(id, copy);
         else labels.delete(id);
       }
       if (tile.node) release(tile);
-      changed = true;
+      if (!range) changed = true;
+      else if (
+        seat.floorId === lastFloor &&
+        x >= range.left &&
+        x <= range.right &&
+        y >= range.top &&
+        y <= range.bottom
+      ) {
+        if (tile.entries.size) dirty.add(tile);
+        else dirty.delete(tile);
+        changed = true;
+      }
     }
     return changed;
   }
 
+  function visibleLabels(
+    floor: string,
+    view: CameraContainer,
+    w: number,
+    h: number,
+  ): Iterable<[string, SeatOverlay]> {
+    const tiles = floors.get(floor);
+    if (!tiles || !labels.size) return [];
+    const unit = view.scale.x * tileSize;
+    const x = Math.floor((-40 - view.x) / unit),
+      y = Math.floor((-24 - view.y) / unit);
+    const width = Math.floor((w + 40 - view.x) / unit) - x + 1;
+    const height = Math.floor((h + 24 - view.y) / unit) - y + 1;
+    if (width * height >= Math.min(tiles.size, labels.size)) return labels;
+    const local: [string, SeatOverlay & { order: number }][] = [];
+    for (let i = 0; i < width; i++)
+      for (let j = 0; j < height; j++) {
+        const tile = tiles.get((x + i) * tileSize + ":" + (y + j) * tileSize);
+        if (tile)
+          for (const id of tile.entries.keys()) {
+            const label = labels.get(id);
+            if (label) local.push([id, label]);
+            if (local.length >= labels.size / 2) return labels;
+          }
+      }
+    return local.sort((a, b) => a[1].order - b[1].order);
+  }
+
   function draw(
-    view: CameraContainer, floor: string, overscan: number,
-    screenWidth: number, screenHeight: number, theme: ViewerTheme, labelMinScale: number,
+    view: CameraContainer,
+    floor: string,
+    overscan: number,
+    screenWidth: number,
+    screenHeight: number,
+    theme: ViewerTheme,
+    labelMinScale: number,
   ) {
     const scaleX = view.scale.x || 1;
     const showLabels = scaleX >= labelMinScale;
@@ -213,19 +273,53 @@ export function createOverlayTiles(
     const maxY = edge(screenHeight - view.y) + 2 * unitSize;
     const fontFamily = theme.fontFamily ?? DEFAULT_FONT_FAMILY;
     const defaultLabelColor = theme.overlayLabelColor ?? "#17314d";
-    const style = JSON.stringify([scaleX, fontFamily, defaultLabelColor, showLabels]);
-    if (lastFloor !== floor || lastStyle !== style) active.forEach(release);
+    const style = JSON.stringify([
+      scaleX,
+      fontFamily,
+      defaultLabelColor,
+      showLabels,
+    ]);
+    if (lastFloor !== floor || lastStyle !== style) invalidate();
     lastFloor = floor;
     lastStyle = style;
+    // Include the neighbouring tile at an exact boundary for strokes crossing the edge.
+    const left = (Math.ceil(minX / tileSize) - 1) * tileSize;
+    const top = (Math.ceil(minY / tileSize) - 1) * tileSize;
+    const right = Math.floor(maxX / tileSize) * tileSize;
+    const bottom = Math.floor(maxY / tileSize) * tileSize;
+    const stationary =
+      range &&
+      range.left === left &&
+      range.right === right &&
+      range.top === top &&
+      range.bottom === bottom;
+    if (stationary && !dirty.size) return;
+    range = { left, right, top, bottom };
     const tiles = floors.get(floor);
     if (!tiles) return;
-    for (const tile of tiles.values()) {
-      if (tile.x > maxX || tile.y > maxY || tile.x + tileSize < minX || tile.y + tileSize < minY) {
-        if (tile.node) release(tile);
-        continue;
-      }
+    const outside = (t: Tile) =>
+      t.x < left || t.x > right || t.y < top || t.y > bottom;
+    if (!stationary) for (const t of active) if (outside(t)) release(t);
+    const cols = (right - left) / tileSize + 1,
+      rows = (bottom - top) / tileSize + 1;
+    // Large sparse overviews are cheaper to scan than a mostly empty rectangular grid.
+    let candidates: Iterable<Tile> = tiles.values();
+    if (stationary) candidates = dirty;
+    else if (cols * rows < tiles.size) {
+      const local: Tile[] = [];
+      for (let i = 0; i < cols; i++)
+        for (let j = 0; j < rows; j++) {
+          const tile = tiles.get(
+            left + i * tileSize + ":" + (top + j * tileSize),
+          );
+          if (tile) local.push(tile);
+        }
+      candidates = local;
+    }
+    for (const tile of candidates) {
+      if (outside(tile)) continue;
       if (tile.node) continue;
-      const node = tile.node = new Container();
+      const node = (tile.node = new Container());
       const overlayGfx = new Graphics();
       node.addChild(overlayGfx);
       layer.addChild(node);
@@ -245,13 +339,17 @@ export function createOverlayTiles(
         }
         if (showLabels && ov.label) {
           const fill = ov.labelColor ?? defaultLabelColor;
-          const text = new Text({ text: ov.label, style: { fontFamily, fontSize: 9, fill } });
+          const text = new Text({
+            text: ov.label,
+            style: { fontFamily, fontSize: 9, fill },
+          });
           text.anchor.set(0.5, 0);
           text.position.set(sx, sy + 11);
           node.addChild(text);
         }
       }
     }
+    dirty.clear();
   }
-  return { patch, clear, draw, labels, invalidate: () => active.forEach(release) };
+  return { patch, clear, draw, visibleLabels, invalidate };
 }
