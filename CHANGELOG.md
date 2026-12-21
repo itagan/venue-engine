@@ -1,6 +1,6 @@
 # CHANGELOG
 
-本文档记录 `@itagan/venue-engine` 与 `@itagan/venue-three` 各轮迭代的核心变更。历史评审与验证报告保留在 `reviews/` 目录中，原始性能采样见 `reviews/sdk-*-metrics.json`。`*-local.0` 版本均为本地验证版本，未发布至 npm；`0.11.0-alpha.0` 为计划发布的首个预发布版本（dist-tag `alpha`）。
+本文档记录 `@itagan/venue-engine` 与 `@itagan/venue-three` 各轮迭代的核心变更。历史评审与验证报告保留在 `reviews/` 目录中，原始性能采样见 `reviews/sdk-*-metrics.json`。`*-local.0` 版本均为本地验证版本，未发布至 npm；`0.11.0-alpha.0` 为已发布的首个预发布版本（dist-tag `alpha`）。
 
 ## [Unreleased]
 
