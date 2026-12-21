@@ -254,6 +254,19 @@ export interface ClearanceIssue {
   minGap: number;
 }
 
+function volumeBounds(shape: Solid) {
+  if (shape.radius !== undefined) {
+    const r = shape.radius;
+    return {
+      minX: shape.center.x - r,
+      maxX: shape.center.x + r,
+      minY: shape.center.z - r,
+      maxY: shape.center.z + r,
+    };
+  }
+  return bounds(shape.polygon);
+}
+
 /**
  * Check minimum horizontal clearance between spatial volumes on the same floor.
  * Skips pairs with the same `id` or pairs whose policies have no spatial contact.
@@ -341,7 +354,7 @@ export function checkClearance(
     }
     let sizeSum = 0;
     const entries = idxs.map((idx) => {
-      const b = bounds(volumes[idx].shape.polygon);
+      const b = volumeBounds(volumes[idx].shape);
       sizeSum += Math.max(b.maxX - b.minX, b.maxY - b.minY);
       return {
         bounds: b,

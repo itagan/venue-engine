@@ -192,4 +192,82 @@ describe("findRoute", () => {
       ),
     ).toThrow(VenueError);
   });
+
+  it("prefers low-cost corridor with corridorWeight: 0.2", () => {
+    const doc = makeDoc();
+    doc.features = [
+      {
+        id: "corridor-north",
+        floorId: "f1",
+        role: "corridor",
+        name: "North Corridor",
+        position: { x: 5, y: 0, z: -2 },
+        rotation: 0,
+        width: 10,
+        depth: 1.5,
+      },
+    ];
+    const res = findRoute(
+      doc,
+      { floorId: "f1", x: 0, z: 0 },
+      { floorId: "f1", x: 10, z: 0 },
+      { cellSize: 0.5, agentRadius: 0.1, corridorWeight: 0.2 },
+    );
+    expect(res).toBeDefined();
+    // Should bend north toward z = -2 to ride the cheap corridor
+    expect(Math.min(...res!.segments[0].points.map((p) => p.z))).toBeLessThan(
+      -1,
+    );
+  });
+
+  it("avoids cutting diagonally through single-sided obstacle corners", () => {
+    const doc = makeDoc();
+    doc.features = [
+      {
+        id: "corner-block",
+        floorId: "f1",
+        role: "obstacle",
+        name: "Block",
+        position: { x: 1, y: 0, z: 0 },
+        rotation: 0,
+        width: 1,
+        depth: 1,
+      },
+    ];
+    const res = findRoute(
+      doc,
+      { floorId: "f1", x: 0, z: 0 },
+      { floorId: "f1", x: 2, z: 1 },
+      { cellSize: 0.5, agentRadius: 0 },
+    );
+    expect(res).toBeDefined();
+    expect(res!.distance).toBeGreaterThan(Math.hypot(2, 1));
+  });
+
+  it("routes around circular round-table obstacles", () => {
+    const doc = makeDoc();
+    doc.features = [];
+    doc.entities = [
+      {
+        id: "round-tbl",
+        floorId: "f1",
+        kind: "table",
+        name: "Round Table",
+        position: { x: 5, y: 0, z: 0 },
+        rotation: 0,
+        width: 3,
+        depth: 3,
+        height: 0.75,
+        appearance: { tableShape: "circle" },
+      },
+    ];
+    const res = findRoute(
+      doc,
+      { floorId: "f1", x: 0, z: 0 },
+      { floorId: "f1", x: 10, z: 0 },
+      { cellSize: 0.5, agentRadius: 0.2 },
+    );
+    expect(res).toBeDefined();
+    expect(res!.distance).toBeGreaterThan(10.2);
+  });
 });

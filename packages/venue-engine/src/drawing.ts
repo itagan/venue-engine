@@ -66,9 +66,17 @@ export function polygonDraft(tool: ObjectTool, active: () => void) {
         !floorId.trim()
       )
         throw new VenueError("INVALID_ARGUMENT", "对象轮廓无效");
-      const data = Object.freeze({ ...fields });
-      if (!isValidExtensionFields(data))
+      if (!isValidExtensionFields(fields))
         throw new VenueError("INVALID_ARGUMENT", "对象字段无效");
+      const deepFreeze = <T>(val: T): T => {
+        if (val && typeof val === "object" && !Object.isFrozen(val)) {
+          Object.freeze(val);
+          for (const v of Object.values(val as Record<string, unknown>))
+            deepFreeze(v);
+        }
+        return val;
+      };
+      const data = deepFreeze(structuredClone(fields));
       const { height, color, name } = tool.describe(data);
       if (
         !Number.isFinite(height) ||

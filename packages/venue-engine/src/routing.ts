@@ -119,7 +119,23 @@ function polylineLength(pts: readonly Point[]): number {
   return total;
 }
 
+function solidBounds(s: Solid) {
+  if (s.radius !== undefined) {
+    const r = s.radius;
+    return {
+      minX: s.center.x - r,
+      maxX: s.center.x + r,
+      minY: s.center.z - r,
+      maxY: s.center.z + r,
+    };
+  }
+  return bounds(s.polygon);
+}
+
 function shapeContains(s: Solid, p: Point): boolean {
+  if (s.radius !== undefined) {
+    return Math.hypot(p.x - s.center.x, p.z - s.center.z) <= s.radius + 1e-9;
+  }
   return contains(s.polygon, p, s.holes);
 }
 
@@ -129,6 +145,7 @@ interface FloorGrid {
   cols: number;
   rows: number;
   step: number;
+  minWeight: number;
   blocked: Uint8Array;
   weight: Float32Array;
 }
@@ -154,12 +171,12 @@ function buildFloorGrid(
   };
   for (const p of points) expand(p.x, p.z);
   for (const s of obstacles) {
-    const b = bounds(s.polygon);
+    const b = solidBounds(s);
     expand(b.minX - radius, b.minY - radius);
     expand(b.maxX + radius, b.maxY + radius);
   }
   for (const s of corridors) {
-    const b = bounds(s.polygon);
+    const b = solidBounds(s);
     expand(b.minX, b.minY);
     expand(b.maxX, b.maxY);
   }
@@ -184,7 +201,7 @@ function buildFloorGrid(
   weight.fill(1);
 
   const cellBounds = (s: Solid, inflate: number) => {
-    const b = bounds(s.polygon);
+    const b = solidBounds(s);
     const c0 = Math.max(0, Math.floor((b.minX - inflate - minX) / actualStep));
     const c1 = Math.min(
       cols - 1,
@@ -236,7 +253,16 @@ function buildFloorGrid(
     }
   }
 
-  return { minX, minZ, cols, rows, step: actualStep, blocked, weight };
+  return {
+    minX,
+    minZ,
+    cols,
+    rows,
+    step: actualStep,
+    minWeight: corridors.length ? Math.min(1, corridorWeight) : 1,
+    blocked,
+    weight,
+  };
 }
 
 function runAStar(
@@ -272,9 +298,10 @@ function runAStar(
   const closed = new Uint8Array(total);
   gScore[start] = 0;
 
+  const hScale = Math.min(1, grid.minWeight);
   // Binary min-heap of [fScore, nodeIdx]
   const heapIdx: number[] = [start];
-  const heapF: number[] = [Math.hypot(gc - sc, gr - sr) * 0.5];
+  const heapF: number[] = [Math.hypot(gc - sc, gr - sr) * hScale];
   const swap = (i: number, j: number) => {
     const ti = heapIdx[i];
     heapIdx[i] = heapIdx[j];
@@ -338,14 +365,14 @@ function runAStar(
       if (next !== goal && blocked[next]) continue;
       // Avoid cutting diagonally through blocked orthogonal corners
       if (dc !== 0 && dr !== 0) {
-        if (blocked[cr * cols + nc] && blocked[nr * cols + cc]) continue;
+        if (blocked[cr * cols + nc] || blocked[nr * cols + cc]) continue;
       }
       const w = (weight[curr] + weight[next]) * 0.5;
       const tentative = cg + moveCost * w;
       if (tentative < gScore[next]) {
         gScore[next] = tentative;
         cameFrom[next] = curr;
-        const h = Math.hypot(gc - nc, gr - nr) * 0.5;
+        const h = Math.hypot(gc - nc, gr - nr) * hScale;
         push(next, tentative + h);
       }
     }
@@ -527,35 +554,53 @@ export function findRoute(
     }
   }
 
-  for (const [floorId, floorPorts] of portsByFloor) {
-    if (floorPorts.length < 2) continue;
-    const grid = buildFloorGrid(
-      obstaclesByFloor.get(floorId) ?? [],
-      corridorsByFloor.get(floorId) ?? [],
-      floorPorts,
-      cellSize,
-      agentRadius,
-      corridorWeight,
-      maxCells,
-    );
-    for (let i = 0; i < floorPorts.length; i++) {
-      for (let j = i + 1; j < floorPorts.length; j++) {
-        const a = floorPorts[i];
-        const b = floorPorts[j];
-        const res = runAStar(grid, a, b);
-        if (!res) continue;
-        adj[a.id].push({ to: b.id, cost: res.distance, path: res });
-        adj[b.id].push({
-          to: a.id,
-          cost: res.distance,
-          path: {
-            points: [...res.points].reverse(),
-            distance: res.distance,
-          },
-        });
-      }
+  // Lazy intra-floor grid cache + memoized A* edges expanded on demand by Dijkstra
+  const gridsByFloor = new Map<string, FloorGrid>();
+  const pathCache = new Map<
+    string,
+    { points: Point[]; distance: number } | undefined
+  >();
+  const getIntraFloorEdges = (u: Port): Edge[] => {
+    const floorPorts = portsByFloor.get(u.floorId);
+    if (!floorPorts || floorPorts.length < 2) return [];
+    let grid = gridsByFloor.get(u.floorId);
+    if (!grid) {
+      grid = buildFloorGrid(
+        obstaclesByFloor.get(u.floorId) ?? [],
+        corridorsByFloor.get(u.floorId) ?? [],
+        floorPorts,
+        cellSize,
+        agentRadius,
+        corridorWeight,
+        maxCells,
+      );
+      gridsByFloor.set(u.floorId, grid);
     }
-  }
+    const edges: Edge[] = [];
+    for (const v of floorPorts) {
+      if (v.id === u.id) continue;
+      const a = u.id < v.id ? u : v;
+      const b = u.id < v.id ? v : u;
+      const key = `${a.id}:${b.id}`;
+      let res: { points: Point[]; distance: number } | undefined;
+      if (pathCache.has(key)) {
+        res = pathCache.get(key);
+      } else {
+        res = runAStar(grid, a, b);
+        pathCache.set(key, res);
+      }
+      if (!res) continue;
+      edges.push({
+        to: v.id,
+        cost: res.distance,
+        path:
+          u.id === a.id
+            ? res
+            : { points: [...res.points].reverse(), distance: res.distance },
+      });
+    }
+    return edges;
+  };
 
   // Dijkstra from node 0 to node 1
   const n = ports.length;
@@ -578,7 +623,8 @@ export function findRoute(
     }
     if (u === -1 || u === 1) break;
     visited[u] = 1;
-    for (const edge of adj[u]) {
+    const expand = [...adj[u], ...getIntraFloorEdges(ports[u])];
+    for (const edge of expand) {
       const nd = best + edge.cost;
       if (nd < dist[edge.to]) {
         dist[edge.to] = nd;
