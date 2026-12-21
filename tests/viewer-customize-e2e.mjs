@@ -366,6 +366,24 @@ try {
   assert.deepEqual(await read(),["focus/pin","activate/pin/keyboard","pick/pin","activate/pin/keyboard","pick/pin","focus/"]);
   await page.evaluate(()=>window.inputs.off());
   assert.equal(await canvas.getAttribute("tabindex"),saved);
+  // Exercise native pointer capture and cancellation with Chromium touch input.
+  const client = await page.context().newCDPSession(page);
+  const touch = (type, ...touchPoints) =>
+    client.send("Input.dispatchTouchEvent", { type, touchPoints });
+  const first = { id: 1, x: 150, y: 150 };
+  await touch("touchStart", first);
+  await touch("touchCancel");
+  await page.waitForTimeout(160);
+  assert.deepEqual(await read(), []);
+  await touch("touchStart", first, { id: 2, x: 180, y: 160 });
+  await page.waitForTimeout(160);
+  await touch("touchEnd");
+  assert.deepEqual(await read(), []);
+  await touch("touchStart", first);
+  await page.waitForTimeout(200);
+  await touch("touchEnd");
+  assert.deepEqual(await read(), ["longPress/pin/touch"]);
+  await client.detach();
   await page.evaluate(()=>window.inputs.v.destroy());
   assert.deepEqual(errors,[]);
 

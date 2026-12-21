@@ -59,3 +59,20 @@
 - 会务管理端类型检查、306 项单测、构建、Sites 4 项、SDK 双画布和万人场景、三维提示浏览器验证通过。3D 选中对象提示点击只提交一次稳定业务 ID，禁用选择和拖动后返回起点不会触发选择。会务 H5 检查、14 项单测、构建及 390×844 浏览器验证通过。个人标记和清空后直接点座各产生一次座位事件，无所属桌事件。两端截图保存在管理端 test-results/sdk-three-markers.png 和 sdk-h5-markers.png。
 - 演出内置浏览器本地 54117 端口的 `/#/shows/demo-a/seats` 使用模拟数据。点击“找2座”得到 A 排 5、6 座，点击序号 1 仅移除 5 座，6 座重排为 1，金额从 1,760 元降至 880 元。模拟被抢后移除冲突，金额和标记均清零。390×844 Chrome 压测核验底图、序号命中及 20 次卸载无残余画布。360、390、430 像素移动端 E2E 通过，截图在 apps/h5/test-results/sdk-order.png。
 - 演出 `npm run verify`、Vue 2.7 示例构建及浏览器测试完成。PC 编辑器用例在全部断言完成后退出等待过长，向该测试进程发送 TERM 后主流程继续并以 0 退出。另用独立 Vite 预览和 PC_URL 单独重跑 editor.mjs，断言通过，Chrome 正常退出，进程返回 0。两个业务项目仍有 Vite 大分块提示，未验证真机、真实库存或生产排座服务。
+
+## 第五轮 · 统一交互事件与渲染模块解耦
+
+三个项目保留在 feat/venue-audit-local。SDK 运行时代码 c49819e4cd，演出 4ffccff，会务 ee5ceea。使用 node scripts/pack-local.mjs 生成 0.11.0-audit.gc49819e4cd。三个依赖树在临时目录用 npm ci --offline --ignore-scripts 复装成功，scripts/check-local.py 校验五处安装通过。临时包仅保存在工作区 .sdk-local，未发布、合并或推送。
+
+### 设计与兼容性
+
+- 2D 场景查看器和 Three 适配器共用 createSceneInput。由端口提供命中、方向导航和确认，保留相机手势和底层 Viewer 回调。onInteraction 覆盖 hover、doubleClick、contextMenu、longPress、focus 和 activate。业务选择通过 onPickTarget 处理一次。双击保留浏览器的两次轻点，不用于提交业务操作。
+- 订阅 focus 启用键盘，宿主绘制焦点。首次方向键从视口中心定位，之后按方向移动，确认时复核目标。2D 查询可见分块，3D 按键时投影当前楼层候选，未对每个对象做遮挡判断。大规模密集场景的连续按键延迟还需单独测量。
+- viewer-space 管理空间索引、命中和可见目标枚举，viewer-cache 管理可见块、图集增量刷新与回收。viewer.ts 从 1154 行缩至 940 行，仍管理挂载、镜头、绘制调度和上下文恢复。按 tests/budgets.mjs 的传递依赖 gzip 口径，viewer 29070 字节，profiles 37075 字节，interaction 9578 字节，scene 23584 字节，均在原预算内。
+
+### 验证与边界
+
+- SDK 通过 npm run verify、npm run test:viewer-e2e 和 npm run docs:check。追加 Chromium 触摸模拟后单独复跑 node tests/viewer-customize-e2e.mjs，验证触摸取消、双指、长按抬起、拖动、悬停、右键、双击、键盘确认和取消订阅。
+- 演出通过 npm run verify、Vue 2.7 示例构建与测试、node apps/h5/tests/bench.mjs。内置浏览器使用 http://127.0.0.1:54117/#/shows/demo-a/seats 模拟场次，方向键从 E 排 6 座移到 7 座，确认提示不可售，返回 6 座后选择全价票仅增加 1 张，金额 580 元。随后补充票种弹层输入隔离并由移动端 E2E 验证。360、390、430 像素回归通过，截图在 apps/h5/test-results/sdk-order.png。390×844 无头 Chrome 的 6 万座样本中，更新两条标记中的一条到下一帧 P95 为 17.6 ms。20 次挂载销毁后残留画布为 0。
+- 会务管理端通过 npm run check、npm test（306 项）、npm run build、npm run test:sites（4 项）、npm run sdk:check，以及 node sdk-validation/three-markers.mjs。三维模式移除宿主的指针与射线代码，验证禁用选择、拖动回原点、键盘选桌和释放。截图在 apps/admin-web/test-results/sdk-three-markers.png。H5 通过检查、14 项单测、构建和 node tests/sdk-canvas.mjs，验证长按不选座、键盘确认只派发一次以及连续切图。python3 docs/scripts/check_docs.py 通过。
+- 两个宿主仍有 Vite 大分块提示。浏览器测量使用本机和模拟数据，未覆盖真机多点触控、生产库存或真实排座服务。演出 PC 编辑器与会务 2D 编辑工具仍使用原有编辑手势，本次统一输入接入集中在两端 H5 和会务管理端 3D。
