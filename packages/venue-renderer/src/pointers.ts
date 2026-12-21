@@ -14,11 +14,13 @@ export function bindPointers(
     ...options,
     camera({ from, to, factor }) {
       const bounds = canvas.getBoundingClientRect();
-      const anchor = view.toWorld(from.x - bounds.left, from.y - bounds.top);
+      const start = view.local(bounds, from.x, from.y);
+      const end = view.local(bounds, to.x, to.y);
+      const anchor = view.toWorld(start.x, start.y);
       if (factor !== 1) view.setZoom(view.scale.x * factor, false);
       view.position.set(
-        to.x - bounds.left - anchor.x * view.scale.x,
-        to.y - bounds.top - anchor.y * view.scale.y,
+        end.x - anchor.x * view.scale.x,
+        end.y - anchor.y * view.scale.y,
       );
       sync();
     },

@@ -1,0 +1,148 @@
+import type { Application, Container } from "pixi.js";
+import { world } from "@itagan/venue-geometry";
+import { createLayer } from "./layer";
+import { cacheLimits, cacheUsage, type CacheBudget } from "./cache-budget";
+import { createOverview } from "./overview";
+import type { createViewerSpace } from "./viewer-space";
+import type { DrawShape, Palette } from "./shape";
+import type { ViewerTheme } from "./theme";
+import type { CameraContainer } from "./camera";
+
+/** Own GPU-backed layers, atlas patch limits and visible-region invalidation together. */
+export function createViewerCache(
+  app: Application,
+  layer: Container,
+  space: ReturnType<typeof createViewerSpace>,
+  compact: boolean,
+  overscan: number,
+  onPaint?: Parameters<typeof createLayer>[1],
+  budget?: CacheBudget,
+) {
+  const { drawIndices, drawFloors } = space;
+  const limits = cacheLimits(compact, budget);
+  const painted = createLayer(layer, onPaint, compact, undefined, limits.rowBytes);
+  const overview = createOverview(Math.sqrt(limits.overviewBytes / 4), compact, limits.stampBytes / 4);
+  let lastDrawKey = "";
+  let visibleCache:
+    { key: string; blocks: DrawShape[]; members?: Set<DrawShape> } | undefined;
+  let atlasFloor: string | undefined;
+  const atlasChanges = new Map<string, { x: number; y: number }>();
+  function invalidateAtlas() {
+    atlasFloor = undefined;
+    atlasChanges.clear();
+    overview.invalidate();
+  }
+  // Quantize like the layer overscan. Keep an extra margin for labels.
+  function visibleBlocks(floor: string, camera: CameraContainer, key: string) {
+    const index = drawIndices.get(floor);
+    if (!index) return drawFloors.get(floor)!;
+    const scale = camera.scale.x;
+    const edge = (px: number) => (Math.floor(px / overscan) * overscan) / scale;
+    if (visibleCache?.key === key) return visibleCache.blocks;
+    const blocks = index.queryRect({
+      minX: edge(-camera.x) - overscan / scale - 40,
+      minY: edge(-camera.y) - overscan / scale - 40,
+      maxX: edge(app.screen.width - camera.x) + (2 * overscan) / scale + 40,
+      maxY: edge(app.screen.height - camera.y) + (2 * overscan) / scale + 40,
+    });
+    visibleCache = { key, blocks };
+    return blocks;
+  }
+  function refreshOverview(
+    floor: string,
+    shapes: DrawShape[],
+    colors: Palette,
+    theme: ViewerTheme,
+    paletteVersion: number,
+    themeVersion: number,
+  ) {
+    const index = drawIndices.get(floor);
+    const version = JSON.stringify([floor, paletteVersion, themeVersion]);
+    if (
+      atlasFloor === floor &&
+      atlasChanges.size &&
+      (!index ||
+        !overview.patch(
+          atlasChanges.values(),
+          drawFloors.get(floor)!,
+          index,
+          app.renderer,
+        ))
+    )
+      overview.invalidate();
+    overview.draw(shapes, colors, new Set(), version, theme);
+    atlasFloor = floor;
+    atlasChanges.clear();
+  }
+  function trimCaches(hidden: boolean) {
+    if (!layer.visible || hidden) {
+      painted.release();
+      visibleCache = undefined;
+    }
+    if (!overview.sprite.visible || hidden) {
+      invalidateAtlas();
+      overview.release();
+    }
+    lastDrawKey = "";
+  }
+
+  return {
+    overview,
+    painted,
+    limits,
+    usage: () => cacheUsage(limits, overview, painted),
+    releaseOverview() {
+      invalidateAtlas();
+      overview.release();
+    },
+    visibleBlocks,
+    refreshOverview,
+    invalidateAtlas,
+    trimCaches,
+    get lastDrawKey() {
+      return lastDrawKey;
+    },
+    set lastDrawKey(value: string) {
+      lastDrawKey = value;
+    },
+    get visible() {
+      if (!visibleCache) return;
+      return (visibleCache.members ??= new Set(visibleCache.blocks));
+    },
+    dropVisible() {
+      visibleCache = undefined;
+    },
+    releaseDetail() {
+      painted.release();
+      visibleCache = undefined;
+    },
+    reset() {
+      invalidateAtlas();
+      overview.release();
+      painted.release();
+      visibleCache = undefined;
+      lastDrawKey = "";
+    },
+    changed(
+      floor: string,
+      id: string,
+      shape: DrawShape,
+      target: DrawShape["b"] | DrawShape["list"][number],
+    ) {
+      if (atlasFloor === floor) {
+        if (
+          target === shape.b ||
+          atlasChanges.size >= (overview.sprite.visible ? 256 : 2048)
+        )
+          invalidateAtlas();
+        else atlasChanges.set(id, world(shape.b, target));
+      }
+    },
+    destroy() {
+      painted.clear();
+      overview.destroy();
+      atlasChanges.clear();
+      visibleCache = undefined;
+    },
+  };
+}

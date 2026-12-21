@@ -1,3 +1,4 @@
+export * from "@itagan/venue-model/markers";
 export { openSceneCheckpoints } from "./checkpoints";
 export * from "./assembly";
 import type { SceneSnapshot } from "./session";
@@ -34,6 +35,7 @@ export type {
   VenueUnderlay,
 } from "@itagan/venue-model";
 export {
+  visibleEntities,
   CURRENT_SCHEMA_VERSION,
   migrateVenueDocument,
   validateVenueDocument,

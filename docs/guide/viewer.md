@@ -173,3 +173,96 @@ const customLayer = viewer.getCustomLayer();
 - [娱乐演出场景完整接入案例](./show)
 - [高性能调优与 GPU 资源管理指南](./performance)
 - [逐入口 API 声明：./viewer](/reference/viewer)
+
+## 场景预设与虚拟标记
+
+可选入口 `@itagan/venue-engine/profiles` 在二维查看器之上提供稀疏标记。原 `createPixiViewer`、座位覆盖层和路线 API 均保留。仅使用常规查看器的应用无需引入预设模块。
+
+```ts
+import { createSceneViewer, resolveSceneConfig } from "@itagan/venue-engine/profiles"
+
+const config = resolveSceneConfig("meeting", {
+  markers: { limit: 30, styles: { personal: { background: "#9f1239" } } },
+})
+const viewer = createSceneViewer(doc, { config, grid: false })
+await viewer.mount(host)
+viewer.setMarkers([
+  { id: "me", anchor: { kind: "seat", id: seatId }, label: "我", priority: 100, style: "personal" },
+  { id: "stage", anchor: { kind: "entity", id: stageId }, label: "舞台", minScale: 0.5 },
+  { id: "start", anchor: { kind: "point", floorId, x: 1, z: 2 }, label: "入口", interactive: true },
+])
+const off = viewer.onPickMarker(id => console.log(id))
+viewer.patchMarkers([["stage", null]])
+viewer.patchAppearance({ markers: { gap: 6 }, grid: true })
+// 组件卸载时执行 off() 和 viewer.destroy()
+```
+
+- 合并顺序为 SDK 默认值、`preset`、`config`、实例选项。主题座位、相机、手势、LOD、标记样式按字段合并，可用 `resolveSceneConfig` 组合多层 JSON 配置。回调单独传给实例。运行时 `patchAppearance` 支持主题、网格和标记配置，其他选项需要重建。
+- `default` 使用自动渲染、关闭网格、最多 100 条。演出 `performance` 使用 compact 和 20 条上限，会务 `meeting` 使用自动渲染、网格和个人、换座、引导样式。两业务预设默认纹理告警为 24 MiB。
+- 标记 ID 独立于座位和实体 ID。点坐标为楼层米制 XZ，实体使用中心点，座位跟随其所属楼层和图层。隐藏图层不显示，未知锚点或同批重复 ID 拒绝整批。增量值为完整替换记录，null 删除。标记不写入几何、库存或分配。
+- `offset` 为相对锚点的 CSS 像素偏移，默认上方 24 px。先按当前楼层、可视范围和相机 scale 过滤，再按 priority 降序、同级插入顺序布局。优先尝试指定位置，冲突时尝试下方和更远位置，无空间则隐藏。避让只在本标记层内生效。可配置 `avoidOverlap`、`gap`、`limit`。大规模逐席色环、徽标继续用分块的 `patchSeatOverlays`。
+- 默认使用画布单行文本。设 `markers.labelMode` 为 `external` 后可在 `onViewportChange` 中用 `projectMarkers()` 取得最近渲染帧的屏幕中心、尺寸和颜色，供 DOM 以相同边界定位。使用纯文本绑定并保持容器指针穿透。仅 `interactive: true` 在点击时拦截底层选择，`onBeforePick` 仍可取消派发。
+
+## 已校准底图
+
+在 `createSceneViewer` 返回的实例上调用 `viewer.setUnderlayImages(new Map([[url, image]]))`。键对应 `doc.underlays[].url`，值为宿主已加载的 HTMLImageElement 或 HTMLCanvasElement。SDK 不发起下载，缺失资源会跳过，传空 Map 清空。宿主负责校验地址和图片大小。底图按楼层显示，中心取 position 的 XZ 坐标（默认原点），宽深单位为米，按顺时针角度旋转，在网格和实体下方绘制。底图不影响自动取景和拾取。文字实体优先显示 appearance.caption，缺省时使用 name。
+
+## 分块更新和统一点选
+
+标记以楼层和 8 米网格索引，按优先级合并可见分块。更新文字、样式、偏移或交互开关可复用排序。删除和迁移只会使涉及分块的排序失效。更新前后锚点都在当前视口外时，二维查看器保留本帧并跳过重绘。已经知道变更 ID 时直接使用 `patchMarkers`。若宿主只有两个不可变的 Map 快照，使用 `diffMarkers` 生成补丁，二者均从 profiles 或 scene 入口获取标记类型。
+
+```ts
+import { diffMarkers } from "@itagan/venue-engine/profiles"
+viewer.patchMarkers(diffMarkers(previous, next))
+const off = viewer.onPickTarget(hit => {
+  if (hit.kind === "marker") showGuide(hit.id, hit.anchor)
+  else if (hit.kind === "seat") selectSeat(hit.id)
+  else selectEntity(hit.id)
+})
+```
+
+补丁保留同优先级标记的插入顺序。调整顺序时可改 priority 或调用 setMarkers 全量替换。可交互标记优先，其次是座位和实体。非交互标记允许点击穿透。统一回调每次点选至多派发一个目标，站区按实体返回。旧 onPick、onPickEntity 和 onPickMarker 仍可用，同一业务操作只订阅一套回调。onBeforePick 返回 false 可取消点选。
+
+`viewer.pickTarget(event)` 只查询，不派发，传入 clientX 和 clientY。仅查标记时使用 `viewer.pickMarker(x, y)`，传入相对视口左上角的 CSS 像素，返回标记 ID 或 undefined。命中使用最近投影帧，按标记矩形边界和展示优先级判断。补丁影响当前画面时，需等待下一帧再查询。
+
+### 统一输入
+
+`createSceneViewer` 挂载时自动绑定画布。用 `viewer.onInteraction(type, listener)` 订阅，每次订阅返回取消函数。事件提供 type、source、画布内 CSS 像素 x/y 与可选 target。hover 每帧最多查询一次，目标变化时通知。离开或失焦时清除提示。contextMenu 仅在订阅时接管菜单。longPress 默认 500 ms，可用 input.longPressMs 修改，触发后抬起不再点选。拖动阈值沿用 gesture。
+
+订阅 focus 后画布进入 Tab 顺序，宿主负责画焦点。首个方向键从视口中心开始，之后按方向移动。可用 input.focusable 过滤业务不可选对象。Enter 或空格确认，Escape 清除。视口变化会清除焦点。activate 用于观察输入来源，业务选择统一放在 onPickTarget，避免重复执行。原有 onPick 仍用于指针点座。doubleClick 沿用浏览器顺序，前两次轻点仍分别派发。input.enabled 返回 false 时禁用场景输入，镜头控制独立。
+
+### 世界图层与自定义绘制
+
+2D 查看器按 underlay、grid、venue、routes、custom、overlays 从后往前绘制，屏幕标记始终在世界层上方。venue 包含概览、细节和选中反馈，不能单独隐藏。文档内实体继续按自身图层的 zIndex 排序。grid 配置控制网格生成，layers.grid 控制该层是否展示。
+
+```ts
+const aisles = viewer.registerLayer("aisles", {
+  before: "venue",
+  draw(container, frame) {
+    // 容器随相机变换。复用已有节点，按楼层更新内容。
+    container.alpha = frame.floorId === "main" ? 1 : 0.5;
+  },
+});
+viewer.setLayerVisible("routes", false);
+aisles.invalidate();
+```
+
+可在挂载前或挂载后注册。同一插入点按注册顺序绘制，默认插在 overlays 前。用 `viewer.layerOrder()` 检查顺序。图层采用绘图单位，米制坐标需除以 metersPerUnit。通过返回的 container 持有 Pixi 子节点，draw 仅在初次绘制、视口变化、重新显示、上下文恢复或调用该图层 invalidate 时触发。业务数据变化后主动调用 invalidate。注销时调用 `aisles.dispose()`，查看器销毁时自动清理子节点，外部纹理由宿主管理。自定义图层不拦截命中。交互标记请使用 setMarkers。
+
+场景预设的 layers 和 patchAppearance 支持控制内置辅助层的显隐。隐藏 overlays 会同步隐藏 projectLabels 中的座位覆盖标签，保留逻辑记录。局部视口按世界瓦片查询，静止期间只重绘变动瓦片。隐藏图层不会自动释放所有资源，需要移除底图资源时传入空的图片集合。
+
+## 画布缓存预算
+
+查看器和二维编辑器在创建时接受 `cacheBudget`。场景预设、基础配置与实例参数逐字段合并。每个实例独立限额，以下是允许的最大值，也是省略时的默认值。
+
+| 字段 | 紧凑模式 | 质量模式和编辑器 |
+| --- | --- | --- |
+| overviewBytes | 1280² × 4 | 3072² × 4 |
+| rowBytes | 16 MiB | 24 MiB |
+| stampBytes | 4 MiB | 0 |
+
+字节数取非负安全整数。概览至少 262144 字节，按可容纳的最大正方形整数边长向下取整。行纹理不足时回到矢量绘制，静态图章不足时回到普通重绘，两者均可设为零。降低预算可能降低概览清晰度或增加绘制耗时。
+
+`releaseInactive` 默认关闭。打开后切换概览与细节时释放非活动缓存，查看器跳过 `prepareOverview()` 预热。可用 `trimCaches()` 主动清理，编辑器会在下次绘制重建当前需要的资源。
+
+`textureBudget().limits` 返回生效限额，`overviewBytes`、`rowBytes`、`staticCanvasBytes` 分别报告当前 RGBA8 像素估算。查看器的 `textureWarningBytes` 仍只对概览与行纹理之和告警。这些限额不覆盖主画布、底图、文字、空间索引、驱动副本或整个应用内存。

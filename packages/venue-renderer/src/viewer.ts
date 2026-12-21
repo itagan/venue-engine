@@ -1,4 +1,7 @@
-import { splitDrawShape } from "./chunks";
+import type { CacheBudget } from "./cache-budget";
+export type { CacheBudget } from "./cache-budget";
+import { createViewerLayers, type LayerVisibility } from "./viewer-layers";
+export type { LayerVisibility, WorldLayerOptions } from "./viewer-layers";
 import { bindPointers } from "./pointers";
 import { Application, Container, Graphics } from "pixi.js";
 import { CameraContainer } from "./camera";
@@ -7,24 +10,13 @@ import {
   createSeatStateStore,
   type SeatVisualState,
 } from "@itagan/venue-model/seat-state";
-import {
-  createSeatLookup,
-  createSpatialIndex,
-  insidePolygon,
-  local,
-  polygonHolePoints,
-  polygonPoints,
-  world,
-  type SpatialIndex,
-} from "@itagan/venue-geometry";
 import type { VenueDocument } from "@itagan/venue-model";
 export type { VenueDocument, VenueSeat, VenueEntity } from "@itagan/venue-model";
 export type { SeatVisualState } from "@itagan/venue-model/seat-state";
 import {
   drawViewerGrid,
-  drawViewerOverlays,
+  createOverlayTiles,
   drawViewerRoutes,
-  sameOverlay,
 } from "./viewer-overlays";
 import { createViewerPointerEvents } from "./viewer-hover";
 import type { DrawShape, Palette } from "./shape";
@@ -47,8 +39,10 @@ export type {
   ViewerTheme,
 };
 import { projectDocument } from "./project";
-import { createLayer, fitScene } from "./layer";
-import { createOverview } from "./overview";
+import { bindViewerCamera } from "./viewer-camera";
+import { createViewerPipeline } from "./viewer-pipeline";
+import { createViewerSpace, shapeWorldBounds } from "./viewer-space";
+import { createViewerCache } from "./viewer-cache";
 
 export interface ViewerViewportState {
   /** 相对适屏倍率的百分比（100 = 适屏） */
@@ -76,6 +70,8 @@ export interface ViewerBounds {
 }
 
 export interface RouteOverlay {
+  /** Defaults to the active floor when set. */
+  floorId?: string;
   id: string;
   /** 世界米制折线点列 */
   points: readonly { x: number; z: number }[];
@@ -110,38 +106,24 @@ export interface SeatOverlay {
   badgeColor?: string;
 }
 
-type EntityRef = {
-  floorId: string;
-  index: number;
-  shape: DrawShape;
-};
-
-function shapeWorldBounds(shape: DrawShape) {
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  for (const x of [-shape.w / 2, shape.w / 2]) {
-    for (const y of [shape.cy - shape.h / 2, shape.cy + shape.h / 2]) {
-      const p = world(shape.b, { x, y });
-      if (p.x < minX) minX = p.x;
-      if (p.x > maxX) maxX = p.x;
-      if (p.y < minY) minY = p.y;
-      if (p.y > maxY) maxY = p.y;
-    }
-  }
-  return { minX, minY, maxX, maxY };
-}
-
 // This adapter has no editing tools, command history or document mutation API.
 export function createPixiViewer(
   data: VenueDocument,
   options: {
+    /** Optional CSS-pixel layer, rendered after all world layers. */
+    screenOverlay?: {
+      background?: Container;
+      resetInput?(): void;
+      layer: Container;
+      draw(frame: import("@itagan/venue-model/markers").MarkerViewport, canvas: HTMLCanvasElement): void;
+    };
+    layers?: LayerVisibility;
     chunkSize?: number;
     /** Compact caps the drawing buffer at CSS resolution and disables MSAA. */
     renderProfile?: "auto" | "quality" | "compact";
     /** Notify once on crossing the estimated atlas + row texture budget. */
     textureWarningBytes?: number;
+    cacheBudget?: CacheBudget;
     onTexturePressure?: (bytes: number) => void;
     onPaint?: (entityId: string, seatCount: number) => void;
     label?: (
@@ -191,71 +173,10 @@ export function createPixiViewer(
   const model = createViewer(data);
   const issues = options.validate?.(data);
   if (issues?.length) throw new VenueError("CONFLICT", issues.join(", "));
-  const drawFloors = new Map<string, DrawShape[]>();
-  const drawIndices = new Map<string, SpatialIndex<DrawShape>>();
   const { floors, scale: metersPerUnit } = projectDocument(data);
-  const isSelectableArea =
-    options.isSelectableArea ?? ((e) => e.kind === "standing");
-  const selectableAreas = new Set(
-    data.entities.filter((e) => isSelectableArea(e)).map((e) => e.id),
-  );
+  const space = createViewerSpace(data, floors, size, model, options);
+  const {placeOwner, entityIndex, floorSeatCount} = space;
   const stateStore = createSeatStateStore();
-
-  // Map seatId / standing entityId -> owning { floorId, entityId } for dirty-block patching
-  // and keep original immutable base band per seat/standing so clearing state restores colorKey.
-  const placeOwner = new Map<
-    string,
-    {
-      floorId: string;
-      band: string;
-      draw: DrawShape;
-      target: DrawShape["b"] | DrawShape["list"][number];
-    }
-  >();
-  const entityIndex = new Map<string, EntityRef>();
-  const floorSpatial = new Map<string, SpatialIndex<number>>();
-
-  for (const [floorId, list] of floors) {
-    const blocks: DrawShape[] = [];
-    drawFloors.set(floorId, blocks);
-    const entries = list.map((shape, index) => {
-      const chunks = splitDrawShape(shape, size);
-      for (const chunk of chunks) blocks.push(chunk);
-      entityIndex.set(shape.b.id, { floorId, index, shape });
-      if (selectableAreas.has(shape.b.id)) {
-        placeOwner.set(shape.b.id, {
-          floorId,
-          band: shape.b.band,
-          draw: shape,
-          target: shape.b,
-        });
-      }
-      for (const draw of chunks)
-        for (const s of draw.list) {
-          if (options.label)
-            s.num = options.label(model.getSeat(s.id)!) ?? s.num;
-          placeOwner.set(s.id, {
-            floorId,
-            band: s.band,
-            draw,
-            target: s,
-          });
-        }
-      return { bounds: shapeWorldBounds(shape), value: index };
-    });
-    floorSpatial.set(floorId, createSpatialIndex(entries));
-    if (blocks.length > 64)
-      drawIndices.set(
-        floorId,
-        createSpatialIndex(
-          blocks.map((value) => ({
-            value,
-            bounds: value.chunk?.bounds ?? shapeWorldBounds(value),
-          })),
-        ),
-      );
-  }
-
   const app = new Application();
   const layer = new Container();
   // Selection is independent of the low-resolution atlas: never promote an entire stand.
@@ -263,15 +184,6 @@ export function createPixiViewer(
   marks.eventMode = "none";
   let selected = new Set<string>();
   let contentRevision = 0;
-  let lastDrawKey = "";
-  let visibleCache: { key: string; blocks: DrawShape[] } | undefined;
-  let atlasFloor: string | undefined;
-  const atlasChanges = new Map<string, { x: number; y: number }>();
-  function invalidateAtlas() {
-    atlasFloor = undefined;
-    atlasChanges.clear();
-    overview.invalidate();
-  }
   let theme: ViewerTheme = {
     ...options.theme,
     gridColor: options.theme?.gridColor ?? "#dce5f2",
@@ -286,24 +198,19 @@ export function createPixiViewer(
   const lodRasterMaxScale = options.lod?.rasterMaxScale ?? 4;
   const customLayer = new Container();
   let showGrid = !!options.grid;
-  const routes: RouteOverlay[] = [];
+  const routes = new Map<string, RouteOverlay[]>();
   let routeVersion = 0;
   let renderedRouteKey = "";
   let renderedGridKey = "";
   const gridLayer = new Graphics();
   const routeLayer = new Graphics();
   const overlayLayer = new Container();
-  const overlayGfx = new Graphics();
-  const overlayLabels = new Container();
-  overlayLayer.addChild(overlayGfx, overlayLabels);
   overlayLayer.eventMode = "none";
-  overlayLayer.visible = false;
-  const overlays = new Map<string, SeatOverlay>();
-  let overlayVersion = 0;
-  let renderedOverlayKey = "";
-  const painted = createLayer(layer, options.onPaint, compact);
-  const overview = createOverview(compact ? 1280 : 3072, compact);
-  const seatAt = createSeatLookup();
+  const overlays = createOverlayTiles(overlayLayer, metersPerUnit,
+    id => placeOwner.has(id) ? model.getSeat(id) : undefined);
+  const cache = createViewerCache(app, layer, space, compact, overscan, options.onPaint, options.cacheBudget);
+  const {painted, overview} = cache;
+
   let paletteVersion = 0;
 
   const picks = new Set<(id: string) => void>();
@@ -313,37 +220,48 @@ export function createPixiViewer(
     () => closed,
   );
   const viewportListeners = new Set<(state: ViewerViewportState) => void>();
-  let lost = false,
-    recovering = false,
-    losses = 0,
-    restores = 0,
-    peakBytes = 0,
-    pressure = false,
-    draws = 0;
-  const restoredListeners = new Set<() => void>();
-  const contextLostListeners = new Set<() => void>();
+  let peakBytes = 0, pressure = false;
+  const pipeline = createViewerPipeline(compact, {
+    paint: draw, afterPaint: trackTextures, viewport: emitViewport, trim: trimCaches, error: emitError,
+    resetInput() {
+      pointers?.cancel();
+      pointerEvents.clearHover();
+      options.screenOverlay?.resetInput?.();
+    },
+    rebuild() {
+      pressure = false;
+      cache.reset();
+      overlays.invalidate();
+      layers.invalidate();
+    },
+  });
+  const { redraw, state, lost: contextLostListeners, restored: restoredListeners } = pipeline;
   const errorListeners = new Set<(error: unknown) => void>();
 
   let pointers: ReturnType<typeof bindPointers> | undefined;
   let view: CameraContainer | undefined;
   let host: HTMLElement | undefined;
-  let observer: ResizeObserver | undefined;
+  let camera: ReturnType<typeof bindViewerCamera> | undefined;
   let canvasEl: HTMLCanvasElement | undefined;
   let shapes: DrawShape[] = [];
   let colors: Palette = data.presentation?.palette.map((c) => ({ ...c })) ?? [];
-  let frame = 0;
-  let viewportDirty = false;
   let closed = false;
   let initialized = false;
   let floor = model.floorId;
-  let base = 1;
+  const layers = createViewerLayers({
+    underlay: options.screenOverlay?.background ? [options.screenOverlay.background] : [],
+    grid: [gridLayer],
+    venue: [overview.sprite, layer, marks],
+    routes: [routeLayer],
+    custom: [customLayer],
+    overlays: [overlayLayer],
+  }, options.layers ?? {}, redraw);
+
 
   // Only mutate our private projection. Preserve geometry and the WeakMap hit index.
   function applyDirtyPlaces(dirty: Set<string>) {
-    const changed = new Set<string>();
-    const overviewVisible = overview.sprite.visible;
-    const visibleSet =
-      !overviewVisible && visibleCache ? new Set(visibleCache.blocks) : undefined;
+    if (!dirty.size) return;
+    const visibleSet = overview.sprite.visible ? undefined : cache.visible;
     let visibleDirty = false;
     for (const id of dirty) {
       const owner = placeOwner.get(id);
@@ -362,23 +280,15 @@ export function createPixiViewer(
         : 1;
       const shape = owner.draw;
       shape.visualRevision = (shape.visualRevision ?? 0) + 1;
-      changed.add(owner.floorId);
       if (
         owner.floorId === floor &&
-        (overviewVisible || !visibleSet || visibleSet.has(shape))
+        (!visibleSet || visibleSet.has(shape))
       )
         visibleDirty = true;
-      if (atlasFloor === owner.floorId) {
-        if (
-          target === shape.b ||
-          atlasChanges.size >= (overviewVisible ? 256 : 2048)
-        )
-          invalidateAtlas();
-        else atlasChanges.set(id, world(shape.b, target));
-      }
+      cache.changed(owner.floorId, id, shape, target);
     }
 
-    if (changed.has(floor) && visibleDirty) {
+    if (visibleDirty) {
       contentRevision++;
       redraw();
     }
@@ -388,7 +298,7 @@ export function createPixiViewer(
     if (!view || viewportListeners.size === 0) return;
     const center = view.center;
     const snapshot: ViewerViewportState = {
-      zoom: Math.round((view.scale.x / base) * 100),
+      zoom: camera?.zoom ?? 100,
       scale: view.scale.x,
       center: {
         x: center.x * metersPerUnit,
@@ -396,13 +306,6 @@ export function createPixiViewer(
       },
     };
     viewportListeners.forEach((fn) => fn(snapshot));
-  }
-
-  const floorSeatCount = new Map<string, number>();
-  for (const [fId, list] of floors) {
-    let total = 0;
-    for (const s of list) total += s.list.length;
-    floorSeatCount.set(fId, total);
   }
 
   function drawGrid() {
@@ -422,7 +325,7 @@ export function createPixiViewer(
     renderedRouteKey = drawViewerRoutes(
       routeLayer,
       view,
-      routes,
+      routes.get(floor) ?? [],
       routeVersion,
       metersPerUnit,
       renderedRouteKey,
@@ -430,73 +333,19 @@ export function createPixiViewer(
     );
   }
 
-  function drawOverlays() {
-    renderedOverlayKey = drawViewerOverlays(
-      overlayLayer,
-      overlayGfx,
-      overlayLabels,
-      view,
-      overlays,
-      overlayVersion,
-      floor,
-      overscan,
-      app.screen.width,
-      app.screen.height,
-      metersPerUnit,
-      model.getSeat,
-      theme,
-      renderedOverlayKey,
-      lodOverlayLabelMinScale,
-    );
-  }
-
-  // Quantize like the layer overscan. Keep an extra margin for labels.
-  function visibleBlocks(camera: CameraContainer, key: string) {
-    const index = drawIndices.get(floor);
-    if (!index) return drawFloors.get(floor)!;
-    const scale = camera.scale.x;
-    const edge = (px: number) => (Math.floor(px / overscan) * overscan) / scale;
-    if (visibleCache?.key === key) return visibleCache.blocks;
-    const blocks = index.queryRect({
-      minX: edge(-camera.x) - overscan / scale - 40,
-      minY: edge(-camera.y) - overscan / scale - 40,
-      maxX: edge(app.screen.width - camera.x) + (2 * overscan) / scale + 40,
-      maxY: edge(app.screen.height - camera.y) + (2 * overscan) / scale + 40,
-    });
-    visibleCache = { key, blocks };
-    return blocks;
-  }
-  function refreshOverview() {
-    const index = drawIndices.get(floor);
-    const version = JSON.stringify([floor, paletteVersion, themeVersion]);
-    if (
-      atlasFloor === floor &&
-      atlasChanges.size &&
-      (!index ||
-        !overview.patch(
-          atlasChanges.values(),
-          drawFloors.get(floor)!,
-          index,
-          app.renderer,
-        ))
-    )
-      overview.invalidate();
-    overview.draw(shapes, colors, new Set(), version, theme);
-    atlasFloor = floor;
-    atlasChanges.clear();
-  }
   /** Prepaint the CPU atlas at the end of a gesture, without changing the camera. */
   function prepareOverview() {
     if (
       !view ||
       closed ||
-      lost ||
+      state.lost ||
+      cache.limits.releaseInactive ||
       document.hidden ||
       view.scale.x < lodOverviewMaxScale ||
       (floorSeatCount.get(floor) ?? 0) < lodOverviewMinSeats
     )
       return false;
-    refreshOverview();
+    cache.refreshOverview(floor, shapes, colors, theme, paletteVersion, themeVersion);
     overview.sprite.visible = false;
     trackTextures();
     return true;
@@ -509,8 +358,7 @@ export function createPixiViewer(
     if (notify && !closed) options.onTexturePressure?.(bytes);
   }
   function draw() {
-    frame = 0;
-    if (!closed && view && !lost) {
+    if (!closed && view && !state.lost) {
       const scale = view.scale.x;
       const overviewMode =
         (floorSeatCount.get(floor) ?? 0) >= lodOverviewMinSeats &&
@@ -524,19 +372,18 @@ export function createPixiViewer(
         Math.floor((app.screen.height - view.y) / overscan),
       ]);
       const drawKey = region + "|" + paletteVersion + "|" + contentRevision;
-      if (drawKey !== lastDrawKey) {
+      if (drawKey !== cache.lastDrawKey) {
         marks.clear();
         if (overviewMode) {
-          refreshOverview();
+          cache.refreshOverview(floor, shapes, colors, theme, paletteVersion, themeVersion);
           overview.sprite.visible = true;
-          if (compact && layer.visible) {
-            painted.release();
-            visibleCache = undefined;
+          if ((compact || cache.limits.releaseInactive) && layer.visible) {
+            cache.releaseDetail();
           }
           layer.visible = false;
           for (const id of selected) {
             const seat = model.getSeat(id);
-            if (!seat || seat.floorId !== floor) continue;
+            if (!seat || !placeOwner.has(id) || seat.floorId !== floor) continue;
             marks
               .circle(
                 seat.position.x / metersPerUnit,
@@ -551,11 +398,12 @@ export function createPixiViewer(
           }
         } else {
           layer.visible = true;
+          if (cache.limits.releaseInactive && overview.pixels) cache.releaseOverview();
           overview.sprite.visible = false;
           painted.draw(
             app,
             view,
-            visibleBlocks(view, region),
+            cache.visibleBlocks(floor, view, region),
             colors,
             selected,
             scale >= lodDetailLabelMinScale,
@@ -568,43 +416,31 @@ export function createPixiViewer(
             themeVersion,
           );
         }
-        lastDrawKey = drawKey;
+        cache.lastDrawKey = drawKey;
       }
-      drawGrid();
-      drawRoutes();
-      drawOverlays();
+      if (gridLayer.renderable) drawGrid();
+      if (routeLayer.renderable) drawRoutes();
+      if (overlayLayer.renderable) overlays.draw(view, floor, overscan, app.screen.width, app.screen.height, theme, lodOverlayLabelMinScale);
+      const frame = {
+        floorId: floor, originX: view.x, originY: view.y, scale,
+        width: app.screen.width, height: app.screen.height,
+      };
+      layers.draw(frame);
+      options.screenOverlay?.draw(frame, app.canvas);
       app.render();
-      draws++;
-      if (recovering) {
-        recovering = false;
-        restores++;
-        restoredListeners.forEach((fn) => fn());
-      }
-      trackTextures();
-      if (viewportDirty) {
-        viewportDirty = false;
-        emitViewport();
-      }
     }
-  }
-
-  function redraw(notifyViewport = false) {
-    if (notifyViewport) viewportDirty = true;
-    if (view && !closed && !lost && !frame && !(compact && document.hidden))
-      frame = requestAnimationFrame(draw);
   }
 
   function fit() {
-    if (view) {
-      base = fitScene(app, view, shapes);
-      redraw(true);
-    }
+    camera?.fit();
   }
 
   function syncFloorShapes() {
     shapes = floors.get(floor) ?? [];
-    visibleCache = undefined;
+    cache.dropVisible();
+    renderedRouteKey = "";
     pointerEvents.clearHover();
+    options.screenOverlay?.resetInput?.();
   }
 
   syncFloorShapes();
@@ -621,130 +457,44 @@ export function createPixiViewer(
     }
   });
 
-  let lastWidth = 0;
-  let lastHeight = 0;
-  function resize() {
-    if (!host || !view) return;
-    const { clientWidth: w, clientHeight: h } = host;
-    if (!w || !h || (lastWidth === w && lastHeight === h)) return;
-    const isFirst = lastWidth === 0 || lastHeight === 0;
-    const prevCenter = isFirst ? undefined : view.center;
-    const prevScale = view.scale.x;
-    const wasOverview =
-      !isFirst && Math.abs(prevScale - base) / Math.max(base, 0.001) < 0.05;
-    lastWidth = w;
-    lastHeight = h;
-    visibleCache = undefined;
-    app.renderer.resize(w, h);
-    view.resize(w, h);
-    if (isFirst || wasOverview) {
-      fit();
-    } else if (prevCenter) {
-      view.setZoom(prevScale, false);
-      view.moveCenter(prevCenter.x, prevCenter.y);
-      redraw(true);
-    }
-  }
-
-  function handleContextLost(e: Event) {
-    e.preventDefault();
-    if (closed || lost) return;
-    lost = true;
-    losses++;
-    recovering = false;
-    cancelAnimationFrame(frame);
-    frame = 0;
-    pointers?.cancel();
-    contextLostListeners.forEach((fn) => fn());
-  }
-
-  function handleContextRestored() {
-    if (closed || !lost) return;
-    lost = false;
-    recovering = true;
-    pressure = false;
-    // Pixi restores its context first. Rebuild GPU-backed caches from CPU state.
-    invalidateAtlas();
-    overview.release();
-    painted.release();
-    visibleCache = undefined;
-    renderedOverlayKey = "";
-    lastDrawKey = "";
-    redraw(true);
-  }
   function emitError(error: unknown) {
     errorListeners.forEach((fn) => fn(error));
   }
 
   function trimCaches() {
-    if (closed) return;
-    if (!layer.visible || document.hidden) {
-      painted.release();
-      visibleCache = undefined;
-    }
-    if (!overview.sprite.visible || document.hidden) {
-      invalidateAtlas();
-      overview.release();
-    }
-    lastDrawKey = "";
-  }
-  function visibility() {
-    if (document.hidden) {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      trimCaches();
-    } else redraw(true);
+    if (!closed) cache.trimCaches(document.hidden);
   }
   function destroy() {
     if (closed) return;
     closed = true;
     if (canvasEl) {
-      canvasEl.removeEventListener(
-        "webglcontextrestored",
-        handleContextRestored,
-      );
-      canvasEl.removeEventListener("webglcontextlost", handleContextLost);
       pointerEvents.detach(canvasEl);
       canvasEl = undefined;
     }
-    document.removeEventListener("visibilitychange", visibility);
-    observer?.disconnect();
-    cancelAnimationFrame(frame);
+    camera?.destroy();
+    camera = undefined;
+    pipeline.destroy();
     pointerEvents.destroy();
     pointers?.destroy();
     picks.clear();
     entityPicks.clear();
     viewportListeners.clear();
-    contextLostListeners.clear();
-    restoredListeners.clear();
     errorListeners.clear();
     model.destroy();
     stateStore.clear();
-    painted.clear();
-    overview.destroy();
+    cache.destroy();
+    space.clear();
     shapes = [];
     floors.clear();
-    drawFloors.clear();
-    drawIndices.clear();
-    floorSeatCount.clear();
-    atlasChanges.clear();
-    entityIndex.clear();
-    floorSpatial.clear();
-    placeOwner.clear();
-    visibleCache = undefined;
     selected.clear();
     overlays.clear();
-    renderedOverlayKey = "";
+    routes.clear();
     renderedRouteKey = "";
     renderedGridKey = "";
     host = undefined;
     view = undefined;
+    layers.destroy();
     if (initialized) app.destroy(true, { children: true });
-    else {
-      gridLayer.destroy();
-      routeLayer.destroy();
-      overlayLayer.destroy({ children: true });
-    }
   }
 
   function hitTest(event: { clientX: number; clientY: number }): {
@@ -754,52 +504,12 @@ export function createPixiViewer(
   } {
     if (!view) return {};
     const rect = app.canvas.getBoundingClientRect();
-    const p = view.toWorld(event.clientX - rect.left, event.clientY - rect.top);
-    const spatial = floorSpatial.get(floor);
-    const candidates = spatial
-      ? spatial.queryPoint(p.x, p.y)
-      : shapes.map((_, idx) => idx);
-    let fallbackEntity: { entityId: string; kind: string } | undefined;
-    for (let c = candidates.length - 1; c >= 0; c--) {
-      const shape = shapes[candidates[c]];
-      const b = shape.b;
-      if (b.pickable === false) continue;
-      const q = local(b, p);
-      if (
-        Math.abs(q.x) > shape.w / 2 ||
-        Math.abs(q.y - shape.cy) > shape.h / 2
-      ) {
-        continue;
-      }
-      const polygon = polygonPoints(b);
-      if (polygon && !insidePolygon(polygon, q, polygonHolePoints(b))) continue;
-      // Preserve original insertion order on overlap. Chunk lookup avoids building
-      // a second 100k-entry hit grid on the first click.
-      let seat: DrawShape["list"][number] | undefined;
-      const chunks = drawIndices.get(floor);
-      if (chunks && shape.list.length > size && b.kind === "rows") {
-        for (const chunk of chunks.queryRect({
-          minX: p.x - 13,
-          maxX: p.x + 13,
-          minY: p.y - 13,
-          maxY: p.y + 13,
-        })) {
-          if (chunk.b !== b) continue;
-          seat = seatAt(chunk, q);
-          if (seat) break;
-        }
-      } else seat = seatAt(shape, q);
-      if (seat) {
-        return { placeId: seat.id, entityId: b.id, kind: b.kind };
-      }
-      if (selectableAreas.has(b.id)) {
-        return { placeId: b.id, entityId: b.id, kind: b.kind };
-      }
-      if (!fallbackEntity) {
-        fallbackEntity = { entityId: b.id, kind: b.kind };
-      }
-    }
-    return fallbackEntity ?? {};
+    if (!rect.width || !rect.height) return {};
+    const p = view.toWorld(
+      ((event.clientX - rect.left) * app.screen.width) / rect.width,
+      ((event.clientY - rect.top) * app.screen.height) / rect.height,
+    );
+    return space.hit(floor, p, theme);
   }
 
   async function mount(element: HTMLElement) {
@@ -819,33 +529,17 @@ export function createPixiViewer(
         return;
       }
       initialized = true;
-      if (compact) document.addEventListener("visibilitychange", visibility);
       canvasEl = app.canvas;
-      canvasEl.addEventListener("webglcontextrestored", handleContextRestored);
-      canvasEl.addEventListener("webglcontextlost", handleContextLost);
+      pipeline.attach(canvasEl);
       pointerEvents.attach(canvasEl);
       if (labels?.canvasAriaLabel)
         canvasEl.setAttribute("aria-label", labels.canvasAriaLabel);
       host.appendChild(app.canvas);
       view = new CameraContainer();
       app.stage.addChild(view);
+      if (options.screenOverlay) app.stage.addChild(options.screenOverlay.layer);
       if (theme.background) app.renderer.background.color = theme.background;
-      view.addChild(gridLayer);
-      view.addChild(overview.sprite);
-      view.addChild(layer);
-      view.addChild(marks);
-      view.addChild(routeLayer);
-      view.addChild(customLayer);
-      view.addChild(overlayLayer);
-      view.clampZoom({
-        minScale: options.camera?.minScale ?? 0.001,
-        maxScale: options.camera?.maxScale ?? 10,
-      });
-      if (options.camera?.wheel !== false) {
-        view.wheel(app.canvas, {
-          trackpadPinch: options.camera?.trackpadPinch ?? true,
-        });
-      }
+      layers.attach(view);
       pointers = bindPointers(app.canvas, view, () => redraw(true), {
         pan: options.camera?.pan,
         mouseTapSlop: options.gesture?.mouseTapSlop,
@@ -861,12 +555,8 @@ export function createPixiViewer(
           }
         },
       });
-      view.on("zoomed", () => redraw(true));
-      view.on("moved", () => redraw(true));
-      resize();
+      camera = bindViewerCamera(app, view, host, options.camera, () => shapes, () => cache.dropVisible(), () => redraw(true));
       redraw(true);
-      observer = new ResizeObserver(resize);
-      observer.observe(host);
     } catch (error) {
       emitError(error);
       destroy();
@@ -875,6 +565,14 @@ export function createPixiViewer(
   }
 
   const api = {
+    ...layers.api,
+    hitTest,
+    visitTargets(offer: Parameters<typeof space.visitTargets>[6]) {
+      if (view && !closed && !state.lost)
+        space.visitTargets(floor,view.x,view.y,app.screen.width,app.screen.height,view.scale.x,offer);
+    },
+    get floorId() { return floor; },
+    invalidate() { redraw(true); },
     prepareOverview,
     trimCaches,
     /** RGBA8 base-level estimate, excluding buffers, canvas copies and driver overhead. */
@@ -883,22 +581,20 @@ export function createPixiViewer(
         compact,
         status: closed
           ? "disposed"
-          : lost
+          : state.lost
             ? "lost"
-            : recovering
+            : state.recovering
               ? "restoring"
               : !initialized
                 ? "idle"
                 : "ready",
-        draws,
-        losses,
-        restores,
+        draws: state.draws,
+        losses: state.losses,
+        restores: state.restores,
         peakBytes,
         warningBytes: warning,
         canvasBytes: (canvasEl?.width ?? 0) * (canvasEl?.height ?? 0) * 4,
-        staticCanvasBytes: overview.stampPixels * 4,
-        overviewBytes: overview.pixels * 4,
-        rowBytes: painted.pixels() * 4,
+        ...cache.usage(),
       };
     },
     onPick(fn: (id: string) => void) {
@@ -945,7 +641,7 @@ export function createPixiViewer(
       };
     },
     get zoom() {
-      return view ? Math.round((view.scale.x / base) * 100) : 100;
+      return camera?.zoom ?? 100;
     },
     panBy(dx: number, dy: number) {
       if (view && Number.isFinite(dx) && Number.isFinite(dy)) {
@@ -965,7 +661,7 @@ export function createPixiViewer(
     setPalette(palette: Palette) {
       colors = palette.map((c) => ({ ...c }));
       paletteVersion++;
-      invalidateAtlas();
+      cache.invalidateAtlas();
       redraw();
     },
     setSeatStates(
@@ -985,28 +681,13 @@ export function createPixiViewer(
       overlays.clear();
       const entries =
         next instanceof Map ? next.entries() : Object.entries(next);
-      for (const [id, ov] of entries) {
-        if (ov) overlays.set(id, { ...ov });
-      }
-      overlayVersion++;
+      overlays.patch(entries);
       redraw();
     },
     patchSeatOverlays(
       changes: Iterable<readonly [string, SeatOverlay | null]>,
     ) {
-      let changed = false;
-      for (const [id, ov] of changes) {
-        if (ov === null) {
-          if (overlays.delete(id)) changed = true;
-        } else if (!sameOverlay(overlays.get(id), ov)) {
-          overlays.set(id, { ...ov });
-          changed = true;
-        }
-      }
-      if (changed) {
-        overlayVersion++;
-        redraw();
-      }
+      if (overlays.patch(changes) && overlayLayer.renderable) redraw();
     },
     setTheme(next: ViewerTheme) {
       theme = {
@@ -1028,10 +709,13 @@ export function createPixiViewer(
       redraw();
     },
     setRouteOverlays(next: readonly RouteOverlay[]) {
-      routes.length = 0;
+      routes.clear();
       for (const r of next) {
         if (r && r.points.length >= 2) {
-          routes.push({ ...r, points: r.points.map((p) => ({ x: p.x, z: p.z })) });
+          const id = r.floorId ?? floor;
+          let list = routes.get(id);
+          if (!list) routes.set(id, list = []);
+          list.push({ ...r, floorId: id, points: r.points.map((p) => ({ x: p.x, z: p.z })) });
         }
       }
       routeVersion++;
@@ -1044,6 +728,18 @@ export function createPixiViewer(
       const out: ProjectedLabel2D[] = [];
       const w = app.screen.width;
       const h = app.screen.height;
+      for (const [id, ov] of overlayLayer.renderable ? overlays.visibleLabels(floor, view, w, h) : []) {
+        if (out.length >= limit) break;
+        if (!ov.label) continue;
+        const seat = model.getSeat(id);
+        if (!seat || !placeOwner.has(id) || seat.floorId !== floor) continue;
+        const p = view.toGlobal({
+          x: seat.position.x / metersPerUnit,
+          y: seat.position.z / metersPerUnit,
+        });
+        if (p.x < -40 || p.x > w + 40 || p.y < -24 || p.y > h + 24) continue;
+        out.push({ id, text: ov.label, kind: "seat", x: p.x, y: p.y });
+      }
       for (const f of data.features ?? []) {
         if (out.length >= limit) break;
         if (f.floorId !== floor || !f.name) continue;
@@ -1059,25 +755,13 @@ export function createPixiViewer(
       }
       for (const e of data.entities) {
         if (out.length >= limit) break;
-        if (e.floorId !== floor || !e.name || e.kind === "boundary") continue;
+        if (!entityIndex.has(e.id) || e.floorId !== floor || !e.name || e.kind === "boundary") continue;
         const p = view.toGlobal({
           x: e.position.x / metersPerUnit,
           y: e.position.z / metersPerUnit,
         });
         if (p.x < -40 || p.x > w + 40 || p.y < -24 || p.y > h + 24) continue;
         out.push({ id: e.id, text: e.name, kind: "entity", x: p.x, y: p.y });
-      }
-      for (const [id, ov] of overlays) {
-        if (out.length >= limit) break;
-        if (!ov.label) continue;
-        const seat = model.getSeat(id);
-        if (!seat || seat.floorId !== floor) continue;
-        const p = view.toGlobal({
-          x: seat.position.x / metersPerUnit,
-          y: seat.position.z / metersPerUnit,
-        });
-        if (p.x < -40 || p.x > w + 40 || p.y < -24 || p.y > h + 24) continue;
-        out.push({ id, text: ov.label, kind: "seat", x: p.x, y: p.y });
       }
       return out;
     },
@@ -1102,6 +786,7 @@ export function createPixiViewer(
     },
     focusSeat(id: string, focusOpts?: { bottomInset?: number; minScale?: number }) {
       if (!view) throw new Error("Viewer is not mounted");
+      if (!placeOwner.has(id)) throw new VenueError("UNKNOWN_SEAT", "座位不存在或不可见", { seatId: id });
       const p = model.focusSeat(id);
       const targetScale = Math.max(view.scale.x, focusOpts?.minScale ?? 2);
       const inset = Math.max(0, Math.min(app.screen.height * 0.7, focusOpts?.bottomInset ?? 0));

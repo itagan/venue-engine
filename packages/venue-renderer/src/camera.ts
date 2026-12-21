@@ -75,6 +75,14 @@ export class CameraContainer extends Container {
     this.emit("moved", this);
   }
 
+  /** Convert viewport CSS pixels to logical canvas pixels, independent of DPR. */
+  local(rect: DOMRect, clientX: number, clientY: number) {
+    return {
+      x: (clientX - rect.left) * (rect.width ? this.screenWidth / rect.width : 1),
+      y: (clientY - rect.top) * (rect.height ? this.screenHeight / rect.height : 1),
+    };
+  }
+
   toWorld(screenX: number, screenY: number) {
     const s = this.scale.x || 1;
     return {
@@ -102,8 +110,7 @@ export class CameraContainer extends Container {
         if (!this.wheelEnabled) return;
         e.preventDefault();
         const rect = canvas.getBoundingClientRect();
-        const sx = e.clientX - rect.left;
-        const sy = e.clientY - rect.top;
+        const { x: sx, y: sy } = this.local(rect, e.clientX, e.clientY);
         const anchor = this.toWorld(sx, sy);
         const factor =
           e.ctrlKey && allowPinch

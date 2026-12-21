@@ -11,6 +11,7 @@ export default Object.entries({
   objects: "../venue-renderer/src/objects.ts",
   editor: "../venue-renderer/src/sdk.ts",
   viewer: "../venue-renderer/src/viewer.ts",
+        profiles: "../venue-renderer/src/profiles.ts",
 }).map(([entry, input]) => ({
   input,
   output: { file: "dist/" + entry + ".d.ts", format: "es" },
@@ -23,6 +24,7 @@ export default Object.entries({
           "@itagan/venue-interaction/editor": [
             "../venue-interaction/src/editor.ts",
           ],
+          "@itagan/venue-model/markers": ["../venue-model/src/markers.ts"],
           "@itagan/venue-model/viewer": ["../venue-model/src/viewer.ts"],
           "@itagan/venue-model/seat-state": ["../venue-model/src/seat-state.ts"],
           "@itagan/*": ["../*/src/index.ts"],

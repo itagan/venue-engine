@@ -14,7 +14,7 @@ import type { ViewerTheme } from "./theme";
 
 /** One bounded texture for stationary shapes at overview scale. Selected objects
  * stay in the normal vector layer during movement. Picking always uses geometry. */
-export function createOverview(maxSide = 3072, compact = false) {
+export function createOverview(maxSide = 3072, compact = false, stampLimit = 1024 * 1024) {
   const image = document.createElement("canvas");
   const sprite = new Sprite();
   // Frequent small texture uploads read back the canvas. Avoid GPU round-trips on constrained devices.
@@ -71,7 +71,7 @@ export function createOverview(maxSide = 3072, compact = false) {
         const left = Math.floor((b.x - x - radius) * k),
           top = Math.floor((b.y - y - radius) * k);
         const side = Math.ceil(radius * 2 * k) + 2;
-        if (stampPixels + side * side > 1024 * 1024 || stamps.size >= 512) {
+        if (stampPixels + side * side > stampLimit || stamps.size >= 512) {
           clearStamps();
           return;
         }

@@ -1,3 +1,4 @@
+import { createPlans, createAnnotations } from "./annotations.js";
 import {
   BoxGeometry,
   Path,
@@ -23,6 +24,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
+  visibleEntities,
   validateVenueDocument,
   createSceneSession,
   VenueError,
@@ -89,7 +91,22 @@ export function createThreeVenue(
   doc: VenueDocument,
   options: ThreeOptions = {},
 ) {
-  return build(doc, options).api;
+  const model = build(doc, options).api;
+  let floor: string | undefined;
+  const annotations = createAnnotations(model.group, () => doc, () => floor, model.check, model.pick);
+  const { check: _check, ...api } = model;
+  return {
+    ...api, ...annotations.api,
+    switchFloor(id?: string) {
+      model.switchFloor(id);
+      if (floor !== id) annotations.invalidate();
+      floor = id;
+    },
+    dispose() {
+      annotations.clear();
+      model.dispose();
+    },
+  };
 }
 function build(doc: VenueDocument, options: ThreeOptions) {
   const solids = new Set<BufferGeometry>();
@@ -131,7 +148,8 @@ function build(doc: VenueDocument, options: ThreeOptions) {
     group.add(layer);
     visibleFloors.set(f.id, layer);
   }
-  for (const e of doc.entities) {
+  const visible = new Map(visibleEntities(doc).map(e => [e.id, e]));
+  for (const e of visible.values()) {
     centers.set(e.id, { ...e.position });
     if (e.kind === "rows" || e.kind === "text" || e.kind === "boundary")
       continue;
@@ -186,8 +204,11 @@ function build(doc: VenueDocument, options: ThreeOptions) {
     }
   }
   for (const s of doc.seats) {
+    const owner = visible.get(s.entityId);
+    if (!owner) continue;
     centers.set(s.id, { ...s.position });
     add({
+      pickable: owner.spatial?.pickable,
       floorId: s.floorId,
       entityId: s.entityId,
       asset: options.assetKey?.(s),
@@ -252,8 +273,17 @@ function build(doc: VenueDocument, options: ThreeOptions) {
         ...(item.partId ? { partId: item.partId } : {}),
       };
   }
+  const plans = createPlans(doc, visibleFloors);
+  function check() {
+    if (disposed) throw new VenueError("DISPOSED", "场景已释放");
+  }
   const api = {
     group,
+    check,
+    setUnderlayImages(images: Parameters<typeof plans.set>[0]) {
+      check();
+      plans.set(images);
+    },
     identify,
     /** 仅投影可见分块，屏幕标签由宿主绘制，不为每个座位创建 Text 或 DOM。 */
     labels(camera: Camera, width: number, height: number, limit = 200) {
@@ -376,6 +406,7 @@ function build(doc: VenueDocument, options: ThreeOptions) {
     dispose() {
       if (disposed) return;
       disposed = true;
+      plans.clear();
       group.removeFromParent();
       for (const layer of visibleFloors.values()) {
         for (const mesh of layer.children) (mesh as InstancedMesh).dispose();
@@ -396,7 +427,7 @@ function build(doc: VenueDocument, options: ThreeOptions) {
   };
   // 会话只改变位姿，保持实例编号、材质、楼层及已打补丁的颜色。
   let previous = doc;
-  function sync(next: VenueDocument) {
+  function sync(next: VenueDocument, moved?: (id: string, entity?: VenueEntity) => void) {
     const dirty = new Set<InstancedMesh>();
     function update(
       id: string,
@@ -404,6 +435,8 @@ function build(doc: VenueDocument, options: ThreeOptions) {
       rotation: number,
       entity?: VenueEntity,
     ) {
+      if (!centers.has(id)) return;
+      moved?.(id,entity);
       centers.set(id, { ...p });
       for (const { mesh, index, item } of refs.get(id) ?? []) {
         const a = (rotation * Math.PI) / 180,
@@ -470,7 +503,8 @@ export function createThreeEditor(
       next.entities.length !== displayed.entities.length ||
       next.entities.some((e, i) => {
         const old = displayed.entities[i];
-        return old.id !== e.id || old.extension !== e.extension;
+        return old.id !== e.id || old.extension !== e.extension ||
+          old.layerId !== e.layerId || old.spatial?.pickable !== e.spatial?.pickable;
       })
     );
   }
@@ -480,6 +514,7 @@ export function createThreeEditor(
     if (!structural(next)) return;
     const fresh = build(next, { ...options, validate: undefined });
     try {
+      if (plans) fresh.api.setUnderlayImages(plans);
       fresh.api.patch(states);
       fresh.api.switchFloor(floor);
       staged = fresh;
@@ -498,6 +533,10 @@ export function createThreeEditor(
   });
   displayed = session.snapshot.document;
   let model = build(displayed, options);
+  const annotations = createAnnotations(
+    group, () => displayed, () => floor, check, (ray) => model.api.pick(ray), true,
+  );
+  let plans: Parameters<typeof model.api.setUnderlayImages>[0] | undefined;
   group.add(model.api.group);
   function sync(next: VenueDocument) {
     if (!staged && structural(next)) prepare(next);
@@ -506,8 +545,14 @@ export function createThreeEditor(
       model = staged;
       staged = undefined;
       group.add(model.api.group);
-    } else model.sync(next);
-    displayed = next;
+      displayed = next;
+    } else {
+      const poses = annotations.poses(displayed, next);
+      model.sync(next, poses?.moved);
+      displayed = next;
+      poses?.finish();
+    }
+    annotations.invalidate();
   }
   let closed = false;
   function check() {
@@ -519,6 +564,12 @@ export function createThreeEditor(
   }
   return {
     group,
+    ...annotations.api,
+    setUnderlayImages(images: Parameters<typeof model.api.setUnderlayImages>[0]) {
+      check();
+      model.api.setUnderlayImages(images);
+      plans = new Map(images);
+    },
     identify: (...args: Parameters<typeof model.api.identify>) =>
       model.api.identify(...args),
     labels: (...args: Parameters<typeof model.api.labels>) =>
@@ -528,6 +579,7 @@ export function createThreeEditor(
     switchFloor(id?: string) {
       check();
       model.api.switchFloor(id);
+      if (floor !== id) annotations.invalidate();
       floor = id;
     },
     patch(changes: Iterable<readonly [string, SeatVisualState | null]>) {
@@ -636,6 +688,8 @@ export function createThreeEditor(
     dispose() {
       if (closed) return;
       closed = true;
+      annotations.clear();
+      plans = undefined;
       staged?.api.dispose();
       model.api.dispose();
       states.clear();

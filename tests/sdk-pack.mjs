@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { createServer } from "vite";
+import { build, createServer } from "vite";
 import { chromium } from "playwright";
 
 const cwd = realpathSync(mkdtempSync(join(tmpdir(), "venue-sdk-")));
@@ -59,6 +59,17 @@ try {
     "--offline",
     "./" + pack.filename,
   ]);
+  // Import one helper from the packed ESM. Unused scene and spatial code must disappear.
+  const tiny = join(cwd, "only-diff.js");
+  writeFileSync(tiny, 'export {diffMarkers} from "@itagan/venue-engine/scene"');
+  const bundle = await build({
+    root: cwd, configFile: false, logLevel: "silent",
+    build: { write: false, lib: { entry: tiny, formats: ["es"], fileName:"tiny" } },
+  });
+  const output = [bundle].flat().flatMap(b=>b.output);
+  assert.equal(output.length,1);
+  assert.deepEqual(output[0].exports,["diffMarkers"]);
+  assert.ok(output[0].code.length < 2000, "unused scene code retained");
   run(process.execPath, [
     "--input-type=module",
     "-e",
@@ -66,7 +77,7 @@ try {
     import assert from "node:assert/strict";
     import { readFileSync } from "node:fs";
     const pkg = JSON.parse(readFileSync("./node_modules/@itagan/venue-engine/package.json", "utf8"));
-    assert.deepEqual(Object.keys(pkg.exports).sort(), [".", "./core", "./editor", "./geometry", "./interaction", "./layout", "./objects", "./scene", "./seating", "./space", "./viewer"]);
+    assert.deepEqual(Object.keys(pkg.exports).sort(), [".", "./core", "./editor", "./geometry", "./interaction", "./layout", "./objects", "./profiles", "./scene", "./seating", "./space", "./viewer"]);
     import * as sdk from "@itagan/venue-engine";
     import * as core from "@itagan/venue-engine/core";
     assert.equal(typeof core.createEditor, "function");
@@ -150,6 +161,7 @@ try {
  import {toVenueDocument,validateVenueDocument,type VenueDocument,type VenueRoomBounds,type VenueSpatialFeature,type Plan} from "@itagan/venue-engine";
  import {block} from "@itagan/venue-engine/layout";
  import {createPixiViewer} from "@itagan/venue-engine/viewer";
+ import {createSceneViewer} from "@itagan/venue-engine/profiles";
  import {mountObjectEditor} from "@itagan/venue-engine/objects";
  import {createWorkerSolver} from "@itagan/venue-engine/seating";
  import {createThreeVenue} from "@itagan/venue-three";
@@ -169,22 +181,101 @@ try {
  const original=JSON.stringify(data);
  const editor=new VenueEditor({container,data});
  await editor.ready;
+ function checkTool(kit:typeof editor.toolkit){
+   const canvas=container.querySelector("canvas")!;
+   const events:string[]=[];
+   const remove=kit.register("local.probe",{
+     start(){events.push("start")},
+     cancel(){events.push("cancel")},
+     end({x,z}){if(!Number.isFinite(x+z))throw Error("projection");events.push("end")},
+     dispose(){events.push("dispose")}
+   });
+   kit.activate("local.probe");
+   const pointer=(name:string)=>canvas.dispatchEvent(new PointerEvent(name,{pointerId:7,pointerType:"mouse",button:0,isPrimary:true,clientX:130,clientY:110,bubbles:true}));
+   pointer("pointerdown");
+   window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));
+   pointer("pointerup");
+   pointer("pointerdown");pointer("lostpointercapture");pointer("pointerup");
+   pointer("pointerdown");pointer("pointerup");
+   pointer("pointerdown");remove();pointer("pointerup");
+   if(kit.busy||events.join()!=="start,cancel,start,cancel,start,end,start,cancel,dispose")throw Error("tool lifecycle "+events);
+ }
+ const issues:string[]=[];
+ const settle=()=>new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
+ async function checkEditorSurface(kit:typeof editor.toolkit,fit:()=>void,name:string){
+   await settle();
+   const canvas=container.querySelector("canvas")!;
+   const gl=canvas.getContext("webgl2")??canvas.getContext("webgl")!;
+   let clears=0;
+   const clear=gl.clear;
+   gl.clear=(mask)=>{clears++;clear.call(gl,mask)};
+   try{
+     await settle();await settle();
+     if(clears)issues.push(name+" idle clears "+clears);
+     clears=0;
+     fit();fit();fit();await settle();
+     if(clears!==1)issues.push(name+" fit clears "+clears);
+   }finally{gl.clear=clear}
+   const points:number[][]=[];
+   const unregister=kit.register("local.coordinates",{end:({x,z})=>points.push([x,z])});
+   kit.activate("local.coordinates");
+   const sample=()=>{
+     const r=canvas.getBoundingClientRect();
+     const init={clientX:r.left+r.width/4,clientY:r.top+r.height/4,pointerType:"mouse",pointerId:42,isPrimary:true,button:0};
+     for(const type of ["pointerdown","pointerup"])canvas.dispatchEvent(new PointerEvent(type,init));
+     return init;
+   };
+   sample();
+   canvas.style.transformOrigin="top left";
+   canvas.style.transform="scale(.5,.75)";
+   canvas.dispatchEvent(new WheelEvent("wheel",{...sample(),deltaY:-120,cancelable:true}));
+   sample();
+   if(points.length!==3||points.some(([x,z])=>Math.hypot(x-points[0][0],z-points[0][1])>1e-5))
+     issues.push(name+" transformed projection "+JSON.stringify(points));
+   canvas.style.transform="";
+   canvas.style.transformOrigin="";
+   const ext=gl.getExtension("WEBGL_lose_context")!;
+   const waitContext=(type:string)=>new Promise<void>((resolve,reject)=>{
+     const timer=setTimeout(()=>reject(Error(name+" "+type+" timeout")),10000);
+     canvas.addEventListener(type,()=>{clearTimeout(timer);resolve()},{once:true});
+   });
+   canvas.dispatchEvent(new PointerEvent("pointerdown",{pointerId:42,isPrimary:true,button:0}));
+   if(!kit.busy)throw Error(name+" missing preview");
+   const lost=waitContext("webglcontextlost");
+   ext.loseContext();await lost;await settle();
+   sample();
+   if(kit.busy||points.length!==3)throw Error(name+" active during loss");
+   const restored=waitContext("webglcontextrestored");
+   clears=0;
+   gl.clear=(mask)=>{clears++;clear.call(gl,mask)};
+   try{
+     ext.restoreContext();await restored;await settle();
+     if(!clears||gl.isContextLost())throw Error(name+" missing recovery draw");
+   }finally{gl.clear=clear}
+   sample();
+   if(Number(points.length)!==4)throw Error(name+" missing input after recovery");
+   unregister();fit();
+ }
+ checkTool(editor.toolkit);
+ await checkEditorSurface(editor.toolkit,()=>editor.fit(),"editor");
  const doc:VenueDocument=editor.exportDocument();
  editor.destroy();
  if(JSON.stringify(doc)!==JSON.stringify(toVenueDocument(data)))throw Error("projection mismatch");
  const snapshot:VenueDocument=JSON.parse(JSON.stringify(doc));
  // @ts-expect-error Editable plans must be projected by the host.
  if(false)createPixiViewer(data);
- const viewer=createPixiViewer(snapshot);
+ const viewer=createSceneViewer(snapshot,{preset:"performance"});
  await viewer.mount(container);
  const id=doc.seats.at(-1)!.id;
  viewer.focusSeat(id);
  viewer.select([id]);
+ viewer.setMarkers([{id:"pin",label:"VIP",anchor:{kind:"seat",id}}]);
  viewer.setSeatOverlays({[id]:{label:"VIP",ringColor:"#2563eb",badgeColor:"#e11d48"}});
  viewer.patchSeatOverlays([[id,null]]);
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  const rect=container.getBoundingClientRect();
  const hit=viewer.pick({clientX:rect.left+320,clientY:rect.top+240});
+ if(viewer.projectMarkers()[0]?.id!=="pin")throw Error("marker projection mismatch");
  if(hit!==id||viewer.selection[0]!==id||"undo" in viewer)throw Error("focus or selection mismatch");
  viewer.destroy();
  // Standalone document with room bounds and spatial features (no authoring parameters).
@@ -195,14 +286,20 @@ try {
  if(validateVenueDocument(raw))throw Error("valid document rejected");
  if(!validateVenueDocument({...raw,room:{width:0,depth:10}}))throw Error("invalid room accepted");
  if(!validateVenueDocument({...raw,features:[...features,features[0]]}))throw Error("duplicate feature accepted");
- const adapter=createThreeVenue(raw);
+ const adapter=createThreeVenue({...raw,underlays:[{floorId:"f",url:"memory",width:10,depth:10}],
+   entities:[...raw.entities,{...raw.entities[0],id:"sign",kind:"text",name:"Entry"}]});
+ const plan=document.createElement("canvas");
+ plan.getContext("2d")!.fillRect(0,0,300,150);
+ adapter.setUnderlayImages(new Map([["memory",plan]]));
+ adapter.setMarkers([{id:"here",label:"Here",anchor:{kind:"entity",id:"zone"}}]);
  const renderer=new WebGLRenderer();
  const scene=new Scene(),camera=new PerspectiveCamera(60,1,0.1,100);
  camera.position.set(0,8,5);camera.lookAt(adapter.focus("zone"));
  scene.add(adapter.group);
  renderer.setSize(128,128);
  renderer.render(scene,camera);
- if(renderer.info.render.calls===0)throw Error("3D scene blank");
+ if(adapter.projectText(camera,128,128)[0]?.text!=="Entry"||adapter.projectMarkers(camera,128,128)[0]?.id!=="here")throw Error("3D projection failed");
+ if(renderer.info.render.calls<2)throw Error("3D scene blank");
  adapter.dispose();renderer.dispose();
  const zone=createPixiViewer(raw);
  await zone.mount(container);
@@ -302,6 +399,9 @@ try {
    const canvas=container.querySelector("canvas")!
    const gl=canvas.getContext("webgl2")!
    const ext=gl.getExtension("WEBGL_lose_context")!
+   let draws=0
+   const extLayer=big.registerLayer("aisles",{before:"venue",draw(){draws++}})
+   await frames()
    const prior=big.textureBudget()
    const ready=new Promise<void>(resolve=>{const off=big.onContextRestored(()=>{off();resolve()})})
    const lost=new Promise<void>(resolve=>{const off=big.onContextLost(()=>{off();resolve()})})
@@ -312,6 +412,8 @@ try {
    ext.restoreContext()
    await Promise.race([ready,new Promise((_,reject)=>setTimeout(()=>reject(Error("restore timeout")),10000))])
    if(big.textureBudget().restores!==prior.restores+1||big.selection[0]!=="s"+center||gl.isContextLost())throw Error("lost state")
+   if(draws!==2) throw Error("layer recovery mismatch: "+draws)
+   extLayer.dispose()
    big.select([]);await frames()
  }
  if(params.has("restore")){
@@ -480,6 +582,16 @@ try {
  document.body.dataset.bench=JSON.stringify({count,mobile,curved,coldReturn,warmP95:p95(warm),combinedP95:p95(combined),returnP95:p95(returns),returnMax:returns.at(-1),mixed:params.has("mixed"),samples,usage:big.textureBudget(),budget,detailBudget,dpr:devicePixelRatio,buffer:[container.querySelector("canvas")!.width,container.querySelector("canvas")!.height],uploads,uploadPixels,fullPixels,gpuDelta,sourceDelta,maxPixelDelta,atlasDiff,atlasOps:atlasOps.slice(0,4),atlasFrameP95:p95(atlasTimes),overviewUpdateP95:p95(overviewUpdates),heapReady,heapEnd:heap(),overviewSelectP95:p95(selectionFrames),load,patch,repainted:rendered[0],panP95:p95(timings),
   stress:stress?{continuous,overview:params.has("overview"),over20:framesMs.filter(ms=>ms>=20).length,frames:framesMs.length,batches:batchMs.length,p95:p95(framesMs),updateFrameP95:p95(batchMs),max:framesMs.at(-1)}:undefined});
  big.destroy();
+ const constrained=createSceneViewer(large,{preset:"meeting",cacheBudget:{overviewBytes:1048576,rowBytes:0,stampBytes:0,releaseInactive:true}});
+ await constrained.mount(container);await frames();
+ const used=constrained.textureBudget();
+ if(!used.overviewBytes||used.overviewBytes>1048576||used.staticCanvasBytes||used.limits.rowBytes)throw Error("cache cap "+JSON.stringify(used));
+ constrained.focusSeat("s"+center);await frames();
+ const detailUsed=constrained.textureBudget();
+ if(detailUsed.rowBytes||detailUsed.overviewBytes||constrained.prepareOverview())throw Error("inactive cache retained");
+ constrained.fit();await frames();
+ if(!constrained.textureBudget().overviewBytes)throw Error("atlas not rebuilt");
+ constrained.destroy();
  if(big.textureBudget().rowBytes||big.textureBudget().overviewBytes)throw Error("textures retained");
  if(new URLSearchParams(location.search).has("memory")){
    const samples:number[]=[]
@@ -521,6 +633,9 @@ try {
  if(projections!==1) throw Error("selection reprojected");
  objects.update({...initial,revision:3,geometryRevision:2});
  if(Number(projections)!==2) throw Error("geometry not updated");
+ checkTool(objects.toolkit);
+ await checkEditorSurface(objects.toolkit,objects.fit,"objects");
+ if(issues.length)throw Error(issues.join("; "));
  objects.fit();
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  if(!container.querySelector("canvas")||JSON.stringify(snapshot)!==frozen)throw Error("object snapshot changed");
@@ -551,6 +666,7 @@ try {
         "@itagan/venue-engine",
         "@itagan/venue-engine/editor",
         "@itagan/venue-engine/viewer",
+        "@itagan/venue-engine/profiles",
         "@itagan/venue-engine/objects",
       ],
     },

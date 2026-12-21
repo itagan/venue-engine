@@ -34,7 +34,7 @@
 ```
 
 - **纯数据与算法层**：根入口 `.`、`./geometry`、`./layout`、`./interaction`、`./core`、`./scene`、`./seating` 均可在 Node.js 22 中无浏览器运行，不引入 DOM、PixiJS 或 Three.js。
-- **二维渲染层**：`./viewer`（只读查看）、`./objects`（受控无状态编辑）、`./editor`（自带撤销栈的离线设计器）依赖可选 peer `pixi.js >=8.14.0 <9`。
+- **二维渲染层**：`./profiles`（可选场景预设与虚拟标记）、`./viewer`（只读查看）、`./objects`（受控无状态编辑）、`./editor`（自带撤销栈的离线设计器）依赖可选 peer `pixi.js >=8.14.0 <9`。
 - **三维适配层**：独立包 `@itagan/venue-three` 依赖同版本 `@itagan/venue-engine` 与 `three ^0.186.1`。相机、WebGL 上下文、渲染循环和降级 UI 归宿主持有。
 
 ## 核心架构决策
@@ -81,3 +81,7 @@ npm run test:viewer-e2e # 浏览器 WebGL 实测（holes、hover、overview、bu
 - [数据模型与坐标系](/model)
 - [二维三维协同开发指南](./sync-2d-3d)
 - [破坏性变更及迁移说明](./migration)
+
+### 渲染调度与恢复
+
+演出编辑器、对象编辑器和 2D 查看器使用同一按需帧队列。每个实例最多挂起一帧，绘制中产生的更新进入下一帧，销毁后不接受新请求。查看器的 viewer-camera 管理缩放限制、适配和容器尺寸变化，viewer-pipeline 管理可见性、WebGL 丢失和恢复。恢复后首帧绘制成功才通知 onContextRestored。绘制失败经 onRenderError 交给宿主处理，避免失败时持续重试。

@@ -280,12 +280,16 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     });
     return { counts, areas, total, standing };
   });
-  const saved = ref(JSON.stringify(plan.value)),
-    dirty = computed(() => saved.value !== JSON.stringify(plan.value));
+  // Reactive hosts reuse the serialized plan across dirty checks, history and save.
+  // The headless state factory recomputes on read, including external mutations.
+  const serialized = computed(() => JSON.stringify(plan.value));
+  const saved = ref(serialized.value),
+    dirty = computed(() => saved.value !== serialized.value);
   const past = ref<string[]>([]),
     future = ref<string[]>([]);
   const snapshot = () =>
-    JSON.stringify({ plan: plan.value, index: index.value, band: band.value });
+    '{"plan":' + serialized.value + ',"index":' + JSON.stringify(index.value) +
+    ',"band":' + JSON.stringify(band.value) + '}';
   function commit(before: string) {
     if (plan.value.areas.some((a) => a.blocks.some((b) => b.boundaryId))) {
       const previous = JSON.parse(before);
@@ -343,7 +347,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     emit("change");
   }
   function markSaved() {
-    saved.value = JSON.stringify(plan.value);
+    saved.value = serialized.value;
   }
   function exportPlan() {
     return clone(plan.value);

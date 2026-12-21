@@ -300,3 +300,13 @@ for (const [key, value] of [
     (e) => e.message.includes(row.id) && e.message.includes("东看台"),
   );
 }
+
+const lookupSeat = createSeatLookup();
+for (const n of [1, 501]) {
+  const list = Array.from({length:n}, (_,i) => ({x:31+i*100, y:0, angle:45}));
+  const block = {list};
+  assert.equal(lookupSeat(block, {x:49,y:0}, 15), list[0]);
+  assert.equal(lookupSeat(block, {x:43,y:0}, 15, true), list[0]);
+  assert.equal(lookupSeat(block, {x:43,y:12}, 15, true), undefined);
+  assert.equal(lookupSeat(block, {x:49,y:0}), undefined);
+}

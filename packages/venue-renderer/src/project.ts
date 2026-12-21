@@ -1,6 +1,6 @@
 import { local, shapeBounds } from "@itagan/venue-geometry";
 import type { VenueDocument, Position3 } from "@itagan/venue-model";
-import { VenueError } from "@itagan/venue-model/viewer";
+import { VenueError, visibleEntities } from "@itagan/venue-model/viewer";
 import type { DrawShape } from "./shape";
 
 // Positions are authoritative. No row generation, ID allocation or editor state.
@@ -13,7 +13,7 @@ export function projectDocument(doc: VenueDocument) {
   const entities = new Map<string, DrawShape>();
   const layerMap = new Map(doc.layers?.map((l) => [l.id, l]) ?? []);
   const orderedEntities = doc.layers?.length
-    ? doc.entities
+    ? visibleEntities(doc)
         .map((e, index) => ({
           e,
           index,
@@ -23,13 +23,12 @@ export function projectDocument(doc: VenueDocument) {
         .map((x) => x.e)
     : doc.entities;
   for (const e of orderedEntities) {
-    if (e.layerId && layerMap.get(e.layerId)?.visible === false) continue;
     const v = e.appearance;
     const b: DrawShape["b"] = {
       ...point(e.position),
       id: e.id,
       kind: e.kind,
-      name: e.name,
+      name: e.kind === "text" ? v?.caption ?? e.name : e.name,
       rotation: e.rotation,
       w: e.width / scale,
       h: e.depth / scale,

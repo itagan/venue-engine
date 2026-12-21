@@ -1,9 +1,15 @@
+import { createEditorTools } from "./editor-tools";
+export type { EditorTool, ToolPoint } from "./editor-tools";
+import { cacheLimits, cacheUsage, type CacheBudget } from "./cache-budget";
+export type { CacheBudget } from "./cache-budget";
+import { editorFrames } from "./editor-frame";
 import { Application, Container, Graphics } from "pixi.js";
 import { CameraContainer } from "./camera";
 import type { VenueDocument } from "@itagan/venue-model";
 import { validateVenueDocument, isObjectLikeKind, VenueError } from "@itagan/venue-model/viewer";
 import {
   objectGesture,
+  editorCommand,
   align,
   bounds,
   featureAt,
@@ -49,6 +55,7 @@ export type ObjectIntent = {
   degrees: number;
 };
 type Options = {
+  cacheBudget?: CacheBudget;
   tools?: () => DraftTools;
   draft?: (event: DraftEvent) => void;
   select: (ids: string[]) => void;
@@ -74,6 +81,7 @@ export async function mountObjectEditor(
   initial: ObjectSnapshot,
   options: Options,
 ) {
+  const limits = cacheLimits(false, options.cacheBudget);
   const app = new Application();
   await app.init({
     autoStart: false,
@@ -99,8 +107,9 @@ export async function mountObjectEditor(
     options.theme
       ? (g, o, w, h, cy) => drawBlockSelection(g, o, w, h, cy, options.theme)
       : drawBlockSelection,
+    limits.rowBytes,
   );
-  const overview = createOverview();
+  const overview = createOverview(Math.sqrt(limits.overviewBytes / 4));
   view.addChild(overview.sprite);
   const overlay = view.addChild(new Graphics());
   const hud = options.tools
@@ -124,29 +133,45 @@ export async function mountObjectEditor(
   let snapshot: ObjectSnapshot, shapes: DrawShape[];
   let objects: EditObject[] = [],
     scale = 1,
-    selection: string[] = [],
-    frame = 0;
+    selection: string[] = [];
   const byId = new Map<string, EditObject>();
   let session: { pointer: number; gesture: Gesture } | undefined;
   let pan: { pointer: number; x: number; y: number } | undefined;
   let preview: ReturnType<Gesture> | undefined;
   let tables: DrawShape[] = [];
+  const projected = new Map<string, DrawShape["b"]>();
+  let previous = new Set<string>();
+  let compactShapes: DrawShape[] | undefined;
+  // Restore objects that just left the preview. Uninvolved geometry stays untouched.
+  function updatePreview(moved: Set<string>, change: ReturnType<Gesture>["change"]) {
+    let membershipChanged = moved.size !== previous.size;
+    for (const id of previous) {
+      if (moved.has(id)) continue;
+      membershipChanged = true;
+      const b = projected.get(id)!, base = byId.get(id)!;
+      b.x = base.x;
+      b.y = base.y;
+      b.rotation = base.rotation;
+    }
+    if (change) for (const id of moved) {
+      const b = projected.get(id)!, base = byId.get(id)!;
+      b.x = base.x + change.delta.x;
+      b.y = base.y + change.delta.y;
+      b.rotation = base.rotation + change.degrees;
+    }
+    if (membershipChanged) compactShapes = undefined;
+    previous = moved;
+  }
   function paint() {
     const start = performance.now();
-    frame = 0;
     const zoom = view.scale.x;
     const ids = preview?.ids ?? selection,
       change = preview?.change;
     const moved = new Set(change?.ids);
-    for (const { b } of shapes) {
-      const o = byId.get(b.id);
-      if (!o) continue;
-      const edit = moved.has(b.id) ? change : undefined;
-      b.x = o.x + (edit?.delta.x ?? 0);
-      b.y = o.y + (edit?.delta.y ?? 0);
-      b.rotation = o.rotation + (edit?.degrees ?? 0);
-    }
+    updatePreview(moved, change);
     const compact = tables.length > 0 && zoom < 0.42;
+    if (limits.releaseInactive && !compact && overview.pixels) overview.release();
+    if (limits.releaseInactive && compact && !overview.sprite.visible) layer.release();
     overview.sprite.visible = compact;
     if (compact)
       overview.draw(
@@ -158,10 +183,10 @@ export async function mountObjectEditor(
       app,
       view,
       compact
-        ? shapes.filter(
+        ? (compactShapes ??= shapes.filter(
             ({ b }) =>
               moved.has(b.id) || !(b.kind === "table" || b.kind === "rows"),
-          )
+          ))
         : shapes,
       snapshot.document.presentation?.palette ?? [],
       new Set(),
@@ -172,8 +197,9 @@ export async function mountObjectEditor(
     overlay.clear();
     const stroke = { color: 0x156bea, width: 1.8 / zoom };
     const chosen = new Set(ids);
-    for (const { b } of shapes) {
-      if (!chosen.has(b.id)) continue;
+    for (const id of chosen) {
+      const b = projected.get(id);
+      if (!b) continue;
       const base = byId.get(b.id)!;
       const o = { ...base, x: b.x, y: b.y, rotation: b.rotation };
       const w = o.w / 2,
@@ -225,10 +251,23 @@ export async function mountObjectEditor(
     app.render();
     options.onRender?.(performance.now() - start, !!change);
   }
+  const queue = editorFrames(paint, cancel);
   function draw() {
-    if (!frame) frame = requestAnimationFrame(paint);
+    queue.request();
   }
+  const toolsPort = createEditorTools({
+    native() {
+      const t = options.tools?.();
+      return t?.measure ? "measure" : t?.draw ? "draw" : t?.preset ? "place" : "select";
+    },
+    project: metres,
+    enabled: options.enabled,
+    cancel,
+  });
+  queue.attach(canvas);
+  toolsPort.attach(canvas);
   function cancel() {
+    toolsPort.cancel();
     const id = session?.pointer ?? pan?.pointer ?? space?.pointer;
     space = undefined;
     hold = undefined;
@@ -242,10 +281,10 @@ export async function mountObjectEditor(
   }
   function fit() {
     cancel();
-    app.renderer.resize(
-      Math.max(1, host.clientWidth),
-      Math.max(1, host.clientHeight),
-    );
+    const width = Math.max(1, host.clientWidth);
+    const height = Math.max(1, host.clientHeight);
+    if (app.screen.width !== width || app.screen.height !== height)
+      app.renderer.resize(width, height);
     view.resize(app.screen.width, app.screen.height);
     fitScene(app, view, shapes);
   }
@@ -294,6 +333,9 @@ export async function mountObjectEditor(
     const locked = new Set(next.locked);
     objects = [];
     byId.clear();
+    projected.clear();
+    previous.clear();
+    compactShapes = undefined;
     for (const { b, w, h, cy } of list)
       if ((b.kind === "rows" || b.kind === "table" || isObjectLikeKind(b.kind)) && b.pickable !== false) {
         const o = {
@@ -308,6 +350,7 @@ export async function mountObjectEditor(
         };
         objects.push(o);
         byId.set(o.id, o);
+        projected.set(o.id, b);
       }
     references = hud
       ? list
@@ -331,15 +374,22 @@ export async function mountObjectEditor(
     return projectDocument(doc);
   }
   function point(e: MouseEvent) {
-    const rect = canvas.getBoundingClientRect();
-    return view.toWorld(e.clientX - rect.left, e.clientY - rect.top);
+    const p = view.local(canvas.getBoundingClientRect(), e.clientX, e.clientY);
+    return view.toWorld(p.x, p.y);
   }
-  const observer = new ResizeObserver(fit);
+  // The initial observer notification must not cancel a gesture or refit a zoomed view.
+  const observer = new ResizeObserver(() => {
+    if (!events.signal.aborted &&
+        (app.screen.width !== Math.max(1, host.clientWidth) ||
+         app.screen.height !== Math.max(1, host.clientHeight))) fit();
+  });
   function destroy() {
+    if (events.signal.aborted) return;
     events.abort();
     observer.disconnect();
     cancel();
-    cancelAnimationFrame(frame);
+    toolsPort.destroy();
+    queue.destroy();
     hud?.destroy();
     overview.destroy();
     layer.clear();
@@ -461,19 +511,22 @@ export async function mountObjectEditor(
         rect,
       });
   }
+  // Consume history only while a preview is active, including editors without a HUD.
+  canvas.addEventListener("keydown", (e) => {
+    if (!(hold || session || pan || space)) return;
+    const command = editorCommand(e);
+    if (command !== "cancel" && command !== "undo" && command !== "redo") return;
+    e.preventDefault();
+    e.stopPropagation();
+    cancel();
+  }, config);
   if (hud) {
     canvas.addEventListener(
       "keydown",
       (e) => {
-        // Escape belongs to the active gesture. The host otherwise clears the selection.
-        if (e.key === "Escape" && (hold || session || pan || space)) {
-          e.preventDefault();
-          e.stopPropagation();
-          cancel();
-          return;
-        }
         const tools = options.tools?.();
         if (
+          toolsPort.api.busy ||
           e.defaultPrevented ||
           !options.enabled() ||
           session ||
@@ -548,13 +601,6 @@ export async function mountObjectEditor(
       },
       config,
     );
-    document.addEventListener(
-      "visibilitychange",
-      () => {
-        if (document.hidden) cancel();
-      },
-      config,
-    );
     canvas.addEventListener(
       "pointerleave",
       () => {
@@ -566,23 +612,25 @@ export async function mountObjectEditor(
   canvas.addEventListener(
     "pointerdown",
     (e) => {
-      if (session || pan || space || hold) {
+      if (toolsPort.api.busy || session || pan || space || hold) {
         cancel();
         return;
       }
       if (e.button === 1) {
         e.preventDefault();
-        canvas.setPointerCapture(e.pointerId);
+        if (e.isTrusted) canvas.setPointerCapture(e.pointerId);
+        const p = view.local(canvas.getBoundingClientRect(), e.clientX, e.clientY);
         pan = {
           pointer: e.pointerId,
-          x: view.x - e.clientX,
-          y: view.y - e.clientY,
+          x: view.x - p.x,
+          y: view.y - p.y,
         };
         return;
       }
       if (!e.isPrimary || e.button !== 0 || !options.enabled()) return;
       canvas.focus({ preventScroll: true });
-      canvas.setPointerCapture(e.pointerId);
+      if (e.isTrusted) canvas.setPointerCapture(e.pointerId);
+      if (toolsPort.down(e)) return;
       if (beginSpace(e)) return;
       const gesture = objectGesture(
         objects,
@@ -601,8 +649,10 @@ export async function mountObjectEditor(
   canvas.addEventListener(
     "pointermove",
     (e) => {
+      if (toolsPort.route(e)) return;
       if (pan?.pointer === e.pointerId) {
-        view.position.set(pan.x + e.clientX, pan.y + e.clientY);
+        const p = view.local(canvas.getBoundingClientRect(), e.clientX, e.clientY);
+        view.position.set(pan.x + p.x, pan.y + p.y);
         draw();
         return;
       }
@@ -617,7 +667,7 @@ export async function mountObjectEditor(
         return;
       }
       if (session?.pointer !== e.pointerId) return;
-      preview = session.gesture(point(e), options.snap() && !e.altKey);
+      preview = session.gesture(point(e), options.snap() && !e.altKey, e.shiftKey);
       draw();
     },
     config,
@@ -625,6 +675,7 @@ export async function mountObjectEditor(
   canvas.addEventListener(
     "pointerup",
     (e) => {
+      if (toolsPort.route(e, true)) return;
       if (pan?.pointer === e.pointerId) {
         cancel();
         return;
@@ -637,6 +688,7 @@ export async function mountObjectEditor(
       const { ids, change } = session.gesture(
         point(e),
         options.snap() && !e.altKey,
+        e.shiftKey,
       );
       const { draftId, revision } = snapshot;
       cancel();
@@ -660,6 +712,7 @@ export async function mountObjectEditor(
       name,
       (e) => {
         if (
+          toolsPort.pointer === e.pointerId ||
           session?.pointer === e.pointerId ||
           pan?.pointer === e.pointerId ||
           space?.pointer === e.pointerId
@@ -680,7 +733,7 @@ export async function mountObjectEditor(
     "wheel",
     (e) => {
       e.preventDefault();
-      if (session || pan || space || hold) return;
+      if (toolsPort.api.busy || session || pan || space || hold) return;
       const anchor = point(e),
         old = view.scale.x;
       const next = Math.max(
@@ -702,6 +755,14 @@ export async function mountObjectEditor(
     fit,
     cancel,
     destroy,
+    toolkit: toolsPort.api,
+    textureBudget: () => cacheUsage(limits, overview, layer),
+    trimCaches() {
+      if (events.signal.aborted) return;
+      layer.release();
+      overview.release();
+      draw();
+    },
     screenPoint(x: number, z: number) {
       return {
         x: view.x + (x / scale) * view.scale.x,

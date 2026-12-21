@@ -1,3 +1,5 @@
+import type { CacheBudget } from "./cache-budget";
+export type { CacheBudget } from "./cache-budget";
 import { createEditor, type Tool, validate } from "@itagan/venue-core";
 import { toVenueDocument, type Plan, type Layout } from "@itagan/venue-model";
 import { createScene } from "./index";
@@ -5,6 +7,7 @@ import type { ViewerLabels, ViewerTheme } from "./theme";
 export type { ViewerLabels, ViewerTheme };
 export { readPlan } from "@itagan/venue-model";
 export { createScene };
+export type { EditorTool, ToolPoint } from "./editor-tools";
 export {
   createEditor,
   createInteraction,
@@ -30,6 +33,7 @@ export class VenueEditor {
 
   constructor(options: {
     container: HTMLElement;
+    cacheBudget?: CacheBudget;
     data: Plan;
     notify?: (text: string) => void;
     theme?: ViewerTheme;
@@ -37,6 +41,7 @@ export class VenueEditor {
   }) {
     this.core = createEditor(options.data, { notify: options.notify });
     this.scene = createScene(this.core, {
+      cacheBudget: options.cacheBudget,
       theme: options.theme,
       labels: options.labels,
     });
@@ -70,6 +75,9 @@ export class VenueEditor {
   get tool() {
     return this.core.tool.value;
   }
+  get toolkit() { return this.scene.toolkit; }
+  textureBudget() { return this.scene.textureBudget(); }
+  trimCaches() { this.scene.trimCaches(); }
   get zone() {
     return this.core.band.value;
   }

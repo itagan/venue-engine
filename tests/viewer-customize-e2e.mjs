@@ -22,6 +22,7 @@ writeFileSync(
 writeFileSync(
   join(tmp, "main.js"),
   `import { createPixiViewer } from ${JSON.stringify("/@fs" + viewerEntry)};
+import {createSceneViewer,resolveSceneConfig} from ${JSON.stringify("/@fs" + resolve("packages/venue-engine/dist/profiles.js"))};
 const doc = {
   schemaVersion: 2,
   id: "custom-e2e",
@@ -36,6 +37,12 @@ const doc = {
     { id: "s1", floorId: "f1", entityId: "r1", position: { x: 0, y: 0, z: 0 }, rotation: 0, rowLabel: "1", seatLabel: "1", styleId: "vip", accessible: false, companion: false, aisleBefore: false },
   ],
 };
+doc.floors.push({id:"f2", name:"F2", elevation:4});
+doc.entities.push({...doc.entities[0], id:"other", floorId:"f2"});
+doc.seats.push({...doc.seats[0], id:"other-seat", entityId:"other", floorId:"f2"});
+doc.layers = [{id:"mask", name:"Mask", visible:false}];
+doc.entities.push({...doc.entities[0], id:"private", layerId:"mask"});
+doc.seats.push({...doc.seats[0], id:"secret", entityId:"private"});
 let blockPick = true;
 const picked = [];
 const dblHits = [];
@@ -65,6 +72,7 @@ viewer.focusSeat("s1", { minScale: 2 });
 const waitRaf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 await waitRaf();
 window.__custom = {
+  doc,createSceneViewer,resolveSceneConfig,
   viewer, picked, dblHits, ctxHits,
   getCustomSeatCalls: () => customSeatCalls,
   setBlockPick: (v) => { blockPick = v; },
@@ -98,6 +106,43 @@ try {
   await page.goto(server.resolvedUrls.local[0]);
   await page.waitForFunction(() => Boolean(window.__custom), null, { timeout: 20000 });
 
+  // Sample the center of the active seat, first with a route and then after switching floors.
+  const center = async (x=150,y=150) => {
+    const shot = await page.screenshot({clip:{x,y,width:1,height:1}});
+    return page.evaluate(async data => {
+      const img = new Image();
+      img.src = "data:image/png;base64," + data;
+      await img.decode();
+      const ctx = document.createElement("canvas").getContext("2d");
+      ctx.drawImage(img,0,0);
+      return [...ctx.getImageData(0,0,1,1).data].slice(0,3);
+    }, shot.toString("base64"));
+  };
+  await page.evaluate(async () => {
+    const {viewer, waitRaf} = window.__custom;
+    viewer.setTheme({routeColor:"#ff0000"});
+    viewer.setRouteOverlays([{id:"route", width:8, points:[{x:-1,z:0},{x:1,z:0}]}]);
+    await waitRaf();
+  });
+  assert.deepEqual(await center(), [255,0,0]);
+  await page.evaluate(async () => {
+    const {viewer, waitRaf} = window.__custom;
+    viewer.setTheme({routeColor:"#00ff00"});
+    await waitRaf();
+  });
+  assert.deepEqual(await center(), [0,255,0]);
+  await page.evaluate(async () => {
+    const {viewer, waitRaf} = window.__custom;
+    viewer.focusSeat("other-seat");
+    await waitRaf();
+  });
+  assert.deepEqual(await center(), [0,0,255]);
+  await page.evaluate(async () => {
+    const {viewer, waitRaf} = window.__custom;
+    viewer.focusSeat("s1");
+    viewer.setRouteOverlays([]);
+    await waitRaf();
+  });
   const pngB64 = (await page.screenshot({ type: "png" })).toString("base64");
   const res = await page.evaluate(async (b64) => {
     const { viewer, picked, dblHits, ctxHits, getCustomSeatCalls, setBlockPick, waitRaf } = window.__custom;
@@ -143,9 +188,18 @@ try {
     const ctxEv = new MouseEvent("contextmenu", { clientX: cx, clientY: cy, cancelable: true, bubbles: true });
     canvas.dispatchEvent(ctxEv);
 
+    viewer.setSeatOverlays({secret:{label:"hidden"}, s1:{label:"me"}});
+    await waitRaf();
+    const labels = viewer.projectLabels().map(l => l.id);
+    const first = viewer.projectLabels({limit:1})[0]?.id;
+    let rejected = false;
+    try { viewer.focusSeat("secret"); } catch { rejected = true; }
+    viewer.patchSeatOverlays([["s1",null]]);
+    await waitRaf();
+    const afterRemoval = viewer.projectLabels().map(l => l.id);
     viewer.destroy();
     return {
-      ariaLabel,
+      labels, first, rejected, afterRemoval, ariaLabel,
       hasCustomLayer,
       customSeatCalls: getCustomSeatCalls(),
       centerPixel,
@@ -161,6 +215,10 @@ try {
   }, pngB64);
 
   assert.deepEqual(errors, [], "errors: " + errors.join("; "));
+  assert.deepEqual(res.labels, ["s1","r1"]);
+  assert.equal(res.first,"s1");
+  assert.ok(res.rejected);
+  assert.deepEqual(res.afterRemoval,["r1"]);
   assert.equal(res.ariaLabel, "Custom Arena");
   assert.equal(res.hasCustomLayer, true);
   assert.ok(res.customSeatCalls > 0, "drawSeat hook must be called");
@@ -172,6 +230,203 @@ try {
   assert.equal(res.dblHits[0]?.placeId, "s1");
   assert.equal(res.ctxHits[0]?.placeId, "s1");
   assert.equal(res.ctxPrevented, true, "contextmenu calls preventDefault when subscribed");
+
+  const projection = await page.evaluate(async () => {
+    const { doc, createSceneViewer, resolveSceneConfig, waitRaf } = window.__custom;
+    const overrides = {theme:{seat:{size:22}},markers:{styles:{personal:{color:"#fedcba"}}}};
+    const cfg = resolveSceneConfig("meeting", overrides, {theme:{seat:{shape:"circle"}},grid:false});
+    overrides.theme.seat.size = 1;
+    doc.underlays = [{floorId:"f1",url:"local",width:100,depth:100,rotation:90}];
+    const v = createSceneViewer(doc, {preset:"performance",markers:{limit:3}});
+    await v.mount(document.getElementById("host"));
+    const image=document.createElement("canvas");
+    const ctx=image.getContext("2d");
+    ctx.fillStyle="#ff00ff";
+    ctx.fillRect(0,0,image.width,image.height);
+    v.setUnderlayImages(new Map([["local",image]]));
+    v.focusSeat("s1");
+    const hits = [];
+    const targets=[];
+    v.onPickTarget(target=>targets.push(target.kind+":"+target.id));
+    v.onPickMarker(id => hits.push(id));
+    v.onPick(id => hits.push(id));
+    const seat = {id:"pin",label:"Me",priority:9,interactive:true,anchor:{kind:"seat",id:"s1"},offset:{x:0,y:0}};
+    const point = {id:"point",label:"Here",anchor:{kind:"point",floorId:"f1",x:0,z:0},offset:{x:0,y:0}};
+    const entity = {id:"table",label:"Table",priority:2,anchor:{kind:"entity",id:"r1"},offset:{x:0,y:0}};
+    v.setMarkers([point,entity,seat,
+      {...seat,id:"hidden",anchor:{kind:"seat",id:"secret"}},
+      {...point,id:"other",anchor:{...point.anchor,floorId:"f2"}},
+      {...seat,id:"far",minScale:100},
+      {...seat,id:"near",maxScale:0.01},
+    ]);
+    await waitRaf();
+    const initial = v.projectMarkers();
+    const rejected = [];
+    for (const action of [
+      () => v.setMarkers([seat,seat]),
+      () => v.patchMarkers([["pin",null],["point",{...point,anchor:{...point.anchor,floorId:"x"}}]]),
+      () => v.patchAppearance({markers:{limit:-1}}),
+      () => resolveSceneConfig("missing"),
+      () => resolveSceneConfig("meeting",{camera:{minScale:5,maxScale:2}}),
+    ]) {
+      try { action(); } catch (e) { rejected.push(e.code); }
+    }
+    v.patchAppearance({markers:{limit:1,styles:{default:{background:"#ee1100"}}}});
+    await waitRaf();
+    const before = v.pickTarget({clientX:150,clientY:150});
+    v.patchMarkers([["distant",{...point,id:"distant",anchor:{...point.anchor,x:999}}]]);
+    if (v.pickMarker(150,150)!=="pin" || targets.length || before?.anchor.id!=="s1") throw Error("offscreen patch invalidated target");
+    window.__profile = {v, hits, seat, waitRaf, targets};
+    return {cfg, initial, rejected, top:v.projectMarkers(),compact:v.textureBudget().compact};
+  });
+  assert.deepEqual(await center(12,12),[255,0,255]);
+  const layers = await page.evaluate(async () => {
+    const {v,waitRaf} = window.__profile;
+    let calls = 0;
+    const custom = v.registerLayer("aisles", {before:"venue",draw:()=>calls++});
+    const second = v.registerLayer("highlight", {before:"venue"});
+    await waitRaf();
+    const parent = custom.container.parent;
+    if(parent.getChildIndex(custom.container)>=parent.getChildIndex(second.container)) throw Error("wrong stack");
+    const order = v.layerOrder();
+    v.patchSeatOverlays([["s1",{label:"S"}]]);
+    await waitRaf();
+    if(!v.projectLabels().some(item=>item.text==="S")) throw Error("missing overlay");
+    v.patchAppearance({layers:{underlay:false,overlays:false}});
+    v.setLayerVisible("aisles",false);
+    custom.invalidate();
+    await waitRaf();
+    if(v.projectLabels().some(item=>item.text==="S") || calls!==1) throw Error("hidden layer repainted");
+    for (const bad of [()=>v.registerLayer("aisles"),()=>v.patchAppearance({layers:{venue:false}}),()=>v.registerLayer("x",{before:"missing"})]){
+      try { bad(); throw Error("accepted invalid layer"); }
+      catch(e) { if(e.code!=="INVALID_ARGUMENT") throw e; }
+    }
+    v.setLayerVisible("aisles",true);
+    custom.invalidate();
+    custom.invalidate();
+    await waitRaf();
+    custom.dispose();
+    custom.dispose();
+    second.dispose();
+    if(!custom.container.destroyed) throw Error("layer not released");
+    await waitRaf();
+    return {calls,order};
+  });
+  assert.deepEqual(layers,{calls:2,order:["underlay","grid","aisles","highlight","venue","routes","custom","overlays"]});
+  assert.notDeepEqual(await center(12,12),[255,0,255]);
+  await page.evaluate(async()=>{
+    const {v,waitRaf}=window.__profile;
+    v.patchAppearance({layers:{underlay:true,overlays:true}});
+    v.patchSeatOverlays([["s1",null]]);
+    await waitRaf();
+  });
+  assert.deepEqual(await center(12,12),[255,0,255]);
+  assert.deepEqual(projection.cfg.theme.seat,{size:22,shape:"circle"});
+  assert.equal(projection.cfg.grid,false);
+  assert.deepEqual(projection.cfg.markers.styles.personal,{color:"#fedcba",background:"#e11d48"});
+  assert.equal(projection.compact,true);
+  assert.deepEqual(projection.rejected,Array(5).fill("INVALID_ARGUMENT"));
+  assert.deepEqual(projection.initial.map(m => m.id),["pin","table","point"]);
+  for (const a of projection.initial) for (const b of projection.initial) {
+    if (a !== b) assert.ok(Math.abs(a.y-b.y) >= 26);
+  }
+  assert.deepEqual(projection.top.map(m => m.id),["pin"]);
+  assert.equal(projection.top[0].background,"#ee1100");
+  await page.mouse.click(150,150);
+  await page.evaluate(async () => {
+    const {v, seat, waitRaf} = window.__profile;
+    v.patchMarkers([["pin",{...seat,interactive:false}]]);
+    await waitRaf();
+  });
+  await page.mouse.click(150,150);
+  await page.evaluate(async () => {
+    const {v,waitRaf,targets} = window.__profile;
+    if(targets.join()!=="marker:pin,seat:s1") throw Error("multiple pick targets: "+targets);
+    const canvas=document.querySelector("canvas");
+    canvas.style.transformOrigin="top left";
+    canvas.style.transform="scale(0.5)";
+    if(v.pickTarget({clientX:75,clientY:75})?.id!=="s1")throw Error("scaled seat hit mismatch");
+    canvas.style.transform="";
+    v.patchMarkers([["pin",null]]);
+    await waitRaf();
+    const next = v.projectMarkers()[0]?.id;
+    v.switchFloor("f2");
+    await waitRaf();
+    const other = v.projectMarkers()[0]?.id;
+    window.__profile.other=other;
+    window.__profile.next=next;
+  });
+  assert.notDeepEqual(await center(12,12),[255,0,255]);
+  const after = await page.evaluate(async () => {
+    const {v,hits,waitRaf,next,other} = window.__profile;
+    v.panBy(1000,0);
+    await waitRaf();
+    const offscreen = v.projectMarkers().length;
+    v.destroy();
+    v.destroy();
+    return {hits,next,other,offscreen};
+  });
+  assert.deepEqual(after,{hits:["pin","s1"],next:"table",other:"other",offscreen:0});
+  await page.evaluate(async () => {
+    const {doc,createSceneViewer,waitRaf}=window.__custom;
+    const v=createSceneViewer(doc,{preset:"performance",input:{longPressMs:100},camera:{pan:false}});
+    const log=[];
+    for(const type of ["hover","activate","longPress","contextMenu","doubleClick"])
+      v.onInteraction(type,e=>log.push([e.type,e.target?.id,e.source].join("/")));
+    v.onPickTarget(t=>log.push("pick/"+t.id));
+    await v.mount(document.getElementById("host"));
+    v.focusSeat("s1");
+    v.setMarkers([{id:"pin",label:"Me",interactive:true,anchor:{kind:"seat",id:"s1"},offset:{x:0,y:0}}]);
+    await waitRaf();
+    window.inputs={v,log};
+  });
+  const read=()=>page.evaluate(()=>window.inputs.log.splice(0).filter(e=>!e.startsWith("hover/")));
+  await page.mouse.move(151,150);
+  await page.waitForFunction(()=>window.inputs.log.includes("hover/pin/mouse"));
+  await page.mouse.click(150,150,{button:"right"});
+  assert.ok((await read()).includes("contextMenu/pin/mouse"));
+  await page.mouse.click(150,150,{delay:250});
+  assert.deepEqual(await read(),["longPress/pin/mouse"]);
+  await page.mouse.down();
+  await page.mouse.move(175,150);
+  await page.waitForTimeout(180);
+  await page.mouse.up();
+  assert.deepEqual(await read(),[]);
+  await page.mouse.dblclick(150,150);
+  const dbl=await read();
+  assert.ok(dbl.includes("doubleClick/pin/mouse"));
+  assert.equal(dbl.filter(e=>e==="pick/pin").length,2);
+  const canvas=page.locator("#host canvas");
+  const saved=await canvas.getAttribute("tabindex");
+  await page.evaluate(()=>{
+    const {v,log}=window.inputs;
+    window.inputs.off=v.onInteraction("focus",e=>log.push("focus/"+(e.target?.id??"")));
+  });
+  await canvas.focus();
+  for(const key of ["ArrowRight","Enter","Space","Escape"]) await page.keyboard.press(key);
+  assert.deepEqual(await read(),["focus/pin","activate/pin/keyboard","pick/pin","activate/pin/keyboard","pick/pin","focus/"]);
+  await page.evaluate(()=>window.inputs.off());
+  assert.equal(await canvas.getAttribute("tabindex"),saved);
+  // Exercise native pointer capture and cancellation with Chromium touch input.
+  const client = await page.context().newCDPSession(page);
+  const touch = (type, ...touchPoints) =>
+    client.send("Input.dispatchTouchEvent", { type, touchPoints });
+  const first = { id: 1, x: 150, y: 150 };
+  await touch("touchStart", first);
+  await touch("touchCancel");
+  await page.waitForTimeout(160);
+  assert.deepEqual(await read(), []);
+  await touch("touchStart", first, { id: 2, x: 180, y: 160 });
+  await page.waitForTimeout(160);
+  await touch("touchEnd");
+  assert.deepEqual(await read(), []);
+  await touch("touchStart", first);
+  await page.waitForTimeout(200);
+  await touch("touchEnd");
+  assert.deepEqual(await read(), ["longPress/pin/touch"]);
+  await client.detach();
+  await page.evaluate(()=>window.inputs.v.destroy());
+  assert.deepEqual(errors,[]);
 
   console.log("viewer-customize-e2e tests passed", {
     centerPixel: res.centerPixel,

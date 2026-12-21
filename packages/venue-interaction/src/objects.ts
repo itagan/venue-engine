@@ -1,3 +1,4 @@
+import { constrainDrag } from "./editor-input";
 import { local, type Point } from "@itagan/venue-geometry";
 import { align, box, bounds, type Guide } from "./guides";
 
@@ -63,7 +64,7 @@ export function objectGesture(
   const targets = [...items, ...references]
     .filter((o) => !ids.has(o.id))
     .map((o) => bounds([shape(o)]));
-  return (p: Point, snap = true) => {
+  return (p: Point, snap = true, lockAxis = false) => {
     const delta = { x: p.x - start.x, y: p.y - start.y };
     const drag = Math.hypot(delta.x, delta.y) * scale >= 3;
     let guides: Guide[] = [],
@@ -81,7 +82,12 @@ export function objectGesture(
         degrees = (Math.atan2(Math.sin(a), Math.cos(a)) * 180) / Math.PI;
         if (snap) degrees = Math.round(degrees / 15) * 15;
         delta.x = delta.y = 0;
-      } else if (snap) guides = align(moving, targets, delta, 6 / scale).guides;
+      } else {
+        const constrained = constrainDrag(delta.x, delta.y, lockAxis);
+        delta.x = constrained.x;
+        delta.y = constrained.y;
+        if (snap) guides = align(moving, targets, delta, 6 / scale, constrained.axis).guides;
+      }
       if (Math.abs(degrees) + Math.abs(delta.x) + Math.abs(delta.y) > 1e-8)
         change = { ids: [...ids], delta, degrees };
     }

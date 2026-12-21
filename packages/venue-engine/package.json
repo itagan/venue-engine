@@ -30,6 +30,10 @@
       "types": "./dist/viewer.d.ts",
       "import": "./dist/viewer.js"
     },
+    "./profiles": {
+      "types": "./dist/profiles.d.ts",
+      "import": "./dist/profiles.js"
+    },
     "./geometry": {
       "types": "./dist/geometry.d.ts",
       "import": "./dist/geometry.js"

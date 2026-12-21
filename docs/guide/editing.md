@@ -83,3 +83,30 @@ const issues = validate(core.snapshot());
 - [命令系统、撤销重做及历史记录](./commands)
 - [自定义对象与组件开发指南](./custom-objects)
 - [逐入口 API 声明：./editor](/reference/editor)、[./objects](/reference/objects)、[./core](/reference/core)、[./layout](/reference/layout)
+
+### 共享编辑输入
+
+从 `@itagan/venue-engine/interaction` 导入纯函数。宿主先检查弹窗、焦点与业务权限，再调用 `editorCommand(event)` 解析 cancel、save、selectAll、duplicate、delete、undo 或 redo。输入法合成和已经处理的事件不会产生命令。活跃拖动中的撤销、重做用于取消预览，松手不提交。无手势时由宿主处理历史。
+
+`nudgeDelta(key, fast, ticks, fastStep)` 按按下时的原位计算总位移，普通步长为快速步长的十分之一。会场默认快步为 1 米，演出设计器传 10 个绘图单位。二维返回值的 y 对应会场平面 z。
+
+拖动开始后按住 Shift 约束主轴，相同距离优先水平。调用 `constrainDrag(dx, dy, lock)` 后只在返回的 axis 上吸附，避免垂直方向漂移。objectGesture 返回的采样函数接受第三个可选参数 lockAxis。框选和旋转保留原有规则。演出设计器的防碰撞检查仍在放置时执行。
+
+## 扩展指针工具
+
+`VenueEditor`、`createScene` 和 `mountObjectEditor` 共用 `toolkit`。内置工具由原有编辑器命令或宿主的 `tools()` 选择。扩展工具通过独立 ID 临时接管主键手势。建议用业务前缀避免与内置名称混淆。
+
+```ts
+const remove = editor.toolkit.register("room.probe", {
+  end({ x, z }) {
+    console.log(x, z)
+    editor.toolkit.sync()
+  },
+})
+editor.toolkit.activate("room.probe")
+// 页面不再需要该工具时调用 remove()
+```
+
+进入时触发 `enter`。一次手势从 `start` 开始，经过零或多次 `move`，以 `end` 或 `cancel` 结束。坐标为楼层平面上的米，另含指针 ID、类型与修饰键。宿主在 `end` 校验权限、提交命令并管理历史。取消时应移除自己的预览。失焦、丢失捕获或手势中按 Esc、撤销、重做会取消预览。切换时调用 `leave`，注销或销毁时调用 `dispose`。
+
+`toolkit.current` 和画布的 `data-venue-tool` 表示当前工具，`toolkit.busy` 仅表示扩展手势正在进行。`toolkit.cancel()` 保留当前工具，`toolkit.sync()` 取消并返回内置工具。演出编辑器选择工具自动同步，会务宿主在切换绘制、测距等模式时调用同步方法。

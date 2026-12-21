@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig, transformWithEsbuild } from "vite";
 export default defineConfig({
   build: {
     lib: {
@@ -14,6 +14,7 @@ export default defineConfig({
         objects: "../venue-renderer/src/objects.ts",
         editor: "../venue-renderer/src/sdk.ts",
         viewer: "../venue-renderer/src/viewer.ts",
+        profiles: "../venue-renderer/src/profiles.ts",
       },
       formats: ["es"],
       fileName: (_format, entry) => entry + ".js",
@@ -21,6 +22,22 @@ export default defineConfig({
     rollupOptions: {
       external: ["pixi.js"],
       plugins: [
+        {
+          // Compact the emitted ESM before Rollup hashes it. Keep Vite's syntax
+          // target, public exports and legal notices. Consumer DCE is tested in sdk-pack.
+          name: "compact-sdk-esm",
+          renderChunk: {
+            order: "post",
+            async handler(code, chunk) {
+              return transformWithEsbuild(code, chunk.fileName, {
+                format: "esm",
+                minifyWhitespace: true,
+                treeShaking: false,
+                legalComments: "inline",
+              });
+            },
+          },
+        },
         {
           name: "check-entry-boundaries",
           moduleParsed({ id }) {
@@ -45,7 +62,7 @@ export default defineConfig({
               "interaction",
               "geometry",
               "layout",
-              "viewer",
+              "viewer", "profiles",
             ]) {
               const seen = new Set<string>();
               const check = (file: string) => {
@@ -60,7 +77,7 @@ export default defineConfig({
                       (id.includes("/venue-core/src/editor.ts") ||
                         id.includes("/venue-interaction/src/editor.ts"))) ||
                     (name !== "objects" &&
-                      name !== "viewer" &&
+                      name !== "viewer" && name !== "profiles" &&
                       /pixi|venue-renderer/.test(id)) ||
                     ([
                       "space",
@@ -69,7 +86,7 @@ export default defineConfig({
                       "objects",
                       "geometry",
                       "interaction",
-                      "viewer",
+                      "viewer", "profiles",
                     ].includes(name) &&
                       /venue-placement|venue-core|venue-model\/src\/(document|index)\.ts/.test(
                         id,

@@ -21,9 +21,10 @@ export function createLayer(
     h: number,
     cy: number,
   ) => void,
+  rowBytes = (compact ? 16 : 24) * 1024 * 1024,
 ) {
   const overscan = compact ? 96 : 192;
-  const raster = rowRaster(compact ? 4 : 6);
+  const raster = rowRaster(rowBytes, compact);
   const cache = new Map<
     string | symbol,
     { shape: DrawShape; key: string; revision?: number; node: Container }
