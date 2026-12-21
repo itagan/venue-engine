@@ -2,7 +2,7 @@ import { createEditorTools } from "./editor-tools";
 export type { EditorTool, ToolPoint } from "./editor-tools";
 import { cacheLimits, cacheUsage, type CacheBudget } from "./cache-budget";
 export type { CacheBudget } from "./cache-budget";
-import { createFrameQueue } from "./frame";
+import { editorFrames } from "./editor-frame";
 import { bindPointers } from "./pointers";
 import { createLayer, fitScene } from "./layer";
 import { Application, Container, Graphics, Text } from "pixi.js";
@@ -329,8 +329,9 @@ export function createScene(
         .fill({ color: "#008876", alpha: 0.1 })
         .stroke({ width: 1.5 / view.scale.x, color: "#076e66" });
     }
+    app.render();
   }
-  const queue = createFrameQueue(draw);
+  const queue = editorFrames(draw, cancel);
   function redraw() {
     queue.request();
   }
@@ -384,14 +385,15 @@ export function createScene(
   function resize() {
     if (!host || !ready.value) return;
     const { clientWidth: w, clientHeight: h } = host;
-    if (!w || !h) return;
+    if (!w || !h || (camera.value.width === w && camera.value.height === h)) return;
+    if (camera.value.width) cancel();
     app.renderer.resize(w, h);
     view.resize(w, h);
     fit();
   }
   function position(e: PointerInput) {
-    const r = app.canvas.getBoundingClientRect();
-    return view.toWorld(e.clientX - r.left, e.clientY - r.top);
+    const p = view.local(app.canvas.getBoundingClientRect(), e.clientX, e.clientY);
+    return view.toWorld(p.x, p.y);
   }
 
   async function mount(element: HTMLElement) {
@@ -400,6 +402,7 @@ export function createScene(
     app = new Application();
     try {
       await app.init({
+        autoStart: false,
         backgroundAlpha: 0,
         antialias: true,
         autoDensity: true,
@@ -413,6 +416,7 @@ export function createScene(
       initialized = true;
       const canvas = app.canvas;
       host.appendChild(canvas);
+      queue.attach(canvas);
       toolsPort.attach(canvas);
       view = new CameraContainer();
       app.stage.addChild(view);
@@ -446,10 +450,12 @@ export function createScene(
       });
       ready.value = true;
       resize();
+      queue.cancel();
       draw();
       observer = new ResizeObserver(resize);
       observer.observe(host);
     } catch (e) {
+      destroy();
       console.error(e);
       tooltip.value = "WebGL initialization failed; ensure WebGL is enabled in the browser.";
     }

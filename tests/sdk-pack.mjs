@@ -200,7 +200,64 @@ try {
    pointer("pointerdown");remove();pointer("pointerup");
    if(kit.busy||events.join()!=="start,cancel,start,cancel,start,end,start,cancel,dispose")throw Error("tool lifecycle "+events);
  }
+ const issues:string[]=[];
+ const settle=()=>new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
+ async function checkEditorSurface(kit:typeof editor.toolkit,fit:()=>void,name:string){
+   await settle();
+   const canvas=container.querySelector("canvas")!;
+   const gl=canvas.getContext("webgl2")??canvas.getContext("webgl")!;
+   let clears=0;
+   const clear=gl.clear;
+   gl.clear=(mask)=>{clears++;clear.call(gl,mask)};
+   try{
+     await settle();await settle();
+     if(clears)issues.push(name+" idle clears "+clears);
+     clears=0;
+     fit();fit();fit();await settle();
+     if(clears!==1)issues.push(name+" fit clears "+clears);
+   }finally{gl.clear=clear}
+   const points:number[][]=[];
+   const unregister=kit.register("local.coordinates",{end:({x,z})=>points.push([x,z])});
+   kit.activate("local.coordinates");
+   const sample=()=>{
+     const r=canvas.getBoundingClientRect();
+     const init={clientX:r.left+r.width/4,clientY:r.top+r.height/4,pointerType:"mouse",pointerId:42,isPrimary:true,button:0};
+     for(const type of ["pointerdown","pointerup"])canvas.dispatchEvent(new PointerEvent(type,init));
+     return init;
+   };
+   sample();
+   canvas.style.transformOrigin="top left";
+   canvas.style.transform="scale(.5,.75)";
+   canvas.dispatchEvent(new WheelEvent("wheel",{...sample(),deltaY:-120,cancelable:true}));
+   sample();
+   if(points.length!==3||points.some(([x,z])=>Math.hypot(x-points[0][0],z-points[0][1])>1e-5))
+     issues.push(name+" transformed projection "+JSON.stringify(points));
+   canvas.style.transform="";
+   canvas.style.transformOrigin="";
+   const ext=gl.getExtension("WEBGL_lose_context")!;
+   const waitContext=(type:string)=>new Promise<void>((resolve,reject)=>{
+     const timer=setTimeout(()=>reject(Error(name+" "+type+" timeout")),10000);
+     canvas.addEventListener(type,()=>{clearTimeout(timer);resolve()},{once:true});
+   });
+   canvas.dispatchEvent(new PointerEvent("pointerdown",{pointerId:42,isPrimary:true,button:0}));
+   if(!kit.busy)throw Error(name+" missing preview");
+   const lost=waitContext("webglcontextlost");
+   ext.loseContext();await lost;await settle();
+   sample();
+   if(kit.busy||points.length!==3)throw Error(name+" active during loss");
+   const restored=waitContext("webglcontextrestored");
+   clears=0;
+   gl.clear=(mask)=>{clears++;clear.call(gl,mask)};
+   try{
+     ext.restoreContext();await restored;await settle();
+     if(!clears||gl.isContextLost())throw Error(name+" missing recovery draw");
+   }finally{gl.clear=clear}
+   sample();
+   if(Number(points.length)!==4)throw Error(name+" missing input after recovery");
+   unregister();fit();
+ }
  checkTool(editor.toolkit);
+ await checkEditorSurface(editor.toolkit,()=>editor.fit(),"editor");
  const doc:VenueDocument=editor.exportDocument();
  editor.destroy();
  if(JSON.stringify(doc)!==JSON.stringify(toVenueDocument(data)))throw Error("projection mismatch");
@@ -577,6 +634,8 @@ try {
  objects.update({...initial,revision:3,geometryRevision:2});
  if(Number(projections)!==2) throw Error("geometry not updated");
  checkTool(objects.toolkit);
+ await checkEditorSurface(objects.toolkit,objects.fit,"objects");
+ if(issues.length)throw Error(issues.join("; "));
  objects.fit();
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  if(!container.querySelector("canvas")||JSON.stringify(snapshot)!==frozen)throw Error("object snapshot changed");

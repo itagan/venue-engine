@@ -129,13 +129,6 @@ export function createEditorTools(host: {
         },
         config,
       );
-      document.addEventListener(
-        "visibilitychange",
-        () => {
-          if (document.hidden && pointer !== undefined) host.cancel();
-        },
-        config,
-      );
       show();
     },
     down(e: PointerEvent) {

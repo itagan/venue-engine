@@ -351,7 +351,6 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     from: Point;
     to: Point;
     before: string;
-    start: Point;
     screen: Point;
     poses: {
       b: Block;
@@ -389,7 +388,6 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
       from: p,
       to: p,
       before: t === "measure" ? "" : ed.snapshot(),
-      start: port.origin(),
       screen: { x: e.clientX, y: e.clientY },
       poses: [],
       base: e.shiftKey ? ids.value : [],
@@ -622,10 +620,9 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
       return;
     }
     if (d.mode === "pan") {
-      port.pan(
-        d.start.x + e.clientX - d.screen.x,
-        d.start.y + e.clientY - d.screen.y,
-      );
+      // Keep the grabbed world point under the pointer even on a scaled canvas.
+      const origin = port.origin();
+      port.pan(origin.x + dx * port.scale(), origin.y + dy * port.scale());
       return;
     }
     if (d.mode === "bend") {

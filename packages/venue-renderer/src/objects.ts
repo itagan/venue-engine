@@ -2,7 +2,7 @@ import { createEditorTools } from "./editor-tools";
 export type { EditorTool, ToolPoint } from "./editor-tools";
 import { cacheLimits, cacheUsage, type CacheBudget } from "./cache-budget";
 export type { CacheBudget } from "./cache-budget";
-import { createFrameQueue } from "./frame";
+import { editorFrames } from "./editor-frame";
 import { Application, Container, Graphics } from "pixi.js";
 import { CameraContainer } from "./camera";
 import type { VenueDocument } from "@itagan/venue-model";
@@ -251,7 +251,7 @@ export async function mountObjectEditor(
     app.render();
     options.onRender?.(performance.now() - start, !!change);
   }
-  const queue = createFrameQueue(paint);
+  const queue = editorFrames(paint, cancel);
   function draw() {
     queue.request();
   }
@@ -264,6 +264,7 @@ export async function mountObjectEditor(
     enabled: options.enabled,
     cancel,
   });
+  queue.attach(canvas);
   toolsPort.attach(canvas);
   function cancel() {
     toolsPort.cancel();
@@ -280,10 +281,10 @@ export async function mountObjectEditor(
   }
   function fit() {
     cancel();
-    app.renderer.resize(
-      Math.max(1, host.clientWidth),
-      Math.max(1, host.clientHeight),
-    );
+    const width = Math.max(1, host.clientWidth);
+    const height = Math.max(1, host.clientHeight);
+    if (app.screen.width !== width || app.screen.height !== height)
+      app.renderer.resize(width, height);
     view.resize(app.screen.width, app.screen.height);
     fitScene(app, view, shapes);
   }
@@ -373,10 +374,15 @@ export async function mountObjectEditor(
     return projectDocument(doc);
   }
   function point(e: MouseEvent) {
-    const rect = canvas.getBoundingClientRect();
-    return view.toWorld(e.clientX - rect.left, e.clientY - rect.top);
+    const p = view.local(canvas.getBoundingClientRect(), e.clientX, e.clientY);
+    return view.toWorld(p.x, p.y);
   }
-  const observer = new ResizeObserver(fit);
+  // The initial observer notification must not cancel a gesture or refit a zoomed view.
+  const observer = new ResizeObserver(() => {
+    if (!events.signal.aborted &&
+        (app.screen.width !== Math.max(1, host.clientWidth) ||
+         app.screen.height !== Math.max(1, host.clientHeight))) fit();
+  });
   function destroy() {
     if (events.signal.aborted) return;
     events.abort();
@@ -595,13 +601,6 @@ export async function mountObjectEditor(
       },
       config,
     );
-    document.addEventListener(
-      "visibilitychange",
-      () => {
-        if (document.hidden) cancel();
-      },
-      config,
-    );
     canvas.addEventListener(
       "pointerleave",
       () => {
@@ -619,11 +618,12 @@ export async function mountObjectEditor(
       }
       if (e.button === 1) {
         e.preventDefault();
-        canvas.setPointerCapture(e.pointerId);
+        if (e.isTrusted) canvas.setPointerCapture(e.pointerId);
+        const p = view.local(canvas.getBoundingClientRect(), e.clientX, e.clientY);
         pan = {
           pointer: e.pointerId,
-          x: view.x - e.clientX,
-          y: view.y - e.clientY,
+          x: view.x - p.x,
+          y: view.y - p.y,
         };
         return;
       }
@@ -651,7 +651,8 @@ export async function mountObjectEditor(
     (e) => {
       if (toolsPort.route(e)) return;
       if (pan?.pointer === e.pointerId) {
-        view.position.set(pan.x + e.clientX, pan.y + e.clientY);
+        const p = view.local(canvas.getBoundingClientRect(), e.clientX, e.clientY);
+        view.position.set(pan.x + p.x, pan.y + p.y);
         draw();
         return;
       }
