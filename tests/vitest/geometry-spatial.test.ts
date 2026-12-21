@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createSpatialIndex } from "../../packages/venue-geometry/src/spatial-index";
+import { createSeatLookup } from "../../packages/venue-geometry/src/hit";
 import { VenueError } from "../../packages/venue-geometry/src/errors";
 
 describe("createSpatialIndex", () => {
@@ -71,5 +72,32 @@ describe("createSpatialIndex", () => {
         },
       ]),
     ).toThrow(VenueError);
+  });
+});
+
+describe("createSeatLookup", () => {
+  it("supports circle, rotated box, invalid half, and indexed >= 500 lookup", () => {
+    const seatAt = createSeatLookup();
+    const small = {
+      list: [
+        { id: "a", x: 0, y: 0, angle: 0 },
+        { id: "b", x: 40, y: 0, angle: 45 },
+      ],
+    };
+    expect(seatAt(small, { x: 0, y: 0 }, 0)).toBeUndefined();
+    expect(seatAt(small, { x: 2, y: 2 }, 9, true)?.id).toBe("a");
+    expect(seatAt(small, { x: 42, y: 2 }, 9, false)?.id).toBe("b");
+    expect(seatAt(small, { x: 200, y: 200 }, 9)).toBeUndefined();
+
+    const large = {
+      list: Array.from({ length: 600 }, (_, i) => ({
+        id: `s-${i}`,
+        x: (i % 30) * 24,
+        y: Math.floor(i / 30) * 24,
+        angle: 0,
+      })),
+    };
+    expect(seatAt(large, { x: 48, y: 48 }, 9)?.id).toBe("s-62");
+    expect(seatAt(large, { x: 9999, y: 9999 }, 9)).toBeUndefined();
   });
 });

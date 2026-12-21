@@ -15,6 +15,19 @@ export default defineConfig({
         "packages/venue-engine/src/space.ts": { lines: 80, functions: 100 },
         "packages/venue-engine/src/yield.ts": { lines: 95, functions: 100 },
         "packages/venue-geometry/src/errors.ts": { lines: 95, functions: 100 },
+        "packages/venue-geometry/src/hit.ts": { lines: 95, functions: 100 },
+        "packages/venue-geometry/src/spatial-index.ts": {
+          lines: 85,
+          functions: 85,
+        },
+        "packages/venue-model/src/marker-index.ts": {
+          lines: 90,
+          functions: 100,
+        },
+        "packages/venue-model/src/spatial.ts": { lines: 85, functions: 100 },
+        "packages/venue-placement/src/join.ts": { lines: 90, functions: 100 },
+        "packages/venue-placement/src/numbering.ts": { lines: 60 },
+        "packages/venue-seating/src/presets.ts": { lines: 95, functions: 100 },
         "packages/venue-renderer/src/viewer-labels.ts": {
           lines: 80,
           functions: 100,
