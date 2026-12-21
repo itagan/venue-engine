@@ -200,7 +200,9 @@ export function createMarkerStore(
         point.scale > (m.maxScale ?? Infinity)
       )
         continue;
-      const { x: cx, y: cy } = point;
+      // Normalize subpixel roundoff before edge and collision comparisons.
+      const cx = Math.round(point.x * 1e6) / 1e6;
+      const cy = Math.round(point.y * 1e6) / 1e6;
       if (cx < 0 || cx > v.width || cy < 0 || cy > v.height) continue;
       const width = Math.min(v.width, Math.ceil(measure(m.label)) + 16);
       const height = 22;

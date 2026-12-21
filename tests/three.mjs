@@ -409,3 +409,34 @@ assert.equal(markerX(),350);
 moving.undo(3);
 assert.equal(markerX(),250);
 moving.dispose();
+
+// At equal pixels per metre a top-down camera must match the planar layout,
+// including priority, collision displacement, styles and viewport culling.
+import { createMarkerStore } from "@itagan/venue-engine/scene";
+const planar = createMarkerStore(doc, (id) => seats.find((s) => s.id === id));
+const spatial = createThreeVenue(doc);
+spatial.switchFloor("a");
+const pins = Array.from({ length: 500 }, (_, i) => ({
+  id: String(i),
+  label: "P" + i,
+  style: "guide",
+  priority: i % 5,
+  anchor: {
+    kind: "point",
+    floorId: i % 3 ? "a" : "b",
+    x: (i % 15) - 7,
+    z: (i % 17) - 8,
+  },
+}));
+pins.push(pin);
+planar.update(pins.map((p) => [p.id, p]));
+spatial.setMarkers(pins);
+const options = { limit: 60, styles: { guide: { background: "#123456" } } };
+const measure = (label) => label.length * 8;
+const frame = { floorId: "a", originX: 250, originY: 250, scale: 1.5, width: 500, height: 500 };
+const expected = planar.project(frame, options, measure);
+const actual = spatial.projectMarkers(top, 500, 500, options, measure);
+assert.ok(expected.length > 20);
+assert.deepEqual(actual, expected);
+spatial.dispose();
+planar.clear();

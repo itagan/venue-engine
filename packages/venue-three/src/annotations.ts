@@ -181,14 +181,16 @@ export function createAnnotations(
     }) => {
       if (floor !== undefined && floorId !== floor) return;
       p.set(x, y, z, 1).applyMatrix4(clip);
+      // A top-down camera rotation can place an exact edge a few ulps outside
+      // the frustum. Clamp that roundoff before the shared CSS viewport check.
       if (
         p.w <= 0 ||
-        Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) > p.w
+        Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) > p.w * (1 + 1e-12)
       )
         return;
       return {
-        x: ((1 + p.x / p.w) * width) / 2,
-        y: ((1 - p.y / p.w) * height) / 2,
+        x: Math.min(width, Math.max(0, ((1 + p.x / p.w) * width) / 2)),
+        y: Math.min(height, Math.max(0, ((1 - p.y / p.w) * height) / 2)),
         scale: factor / p.w,
       };
     };
