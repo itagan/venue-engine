@@ -93,3 +93,29 @@
 - 会务管理端 npm run check、npm test（306 项）、npm run build、npm run test:sites（4 项）与 npm run sdk:check 通过。双画布验证覆盖 47 席、六类桌椅以及双向切换。PixiJS 预览撤销不改变修订，双选斜拖锁轴后保持原 X。用实际起点核对 X，消除像素映射到米的舍入误差。SVG 初次布局完成后，键盘重复两次松键一次，从 X 15.00 到 14.80 只增加一次修订，快速步长再到 13.80。切换画布时发生的首轮布局会取消旧预览，测试等待布局后再按键并检查预览状态。
 - 管理端万人场景 1440×900 SwiftShader 的一次采样中，预览 CPU 提交 P95 为 0.6 ms，帧间隔 P95 为 16.8 ms。截图在 apps/admin-web/test-results/sdk-edit.png 和 sdk-10000.png。回归发现轨道惯性会在定位后清除键盘焦点，修复后 node sdk-validation/three-markers.mjs 连续三次通过，包括连续五帧的位置检查。H5 检查、14 项测试、构建与 node tests/sdk-canvas.mjs 通过。python3 docs/scripts/check_docs.py 通过。
 - 测试使用本地模拟数据，未接入真实库存、排座服务或隔离 Java/MySQL 的在线场景。真机触摸和硬件 GPU 未专项测试。Vite 仍有大分块提示。单次浏览器数据用于回归观察，不能据此判定性能提升。
+
+## 第七轮 · 渲染图层与大场景局部更新
+
+三个项目均保留在 feat/venue-audit-local。SDK 运行时 efbd600bfe，演出 c19eee4，会务 603078c。由 node scripts/pack-local.mjs 生成 0.11.0-audit.gefbd600bfe。本地三个依赖树通过 npm ci --offline --ignore-scripts 复装，scripts/check-local.py 核对五处安装通过。未发布、合并或推送。
+
+### 架构与约束
+
+- 2D 查看器的 viewer-layers.ts 统一装配底图、网格、会场、路线、自定义内容和座位覆盖层。registerLayer 可在内置层前插入世界坐标绘制，返回容器、失效与注销接口。layerOrder 可查询顺序，setLayerVisible 控制辅助层和扩展层。layers 支持预设和 patchAppearance 热更新。保留 getCustomLayer 兼容入口。会场主体、概览和选择反馈一起切换细节级别，屏幕标记始终在上方。自定义绘制层不接管点选。
+- 视口不变时只更新脏瓦片，屏外改动只保留逻辑数据，进入视口时再绘制。座位标签按瓦片查询并保持插入顺序，稀疏全景可回退扫描。可见分块集合按需建立并随视口缓存复用。按楼层分组路线。对象编辑器按稳定 ID 更新当前预览并恢复上次预览的物体，复用概览下的绘制列表。密集重叠仍需处理同一瓦片中的全部项，移动镜头及结构变化仍可能重算。
+- npm run verify、npm run test:viewer-e2e、npm run docs:check 通过。覆盖注册顺序、非法配置、隐藏与恢复、注销、标记命中、WebGL 恢复重画和屏外瓦片更新。原包体预算不变。传递 gzip 字节数 viewer 30992（增加 1615）、profiles 38891（增加 1509）、objects 28141（增加 86）。
+
+### 对照测量
+
+用 tsx reviews/sdk-0.11-overlay-probe.mjs 对比 4f6c3bf 的 viewer-overlays.ts 与当前实现。基线文件置于能解析同版 theme.ts 和 pixi.js 的本机临时目录。合成 6 万条覆盖记录，800×600 局部视口，5 次独立进程内各先测旧版再测新版，各预热 20 次、采样 100 次。每次都核对 120 帧的可见标签、顺序和活动瓦片数。以下取 5 次 P95 的中位数，单位 ms，仅测 Node CPU，不含 GPU、宿主布局及文字栅格化。
+
+| 操作 | 上一轮 | 本轮 |
+| --- | ---: | ---: |
+| 静止视口覆盖层检查 | 0.0440 | 0.0030 |
+| 单条提示补丁与瓦片更新 | 0.1345 | 0.0770 |
+| 局部标签候选与范围过滤 | 1.9618 | 0.0465 |
+
+### 场景验证
+
+- 演出 H5 使用内置浏览器访问 http://127.0.0.1:54117/#/shows/demo-a/seats 模拟场次。找 2 座选中正厅中区 A 排 5、6 座，从 244% 放大到 317%，切到楼座再返回，仍为 2 张 1,760 元。node apps/h5/tests/bench.mjs 验证同一底图可隐藏、恢复、移除，画布和序号保持稳定。390×844 Chrome 的 6 万座用例给所有座位设置角标，更新屏外首座新增绘制 0 帧，更新可见末座新增 1 帧、底层 onPaint 0 次，切回首座读到新标签。20 次卸载残留画布为 0。两条选座标记中更新一条到下一帧 P95 为 17.6 ms，上一轮为 16.7 ms，未见端到端提速。npm run verify、360/390/430 像素移动端 E2E 和 Vue 2.7 示例通过，截图在 apps/h5/test-results/sdk-order.png。
+- 会务 H5 通过类型检查、14 项单测、构建及 node tests/sdk-canvas.mjs。分别关闭路线和座位提示，画面各有变化，重新打开后截图字节与初始一致，4 个外部标记及原画布保持。管理端通过检查、306 项单测、构建、4 项 Sites 测试、npm run sdk:check 和 3D 标记测试。万人场景 1440×900 SwiftShader 预览 CPU 提交 P95 为 0.5 ms，帧间隔 P95 为 16.8 ms。截图在 apps/admin-web/test-results/sdk-h5-markers.png 和 sdk-10000.png。文档检查通过。
+- 本轮使用本机模拟数据，未验证真机、独立硬件 GPU、在线库存或排座服务。宿主仍有 Vite 大分块提示。图层扩展入口限 2D 查看器，未改造 Three 的场景图。
