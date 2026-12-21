@@ -8,6 +8,7 @@ import {
   contactMode,
   isPickable,
   isProtected,
+  separation,
 } from "../../packages/venue-engine/src/space";
 
 const makeBox = (id: string, x: number, z: number, size = 2, topY = 4) => ({
@@ -133,5 +134,49 @@ describe("checkClearance", () => {
     } catch (err) {
       expect(isVenueError(err, "INVALID_ARGUMENT")).toBe(true);
     }
+  });
+
+  it("matches naive O(N^2) output exactly on 240 multi-floor volumes", () => {
+    let seed = 42;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 0x100000000;
+    };
+    const vols = Array.from({ length: 240 }, (_, i) => {
+      const floorId = i % 3 === 0 ? "f1" : i % 3 === 1 ? "f2" : "f3";
+      const x = rand() * 30;
+      const z = rand() * 30;
+      const size = 1 + rand() * 2;
+      return { ...makeBox(`v-${i}`, x, z, size, 2), floorId };
+    });
+    const minGap = 0.8;
+    const actual = checkClearance(vols, minGap);
+    const expected: Array<{ aId: string; bId: string; floorId: string }> = [];
+    for (let i = 0; i < vols.length; i++) {
+      for (let j = i + 1; j < vols.length; j++) {
+        const a = vols[i];
+        const b = vols[j];
+        if (a.floorId !== b.floorId) continue;
+        if (separation(a.shape, b.shape) + 1e-6 < minGap) {
+          expected.push({ aId: a.id, bId: b.id, floorId: a.floorId });
+        }
+      }
+    }
+    expect(
+      actual.map((x) => ({ aId: x.aId, bId: x.bId, floorId: x.floorId })),
+    ).toEqual(expected);
+  });
+
+  it("checks 2,000 volumes quickly using spatial indexing", () => {
+    const vols = Array.from({ length: 2000 }, (_, i) => {
+      const row = Math.floor(i / 50);
+      const col = i % 50;
+      return makeBox(`g-${i}`, col * 3, row * 3, 1.5, 2);
+    });
+    const start = performance.now();
+    const issues = checkClearance(vols, 0.8);
+    const elapsed = performance.now() - start;
+    expect(issues).toEqual([]);
+    expect(elapsed).toBeLessThan(1000);
   });
 });

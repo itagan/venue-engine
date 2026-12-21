@@ -1,5 +1,5 @@
-import { VenueError } from "@itagan/venue-geometry";
-import { contains, separation, type Solid } from "./solid";
+import { VenueError, createSpatialIndex } from "@itagan/venue-geometry";
+import { bounds, contains, separation, type Solid } from "./solid";
 export {
   rotate,
   footprint,
@@ -265,39 +265,113 @@ export function checkClearance(
   if (!Number.isFinite(minGap) || minGap < 0)
     throw new VenueError("INVALID_ARGUMENT", "最小净距无效");
   const issues: ClearanceIssue[] = [];
-  for (let i = 0; i < volumes.length; i++) {
-    const a = volumes[i];
-    const pa = a.policy ?? {};
-    for (let j = i + 1; j < volumes.length; j++) {
-      const b = volumes[j];
-      if (a.id === b.id) continue;
-      if (
-        a.floorId !== undefined &&
-        b.floorId !== undefined &&
-        a.floorId !== b.floorId
-      ) {
-        continue;
+  const checkPair = (a: SpatialVolume, b: SpatialVolume) => {
+    if (a.id === b.id) return;
+    if (
+      a.floorId !== undefined &&
+      b.floorId !== undefined &&
+      a.floorId !== b.floorId
+    ) {
+      return;
+    }
+    const mode = contactMode(a.policy ?? {}, b.policy ?? {});
+    if (!mode) return;
+    if (mode === "volume") {
+      const aBase = a.baseY ?? 0;
+      const aTop = a.topY ?? aBase + a.shape.height;
+      const bBase = b.baseY ?? 0;
+      const bTop = b.topY ?? bBase + b.shape.height;
+      if (aTop <= bBase + 1e-6 || bTop <= aBase + 1e-6) return;
+    }
+    const gap = separation(a.shape, b.shape);
+    if (gap + 1e-6 < minGap) {
+      issues.push({
+        aId: a.id,
+        bId: b.id,
+        floorId: a.floorId ?? b.floorId,
+        gap,
+        minGap,
+      });
+    }
+  };
+  if (volumes.length <= 32) {
+    for (let i = 0; i < volumes.length; i++) {
+      for (let j = i + 1; j < volumes.length; j++) {
+        checkPair(volumes[i], volumes[j]);
       }
-      const mode = contactMode(pa, b.policy ?? {});
-      if (!mode) continue;
-      if (mode === "volume") {
-        const aBase = a.baseY ?? 0;
-        const aTop = a.topY ?? aBase + a.shape.height;
-        const bBase = b.baseY ?? 0;
-        const bTop = b.topY ?? bBase + b.shape.height;
-        if (aTop <= bBase + 1e-6 || bTop <= aBase + 1e-6) continue;
+    }
+    return issues;
+  }
+  const hasWildcardFloor = volumes.some((v) => v.floorId === undefined);
+  const groups = new Map<string | undefined, number[]>();
+  if (hasWildcardFloor) {
+    groups.set(
+      undefined,
+      volumes.map((_, i) => i),
+    );
+  } else {
+    for (let i = 0; i < volumes.length; i++) {
+      const fid = volumes[i].floorId;
+      let list = groups.get(fid);
+      if (!list) {
+        list = [];
+        groups.set(fid, list);
       }
-      const gap = separation(a.shape, b.shape);
-      if (gap + 1e-6 < minGap) {
-        issues.push({
-          aId: a.id,
-          bId: b.id,
-          floorId: a.floorId ?? b.floorId,
-          gap,
-          minGap,
-        });
+      list.push(i);
+    }
+  }
+  const pad = minGap + 1e-6;
+  const collected: { ai: number; bi: number; issue: ClearanceIssue }[] = [];
+  for (const idxs of groups.values()) {
+    if (idxs.length <= 32) {
+      for (let p = 0; p < idxs.length; p++) {
+        const ai = idxs[p];
+        const a = volumes[ai];
+        for (let q = p + 1; q < idxs.length; q++) {
+          const bi = idxs[q];
+          const b = volumes[bi];
+          const prevLen = issues.length;
+          checkPair(a, b);
+          if (issues.length > prevLen) {
+            collected.push({ ai, bi, issue: issues.pop()! });
+          }
+        }
+      }
+      continue;
+    }
+    let sizeSum = 0;
+    const entries = idxs.map((idx) => {
+      const b = bounds(volumes[idx].shape.polygon);
+      sizeSum += Math.max(b.maxX - b.minX, b.maxY - b.minY);
+      return {
+        bounds: b,
+        value: idx,
+      };
+    });
+    const avgSize = sizeSum / idxs.length;
+    const cellSize = Math.max(avgSize * 2 + pad * 2, 1);
+    const index = createSpatialIndex(entries, cellSize);
+    for (let p = 0; p < idxs.length; p++) {
+      const ai = idxs[p];
+      const eb = entries[p].bounds;
+      const a = volumes[ai];
+      const candidates = index.queryRect({
+        minX: eb.minX - pad,
+        minY: eb.minY - pad,
+        maxX: eb.maxX + pad,
+        maxY: eb.maxY + pad,
+      });
+      for (const bi of candidates) {
+        if (bi <= ai) continue;
+        const prevLen = issues.length;
+        checkPair(a, volumes[bi]);
+        if (issues.length > prevLen) {
+          collected.push({ ai, bi, issue: issues.pop()! });
+        }
       }
     }
   }
+  collected.sort((u, v) => u.ai - v.ai || u.bi - v.bi);
+  for (const item of collected) issues.push(item.issue);
   return issues;
 }
