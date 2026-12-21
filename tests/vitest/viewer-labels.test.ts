@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   computeFocusFrame,
+  groupRoutesByFloor,
   projectViewerLabels,
+  resolveFocusSeatFrame,
 } from "../../packages/venue-renderer/src/viewer-labels";
 
 describe("computeFocusFrame", () => {
@@ -97,5 +99,34 @@ describe("projectViewerLabels", () => {
       text: "Stage",
       kind: "feature",
     });
+  });
+});
+
+describe("resolveFocusSeatFrame & groupRoutesByFloor", () => {
+  it("computes seat focus frame respecting minScale and bottomInset", () => {
+    const frame = resolveFocusSeatFrame({ x: 10, z: 20 }, 1, 500, 0.5, {
+      minScale: 2,
+      bottomInset: 100,
+    });
+    expect(frame.scale).toBe(2);
+    expect(frame.cx).toBeCloseTo(20);
+    expect(frame.cy).toBeCloseTo(40 + 25);
+  });
+
+  it("groups valid routes by floor and clones point arrays", () => {
+    const p1 = { x: 0, z: 0 };
+    const grouped = groupRoutesByFloor(
+      [
+        { id: "skip", points: [p1] },
+        { id: "r1", points: [p1, { x: 10, z: 0 }] },
+        { id: "r2", floorId: "f2", points: [p1, { x: 0, z: 10 }] },
+      ],
+      "f1",
+    );
+    p1.x = 999;
+    expect(grouped.size).toBe(2);
+    expect(grouped.get("f1")![0].id).toBe("r1");
+    expect(grouped.get("f1")![0].points[0].x).toBe(0);
+    expect(grouped.get("f2")![0].id).toBe("r2");
   });
 });

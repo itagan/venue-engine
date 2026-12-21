@@ -23,7 +23,12 @@ import {
   drawViewerRoutes,
 } from "./viewer-overlays";
 import { createViewerPointerEvents } from "./viewer-hover";
-import { computeFocusFrame, projectViewerLabels } from "./viewer-labels";
+import {
+  computeFocusFrame,
+  groupRoutesByFloor,
+  projectViewerLabels,
+  resolveFocusSeatFrame,
+} from "./viewer-labels";
 import type { DrawShape, Palette } from "./shape";
 import type {
   SeatRenderContext,
@@ -793,18 +798,8 @@ export function createPixiViewer(
     },
     setRouteOverlays(next: readonly RouteOverlay[]) {
       routes.clear();
-      for (const r of next) {
-        if (r && r.points.length >= 2) {
-          const id = r.floorId ?? floor;
-          let list = routes.get(id);
-          if (!list) routes.set(id, (list = []));
-          list.push({
-            ...r,
-            floorId: id,
-            points: r.points.map((p) => ({ x: p.x, z: p.z })),
-          });
-        }
-      }
+      for (const [id, list] of groupRoutesByFloor(next, floor))
+        routes.set(id, list);
       routeVersion++;
       renderedRouteKey = "";
       redraw();
@@ -864,17 +859,15 @@ export function createPixiViewer(
         throw new VenueError("UNKNOWN_SEAT", "座位不存在或不可见", {
           seatId: id,
         });
-      const p = model.focusSeat(id);
-      const targetScale = Math.max(view.scale.x, focusOpts?.minScale ?? 2);
-      const inset = Math.max(
-        0,
-        Math.min(app.screen.height * 0.7, focusOpts?.bottomInset ?? 0),
+      const frame = resolveFocusSeatFrame(
+        model.focusSeat(id),
+        view.scale.x,
+        app.screen.height,
+        metersPerUnit,
+        focusOpts,
       );
-      view.setZoom(targetScale, false);
-      view.moveCenter(
-        p.x / metersPerUnit,
-        p.z / metersPerUnit + inset / 2 / targetScale,
-      );
+      view.setZoom(frame.scale, false);
+      view.moveCenter(frame.cx, frame.cy);
       redraw(true);
     },
     moveCenter(x: number, z: number) {

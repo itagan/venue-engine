@@ -2,6 +2,7 @@ import type { VenueDocument, VenueSeat } from "@itagan/venue-model";
 import type {
   FocusEntityOptions,
   ProjectedLabel2D,
+  RouteOverlay,
   SeatOverlay,
 } from "./viewer";
 
@@ -104,4 +105,44 @@ export function computeFocusFrame(
     cx: (box.minX + box.maxX) / 2,
     cy: (box.minY + box.maxY) / 2 + inset / 2 / scale,
   };
+}
+
+/** Compute target zoom scale and center point (world units) for focusing a single seat. */
+export function resolveFocusSeatFrame(
+  position: { x: number; z: number },
+  currentScale: number,
+  screenHeight: number,
+  metersPerUnit: number,
+  options?: { bottomInset?: number; minScale?: number },
+): { scale: number; cx: number; cy: number } {
+  const scale = Math.max(currentScale, options?.minScale ?? 2);
+  const inset = Math.max(
+    0,
+    Math.min(screenHeight * 0.7, options?.bottomInset ?? 0),
+  );
+  return {
+    scale,
+    cx: position.x / metersPerUnit,
+    cy: position.z / metersPerUnit + inset / 2 / scale,
+  };
+}
+
+/** Group valid route overlays (>= 2 points) by floor ID with cloned point arrays. */
+export function groupRoutesByFloor(
+  routes: readonly RouteOverlay[],
+  fallbackFloor: string,
+): Map<string, RouteOverlay[]> {
+  const grouped = new Map<string, RouteOverlay[]>();
+  for (const r of routes) {
+    if (!r || r.points.length < 2) continue;
+    const id = r.floorId ?? fallbackFloor;
+    let list = grouped.get(id);
+    if (!list) grouped.set(id, (list = []));
+    list.push({
+      ...r,
+      floorId: id,
+      points: r.points.map((p) => ({ x: p.x, z: p.z })),
+    });
+  }
+  return grouped;
 }
