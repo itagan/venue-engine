@@ -6,7 +6,8 @@ export async function openSceneCheckpoints(
   name = "venue-scene-local",
   factory: IDBFactory = globalThis.indexedDB,
 ) {
-  if (!factory || !name.trim()) throw new Error("本地场景存储不可用");
+  if (!factory || !name.trim())
+    throw new VenueError("INVALID_ARGUMENT", "本地场景存储不可用");
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const req = factory.open(name, 1);
     req.onupgradeneeded = () => req.result.createObjectStore("scenes");

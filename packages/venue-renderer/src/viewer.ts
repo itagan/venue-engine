@@ -570,7 +570,11 @@ export function createPixiViewer(
   }
 
   async function mount(element: HTMLElement) {
-    if (closed || host) throw new Error("Viewer already mounted or disposed");
+    if (closed || host)
+      throw new VenueError(
+        closed ? "DISPOSED" : "CONFLICT",
+        "Viewer already mounted or disposed",
+      );
     host = element;
     try {
       await app.init({
@@ -863,7 +867,11 @@ export function createPixiViewer(
       return out;
     },
     focusBounds(bounds: ViewerBounds, focusOpts?: FocusEntityOptions) {
-      if (!view) throw new Error("Viewer is not mounted");
+      if (!view)
+        throw new VenueError(
+          closed ? "DISPOSED" : "INVALID_ARGUMENT",
+          "Viewer is not mounted",
+        );
       const pad = focusOpts?.padding ?? 48;
       const inset = Math.max(
         0,
@@ -890,7 +898,11 @@ export function createPixiViewer(
       id: string,
       focusOpts?: { bottomInset?: number; minScale?: number },
     ) {
-      if (!view) throw new Error("Viewer is not mounted");
+      if (!view)
+        throw new VenueError(
+          closed ? "DISPOSED" : "INVALID_ARGUMENT",
+          "Viewer is not mounted",
+        );
       if (!placeOwner.has(id))
         throw new VenueError("UNKNOWN_SEAT", "座位不存在或不可见", {
           seatId: id,
@@ -914,7 +926,11 @@ export function createPixiViewer(
       redraw(true);
     },
     focusEntity(entityId: string, options?: FocusEntityOptions) {
-      if (!view) throw new Error("Viewer is not mounted");
+      if (!view)
+        throw new VenueError(
+          closed ? "DISPOSED" : "INVALID_ARGUMENT",
+          "Viewer is not mounted",
+        );
       const ref = entityIndex.get(entityId);
       if (!ref) throw new VenueError("UNKNOWN_ENTITY", "空间对象不存在");
       if (ref.floorId !== floor) {

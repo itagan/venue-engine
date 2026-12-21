@@ -185,7 +185,7 @@ export function createTransformHandles(
       .applyMatrix4(editor.group.matrixWorld.clone().invert());
   }
   function select(id?: HandleTarget) {
-    if (closed) throw new Error("手柄已释放");
+    if (closed) throw new VenueError("DISPOSED", "手柄已释放");
     if (active) cancel();
     cached = undefined;
     selected = undefined;
@@ -307,7 +307,7 @@ export function createTransformHandles(
     select,
     pick,
     begin(ray: Raycaster, axis = pick(ray)) {
-      if (active) throw new Error("正在拖动");
+      if (active) throw new VenueError("CONFLICT", "正在拖动");
       active = start(ray, axis);
       return !!active;
     },
