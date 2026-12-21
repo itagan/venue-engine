@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 排座与查座
 
-`@itagan/venue-engine/seating` · `0.11.0-alpha.1` · [使用指南](/guide/seating) · [入口速查](/guide/api)
+`@itagan/venue-engine/seating` · `0.11.0-alpha.2` · [使用指南](/guide/seating) · [入口速查](/guide/api)
 
 ## 运行时导出
 
