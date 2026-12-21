@@ -179,4 +179,31 @@ describe("checkClearance", () => {
     expect(issues).toEqual([]);
     expect(elapsed).toBeLessThan(1000);
   });
+
+  it("handles > 40 circular volumes with empty polygon[] identically to naive loop", () => {
+    const circles = Array.from({ length: 48 }, (_, i) => ({
+      id: `c-${i}`,
+      floorId: "f1",
+      baseY: 0,
+      topY: 1,
+      shape: {
+        polygon: [],
+        center: { x: (i % 8) * 1.4, z: Math.floor(i / 8) * 1.4 },
+        radius: 0.4,
+        height: 1,
+      },
+    }));
+    const minGap = 0.8;
+    const actual = checkClearance(circles, minGap);
+    const expected: Array<{ aId: string; bId: string }> = [];
+    for (let i = 0; i < circles.length; i++) {
+      for (let j = i + 1; j < circles.length; j++) {
+        if (separation(circles[i].shape, circles[j].shape) + 1e-6 < minGap) {
+          expected.push({ aId: circles[i].id, bId: circles[j].id });
+        }
+      }
+    }
+    expect(actual.length).toBeGreaterThan(0);
+    expect(actual.map((x) => ({ aId: x.aId, bId: x.bId }))).toEqual(expected);
+  });
 });

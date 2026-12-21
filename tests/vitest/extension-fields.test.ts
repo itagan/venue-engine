@@ -130,4 +130,39 @@ describe("structured extension.fields validation", () => {
       }),
     ).toThrow(VenueError);
   });
+
+  it("deep-clones and deep-freezes nested extension.fields in polygonDraft", () => {
+    const source = {
+      nested: { count: 1 },
+      tags: ["a", "b"],
+    };
+    const draft = polygonDraft(
+      {
+        type: "booth",
+        version: 1,
+        kind: "x-booth",
+        describe: () => ({ color: "#08776d", height: 2.5, name: "展位" }),
+      },
+      () => {},
+    );
+    draft.add(0, 0);
+    draft.add(3, 0);
+    draft.add(3, 3);
+    const entity = draft.finish("e-frozen", "f1", 0, source);
+
+    // Mutating caller's input must not affect the generated entity
+    source.nested.count = 999;
+    source.tags.push("mutated");
+    const fields = entity.extension!.fields as {
+      nested: { count: number };
+      tags: string[];
+    };
+    expect(fields.nested.count).toBe(1);
+    expect(fields.tags).toEqual(["a", "b"]);
+    expect(Object.isFrozen(fields.nested)).toBe(true);
+    expect(Object.isFrozen(fields.tags)).toBe(true);
+    expect(() => {
+      fields.nested.count = 2;
+    }).toThrow(TypeError);
+  });
 });
