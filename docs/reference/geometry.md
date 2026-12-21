@@ -5,11 +5,11 @@
 
 ## 运行时导出
 
-`clockwiseDegToYawRad`、`createMinimapProjection`、`createSeatLookup`、`createSpatialIndex`、`documentBounds`、`entityBounds`、`fitViewport`、`focusViewport`、`gridStep`、`inside`、`insidePolygon`、`local`、`ovalPoint`、`ovalRow`、`ovalTurn`、`pointDistance`、`pointerRotation`、`polygonBounds`、`polygonHolePoints`、`polygonPoints`、`rulerTicks`、`samplePath`、`shapeBounds`、`transform`、`viewportCull`、`visibleSvgViewport`、`world`、`yawRadToClockwiseDeg`
+`VenueError`、`clockwiseDegToYawRad`、`createMinimapProjection`、`createSeatLookup`、`createSpatialIndex`、`documentBounds`、`entityBounds`、`fitViewport`、`focusViewport`、`gridStep`、`inside`、`insidePolygon`、`isVenueError`、`local`、`ovalPoint`、`ovalRow`、`ovalTurn`、`pointDistance`、`pointerRotation`、`polygonBounds`、`polygonHolePoints`、`polygonPoints`、`rulerTicks`、`samplePath`、`shapeBounds`、`transform`、`viewportCull`、`visibleSvgViewport`、`world`、`yawRadToClockwiseDeg`
 
 ## 类型导出
 
-`BoundsInput`、`BoxBounds`、`Ellipse`、`MinimapProjection`、`Point`、`SpatialBounds`、`SpatialIndex`、`SpatialItem`、`Viewport`、`WorldBox`
+`BoundsInput`、`BoxBounds`、`Ellipse`、`MinimapProjection`、`Point`、`SpatialBounds`、`SpatialIndex`、`SpatialItem`、`VenueErrorCode`、`Viewport`、`WorldBox`
 
 ## 完整声明
 

@@ -1,4 +1,73 @@
 import { defineConfig, transformWithEsbuild } from "vite";
+
+const CHECKED_ENTRIES = [
+  "space",
+  "scene",
+  "seating",
+  "objects",
+  "index",
+  "core",
+  "interaction",
+  "geometry",
+  "layout",
+  "viewer",
+  "profiles",
+] as const;
+
+const NO_CORE_OR_PLACEMENT = [
+  "space",
+  "scene",
+  "seating",
+  "objects",
+  "geometry",
+  "interaction",
+  "viewer",
+  "profiles",
+];
+
+const EDITOR_ONLY_RE =
+  /\/venue-core\/src\/editor\.ts|\/venue-interaction\/src\/editor(-hit|-drag)?\.ts$/;
+const RENDERER_RE = /pixi|venue-renderer/;
+const CORE_PLACEMENT_DOC_RE =
+  /venue-placement|venue-core|venue-model\/src\/(document|index)\.ts/;
+const SPACE_ALLOWED_RE =
+  /\/(venue-geometry\/src\/|venue-engine\/src\/(space|solid)\.ts$)/;
+
+const BOUNDARY_RULES: {
+  entries: readonly string[];
+  forbid?: RegExp;
+  allowOnly?: RegExp;
+  reason: string;
+}[] = [
+  {
+    entries: ["space"],
+    allowOnly: SPACE_ALLOWED_RE,
+    reason: "must remain independent",
+  },
+  {
+    entries: CHECKED_ENTRIES.filter((n) => n !== "core"),
+    forbid: EDITOR_ONLY_RE,
+    reason: "should not load editor internals",
+  },
+  {
+    entries: CHECKED_ENTRIES.filter(
+      (n) => n !== "objects" && n !== "viewer" && n !== "profiles",
+    ),
+    forbid: RENDERER_RE,
+    reason: "should not load Pixi or renderer modules",
+  },
+  {
+    entries: NO_CORE_OR_PLACEMENT,
+    forbid: CORE_PLACEMENT_DOC_RE,
+    reason: "should not load placement, core, or document builder modules",
+  },
+  {
+    entries: ["layout"],
+    forbid: /venue-model|venue-core/,
+    reason: "should not load model or core modules",
+  },
+];
+
 export default defineConfig({
   build: {
     lib: {
@@ -52,19 +121,10 @@ export default defineConfig({
               );
           },
           generateBundle(_, bundle) {
-            for (const name of [
-              "space",
-              "scene",
-              "seating",
-              "objects",
-              "index",
-              "core",
-              "interaction",
-              "geometry",
-              "layout",
-              "viewer",
-              "profiles",
-            ]) {
+            for (const name of CHECKED_ENTRIES) {
+              const rules = BOUNDARY_RULES.filter((r) =>
+                r.entries.includes(name),
+              );
               const seen = new Set<string>();
               const check = (file: string) => {
                 if (seen.has(file)) return;
@@ -72,39 +132,13 @@ export default defineConfig({
                 const chunk = bundle[file];
                 if (!chunk || chunk.type !== "chunk") return;
                 for (const id of Object.keys(chunk.modules)) {
-                  if (
-                    name === "space" &&
-                    !/\/(venue-geometry\/src\/|venue-engine\/src\/(space|solid)\.ts$)/.test(
-                      id.replaceAll("\\", "/"),
-                    )
-                  )
-                    this.error("space must remain independent: " + id);
-                  if (
-                    (name !== "core" &&
-                      (id.includes("/venue-core/src/editor.ts") ||
-                        /\/venue-interaction\/src\/editor(-hit|-drag)?\.ts$/.test(
-                          id,
-                        ))) ||
-                    (name !== "objects" &&
-                      name !== "viewer" &&
-                      name !== "profiles" &&
-                      /pixi|venue-renderer/.test(id)) ||
-                    ([
-                      "space",
-                      "scene",
-                      "seating",
-                      "objects",
-                      "geometry",
-                      "interaction",
-                      "viewer",
-                      "profiles",
-                    ].includes(name) &&
-                      /venue-placement|venue-core|venue-model\/src\/(document|index)\.ts/.test(
-                        id,
-                      )) ||
-                    (name === "layout" && /venue-model|venue-core/.test(id))
-                  )
-                    this.error(name + " should not load " + id);
+                  const normalized = id.replaceAll("\\", "/");
+                  for (const rule of rules) {
+                    if (rule.allowOnly && !rule.allowOnly.test(normalized))
+                      this.error(`${name} ${rule.reason}: ${id}`);
+                    if (rule.forbid && rule.forbid.test(id))
+                      this.error(`${name} ${rule.reason}: ${id}`);
+                  }
                 }
                 for (const dep of [...chunk.imports, ...chunk.dynamicImports])
                   check(dep);
