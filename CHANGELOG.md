@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.12.0-alpha.0]
+
 - **破坏性/行为变更提醒**：
   - `polygonDraft().finish()`（`drawing.ts`）未指定 `tool.kind` 时默认 `kind` 由 `"stage"` 调整为 **`"object"`**（支持显式传入 `x-*` 自定义类型并校验），请依赖旧默认值 `"stage"` 的下游排查显式传入 `kind: "stage"`。
 - **审计修复与增强（`0.12` 迭代收尾）**：

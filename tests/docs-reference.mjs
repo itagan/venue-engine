@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 
 const pages = {
   space: ["通用空间对象", "space"],
+  routing: ["多楼层空间寻路", "space"],
   root: ["数据模型与查询", "concepts"],
   core: ["离线编辑核心", "editing"],
   geometry: ["空间计算", "concepts"],
