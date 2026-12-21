@@ -147,7 +147,18 @@ export function paintShape(
   if (isObjectLikeKind(b.kind)) {
     const outline = polygonPoints(b);
     const holes = polygonHolePoints(b);
-    if (outline) {
+    const customEntity = hooks?.drawEntity?.({
+      entity: b,
+      color: b.color,
+      width: b.w,
+      height: b.h,
+      outline,
+      holes,
+      graphics: g,
+    });
+    if (customEntity) {
+      // Host took ownership of drawing this entity.
+    } else if (outline) {
       g.poly(outline.flatMap((p) => [p.x, p.y])).fill(b.color);
       for (const h of holes ?? []) g.poly(h.flatMap((p) => [p.x, p.y])).cut();
     } else if (b.objectType && b.objectType !== "platform") {
