@@ -740,7 +740,11 @@ export function createPixiViewer(
   } {
     if (!view) return {};
     const rect = app.canvas.getBoundingClientRect();
-    const p = view.toWorld(event.clientX - rect.left, event.clientY - rect.top);
+    if (!rect.width || !rect.height) return {};
+    const p = view.toWorld(
+      ((event.clientX - rect.left) * app.screen.width) / rect.width,
+      ((event.clientY - rect.top) * app.screen.height) / rect.height,
+    );
     const spatial = floorSpatial.get(floor);
     const half = Math.max(9, (theme.seat?.size ?? 0) / 2);
     const circle = theme.seat?.shape === "circle";
@@ -866,6 +870,8 @@ export function createPixiViewer(
   }
 
   const api = {
+    hitTest,
+    get floorId() { return floor; },
     invalidate() { redraw(true); },
     prepareOverview,
     trimCaches,

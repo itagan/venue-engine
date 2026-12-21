@@ -1,4 +1,7 @@
 import {
+  Box3,
+  Frustum,
+  type Raycaster,
   Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
@@ -11,6 +14,7 @@ import {
 } from "three";
 import {
   createMarkerStore,
+  createSceneInteraction,
   VenueError,
   visibleEntities,
   type MarkerOptions,
@@ -77,17 +81,50 @@ export function createAnnotations(
   current: () => VenueDocument,
   activeFloor: () => string | undefined,
   check: () => void,
+  pick: (
+    ray: Raycaster,
+  ) => { seatId?: string; entityId: string; partId?: string } | undefined,
+  editable = false,
 ) {
   let doc: VenueDocument | undefined;
   let store: ReturnType<typeof createMarkerStore> | undefined;
   const requests = new Map<string, VenueMarker>();
+  // Editors maintain reverse references only for anchors that have markers.
+  const attached = editable ? new Map<string, Set<string>>() : undefined;
+  let entities: Map<string, VenueDocument["entities"][number]> | undefined;
+  function link(id: string, m: VenueMarker | null) {
+    if (!attached) return;
+    const a = requests.get(id)?.anchor;
+    if (a && a.kind !== "point") {
+      const set = attached.get(a.id);
+      set?.delete(id);
+      if (!set?.size) attached.delete(a.id);
+    }
+    const b = m?.anchor;
+    if (b && b.kind !== "point") {
+      let set = attached.get(b.id);
+      if (!set) attached.set(b.id, (set = new Set()));
+      set.add(id);
+    }
+  }
   let captions: VenueDocument["entities"] = [];
+  const interaction = createSceneInteraction(check, (id) => store?.anchor(id));
+  function pickTarget(x: number, y: number, ray: Raycaster) {
+    return interaction.resolve(x, y, () => {
+      const hit = pick(ray);
+      if (!hit) return;
+      if (hit.seatId)
+        return { kind: "seat", id: hit.seatId, entityId: hit.entityId };
+      return { kind: "entity", id: hit.entityId, partId: hit.partId };
+    });
+  }
   function ensure() {
     check();
     const next = current();
     if (doc !== next) {
       doc = next;
       indexed = false;
+      entities = undefined;
       store?.clear();
       store = undefined;
       captions = visibleEntities(next).filter((e) => e.kind === "text");
@@ -101,24 +138,25 @@ export function createAnnotations(
     const next = ensure();
     if (!store) {
       function seat(id: string) {
+        const seats = current().seats;
         let i = indices?.get(id);
-        if (i !== undefined && next.seats[i]?.id === id) return next.seats[i];
+        if (i !== undefined && seats[i]?.id === id) return seats[i];
         if (!indexed) {
-          indices = new Map(next.seats.map((s, index) => [s.id, index]));
+          indices = new Map(seats.map((s, index) => [s.id, index]));
           indexed = true;
           i = indices.get(id);
         }
-        return i === undefined ? undefined : next.seats[i];
+        return i === undefined ? undefined : seats[i];
       }
-      const entities = new Set(next.entities.map((e) => e.id));
-      store = createMarkerStore(next, seat);
+      entities = new Map(next.entities.map((e) => [e.id, e]));
+      store = createMarkerStore(next, seat, entities);
       // Missing anchors remain dormant until undo restores the object.
       store.update(
         [...requests].filter(([, m]) => {
           const a = m.anchor;
           return (
             a.kind === "point" ||
-            (a.kind === "seat" ? !!seat(a.id) : entities.has(a.id))
+            (a.kind === "seat" ? !!seat(a.id) : entities!.has(a.id))
           );
         }),
       );
@@ -130,9 +168,13 @@ export function createAnnotations(
     replace = false,
   ) {
     const batch = [...changes];
-    markers().update(batch, replace);
-    if (replace) requests.clear();
+    if (markers().update(batch, replace)) interaction.frame();
+    if (replace) {
+      requests.clear();
+      attached?.clear();
+    }
     for (const [id, m] of batch) {
+      link(id, m);
       if (m)
         requests.set(id, {
           ...m,
@@ -168,7 +210,7 @@ export function createAnnotations(
         group.matrixWorld.getMaxScaleOnAxis()) /
       2;
     const floor = activeFloor();
-    return ({
+    const point = ({
       x,
       y = 0,
       z,
@@ -185,7 +227,8 @@ export function createAnnotations(
       // the frustum. Clamp that roundoff before the shared CSS viewport check.
       if (
         p.w <= 0 ||
-        Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) > p.w * (1 + 1e-12)
+        Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) >
+          p.w * (1 + 1e-12)
       )
         return;
       return {
@@ -194,18 +237,49 @@ export function createAnnotations(
         scale: factor / p.w,
       };
     };
+    return { point, clip };
   }
   return {
+    invalidate: interaction.frame,
+    // A pose change keeps topology and visibility. Structural changes still
+    // reconstruct the index lazily, so deletion and undo restore dormant pins.
+    poses(previous: VenueDocument, next: VenueDocument) {
+      if (doc !== previous) return;
+      doc = next;
+      const changes = new Map<string, VenueMarker>();
+      const mark = (id: string) =>
+        attached
+          ?.get(id)
+          ?.forEach((key) => changes.set(key, requests.get(key)!));
+      return {
+        moved(id: string, e?: VenueDocument["entities"][number]) {
+          if (e) entities?.set(id, e);
+          mark(id);
+        },
+        finish() {
+          if (changes.size) store?.update(changes);
+          if (captions.length)
+            captions = visibleEntities(next).filter((e) => e.kind === "text");
+        },
+      };
+    },
     clear() {
+      interaction.clear();
       requests.clear();
+      attached?.clear();
       indexed = false;
       indices = undefined;
+      entities = undefined;
       store?.clear();
       store = undefined;
       captions = [];
       doc = undefined;
     },
     api: {
+      ...interaction.api,
+      pickTarget,
+      activateTarget: (x: number, y: number, ray: Raycaster) =>
+        interaction.dispatch(pickTarget(x, y, ray)),
       setMarkers(items: readonly VenueMarker[]) {
         patch(
           items.map((m) => [m?.id, m] as const),
@@ -227,7 +301,9 @@ export function createAnnotations(
         if (!Number.isFinite(options.gap ?? 4) || (options.gap ?? 4) < 0)
           throw new VenueError("INVALID_ARGUMENT", "标记间距无效");
         if (!requests.size) return [];
-        return markers().project(
+        const frustum = new Frustum().setFromProjectionMatrix(project.clip);
+        const box = new Box3();
+        const result = markers().project(
           {
             width,
             height,
@@ -238,8 +314,15 @@ export function createAnnotations(
           },
           options,
           measure,
-          project,
+          project.point,
+          (x, z, size, minY, maxY) => {
+            box.min.set(x, minY, z);
+            box.max.set(x + size, maxY, z + size);
+            return frustum.intersectsBox(box.expandByScalar(1e-7));
+          },
         );
+        interaction.frame(result);
+        return result;
       },
       /** Billboard text stays upright. Rotation is available to hosts drawing oriented labels. */
       projectText(camera: Camera, width: number, height: number, limit = 200) {
@@ -256,7 +339,7 @@ export function createAnnotations(
         }[] = [];
         for (const e of captions) {
           if (result.length >= limit) break;
-          const point = project({ ...e.position, floorId: e.floorId });
+          const point = project.point({ ...e.position, floorId: e.floorId });
           if (!point) continue;
           const style = e.appearance;
           result.push({

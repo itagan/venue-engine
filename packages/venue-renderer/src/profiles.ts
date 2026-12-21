@@ -10,12 +10,16 @@ import { VenueError } from "@itagan/venue-model/viewer";
 import { createPixiViewer, type VenueDocument } from "./viewer";
 import {
   createMarkerStore,
+  createSceneInteraction,
+  type SceneTarget,
   type MarkerOptions,
   type MarkerViewport,
   type VenueMarker,
   type ProjectedMarker,
 } from "@itagan/venue-model/markers";
+export { diffMarkers } from "@itagan/venue-model/markers";
 export type {
+  SceneTarget,
   MarkerAnchor,
   MarkerOptions,
   MarkerStyle,
@@ -197,7 +201,7 @@ export function createSceneViewer(
   const graphics = new Graphics();
   layer.addChild(graphics);
   const texts: Text[] = [];
-  const listeners = new Set<(id: string) => void>();
+  let viewport: MarkerViewport | undefined;
   let projected: ProjectedMarker[] = [];
   let last = "";
   let disposed = false;
@@ -216,9 +220,11 @@ export function createSceneViewer(
     if (last === key) return;
     last = key;
     surface = canvas;
+    viewport = frame;
     for (const [sprite, floor] of plans)
       sprite.visible = frame.floorId === floor;
     projected = store.project(frame, config.markers!, measure);
+    interaction.frame(projected);
     graphics.clear();
     const count =
       config.markers?.labelMode === "external" ? 0 : projected.length;
@@ -256,22 +262,34 @@ export function createSceneViewer(
     screenOverlay: { layer, draw, background },
     onBeforePick(hit, event) {
       if (hooks.onBeforePick?.(hit, event) === false) return false;
-      const rect = surface?.getBoundingClientRect();
-      if (!rect) return;
-      const x = event.clientX - rect.left,
-        y = event.clientY - rect.top;
-      const marker = projected.find(
-        (p) =>
-          p.interactive &&
-          Math.abs(p.x - x) <= p.width / 2 &&
-          Math.abs(p.y - y) <= p.height / 2,
-      );
-      if (!marker) return;
-      listeners.forEach((fn) => fn(marker.id));
-      return false;
+      if (interaction.dispatch(pickTarget(event, hit))?.kind === "marker")
+        return false;
     },
   });
   const store = createMarkerStore(doc, viewer.getSeat);
+  const interaction = createSceneInteraction(() => {
+    requireActive();
+    if (viewport?.floorId !== viewer.floorId) interaction.frame();
+  }, store.anchor);
+
+  function pickTarget(
+    event: { clientX: number; clientY: number },
+    known?: ReturnType<typeof viewer.hitTest>,
+  ): SceneTarget | undefined {
+    requireActive();
+    const rect = surface?.getBoundingClientRect();
+    if (!rect?.width || !rect.height || !viewport) return;
+    const x = ((event.clientX - rect.left) * viewport.width) / rect.width;
+    const y = ((event.clientY - rect.top) * viewport.height) / rect.height;
+    if (x < 0 || y < 0 || x > viewport.width || y > viewport.height) return;
+    return interaction.resolve(x, y, () => {
+      const hit = known ?? viewer.hitTest(event);
+      if (!hit.entityId) return;
+      if (hit.placeId && hit.placeId !== hit.entityId)
+        return { kind: "seat", id: hit.placeId, entityId: hit.entityId };
+      return { kind: "entity", id: hit.entityId, entityKind: hit.kind };
+    });
+  }
   const dispose = viewer.destroy;
   function requireActive() {
     if (disposed) throw new VenueError("DISPOSED", "场景已释放");
@@ -279,6 +297,7 @@ export function createSceneViewer(
   function refresh() {
     last = "";
     projected = [];
+    interaction.frame();
     viewer.invalidate();
   }
   return Object.assign(viewer, {
@@ -317,19 +336,16 @@ export function createSceneViewer(
     },
     patchMarkers(changes: Iterable<readonly [string, VenueMarker | null]>) {
       requireActive();
-      store.update(changes);
-      refresh();
+      if (store.update(changes, false, viewport)) refresh();
     },
     projectMarkers() {
-      return projected.map((p) => ({ ...p }));
+      return viewport?.floorId === viewer.floorId
+        ? projected.map((p) => ({ ...p }))
+        : [];
     },
-    onPickMarker(fn: (id: string) => void) {
-      requireActive();
-      listeners.add(fn);
-      return () => {
-        listeners.delete(fn);
-      };
-    },
+    ...interaction.api,
+    pickTarget: (event: { clientX: number; clientY: number }) =>
+      pickTarget(event),
     patchAppearance(patch: SceneAppearance) {
       requireActive();
       if (
@@ -346,7 +362,8 @@ export function createSceneViewer(
     destroy() {
       if (disposed) return;
       disposed = true;
-      listeners.clear();
+      interaction.clear();
+      viewport = undefined;
       store.clear();
       projected = [];
       texts.length = 0;

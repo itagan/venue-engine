@@ -246,6 +246,8 @@ try {
     v.setUnderlayImages(new Map([["local",image]]));
     v.focusSeat("s1");
     const hits = [];
+    const targets=[];
+    v.onPickTarget(target=>targets.push(target.kind+":"+target.id));
     v.onPickMarker(id => hits.push(id));
     v.onPick(id => hits.push(id));
     const seat = {id:"pin",label:"Me",priority:9,interactive:true,anchor:{kind:"seat",id:"s1"},offset:{x:0,y:0}};
@@ -271,7 +273,10 @@ try {
     }
     v.patchAppearance({markers:{limit:1,styles:{default:{background:"#ee1100"}}}});
     await waitRaf();
-    window.__profile = {v, hits, seat, waitRaf};
+    const before = v.pickTarget({clientX:150,clientY:150});
+    v.patchMarkers([["distant",{...point,id:"distant",anchor:{...point.anchor,x:999}}]]);
+    if (v.pickMarker(150,150)!=="pin" || targets.length || before?.anchor.id!=="s1") throw Error("offscreen patch invalidated target");
+    window.__profile = {v, hits, seat, waitRaf, targets};
     return {cfg, initial, rejected, top:v.projectMarkers(),compact:v.textureBudget().compact};
   });
   assert.deepEqual(await center(12,12),[255,0,255]);
@@ -294,7 +299,13 @@ try {
   });
   await page.mouse.click(150,150);
   await page.evaluate(async () => {
-    const {v,waitRaf} = window.__profile;
+    const {v,waitRaf,targets} = window.__profile;
+    if(targets.join()!=="marker:pin,seat:s1") throw Error("multiple pick targets: "+targets);
+    const canvas=document.querySelector("canvas");
+    canvas.style.transformOrigin="top left";
+    canvas.style.transform="scale(0.5)";
+    if(v.pickTarget({clientX:75,clientY:75})?.id!=="s1")throw Error("scaled seat hit mismatch");
+    canvas.style.transform="";
     v.patchMarkers([["pin",null]]);
     await waitRaf();
     const next = v.projectMarkers()[0]?.id;

@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig, transformWithEsbuild } from "vite";
 export default defineConfig({
   build: {
     lib: {
@@ -22,6 +22,22 @@ export default defineConfig({
     rollupOptions: {
       external: ["pixi.js"],
       plugins: [
+        {
+          // Compact the emitted ESM before Rollup hashes it. Keep Vite's syntax
+          // target, public exports and legal notices. Consumer DCE is tested in sdk-pack.
+          name: "compact-sdk-esm",
+          renderChunk: {
+            order: "post",
+            async handler(code, chunk) {
+              return transformWithEsbuild(code, chunk.fileName, {
+                format: "esm",
+                minifyWhitespace: true,
+                treeShaking: false,
+                legalComments: "inline",
+              });
+            },
+          },
+        },
         {
           name: "check-entry-boundaries",
           moduleParsed({ id }) {

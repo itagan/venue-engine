@@ -1,3 +1,8 @@
+import {
+  createMarkerIndex,
+  type MarkerCellTest,
+  type RecordAtPoint,
+} from "./marker-index";
 import { VenueError, visibleEntities } from "./viewer";
 import type { VenueDocument } from "./scene";
 
@@ -53,13 +58,6 @@ export interface MarkerViewport {
   originY: number;
 }
 
-type RecordAtPoint = VenueMarker & {
-  floorId: string;
-  x: number;
-  y?: number;
-  z: number;
-};
-
 function invalid(message: string): never {
   throw new VenueError("INVALID_ARGUMENT", message);
 }
@@ -68,14 +66,14 @@ function invalid(message: string): never {
 export function createMarkerStore(
   doc: VenueDocument,
   seat: (id: string) => VenueDocument["seats"][number] | undefined,
+  entities: ReadonlyMap<string, VenueDocument["entities"][number]> = new Map(
+    doc.entities.map((e) => [e.id, e]),
+  ),
 ) {
   const visible = new Set(visibleEntities(doc).map((e) => e.id));
-  const entities = new Map(doc.entities.map((e) => [e.id, e]));
-  const floors = new Set(doc.floors.map((f) => f.id));
+  const floors = new Map(doc.floors.map((f) => [f.id, f.elevation]));
   const unit = doc.presentation?.metersPerUnit ?? 0.03;
-  const records = new Map<string, RecordAtPoint>();
-  const byFloor = new Map<string, Map<string, RecordAtPoint>>();
-  const ordered = new Map<string | undefined, RecordAtPoint[]>();
+  const index = createMarkerIndex();
 
   function resolve(m: VenueMarker): RecordAtPoint | undefined {
     const a = m?.anchor;
@@ -119,8 +117,10 @@ export function createMarkerStore(
     }
     return {
       ...m,
+      sequence: 0,
+      slot: 0,
       x: point.x,
-      y: point.y ?? doc.floors.find((f) => f.id === point.floorId)?.elevation,
+      y: point.y ?? floors.get(point.floorId)!,
       z: point.z,
       floorId: point.floorId,
       anchor: { ...a },
@@ -131,6 +131,7 @@ export function createMarkerStore(
   function update(
     changes: Iterable<readonly [string, VenueMarker | null]>,
     replace = false,
+    frame?: MarkerViewport,
   ) {
     // Validate the full batch before mutating either the records or the floor cache.
     const pending = new Map<string, RecordAtPoint | undefined>();
@@ -144,26 +145,26 @@ export function createMarkerStore(
         invalid("标记 ID 无效、重复或不匹配");
       pending.set(id, m === null ? undefined : resolve(m));
     }
-    if (replace) {
-      records.clear();
-      byFloor.clear();
-      ordered.clear();
+    function affects(m?: RecordAtPoint) {
+      if (!m) return false;
+      if (!frame) return true;
+      if (frame.floorId !== m.floorId) return false;
+      const x = frame.originX + (m.x / unit) * frame.scale;
+      const y = frame.originY + (m.z / unit) * frame.scale;
+      return (
+        x >= -1e-6 &&
+        y >= -1e-6 &&
+        x <= frame.width + 1e-6 &&
+        y <= frame.height + 1e-6
+      );
     }
-    ordered.delete(undefined);
+    if (replace) index.clear();
+    let dirty = replace;
     for (const [id, m] of pending) {
-      const old = records.get(id);
-      if (old) {
-        ordered.delete(old.floorId);
-        if (old.floorId !== m?.floorId) byFloor.get(old.floorId)?.delete(id);
-      }
-      if (m) {
-        records.set(id, m);
-        let group = byFloor.get(m.floorId);
-        if (!group) byFloor.set(m.floorId, (group = new Map()));
-        group.set(id, m);
-        ordered.delete(m.floorId);
-      } else records.delete(id);
+      dirty ||= affects(index.get(id)) || affects(m);
+      index.put(id, m);
     }
+    return dirty;
   }
 
   function project(
@@ -173,18 +174,33 @@ export function createMarkerStore(
     projectPoint?: (
       point: Readonly<RecordAtPoint>,
     ) => { x: number; y: number; scale: number } | undefined,
+    intersects?: MarkerCellTest,
   ) {
-    let list = ordered.get(v.floorId);
-    if (!list) {
-      list =
-        v.floorId === undefined
-          ? [...records.values()]
-          : [...(byFloor.get(v.floorId)?.values() ?? [])];
-      list.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
-      ordered.set(v.floorId, list);
-    }
+    const list = index.query(
+      v,
+      unit,
+      projectPoint ? (intersects ?? (() => true)) : undefined,
+    );
     const result: ProjectedMarker[] = [];
     const gap = options.gap ?? 4;
+    const height = 22;
+    // Only the current and adjacent horizontal bands can collide.
+    const bands = new Map<number, ProjectedMarker[]>();
+    function free(x: number, y: number, width: number) {
+      const band = Math.floor(y / (height + gap));
+      for (const i of [band - 1, band, band + 1]) {
+        const row = bands.get(i);
+        if (
+          row?.some(
+            (p) =>
+              Math.abs(p.x - x) < (p.width + width) / 2 + gap &&
+              Math.abs(p.y - y) < height + gap,
+          )
+        )
+          return false;
+      }
+      return true;
+    }
     for (const m of list) {
       if (result.length >= (options.limit ?? 100)) break;
       const point = projectPoint
@@ -205,7 +221,7 @@ export function createMarkerStore(
       const cy = Math.round(point.y * 1e6) / 1e6;
       if (cx < 0 || cx > v.width || cy < 0 || cy > v.height) continue;
       const width = Math.min(v.width, Math.ceil(measure(m.label)) + 16);
-      const height = 22;
+
       const x = Math.max(
         width / 2,
         Math.min(v.width - width / 2, cx + (m.offset?.x ?? 0)),
@@ -221,12 +237,7 @@ export function createMarkerStore(
         (y) =>
           y >= height / 2 &&
           y <= v.height - height / 2 &&
-          (options.avoidOverlap === false ||
-            !result.some(
-              (p) =>
-                Math.abs(p.x - x) < (p.width + width) / 2 + gap &&
-                Math.abs(p.y - y) < height + gap,
-            )),
+          (options.avoidOverlap === false || free(x, y, width)),
       );
       if (y === undefined) continue;
       const style = options.styles?.[m.style ?? "default"];
@@ -242,6 +253,12 @@ export function createMarkerStore(
         color: style?.color ?? options.styles?.default?.color ?? "#ffffff",
         interactive: m.interactive === true,
       });
+      if (options.avoidOverlap !== false) {
+        const band = Math.floor(y / (height + gap));
+        let row = bands.get(band);
+        if (!row) bands.set(band, (row = []));
+        row.push(result[result.length - 1]);
+      }
     }
     return result;
   }
@@ -249,12 +266,140 @@ export function createMarkerStore(
   return {
     update,
     project,
+    anchor(id: string) {
+      const a = index.get(id)?.anchor;
+      return a && { ...a };
+    },
     clear() {
-      records.clear();
-      byFloor.clear();
-      ordered.clear();
-      entities.clear();
+      index.clear();
+      entities = new Map();
       visible.clear();
     },
   };
+}
+
+export type SceneTarget =
+  | { kind: "marker"; id: string; anchor: MarkerAnchor }
+  | { kind: "seat"; id: string; entityId: string }
+  | { kind: "entity"; id: string; entityKind?: string; partId?: string };
+
+/** Single dispatch per tap. Geometry is resolved lazily after testing the last visible marker frame. */
+export function createSceneInteraction(
+  check: () => void,
+  anchor: (id: string) => MarkerAnchor | undefined,
+) {
+  const targets = new Set<(target: SceneTarget) => void>();
+  const pins = new Set<(id: string) => void>();
+  // Snapshot only interactive bounds. A host may mutate its own projected array.
+  const rows = new Map<number, ProjectedMarker[]>();
+  function frame(items: readonly ProjectedMarker[] = []) {
+    rows.clear();
+    for (const m of items) {
+      if (!m.interactive) continue;
+      const copy = { ...m };
+      const last = Math.floor((m.y + m.height / 2) / 32);
+      if (
+        !Number.isSafeInteger(last) ||
+        !Number.isSafeInteger(Math.floor((m.y - m.height / 2) / 32))
+      )
+        invalid("标记命中位置无效");
+      for (
+        let row = Math.floor((m.y - m.height / 2) / 32);
+        row <= last;
+        row++
+      ) {
+        let list = rows.get(row);
+        if (!list) rows.set(row, (list = []));
+        list.push(copy);
+      }
+    }
+  }
+  function pickMarker(x: number, y: number) {
+    check();
+    return rows
+      .get(Math.floor(y / 32))
+      ?.find(
+        (m) =>
+          Math.abs(m.x - x) <= m.width / 2 && Math.abs(m.y - y) <= m.height / 2,
+      )?.id;
+  }
+  function resolve(
+    x: number,
+    y: number,
+    geometry: () => SceneTarget | undefined,
+  ): SceneTarget | undefined {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    const id = pickMarker(x, y);
+    const a = id && anchor(id);
+    return id && a ? { kind: "marker", id, anchor: a } : geometry();
+  }
+  function dispatch(hit?: SceneTarget) {
+    if (hit) {
+      if (hit.kind === "marker") pins.forEach((fn) => fn(hit.id));
+      targets.forEach((fn) => fn(hit));
+    }
+    return hit;
+  }
+  function subscribe<T>(set: Set<T>, fn: T) {
+    check();
+    set.add(fn);
+    return () => {
+      set.delete(fn);
+    };
+  }
+  return {
+    frame,
+    resolve,
+    dispatch,
+    clear() {
+      frame();
+      pins.clear();
+      targets.clear();
+    },
+    api: {
+      pickMarker,
+      onPickMarker: (fn: (id: string) => void) => subscribe(pins, fn),
+      onPickTarget: (fn: (target: SceneTarget) => void) =>
+        subscribe(targets, fn),
+    },
+  };
+}
+
+/** Stable-ID patches preserve insertion order. Change priority to reorder existing markers. */
+export function diffMarkers(
+  previous: ReadonlyMap<string, VenueMarker>,
+  next: ReadonlyMap<string, VenueMarker>,
+): Array<[string, VenueMarker | null]> {
+  const changes: Array<[string, VenueMarker | null]> = [];
+  if (previous === next) return changes;
+  for (const [id, m] of next) {
+    const old = previous.get(id);
+    if (old === m) continue;
+    const a = old?.anchor,
+      b = m.anchor;
+    const sameAnchor =
+      a?.kind === "point"
+        ? b.kind === "point" &&
+          a.x === b.x &&
+          a.z === b.z &&
+          a.y === b.y &&
+          a.floorId === b.floorId
+        : a && b.kind !== "point" && a.kind === b.kind && a.id === b.id;
+    if (
+      !old ||
+      !sameAnchor ||
+      m.id !== old.id ||
+      m.label !== old.label ||
+      m.priority !== old.priority ||
+      m.style !== old.style ||
+      m.interactive !== old.interactive ||
+      m.minScale !== old.minScale ||
+      m.maxScale !== old.maxScale ||
+      m.offset?.x !== old.offset?.x ||
+      m.offset?.y !== old.offset?.y
+    )
+      changes.push([id, m]);
+  }
+  for (const id of previous.keys()) if (!next.has(id)) changes.push([id, null]);
+  return changes;
 }

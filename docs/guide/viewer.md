@@ -206,3 +206,21 @@ viewer.patchAppearance({ markers: { gap: 6 }, grid: true })
 ## 已校准底图
 
 在 `createSceneViewer` 返回的实例上调用 `viewer.setUnderlayImages(new Map([[url, image]]))`。键对应 `doc.underlays[].url`，值为宿主已加载的 HTMLImageElement 或 HTMLCanvasElement。SDK 不发起下载，缺失资源会跳过，传空 Map 清空。宿主负责校验地址和图片大小。底图按楼层显示，中心取 position 的 XZ 坐标（默认原点），宽深单位为米，按顺时针角度旋转，在网格和实体下方绘制。底图不影响自动取景和拾取。文字实体优先显示 appearance.caption，缺省时使用 name。
+
+## 分块更新和统一点选
+
+标记以楼层和 8 米网格索引，按优先级合并可见分块。更新文字、样式、偏移或交互开关可复用排序。删除和迁移只会使涉及分块的排序失效。更新前后锚点都在当前视口外时，二维查看器保留本帧并跳过重绘。已经知道变更 ID 时直接使用 `patchMarkers`。若宿主只有两个不可变的 Map 快照，使用 `diffMarkers` 生成补丁，二者均从 profiles 或 scene 入口获取标记类型。
+
+```ts
+import { diffMarkers } from "@itagan/venue-engine/profiles"
+viewer.patchMarkers(diffMarkers(previous, next))
+const off = viewer.onPickTarget(hit => {
+  if (hit.kind === "marker") showGuide(hit.id, hit.anchor)
+  else if (hit.kind === "seat") selectSeat(hit.id)
+  else selectEntity(hit.id)
+})
+```
+
+补丁保留同优先级标记的插入顺序。调整顺序时可改 priority 或调用 setMarkers 全量替换。可交互标记优先，其次是座位和实体。非交互标记允许点击穿透。统一回调每次点选至多派发一个目标，站区按实体返回。旧 onPick、onPickEntity 和 onPickMarker 仍可用，同一业务操作只订阅一套回调。onBeforePick 返回 false 可取消点选。
+
+`viewer.pickTarget(event)` 只查询，不派发，传入 clientX 和 clientY。仅查标记时使用 `viewer.pickMarker(x, y)`，传入相对视口左上角的 CSS 像素，返回标记 ID 或 undefined。命中使用最近投影帧，按标记矩形边界和展示优先级判断。补丁影响当前画面时，需等待下一帧再查询。

@@ -1,4 +1,4 @@
-import {createPlans,createAnnotations} from "./annotations.js";
+import { createPlans, createAnnotations } from "./annotations.js";
 import {
   BoxGeometry,
   Path,
@@ -93,12 +93,13 @@ export function createThreeVenue(
 ) {
   const model = build(doc, options).api;
   let floor: string | undefined;
-  const annotations = createAnnotations(model.group, () => doc, () => floor, model.check);
+  const annotations = createAnnotations(model.group, () => doc, () => floor, model.check, model.pick);
   const { check: _check, ...api } = model;
   return {
     ...api, ...annotations.api,
     switchFloor(id?: string) {
       model.switchFloor(id);
+      if (floor !== id) annotations.invalidate();
       floor = id;
     },
     dispose() {
@@ -426,7 +427,7 @@ function build(doc: VenueDocument, options: ThreeOptions) {
   };
   // 会话只改变位姿，保持实例编号、材质、楼层及已打补丁的颜色。
   let previous = doc;
-  function sync(next: VenueDocument) {
+  function sync(next: VenueDocument, moved?: (id: string, entity?: VenueEntity) => void) {
     const dirty = new Set<InstancedMesh>();
     function update(
       id: string,
@@ -435,6 +436,7 @@ function build(doc: VenueDocument, options: ThreeOptions) {
       entity?: VenueEntity,
     ) {
       if (!centers.has(id)) return;
+      moved?.(id,entity);
       centers.set(id, { ...p });
       for (const { mesh, index, item } of refs.get(id) ?? []) {
         const a = (rotation * Math.PI) / 180,
@@ -531,7 +533,9 @@ export function createThreeEditor(
   });
   displayed = session.snapshot.document;
   let model = build(displayed, options);
-  const annotations = createAnnotations(group, () => displayed, () => floor, check);
+  const annotations = createAnnotations(
+    group, () => displayed, () => floor, check, (ray) => model.api.pick(ray), true,
+  );
   let plans: Parameters<typeof model.api.setUnderlayImages>[0] | undefined;
   group.add(model.api.group);
   function sync(next: VenueDocument) {
@@ -541,8 +545,14 @@ export function createThreeEditor(
       model = staged;
       staged = undefined;
       group.add(model.api.group);
-    } else model.sync(next);
-    displayed = next;
+      displayed = next;
+    } else {
+      const poses = annotations.poses(displayed, next);
+      model.sync(next, poses?.moved);
+      displayed = next;
+      poses?.finish();
+    }
+    annotations.invalidate();
   }
   let closed = false;
   function check() {
@@ -569,6 +579,7 @@ export function createThreeEditor(
     switchFloor(id?: string) {
       check();
       model.api.switchFloor(id);
+      if (floor !== id) annotations.invalidate();
       floor = id;
     },
     patch(changes: Iterable<readonly [string, SeatVisualState | null]>) {

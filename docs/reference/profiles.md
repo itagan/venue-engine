@@ -5,11 +5,11 @@
 
 ## 运行时导出
 
-`createSceneViewer`、`resolveSceneConfig`
+`createSceneViewer`、`diffMarkers`、`resolveSceneConfig`
 
 ## 类型导出
 
-`MarkerAnchor`、`MarkerOptions`、`MarkerStyle`、`ProjectedMarker`、`SceneAppearance`、`SceneConfig`、`ScenePreset`、`SceneViewerOptions`、`VenueMarker`
+`MarkerAnchor`、`MarkerOptions`、`MarkerStyle`、`ProjectedMarker`、`SceneAppearance`、`SceneConfig`、`ScenePreset`、`SceneTarget`、`SceneViewerOptions`、`VenueMarker`
 
 ## 完整声明
 
