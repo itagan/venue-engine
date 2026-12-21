@@ -150,7 +150,11 @@ export function createSceneSession(
           y: y + (p.y - e.position.y),
           z: z + sin * dx + cos * dz,
         };
-        if (!Object.values(target).every(Number.isFinite))
+        if (
+          !Number.isFinite(target.x) ||
+          !Number.isFinite(target.y) ||
+          !Number.isFinite(target.z)
+        )
           throw new VenueError("INVALID_ARGUMENT", "坐标溢出");
         return target;
       };
