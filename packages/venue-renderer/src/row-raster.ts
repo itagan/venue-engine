@@ -8,7 +8,7 @@ import {
 } from "./theme";
 
 /** Bounded, screen-resolution cache for local seat runs. Parent transforms stay on the container. */
-export function rowRaster(megapixels: number) {
+export function rowRaster(bytes: number, compact: boolean) {
   let allocated = 0;
   const cache = new WeakMap<
     Container,
@@ -30,6 +30,7 @@ export function rowRaster(megapixels: number) {
   ) {
     const { b, list } = shape;
     if (
+      !bytes ||
       !shape.chunk ||
       !list.length ||
       selection.has(b.id) ||
@@ -63,7 +64,7 @@ export function rowRaster(megapixels: number) {
     const node = reuse ?? new Container();
     let state = cache.get(node);
     if (!state) {
-      if (reuse || allocated + width * height > megapixels * 1024 * 1024)
+      if (reuse || (allocated + width * height) * 4 > bytes)
         return;
       const canvas = document.createElement("canvas");
       canvas.width = width;
@@ -82,7 +83,7 @@ export function rowRaster(megapixels: number) {
       });
     }
     const ctx = state.canvas.getContext("2d", {
-      willReadFrequently: megapixels <= 4,
+      willReadFrequently: compact,
     })!;
     ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
     ctx.clearRect(left, top, width / scale, height / scale);

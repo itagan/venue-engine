@@ -181,6 +181,26 @@ try {
  const original=JSON.stringify(data);
  const editor=new VenueEditor({container,data});
  await editor.ready;
+ function checkTool(kit:typeof editor.toolkit){
+   const canvas=container.querySelector("canvas")!;
+   const events:string[]=[];
+   const remove=kit.register("local.probe",{
+     start(){events.push("start")},
+     cancel(){events.push("cancel")},
+     end({x,z}){if(!Number.isFinite(x+z))throw Error("projection");events.push("end")},
+     dispose(){events.push("dispose")}
+   });
+   kit.activate("local.probe");
+   const pointer=(name:string)=>canvas.dispatchEvent(new PointerEvent(name,{pointerId:7,pointerType:"mouse",button:0,isPrimary:true,clientX:130,clientY:110,bubbles:true}));
+   pointer("pointerdown");
+   window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));
+   pointer("pointerup");
+   pointer("pointerdown");pointer("lostpointercapture");pointer("pointerup");
+   pointer("pointerdown");pointer("pointerup");
+   pointer("pointerdown");remove();pointer("pointerup");
+   if(kit.busy||events.join()!=="start,cancel,start,cancel,start,end,start,cancel,dispose")throw Error("tool lifecycle "+events);
+ }
+ checkTool(editor.toolkit);
  const doc:VenueDocument=editor.exportDocument();
  editor.destroy();
  if(JSON.stringify(doc)!==JSON.stringify(toVenueDocument(data)))throw Error("projection mismatch");
@@ -505,6 +525,16 @@ try {
  document.body.dataset.bench=JSON.stringify({count,mobile,curved,coldReturn,warmP95:p95(warm),combinedP95:p95(combined),returnP95:p95(returns),returnMax:returns.at(-1),mixed:params.has("mixed"),samples,usage:big.textureBudget(),budget,detailBudget,dpr:devicePixelRatio,buffer:[container.querySelector("canvas")!.width,container.querySelector("canvas")!.height],uploads,uploadPixels,fullPixels,gpuDelta,sourceDelta,maxPixelDelta,atlasDiff,atlasOps:atlasOps.slice(0,4),atlasFrameP95:p95(atlasTimes),overviewUpdateP95:p95(overviewUpdates),heapReady,heapEnd:heap(),overviewSelectP95:p95(selectionFrames),load,patch,repainted:rendered[0],panP95:p95(timings),
   stress:stress?{continuous,overview:params.has("overview"),over20:framesMs.filter(ms=>ms>=20).length,frames:framesMs.length,batches:batchMs.length,p95:p95(framesMs),updateFrameP95:p95(batchMs),max:framesMs.at(-1)}:undefined});
  big.destroy();
+ const constrained=createSceneViewer(large,{preset:"meeting",cacheBudget:{overviewBytes:1048576,rowBytes:0,stampBytes:0,releaseInactive:true}});
+ await constrained.mount(container);await frames();
+ const used=constrained.textureBudget();
+ if(!used.overviewBytes||used.overviewBytes>1048576||used.staticCanvasBytes||used.limits.rowBytes)throw Error("cache cap "+JSON.stringify(used));
+ constrained.focusSeat("s"+center);await frames();
+ const detailUsed=constrained.textureBudget();
+ if(detailUsed.rowBytes||detailUsed.overviewBytes||constrained.prepareOverview())throw Error("inactive cache retained");
+ constrained.fit();await frames();
+ if(!constrained.textureBudget().overviewBytes)throw Error("atlas not rebuilt");
+ constrained.destroy();
  if(big.textureBudget().rowBytes||big.textureBudget().overviewBytes)throw Error("textures retained");
  if(new URLSearchParams(location.search).has("memory")){
    const samples:number[]=[]
@@ -546,6 +576,7 @@ try {
  if(projections!==1) throw Error("selection reprojected");
  objects.update({...initial,revision:3,geometryRevision:2});
  if(Number(projections)!==2) throw Error("geometry not updated");
+ checkTool(objects.toolkit);
  objects.fit();
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  if(!container.querySelector("canvas")||JSON.stringify(snapshot)!==frozen)throw Error("object snapshot changed");

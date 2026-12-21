@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`Cell`、`Editor`、`FanSection`、`Layout`、`Plan`、`StateFactory`、`Tool`、`ViewerLabels`、`ViewerTheme`
+`CacheBudget`、`Cell`、`Editor`、`EditorTool`、`FanSection`、`Layout`、`Plan`、`StateFactory`、`Tool`、`ToolPoint`、`ViewerLabels`、`ViewerTheme`
 
 ## 完整声明
 

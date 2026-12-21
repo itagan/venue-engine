@@ -1,3 +1,7 @@
+import { createEditorTools } from "./editor-tools";
+export type { EditorTool, ToolPoint } from "./editor-tools";
+import { cacheLimits, cacheUsage, type CacheBudget } from "./cache-budget";
+export type { CacheBudget } from "./cache-budget";
 import { createFrameQueue } from "./frame";
 import { Application, Container, Graphics } from "pixi.js";
 import { CameraContainer } from "./camera";
@@ -51,6 +55,7 @@ export type ObjectIntent = {
   degrees: number;
 };
 type Options = {
+  cacheBudget?: CacheBudget;
   tools?: () => DraftTools;
   draft?: (event: DraftEvent) => void;
   select: (ids: string[]) => void;
@@ -76,6 +81,7 @@ export async function mountObjectEditor(
   initial: ObjectSnapshot,
   options: Options,
 ) {
+  const limits = cacheLimits(false, options.cacheBudget);
   const app = new Application();
   await app.init({
     autoStart: false,
@@ -101,8 +107,9 @@ export async function mountObjectEditor(
     options.theme
       ? (g, o, w, h, cy) => drawBlockSelection(g, o, w, h, cy, options.theme)
       : drawBlockSelection,
+    limits.rowBytes,
   );
-  const overview = createOverview();
+  const overview = createOverview(Math.sqrt(limits.overviewBytes / 4));
   view.addChild(overview.sprite);
   const overlay = view.addChild(new Graphics());
   const hud = options.tools
@@ -163,6 +170,8 @@ export async function mountObjectEditor(
     const moved = new Set(change?.ids);
     updatePreview(moved, change);
     const compact = tables.length > 0 && zoom < 0.42;
+    if (limits.releaseInactive && !compact && overview.pixels) overview.release();
+    if (limits.releaseInactive && compact && !overview.sprite.visible) layer.release();
     overview.sprite.visible = compact;
     if (compact)
       overview.draw(
@@ -246,7 +255,18 @@ export async function mountObjectEditor(
   function draw() {
     queue.request();
   }
+  const toolsPort = createEditorTools({
+    native() {
+      const t = options.tools?.();
+      return t?.measure ? "measure" : t?.draw ? "draw" : t?.preset ? "place" : "select";
+    },
+    project: metres,
+    enabled: options.enabled,
+    cancel,
+  });
+  toolsPort.attach(canvas);
   function cancel() {
+    toolsPort.cancel();
     const id = session?.pointer ?? pan?.pointer ?? space?.pointer;
     space = undefined;
     hold = undefined;
@@ -358,9 +378,11 @@ export async function mountObjectEditor(
   }
   const observer = new ResizeObserver(fit);
   function destroy() {
+    if (events.signal.aborted) return;
     events.abort();
     observer.disconnect();
     cancel();
+    toolsPort.destroy();
     queue.destroy();
     hud?.destroy();
     overview.destroy();
@@ -498,6 +520,7 @@ export async function mountObjectEditor(
       (e) => {
         const tools = options.tools?.();
         if (
+          toolsPort.api.busy ||
           e.defaultPrevented ||
           !options.enabled() ||
           session ||
@@ -590,7 +613,7 @@ export async function mountObjectEditor(
   canvas.addEventListener(
     "pointerdown",
     (e) => {
-      if (session || pan || space || hold) {
+      if (toolsPort.api.busy || session || pan || space || hold) {
         cancel();
         return;
       }
@@ -606,7 +629,8 @@ export async function mountObjectEditor(
       }
       if (!e.isPrimary || e.button !== 0 || !options.enabled()) return;
       canvas.focus({ preventScroll: true });
-      canvas.setPointerCapture(e.pointerId);
+      if (e.isTrusted) canvas.setPointerCapture(e.pointerId);
+      if (toolsPort.down(e)) return;
       if (beginSpace(e)) return;
       const gesture = objectGesture(
         objects,
@@ -625,6 +649,7 @@ export async function mountObjectEditor(
   canvas.addEventListener(
     "pointermove",
     (e) => {
+      if (toolsPort.route(e)) return;
       if (pan?.pointer === e.pointerId) {
         view.position.set(pan.x + e.clientX, pan.y + e.clientY);
         draw();
@@ -649,6 +674,7 @@ export async function mountObjectEditor(
   canvas.addEventListener(
     "pointerup",
     (e) => {
+      if (toolsPort.route(e, true)) return;
       if (pan?.pointer === e.pointerId) {
         cancel();
         return;
@@ -685,6 +711,7 @@ export async function mountObjectEditor(
       name,
       (e) => {
         if (
+          toolsPort.pointer === e.pointerId ||
           session?.pointer === e.pointerId ||
           pan?.pointer === e.pointerId ||
           space?.pointer === e.pointerId
@@ -705,7 +732,7 @@ export async function mountObjectEditor(
     "wheel",
     (e) => {
       e.preventDefault();
-      if (session || pan || space || hold) return;
+      if (toolsPort.api.busy || session || pan || space || hold) return;
       const anchor = point(e),
         old = view.scale.x;
       const next = Math.max(
@@ -727,6 +754,14 @@ export async function mountObjectEditor(
     fit,
     cancel,
     destroy,
+    toolkit: toolsPort.api,
+    textureBudget: () => cacheUsage(limits, overview, layer),
+    trimCaches() {
+      if (events.signal.aborted) return;
+      layer.release();
+      overview.release();
+      draw();
+    },
     screenPoint(x: number, z: number) {
       return {
         x: view.x + (x / scale) * view.scale.x,

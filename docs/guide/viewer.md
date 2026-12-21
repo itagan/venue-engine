@@ -250,3 +250,19 @@ aisles.invalidate();
 可在挂载前或挂载后注册。同一插入点按注册顺序绘制，默认插在 overlays 前。用 `viewer.layerOrder()` 检查顺序。图层采用绘图单位，米制坐标需除以 metersPerUnit。通过返回的 container 持有 Pixi 子节点，draw 仅在初次绘制、视口变化、重新显示、上下文恢复或调用该图层 invalidate 时触发。业务数据变化后主动调用 invalidate。注销时调用 `aisles.dispose()`，查看器销毁时自动清理子节点，外部纹理由宿主管理。自定义图层不拦截命中。交互标记请使用 setMarkers。
 
 场景预设的 layers 和 patchAppearance 支持控制内置辅助层的显隐。隐藏 overlays 会同步隐藏 projectLabels 中的座位覆盖标签，保留逻辑记录。局部视口按世界瓦片查询，静止期间只重绘变动瓦片。隐藏图层不会自动释放所有资源，需要移除底图资源时传入空的图片集合。
+
+## 画布缓存预算
+
+查看器和二维编辑器在创建时接受 `cacheBudget`。场景预设、基础配置与实例参数逐字段合并。每个实例独立限额，以下是允许的最大值，也是省略时的默认值。
+
+| 字段 | 紧凑模式 | 质量模式和编辑器 |
+| --- | --- | --- |
+| overviewBytes | 1280² × 4 | 3072² × 4 |
+| rowBytes | 16 MiB | 24 MiB |
+| stampBytes | 4 MiB | 0 |
+
+字节数取非负安全整数。概览至少 262144 字节，按可容纳的最大正方形整数边长向下取整。行纹理不足时回到矢量绘制，静态图章不足时回到普通重绘，两者均可设为零。降低预算可能降低概览清晰度或增加绘制耗时。
+
+`releaseInactive` 默认关闭。打开后切换概览与细节时释放非活动缓存，查看器跳过 `prepareOverview()` 预热。可用 `trimCaches()` 主动清理，编辑器会在下次绘制重建当前需要的资源。
+
+`textureBudget().limits` 返回生效限额，`overviewBytes`、`rowBytes`、`staticCanvasBytes` 分别报告当前 RGBA8 像素估算。查看器的 `textureWarningBytes` 仍只对概览与行纹理之和告警。这些限额不覆盖主画布、底图、文字、空间索引、驱动副本或整个应用内存。

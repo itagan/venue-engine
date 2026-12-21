@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`LayerVisibility`、`MarkerAnchor`、`MarkerOptions`、`MarkerStyle`、`ProjectedMarker`、`SceneAppearance`、`SceneConfig`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`ScenePreset`、`SceneTarget`、`SceneViewerOptions`、`VenueMarker`、`WorldLayerOptions`
+`CacheBudget`、`LayerVisibility`、`MarkerAnchor`、`MarkerOptions`、`MarkerStyle`、`ProjectedMarker`、`SceneAppearance`、`SceneConfig`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`ScenePreset`、`SceneTarget`、`SceneViewerOptions`、`VenueMarker`、`WorldLayerOptions`
 
 ## 完整声明
 

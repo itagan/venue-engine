@@ -1,3 +1,5 @@
+import type { CacheBudget } from "./cache-budget";
+export type { CacheBudget } from "./cache-budget";
 import { createViewerLayers, type LayerVisibility } from "./viewer-layers";
 export type { LayerVisibility, WorldLayerOptions } from "./viewer-layers";
 import { bindPointers } from "./pointers";
@@ -121,6 +123,7 @@ export function createPixiViewer(
     renderProfile?: "auto" | "quality" | "compact";
     /** Notify once on crossing the estimated atlas + row texture budget. */
     textureWarningBytes?: number;
+    cacheBudget?: CacheBudget;
     onTexturePressure?: (bytes: number) => void;
     onPaint?: (entityId: string, seatCount: number) => void;
     label?: (
@@ -205,7 +208,7 @@ export function createPixiViewer(
   overlayLayer.eventMode = "none";
   const overlays = createOverlayTiles(overlayLayer, metersPerUnit,
     id => placeOwner.has(id) ? model.getSeat(id) : undefined);
-  const cache = createViewerCache(app, layer, space, compact, overscan, options.onPaint);
+  const cache = createViewerCache(app, layer, space, compact, overscan, options.onPaint, options.cacheBudget);
   const {painted, overview} = cache;
 
   let paletteVersion = 0;
@@ -336,6 +339,7 @@ export function createPixiViewer(
       !view ||
       closed ||
       state.lost ||
+      cache.limits.releaseInactive ||
       document.hidden ||
       view.scale.x < lodOverviewMaxScale ||
       (floorSeatCount.get(floor) ?? 0) < lodOverviewMinSeats
@@ -373,7 +377,7 @@ export function createPixiViewer(
         if (overviewMode) {
           cache.refreshOverview(floor, shapes, colors, theme, paletteVersion, themeVersion);
           overview.sprite.visible = true;
-          if (compact && layer.visible) {
+          if ((compact || cache.limits.releaseInactive) && layer.visible) {
             cache.releaseDetail();
           }
           layer.visible = false;
@@ -394,6 +398,7 @@ export function createPixiViewer(
           }
         } else {
           layer.visible = true;
+          if (cache.limits.releaseInactive && overview.pixels) cache.releaseOverview();
           overview.sprite.visible = false;
           painted.draw(
             app,
@@ -589,9 +594,7 @@ export function createPixiViewer(
         peakBytes,
         warningBytes: warning,
         canvasBytes: (canvasEl?.width ?? 0) * (canvasEl?.height ?? 0) * 4,
-        staticCanvasBytes: overview.stampPixels * 4,
-        overviewBytes: overview.pixels * 4,
-        rowBytes: painted.pixels() * 4,
+        ...cache.usage(),
       };
     },
     onPick(fn: (id: string) => void) {

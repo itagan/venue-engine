@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`FocusEntityOptions`、`LayerVisibility`、`ProjectedLabel2D`、`RouteOverlay`、`SeatOverlay`、`SeatRenderContext`、`SeatVisualState`、`VenueDocument`、`VenueEntity`、`VenueSeat`、`ViewerBounds`、`ViewerCameraOptions`、`ViewerGestureOptions`、`ViewerLabels`、`ViewerLodOptions`、`ViewerRenderHooks`、`ViewerTheme`、`ViewerViewportState`、`WorldLayerOptions`
+`CacheBudget`、`FocusEntityOptions`、`LayerVisibility`、`ProjectedLabel2D`、`RouteOverlay`、`SeatOverlay`、`SeatRenderContext`、`SeatVisualState`、`VenueDocument`、`VenueEntity`、`VenueSeat`、`ViewerBounds`、`ViewerCameraOptions`、`ViewerGestureOptions`、`ViewerLabels`、`ViewerLodOptions`、`ViewerRenderHooks`、`ViewerTheme`、`ViewerViewportState`、`WorldLayerOptions`
 
 ## 完整声明
 

@@ -1,6 +1,7 @@
 import type { Application, Container } from "pixi.js";
 import { world } from "@itagan/venue-geometry";
 import { createLayer } from "./layer";
+import { cacheLimits, cacheUsage, type CacheBudget } from "./cache-budget";
 import { createOverview } from "./overview";
 import type { createViewerSpace } from "./viewer-space";
 import type { DrawShape, Palette } from "./shape";
@@ -15,10 +16,12 @@ export function createViewerCache(
   compact: boolean,
   overscan: number,
   onPaint?: Parameters<typeof createLayer>[1],
+  budget?: CacheBudget,
 ) {
   const { drawIndices, drawFloors } = space;
-  const painted = createLayer(layer, onPaint, compact);
-  const overview = createOverview(compact ? 1280 : 3072, compact);
+  const limits = cacheLimits(compact, budget);
+  const painted = createLayer(layer, onPaint, compact, undefined, limits.rowBytes);
+  const overview = createOverview(Math.sqrt(limits.overviewBytes / 4), compact, limits.stampBytes / 4);
   let lastDrawKey = "";
   let visibleCache:
     { key: string; blocks: DrawShape[]; members?: Set<DrawShape> } | undefined;
@@ -86,6 +89,12 @@ export function createViewerCache(
   return {
     overview,
     painted,
+    limits,
+    usage: () => cacheUsage(limits, overview, painted),
+    releaseOverview() {
+      invalidateAtlas();
+      overview.release();
+    },
     visibleBlocks,
     refreshOverview,
     invalidateAtlas,

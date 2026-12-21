@@ -1,3 +1,7 @@
+import { createEditorTools } from "./editor-tools";
+export type { EditorTool, ToolPoint } from "./editor-tools";
+import { cacheLimits, cacheUsage, type CacheBudget } from "./cache-budget";
+export type { CacheBudget } from "./cache-budget";
 import { createFrameQueue } from "./frame";
 import { bindPointers } from "./pointers";
 import { createLayer, fitScene } from "./layer";
@@ -20,7 +24,7 @@ import type { ViewerLabels, ViewerTheme } from "./theme";
 
 export function createScene(
   ed: Editor,
-  options?: { theme?: ViewerTheme; labels?: ViewerLabels },
+  options?: { cacheBudget?: CacheBudget; theme?: ViewerTheme; labels?: ViewerLabels },
 ) {
   const { ref } = ed.state;
   let host: HTMLElement | undefined;
@@ -43,8 +47,9 @@ export function createScene(
   const { shapes, preview, chosen, plan } = ed;
   const layer = new Container(),
     overlay = new Graphics();
-  const painted = createLayer(layer, undefined, false, drawBlockSelection);
-  const overview = createOverview();
+  const limits = cacheLimits(false, options?.cacheBudget);
+  const painted = createLayer(layer, undefined, false, drawBlockSelection, limits.rowBytes);
+  const overview = createOverview(Math.sqrt(limits.overviewBytes / 4));
   let overviewVersion = 0;
   let draftNode: Container | undefined;
 
@@ -86,18 +91,26 @@ export function createScene(
     touched,
     guides,
   } = input;
+  const toolsPort = createEditorTools({
+    native: () => ed.tool.value,
+    project(e) {
+      const p = position(e), m = plan.value.metersPerUnit;
+      return { x: p.x * m, y: p.y * m };
+    },
+    cancel() {
+      cancel();
+      clearPolygon();
+      clearHover();
+    },
+  });
   let pointers: ReturnType<typeof bindPointers> | undefined;
   function cancel() {
+    toolsPort.cancel();
     pointers?.cancel();
     cancelTool();
   }
   const stop = [
-    ed.on("toolChange", () => {
-      input.clearCurve();
-      input.clearMeasure();
-      clearPolygon();
-      clearHover();
-    }),
+    ed.on("toolChange", toolsPort.api.sync),
     ed.on("change", () => {
       overviewVersion++;
       overview.invalidate();
@@ -241,6 +254,7 @@ export function createScene(
       totalSeats >= 2000 &&
       view.scale.x < 0.42;
     if (useOverview) {
+      if (limits.releaseInactive && !overview.sprite.visible) painted.release();
       const vectorBlocks = selection.size
         ? shapes.value.filter(
             (s) =>
@@ -268,6 +282,7 @@ export function createScene(
         options?.labels,
       );
     } else {
+      if (limits.releaseInactive && overview.pixels) overview.release();
       overview.sprite.visible = false;
       painted.draw(
         app,
@@ -398,6 +413,7 @@ export function createScene(
       initialized = true;
       const canvas = app.canvas;
       host.appendChild(canvas);
+      toolsPort.attach(canvas);
       view = new CameraContainer();
       app.stage.addChild(view);
       view.addChild(overview.sprite, layer, overlay, measureText);
@@ -411,12 +427,17 @@ export function createScene(
       pointers = bindPointers(canvas, view, sync, {
         tools: {
           down(e) {
+            if (toolsPort.down(e)) return;
             prior = e.pointerType === "touch" ? [...ed.ids.value] : undefined;
             down(e);
           },
-          move,
-          end,
+          move(e) { if (!toolsPort.route(e)) move(e); },
+          end(e) {
+            prior = undefined;
+            if (!toolsPort.route(e, true)) end(e);
+          },
           cancel() {
+            toolsPort.cancel();
             cancelTool();
             if (prior) ed.select(prior);
             prior = undefined;
@@ -439,6 +460,7 @@ export function createScene(
     cancel();
     closed = true;
     observer?.disconnect();
+    toolsPort.destroy();
     queue.destroy();
     if (initialized) {
       const canvas = app.canvas;
@@ -454,6 +476,14 @@ export function createScene(
     host = undefined;
   }
   return {
+    toolkit: toolsPort.api,
+    textureBudget: () => cacheUsage(limits, overview, painted),
+    trimCaches() {
+      if (closed) return;
+      painted.release();
+      overview.release();
+      redraw();
+    },
     pick(event: PointerInput) {
       if (!ready.value) return;
       const hit = input.hit(position(event));
@@ -487,7 +517,7 @@ export function createScene(
     distances,
     brushing,
     clearCurve: input.clearCurve,
-    busy: input.busy,
+    busy: () => toolsPort.api.busy || input.busy(),
     setAlt: input.setAlt,
   };
 }

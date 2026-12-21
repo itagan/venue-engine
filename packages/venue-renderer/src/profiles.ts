@@ -16,6 +16,8 @@ import {
   ImageSource,
 } from "pixi.js";
 import { VenueError } from "@itagan/venue-model/viewer";
+import { cacheLimits } from "./cache-budget";
+export type { CacheBudget } from "./cache-budget";
 import { validateLayers } from "./viewer-layers";
 export type { LayerVisibility, WorldLayerOptions } from "./viewer-layers";
 import { createPixiViewer, type VenueDocument } from "./viewer";
@@ -43,6 +45,7 @@ type ViewerOptions = NonNullable<Parameters<typeof createPixiViewer>[1]>;
 export type SceneConfig = Pick<
   ViewerOptions,
   | "renderProfile"
+  | "cacheBudget"
   | "textureWarningBytes"
   | "chunkSize"
   | "theme"
@@ -100,6 +103,7 @@ export function resolveSceneConfig(
         (k) =>
           ![
             "renderProfile",
+            "cacheBudget",
             "textureWarningBytes",
             "chunkSize",
             "theme",
@@ -113,6 +117,7 @@ export function resolveSceneConfig(
       )
     )
       throw new VenueError("INVALID_ARGUMENT", "未知场景配置项");
+    if (next.cacheBudget !== undefined) cacheLimits(false, next.cacheBudget);
     if (next.layers !== undefined) validateLayers(next.layers);
     const styles = { ...config.markers?.styles };
     for (const [key, value] of Object.entries(next.markers?.styles ?? {})) {
@@ -129,6 +134,7 @@ export function resolveSceneConfig(
       ...config,
       ...next,
       layers: { ...config.layers, ...next.layers },
+      cacheBudget: { ...config.cacheBudget, ...next.cacheBudget },
       camera: { ...config.camera, ...next.camera },
       gesture: { ...config.gesture, ...next.gesture },
       lod: { ...config.lod, ...next.lod },
@@ -191,6 +197,7 @@ export function createSceneViewer(
     lod,
     chunkSize,
     textureWarningBytes,
+    cacheBudget,
     renderProfile,
     ...hooks
   } = options;
@@ -205,6 +212,7 @@ export function createSceneViewer(
       lod,
       chunkSize,
       textureWarningBytes,
+      cacheBudget,
       renderProfile,
     }).filter(([, v]) => v !== undefined),
   );
