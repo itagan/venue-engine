@@ -17,6 +17,7 @@ import {
   type Point,
   transform,
 } from "@itagan/venue-geometry";
+import { computeCurveBend } from "./editor-shapes";
 import { constrainDrag } from "./editor-input";
 import {
   capturePose,
@@ -283,23 +284,14 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
   function bend(p: Point) {
     if (!bending) return;
     const { b, mid } = bending;
-    const depth = Math.max(
-      -200,
-      Math.min(
-        200,
-        Math.round(
-          transform({ x: p.x - mid.x, y: p.y - mid.y }, -b.rotation).y,
-        ),
-      ),
-    );
-    const shift = transform({ x: 0, y: depth }, b.rotation);
+    const next = computeCurveBend(b, mid, p);
     Object.assign(b, {
-      curve: depth,
-      layout: depth ? "arc" : "linear",
-      x: mid.x + shift.x,
-      y: mid.y + shift.y,
+      curve: next.depth,
+      layout: next.layout,
+      x: next.x,
+      y: next.y,
     });
-    tooltip.value = b.cols + " 座 · 弧深 " + depth + " · 单击或回车确认";
+    tooltip.value = next.tooltip;
     redraw();
   }
   function polygonKey(e: KeyboardInput) {
