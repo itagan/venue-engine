@@ -4,6 +4,7 @@ import {
   fanCenter,
   placeFan,
   transform,
+  VenueError,
   type Block,
   type Shape,
 } from "@itagan/venue-model";
@@ -25,7 +26,7 @@ export function validateFanSection(options: FanSection) {
     !Number.isFinite(x) ||
     !Number.isFinite(y)
   )
-    throw new RangeError("扇形看台参数无效");
+    throw new VenueError("INVALID_ARGUMENT", "扇形看台参数无效");
   return { rows, firstRowSeats, angle, x, y };
 }
 

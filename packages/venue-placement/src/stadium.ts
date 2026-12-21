@@ -2,6 +2,7 @@ import {
   ovalRow,
   ovalPoint,
   transform,
+  VenueError,
   type Point,
 } from "@itagan/venue-geometry";
 import { block, uid, placeFan, capacity, type Block } from "./base";
@@ -26,7 +27,7 @@ export function stadiumLayers(
 ) {
   const { shape, tiers, height, rise, setback, rotation, rows, count } = o;
   if (!["circle", "ellipse", "racetrack"].includes(shape))
-    throw new RangeError("请选择看台类型");
+    throw new VenueError("INVALID_ARGUMENT", "请选择看台类型");
   if (
     ![
       m,
@@ -52,7 +53,7 @@ export function stadiumLayers(
     rise < 0 ||
     setback < 0
   )
-    throw new RangeError("请检查楼座与排座参数");
+    throw new VenueError("INVALID_ARGUMENT", "请检查楼座与排座参数");
   if (
     shape !== "circle" &&
     (![o.length, o.width, o.aisle, o.straight].every(Number.isFinite) ||
@@ -65,9 +66,12 @@ export function stadiumLayers(
       count < 4 ||
       (shape === "racetrack" && count % 2))
   )
-    throw new RangeError("长轴需大于短轴，跑道弯道分区数须为偶数");
+    throw new VenueError(
+      "INVALID_ARGUMENT",
+      "长轴需大于短轴，跑道弯道分区数须为偶数",
+    );
   if (tiers > 1 && height <= rise * (rows - 1))
-    throw new RangeError("层高需大于本层末排的抬升高度");
+    throw new VenueError("INVALID_ARGUMENT", "层高需大于本层末排的抬升高度");
   const id = uid();
   const layers: Block[][] = [];
   for (let floor = 0; floor < tiers; floor++) {
@@ -88,7 +92,8 @@ export function stadiumLayers(
     ) {
       const cols = Math.floor(length / 19 + 1e-8);
       if (cols < 1 || cols > 150)
-        throw new RangeError(
+        throw new VenueError(
+          "INVALID_ARGUMENT",
           "每区首排需容纳 1–150 座，请调整分区数量或通道宽度",
         );
       const pos = transform({ x, y }, rotation);
@@ -117,7 +122,10 @@ export function stadiumLayers(
         o.cols * template.gap + (shift * template.fanAngle! * Math.PI) / 180;
       template.cols = Math.floor(length / 19);
       if (template.cols > 150)
-        throw new RangeError("上层首排超过 150 座，请减小退距");
+        throw new VenueError(
+          "INVALID_ARGUMENT",
+          "上层首排超过 150 座，请减小退距",
+        );
       template.gap = length / template.cols;
       blocks.push(...buildStands(template, center, rotations, taken));
     } else if (shape === "ellipse") {
@@ -128,7 +136,10 @@ export function stadiumLayers(
         const full = { a, b, start, end };
         const row = ovalRow(full, 0);
         if (row.length < g + 19)
-          throw new RangeError("区间通道过宽，请缩小通道或减少分区");
+          throw new VenueError(
+            "INVALID_ARGUMENT",
+            "区间通道过宽，请缩小通道或减少分区",
+          );
         const trim = g / (2 * row.length);
         const ellipse = g
           ? {
@@ -152,7 +163,10 @@ export function stadiumLayers(
         pitch = (2 * half) / o.straight,
         angle = 360 / count - ((g / b) * 180) / Math.PI;
       if (angle < 10)
-        throw new RangeError("弯道每区需至少 10°，请缩小通道或减少分区");
+        throw new VenueError(
+          "INVALID_ARGUMENT",
+          "弯道每区需至少 10°，请缩小通道或减少分区",
+        );
       for (const side of [1, -1]) {
         for (let i = 0; i < o.straight; i++)
           add(
@@ -174,7 +188,10 @@ export function stadiumLayers(
     }
     for (const item of blocks) {
       if (capacity(item) > 15000)
-        throw new RangeError("单区超过 15,000 座，请减少排数");
+        throw new VenueError(
+          "INVALID_ARGUMENT",
+          "单区超过 15,000 座，请减少排数",
+        );
       item.stadiumId = id;
       item.rise = rise;
     }

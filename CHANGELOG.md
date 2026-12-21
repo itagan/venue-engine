@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+- **错误模型收口**：将 `VenueError` / `VenueErrorCode` / `isVenueError` 下沉至 `packages/venue-geometry/src/errors.ts`（`venue-model/src/errors.ts` 保留重导出兼容）；清理全仓库全部 20 处裸 `throw Error(...)` 与 27 处 `throw new RangeError(...)`，统一为结构化 `VenueError`（继承 `RangeError`，完全向后兼容）。
+- **模块拆分与边界治理**：
+  - `venue-interaction`：`editor.ts` 拆分 `down()` / `move()`、`Gesture` 收紧为 discriminated union，抽离 `editor-hit.ts`、`editor-drag.ts`；
+  - `venue-renderer`：`viewer.ts` 抽离 `viewer-labels.ts`（`projectViewerLabels` 与共享 `computeFocusFrame`）；`objects.ts` 抽离 `object-overlay.ts`；
+  - `venue-core`：`editor.ts` 抽离 `stands.ts`（`validateFanSection`、`computeTierUpdates`、`computeAlignShifts`）；
+  - `venue-three`：`index.ts` 抽离 `editor.ts`（`createThreeEditorWith`）；
+  - `venue-engine`：`src/scene.ts` 两处 `export *` 改为显式具名导出；`vite.config.ts` 边界检查改为声明式 `BOUNDARY_RULES`；协作让出逻辑收口为 `yield.ts`。
+- **工程化与测试**：
+  - 新增 `CONTRIBUTING.md`、`ESLint` + `Prettier`（含 `.git-blame-ignore-revs`）；
+  - 新增零依赖并行测试执行器 `scripts/run-tests.mjs`（支持子串过滤与耗时统计）；
+  - 接入 `Vitest 2` + `@vitest/coverage-v8`（9 个测试文件 / 31 条用例），并设 4 个纯模块基线覆盖率门槛；CI 补齐 `format:check` 与 `test:vitest`。
+
 - **工程化与发布流程**：CI、发布流程使用 `npm ci` 并启用 npm 缓存，CI 增加并发取消；`reviews/budgets.json` 版本基线对齐 `0.11.0-alpha.0`；README 与文档补充本机发布步骤和从 npm 安装 alpha 版本的方式。
 
 - **修复编辑器 `createScene` / `VenueEditor` 缺少 `labels`/`theme` 选项及 `expandSeats` 参数校验**：`createScene` 与 `VenueEditor` 支持传入可选 `theme` / `labels`（与 `createPixiViewer` 对齐，允许编辑器覆盖站区/陪同/空排块文案）；`expandSeats` 对未知 `scope` 主动报错，防止误选全场座位。

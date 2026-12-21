@@ -1,3 +1,5 @@
+import { VenueError } from "./errors";
+
 export interface SpatialBounds {
   minX: number;
   minY: number;
@@ -28,12 +30,13 @@ export function createSpatialIndex<T>(
 ): SpatialIndex<T> {
   function check(x: number, y: number) {
     if (!Number.isFinite(x) || !Number.isFinite(y))
-      throw new RangeError("非有限坐标");
+      throw new VenueError("INVALID_ARGUMENT", "非有限坐标");
   }
   function validate(b: SpatialBounds) {
     check(b.minX, b.minY);
     check(b.maxX, b.maxY);
-    if (b.minX > b.maxX || b.minY > b.maxY) throw new RangeError("范围无效");
+    if (b.minX > b.maxX || b.minY > b.maxY)
+      throw new VenueError("INVALID_ARGUMENT", "范围无效");
   }
   for (const { bounds } of entries) validate(bounds);
   const items: SpatialItem<T>[] = entries.map((e, order) => ({

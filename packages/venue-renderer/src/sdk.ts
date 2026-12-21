@@ -102,7 +102,7 @@ export class VenueEditor {
   }
   setZone(id: string) {
     if (!this.core.plan.value.bands.some((b) => b.id === id))
-      throw new RangeError("样式组不存在");
+      throw new VenueError("INVALID_ARGUMENT", "样式组不存在");
     this.scene.clearHover();
     this.core.band.value = id;
     this.scene.redraw();

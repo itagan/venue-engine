@@ -1,3 +1,5 @@
+import { VenueError } from "@itagan/venue-geometry";
+
 export type SceneInputType =
   "hover" | "doubleClick" | "contextMenu" | "longPress" | "focus" | "activate";
 export type InputPoint<T> = { x: number; y: number; target: T };
@@ -48,7 +50,7 @@ export function createSceneInput<T extends { kind: string; id: string }>(
     check();
     const delay = port.longPressMs ?? 500;
     if (!Number.isFinite(delay) || delay < 0)
-      throw new RangeError("Invalid long press delay");
+      throw new VenueError("INVALID_ARGUMENT", "Invalid long press delay");
     detach();
     const abort = new AbortController();
     const opts = { signal: abort.signal, capture: true };

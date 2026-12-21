@@ -1,3 +1,4 @@
+import { VenueError } from "@itagan/venue-geometry";
 import { contains, separation, type Solid } from "./solid";
 export {
   rotate,
@@ -262,7 +263,7 @@ export function checkClearance(
   minGap: number,
 ): ClearanceIssue[] {
   if (!Number.isFinite(minGap) || minGap < 0)
-    throw new RangeError("最小净距无效");
+    throw new VenueError("INVALID_ARGUMENT", "最小净距无效");
   const issues: ClearanceIssue[] = [];
   for (let i = 0; i < volumes.length; i++) {
     const a = volumes[i];
