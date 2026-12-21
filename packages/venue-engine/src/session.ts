@@ -71,9 +71,17 @@ type Policy = {
 };
 
 function immutable<T>(input: T): T {
-  if (input && typeof input === "object" && !Object.isFrozen(input)) {
-    Object.freeze(input);
-    for (const child of Object.values(input)) immutable(child);
+  if (!input || typeof input !== "object" || Object.isFrozen(input))
+    return input;
+  Object.freeze(input);
+  if (Array.isArray(input)) {
+    for (let i = 0; i < input.length; i++) immutable(input[i]);
+  } else {
+    const record = input as Record<string, unknown>;
+    for (const key in record) {
+      if (Object.prototype.hasOwnProperty.call(record, key))
+        immutable(record[key]);
+    }
   }
   return input;
 }
