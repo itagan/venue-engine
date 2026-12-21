@@ -27,6 +27,7 @@ import {
   block,
   geometry,
   capacity,
+  VenueError,
   type Layout,
   type Kind,
   type Plan,
@@ -657,7 +658,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
       area.value.blocks,
     );
     if (!safePlacement(layers[0], layers.slice(1)))
-      throw Error("周围空间不足，请更换位置");
+      throw new VenueError("CONFLICT", "周围空间不足，请更换位置");
     edit(() => {
       const [base, ...upper] = layers;
       area.value.blocks.push(...base);
@@ -683,7 +684,8 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
       throw new RangeError("圆心无效");
     const { b, rotations } = ringTemplate(options, band.value);
     const blocks = buildStands(b, center, rotations, area.value.blocks);
-    if (!safePlacement(blocks)) throw Error("周围空间不足，请更换位置");
+    if (!safePlacement(blocks))
+      throw new VenueError("CONFLICT", "周围空间不足，请更换位置");
     insertStands(blocks);
   }
   function appendFan(direction: 1 | -1, spacing = 0) {

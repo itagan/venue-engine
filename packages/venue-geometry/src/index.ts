@@ -1,4 +1,5 @@
 export * from "./ellipse";
+export * from "./errors";
 export * from "./hit";
 export * from "./path";
 export * from "./spatial-index";
