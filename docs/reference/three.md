@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 三维适配器
 
-`@itagan/venue-three` · `0.11.0-alpha.1` · [使用指南](/guide/three) · [入口速查](/guide/api)
+`@itagan/venue-three` · `0.11.0-alpha.2` · [使用指南](/guide/three) · [入口速查](/guide/api)
 
 ## 运行时导出
 

@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.11.0-alpha.2]
+
 - **错误回调与国际化文案覆盖**：
   - `@itagan/venue-geometry`（并由 `venue-model` 重导出）新增 `DEFAULT_VENUE_ERROR_MESSAGES`、`setVenueErrorMessages(messages | null)`、`formatVenueError(error, messages?)` 与 `VenueErrorMessages` 类型，支持按错误码本地化文案，不改变现有默认 `message`；
   - `createScene` 与 `VenueEditor` 新增可选 `onError?: (error: unknown) => void` 选项，初始化失败时优先交由宿主处理（未传时保留 `console.error` 回退）。
