@@ -13,11 +13,12 @@
     "./scene": 25745,
     "./seating": 9023,
     "./space": 4711,
-    "./routing": 11894
+    "./routing": 11894,
+    "@itagan/venue-three": 4647
   },
   "perf": {
-    "createViewer50k": 0.2586,
-    "patch100AndClear": 0.0008,
-    "solve2000x3": 0.0799
+    "createViewer50k": 0.2549,
+    "patch100AndClear": 0.0009,
+    "solve2000x3": 0.0777
   }
 }

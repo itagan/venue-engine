@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+- **破坏性/行为变更提醒**：
+  - `polygonDraft().finish()`（`drawing.ts`）未指定 `tool.kind` 时默认 `kind` 由 `"stage"` 调整为 **`"object"`**（支持显式传入 `x-*` 自定义类型并校验），请依赖旧默认值 `"stage"` 的下游排查显式传入 `kind: "stage"`。
+- **审计修复与增强（`0.12` 迭代收尾）**：
+  - `checkClearance` 新增 `volumeBounds` 修复圆形 `Solid`（`radius` + 空 `polygon`）在 `> 32` 体积空间索引分支下的崩溃；
+  - `./routing` 拆分为独立子入口（`dist/routing.js` `3.39 kB` gzip），`./scene` 恢复至 `25.7 KB`；修复 A* 启发式可采纳性（`Math.min(1, corridorWeight)`）、禁止单侧斜穿拐角（`||`）、支持圆形障碍物、多楼层 Dijkstra 懒计算；
+  - `polygonDraft().finish()` 对嵌套 `extension.fields` 执行 `structuredClone` + 递归 `deepFreeze`；
+  - `extension.fields` 支持递归受限 `ExtensionValue`（深度 ≤ 4、键/数组 ≤ 64、防原型污染）；
+  - `venue-renderer` 支持可配置 `maxResolution`（1–4x DPR）与 `ViewerRenderHooks.drawEntity`；
+  - `venue-geometry/src/spatial-index.ts` 改为无碰撞二维格坐标偏移打包；
+  - 新增 `assembly`、`seating-solver`、`routing`、`three`、`seating-presets`、`marker-index` 等 Vitest 单测并锁定 18 条覆盖率阈值（总行覆盖提升至 `27.38%` / 函数 `57.75%`）。
+  - 纳入 `@itagan/venue-three` 构建产物 gzip 体积基线监控并补充 2D/3D 能力矩阵。
+
 ## [0.11.0-alpha.2]
 
 - **错误回调与国际化文案覆盖**：
