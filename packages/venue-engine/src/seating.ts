@@ -173,7 +173,8 @@ function unique(ids: readonly string[]) {
   return set;
 }
 function prepare(input: AllocationRequest) {
-  if (!input.revision.trim()) throw new VenueError("INVALID_ARGUMENT", "缺少修订");
+  if (!input.revision.trim())
+    throw new VenueError("INVALID_ARGUMENT", "缺少修订");
   const people = unique(input.people),
     seats = unique(input.seats);
   const costs = new Map<string, Map<string, number>>();

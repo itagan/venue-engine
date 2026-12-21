@@ -23,7 +23,14 @@ assert.equal(registry.select(base).id, "builtin:default");
 
 // Invalid/duplicate IDs rejected with structured VenueError
 assert.throws(
-  () => registry.register({ id: " ", supports: () => true, solve: async () => { throw new Error(); } }),
+  () =>
+    registry.register({
+      id: " ",
+      supports: () => true,
+      solve: async () => {
+        throw new Error();
+      },
+    }),
   (e) => isVenueError(e, "INVALID_ARGUMENT"),
 );
 
@@ -65,7 +72,14 @@ registry.register({
 
 assert.deepEqual(registry.list(), ["high", "low", "builtin:default"]);
 assert.throws(
-  () => registry.register({ id: "high", supports: () => false, solve: async () => { throw new Error(); } }),
+  () =>
+    registry.register({
+      id: "high",
+      supports: () => false,
+      solve: async () => {
+        throw new Error();
+      },
+    }),
   (e) => isVenueError(e, "INVALID_ARGUMENT"),
 );
 
@@ -89,10 +103,15 @@ registry.register({
     revision: "stale",
     assignments: [],
     cost: 0,
-    unassigned: [{ personId: "p1", reason: "capacity" }, { personId: "p2", reason: "capacity" }],
+    unassigned: [
+      { personId: "p1", reason: "capacity" },
+      { personId: "p2", reason: "capacity" },
+    ],
   }),
 });
-await assert.rejects(registry.solve(base), (e) => isVenueError(e, "REVISION_MISMATCH"));
+await assert.rejects(registry.solve(base), (e) =>
+  isVenueError(e, "REVISION_MISMATCH"),
+);
 registry.unregister("bad-rev");
 
 // solveWithDiagnostics accepts a custom solver

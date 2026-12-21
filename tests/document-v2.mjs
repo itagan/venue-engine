@@ -106,7 +106,6 @@ assert.equal(
   false,
 );
 
-
 // Locked layer blocks entity edits in createSceneSession
 const lockedDoc = {
   ...upgraded,
@@ -122,7 +121,9 @@ assert.throws(
     lockedSession.commit({
       documentId: lockedDoc.id,
       baseRevision: 1,
-      edits: [{ entityId: "booth-a", position: { x: 10, y: 0, z: 2 }, rotation: 0 }],
+      edits: [
+        { entityId: "booth-a", position: { x: 10, y: 0, z: 2 }, rotation: 0 },
+      ],
     }),
   (e) => isVenueError(e, "ENTITY_LOCKED") && e.context?.layerId === "frozen",
 );

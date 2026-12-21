@@ -86,7 +86,14 @@ export function objectGesture(
         const constrained = constrainDrag(delta.x, delta.y, lockAxis);
         delta.x = constrained.x;
         delta.y = constrained.y;
-        if (snap) guides = align(moving, targets, delta, 6 / scale, constrained.axis).guides;
+        if (snap)
+          guides = align(
+            moving,
+            targets,
+            delta,
+            6 / scale,
+            constrained.axis,
+          ).guides;
       }
       if (Math.abs(degrees) + Math.abs(delta.x) + Math.abs(delta.y) > 1e-8)
         change = { ids: [...ids], delta, degrees };

@@ -21,4 +21,7 @@ export {
   type SeatVisualState,
   type SeatStateStore,
 } from "@itagan/venue-model";
-export { createViewer, validateVenueDocument } from "@itagan/venue-model/viewer";
+export {
+  createViewer,
+  validateVenueDocument,
+} from "@itagan/venue-model/viewer";

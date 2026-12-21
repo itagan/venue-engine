@@ -1,12 +1,6 @@
 /** Built-in entity kinds understood natively by every SDK layer. */
 export type BuiltinEntityKind =
-  | "object"
-  | "rows"
-  | "table"
-  | "standing"
-  | "stage"
-  | "text"
-  | "boundary";
+  "object" | "rows" | "table" | "standing" | "stage" | "text" | "boundary";
 /**
  * Host-defined kinds must use the `x-` namespace (e.g. `x-pillar`). They are treated as generic
  * objects (outline, pick, move) and must carry `extension` metadata, so hosts no longer need to
@@ -16,7 +10,13 @@ export type CustomEntityKind = `x-${string}`;
 export type EntityKind = BuiltinEntityKind | CustomEntityKind;
 
 export const BUILTIN_ENTITY_KINDS: readonly BuiltinEntityKind[] = [
-  "object", "rows", "table", "standing", "stage", "text", "boundary",
+  "object",
+  "rows",
+  "table",
+  "standing",
+  "stage",
+  "text",
+  "boundary",
 ];
 export function isCustomEntityKind(kind: unknown): kind is CustomEntityKind {
   return typeof kind === "string" && /^x-[a-z0-9][a-z0-9-]*$/.test(kind);

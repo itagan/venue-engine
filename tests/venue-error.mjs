@@ -53,7 +53,8 @@ assert.throws(
 );
 assert.throws(
   () => viewer.focusSeat("missing-seat"),
-  (e) => isVenueError(e, "UNKNOWN_SEAT") && e.context?.seatId === "missing-seat",
+  (e) =>
+    isVenueError(e, "UNKNOWN_SEAT") && e.context?.seatId === "missing-seat",
 );
 viewer.destroy();
 
@@ -87,7 +88,8 @@ console.log("venue-error tests passed");
 
 // Solver / rules / assembly validation errors carry stable codes (still RangeError).
 {
-  const { solveAllocation } = await import("../packages/venue-engine/dist/seating.js");
+  const { solveAllocation } =
+    await import("../packages/venue-engine/dist/seating.js");
   await assert.rejects(
     solveAllocation({ revision: " ", people: [], seats: [], candidates: [] }),
     (e) => isVenueError(e, "INVALID_ARGUMENT") && e instanceof RangeError,
@@ -97,14 +99,37 @@ console.log("venue-error: structured solver errors ok");
 
 // Namespaced custom entity kinds (x-*) validate without borrowing "stage".
 {
-  const { validateVenueDocument, isCustomEntityKind, migrateVenueDocument } = await import("../packages/venue-engine/dist/scene.js");
-  const ent = (kind, extra = {}) => ({ ...doc.entities[0], id: "c1", kind, width: 1, depth: 1, height: 1, ...extra });
+  const { validateVenueDocument, isCustomEntityKind, migrateVenueDocument } =
+    await import("../packages/venue-engine/dist/scene.js");
+  const ent = (kind, extra = {}) => ({
+    ...doc.entities[0],
+    id: "c1",
+    kind,
+    width: 1,
+    depth: 1,
+    height: 1,
+    ...extra,
+  });
   const ext = { type: "pillar", version: 1, fields: {} };
   const base = { ...doc, entities: [ent("x-pillar", { extension: ext })] };
   assert.equal(validateVenueDocument(base), undefined);
-  assert.ok(validateVenueDocument({ ...base, entities: [ent("x-pillar")] }), "custom kind requires extension");
-  assert.ok(validateVenueDocument({ ...base, entities: [ent("pillar", { extension: ext })] }), "non-namespaced unknown kind rejected");
-  assert.ok(validateVenueDocument({ ...base, entities: [ent("x-Bad_Kind", { extension: ext })] }));
+  assert.ok(
+    validateVenueDocument({ ...base, entities: [ent("x-pillar")] }),
+    "custom kind requires extension",
+  );
+  assert.ok(
+    validateVenueDocument({
+      ...base,
+      entities: [ent("pillar", { extension: ext })],
+    }),
+    "non-namespaced unknown kind rejected",
+  );
+  assert.ok(
+    validateVenueDocument({
+      ...base,
+      entities: [ent("x-Bad_Kind", { extension: ext })],
+    }),
+  );
   assert.equal(isCustomEntityKind("x-pillar"), true);
   assert.equal(migrateVenueDocument(base).entities[0].kind, "x-pillar");
 }

@@ -48,7 +48,11 @@ export {
   isCustomEntityKind,
   isObjectLikeKind,
 } from "@itagan/venue-model/viewer";
-export type { EntityKind, BuiltinEntityKind, CustomEntityKind } from "@itagan/venue-model";
+export type {
+  EntityKind,
+  BuiltinEntityKind,
+  CustomEntityKind,
+} from "@itagan/venue-model";
 export {
   createSeatStateStore,
   diffSeatStates,

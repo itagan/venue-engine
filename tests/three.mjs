@@ -345,9 +345,14 @@ import { reviewSceneCommand } from "@itagan/venue-engine/scene";
 
 for (const hidden of [true, false]) {
   const masked = createThreeVenue({
-    ...doc, schemaVersion: 2,
+    ...doc,
+    schemaVersion: 2,
     layers: [{ id: "mask", name: "Mask", visible: !hidden }],
-    entities: entities.map(e => ({ ...e, layerId: "mask", spatial: { pickable: hidden } })),
+    entities: entities.map((e) => ({
+      ...e,
+      layerId: "mask",
+      spatial: { pickable: hidden },
+    })),
   });
   assert.equal(masked.pick(ray), undefined);
   if (hidden) assert.throws(() => masked.focus("seata"));
@@ -357,57 +362,108 @@ for (const hidden of [true, false]) {
 
 // Floor plans are non-pickable. Text and sparse markers share camera coordinates.
 import { OrthographicCamera } from "three";
-const top = new OrthographicCamera(-5,5,5,-5,0.1,50);
-top.position.set(0,10,0);
-top.up.set(0,0,-1);
-top.lookAt(0,0,0);
-const caption = {...entities[0],kind:"text",id:"note",appearance:{caption:"出口",color:"#fedcba",fontSize:16}};
-const marked = createThreeVenue({...doc,schemaVersion:2,
-  layers:[{id:"hide",name:"Hide",visible:false}],
-  entities:[...entities,caption,{...caption,id:"hidden",layerId:"hide"}],
-  underlays:[{floorId:"b",url:"plan",width:6,depth:4,rotation:90,opacity:0.6}]});
-marked.setUnderlayImages(new Map([["plan",{}]]));
+const top = new OrthographicCamera(-5, 5, 5, -5, 0.1, 50);
+top.position.set(0, 10, 0);
+top.up.set(0, 0, -1);
+top.lookAt(0, 0, 0);
+const caption = {
+  ...entities[0],
+  kind: "text",
+  id: "note",
+  appearance: { caption: "出口", color: "#fedcba", fontSize: 16 },
+};
+const marked = createThreeVenue({
+  ...doc,
+  schemaVersion: 2,
+  layers: [{ id: "hide", name: "Hide", visible: false }],
+  entities: [
+    ...entities,
+    caption,
+    { ...caption, id: "hidden", layerId: "hide" },
+  ],
+  underlays: [
+    {
+      floorId: "b",
+      url: "plan",
+      width: 6,
+      depth: 4,
+      rotation: 90,
+      opacity: 0.6,
+    },
+  ],
+});
+marked.setUnderlayImages(new Map([["plan", {}]]));
 const plane = marked.group.children[1].children.at(-1);
-assert.equal(plane.position.y,4);
-assert.equal(plane.material.opacity,0.6);
-assert.equal(plane.rotation.y,-Math.PI/2);
-assert.equal(marked.pick(ray).seatId,"seatb");
-let freed=0;
-plane.material.map.addEventListener("dispose",()=>freed++);
+assert.equal(plane.position.y, 4);
+assert.equal(plane.material.opacity, 0.6);
+assert.equal(plane.rotation.y, -Math.PI / 2);
+assert.equal(marked.pick(ray).seatId, "seatb");
+let freed = 0;
+plane.material.map.addEventListener("dispose", () => freed++);
 marked.setUnderlayImages(new Map());
-assert.equal(freed,1);
-const pin={id:"me",label:"我",anchor:{kind:"seat",id:"seata"},priority:9,offset:{x:0,y:0}};
-marked.setMarkers([pin,{...pin,id:"other",anchor:{kind:"entity",id:"rowb"}},
-  {...pin,id:"hidden",anchor:{kind:"entity",id:"hidden"}},
-  {...pin,id:"behind",anchor:{kind:"point",floorId:"a",x:0,y:11,z:0}}]);
-const projected=()=>marked.projectMarkers(top,500,500);
-assert.deepEqual(projected().map(p=>p.id),["me","other"]);
-assert.notEqual(projected()[0].y,projected()[1].y);
+assert.equal(freed, 1);
+const pin = {
+  id: "me",
+  label: "我",
+  anchor: { kind: "seat", id: "seata" },
+  priority: 9,
+  offset: { x: 0, y: 0 },
+};
+marked.setMarkers([
+  pin,
+  { ...pin, id: "other", anchor: { kind: "entity", id: "rowb" } },
+  { ...pin, id: "hidden", anchor: { kind: "entity", id: "hidden" } },
+  {
+    ...pin,
+    id: "behind",
+    anchor: { kind: "point", floorId: "a", x: 0, y: 11, z: 0 },
+  },
+]);
+const projected = () => marked.projectMarkers(top, 500, 500);
+assert.deepEqual(
+  projected().map((p) => p.id),
+  ["me", "other"],
+);
+assert.notEqual(projected()[0].y, projected()[1].y);
 marked.switchFloor("a");
-marked.group.position.x=1;
-assert.deepEqual(projected().map(p=>p.x),[300]);
-assert.throws(()=>marked.patchMarkers([["me",null],["bad",{...pin,id:"bad",anchor:{kind:"seat",id:"missing"}}]]));
-assert.equal(projected().length,1);
-const notes=marked.projectText(top,500,500);
-assert.deepEqual(notes.map(n=>[n.text,n.x,n.color,n.rotation]),[["出口",300,"#fedcba",90]]);
+marked.group.position.x = 1;
+assert.deepEqual(
+  projected().map((p) => p.x),
+  [300],
+);
+assert.throws(() =>
+  marked.patchMarkers([
+    ["me", null],
+    ["bad", { ...pin, id: "bad", anchor: { kind: "seat", id: "missing" } }],
+  ]),
+);
+assert.equal(projected().length, 1);
+const notes = marked.projectText(top, 500, 500);
+assert.deepEqual(
+  notes.map((n) => [n.text, n.x, n.color, n.rotation]),
+  [["出口", 300, "#fedcba", 90]],
+);
 marked.switchFloor("b");
-assert.deepEqual(marked.projectText(top,500,500),[]);
-assert.deepEqual(projected().map(p=>p.id),["other"]);
+assert.deepEqual(marked.projectText(top, 500, 500), []);
+assert.deepEqual(
+  projected().map((p) => p.id),
+  ["other"],
+);
 marked.dispose();
 assert.throws(projected);
-const moving=createThreeEditor(sceneSnapshot(doc,2));
+const moving = createThreeEditor(sceneSnapshot(doc, 2));
 moving.switchFloor("a");
 moving.setMarkers([pin]);
-const markerX=()=>moving.projectMarkers(top,500,500)[0].x;
-assert.equal(markerX(),250);
+const markerX = () => moving.projectMarkers(top, 500, 500)[0].x;
+assert.equal(markerX(), 250);
 moving.preview(command);
-assert.equal(markerX(),350);
+assert.equal(markerX(), 350);
 moving.cancel();
-assert.equal(markerX(),250);
+assert.equal(markerX(), 250);
 moving.commit(command);
-assert.equal(markerX(),350);
+assert.equal(markerX(), 350);
 moving.undo(3);
-assert.equal(markerX(),250);
+assert.equal(markerX(), 250);
 moving.dispose();
 
 // At equal pixels per metre a top-down camera must match the planar layout,
@@ -433,7 +489,14 @@ planar.update(pins.map((p) => [p.id, p]));
 spatial.setMarkers(pins);
 const options = { limit: 60, styles: { guide: { background: "#123456" } } };
 const measure = (label) => label.length * 8;
-const frame = { floorId: "a", originX: 250, originY: 250, scale: 1.5, width: 500, height: 500 };
+const frame = {
+  floorId: "a",
+  originX: 250,
+  originY: 250,
+  scale: 1.5,
+  width: 500,
+  height: 500,
+};
 const expected = planar.project(frame, options, measure);
 const actual = spatial.projectMarkers(top, 500, 500, options, measure);
 assert.ok(expected.length > 20);
@@ -444,29 +507,36 @@ planar.clear();
 // Marker interaction consumes the tap before raycasting. Projection output is host-owned.
 const taps = createThreeVenue(doc);
 taps.switchFloor("a");
-const clickable = {...pin, interactive:true};
-taps.setMarkers([clickable,{...clickable,id:"second",priority:1}]);
+const clickable = { ...pin, interactive: true };
+taps.setMarkers([clickable, { ...clickable, id: "second", priority: 1 }]);
 const events = [];
-const off = taps.onPickTarget(hit=>events.push(hit));
-const framePins = taps.projectMarkers(top,500,500,{avoidOverlap:false});
+const off = taps.onPickTarget((hit) => events.push(hit));
+const framePins = taps.projectMarkers(top, 500, 500, { avoidOverlap: false });
 framePins[0].x = 0;
-assert.equal(taps.pickMarker(250,250),"me");
-assert.equal(taps.pickTarget(250,250,ray).kind,"marker");
-assert.equal(events.length,0);
-const forbidden = {intersectObjects(){throw Error("marker tap must skip raycasting");}};
-taps.activateTarget(250,250,forbidden);
-assert.deepEqual(events,[{kind:"marker",id:"me",anchor:pin.anchor}]);
-taps.patchMarkers([["me",pin],["second",null]]);
-assert.equal(taps.pickMarker(250,250),undefined);
-taps.projectMarkers(top,500,500);
-taps.activateTarget(250,250,ray);
-assert.deepEqual(events[1],{kind:"seat",id:"seata",entityId:"rowa"});
+assert.equal(taps.pickMarker(250, 250), "me");
+assert.equal(taps.pickTarget(250, 250, ray).kind, "marker");
+assert.equal(events.length, 0);
+const forbidden = {
+  intersectObjects() {
+    throw Error("marker tap must skip raycasting");
+  },
+};
+taps.activateTarget(250, 250, forbidden);
+assert.deepEqual(events, [{ kind: "marker", id: "me", anchor: pin.anchor }]);
+taps.patchMarkers([
+  ["me", pin],
+  ["second", null],
+]);
+assert.equal(taps.pickMarker(250, 250), undefined);
+taps.projectMarkers(top, 500, 500);
+taps.activateTarget(250, 250, ray);
+assert.deepEqual(events[1], { kind: "seat", id: "seata", entityId: "rowa" });
 off();
 taps.setMarkers([clickable]);
-taps.projectMarkers(top,500,500);
+taps.projectMarkers(top, 500, 500);
 taps.switchFloor("b");
-assert.equal(taps.pickMarker(250,250),undefined);
-taps.activateTarget(250,250,ray);
-assert.equal(events.length,2);
+assert.equal(taps.pickMarker(250, 250), undefined);
+taps.activateTarget(250, 250, ray);
+assert.equal(events.length, 2);
 taps.dispose();
-assert.throws(()=>taps.pickMarker(250,250));
+assert.throws(() => taps.pickMarker(250, 250));

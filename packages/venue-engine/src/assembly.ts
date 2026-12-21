@@ -3,10 +3,34 @@ import { createSpatialIndex } from "@itagan/venue-geometry";
 import type { VenueEntity, VenueSeat, Position3 } from "@itagan/venue-model";
 import type { SceneCommand, SceneSnapshot } from "./session";
 
-import {rotate,footprint,bounds,overlaps,separation,type Point,type Solid} from "./solid"
-import {canStackOn, contactMode, isProtected, checkSightlines, type Sightline, type SpatialVolume, type OcclusionIssue} from "./space"
-export function entityPolicy(e:VenueEntity){
-  return {occupiesSpace:e.spatial?.occupiesSpace??(e.kind!=="boundary"&&e.kind!=="text"),reserveFootprint:e.spatial?.reserveFootprint??false,protected:e.spatial?.protected??false,stackable:e.spatial?.stackable??false,pickable:e.spatial?.pickable??true,blocksSight:e.spatial?.blocksSight}
+import {
+  rotate,
+  footprint,
+  bounds,
+  overlaps,
+  separation,
+  type Point,
+  type Solid,
+} from "./solid";
+import {
+  canStackOn,
+  contactMode,
+  isProtected,
+  checkSightlines,
+  type Sightline,
+  type SpatialVolume,
+  type OcclusionIssue,
+} from "./space";
+export function entityPolicy(e: VenueEntity) {
+  return {
+    occupiesSpace:
+      e.spatial?.occupiesSpace ?? (e.kind !== "boundary" && e.kind !== "text"),
+    reserveFootprint: e.spatial?.reserveFootprint ?? false,
+    protected: e.spatial?.protected ?? false,
+    stackable: e.spatial?.stackable ?? false,
+    pickable: e.spatial?.pickable ?? true,
+    blocksSight: e.spatial?.blocksSight,
+  };
 }
 function solids(e: VenueEntity): Solid[] {
   const parts = e.appearance?.parts;
@@ -107,7 +131,10 @@ export function createAssemblyIndex({
     document.entities.map((e) => [e.id, { e, parts: solids(e) }]),
   );
   const entries = [...byId.values()]
-    .filter(({e})=>{const p=entityPolicy(e);return p.occupiesSpace||p.reserveFootprint||p.protected;})
+    .filter(({ e }) => {
+      const p = entityPolicy(e);
+      return p.occupiesSpace || p.reserveFootprint || p.protected;
+    })
     .flatMap(({ e, parts }) =>
       parts.map((part) => ({
         bounds: bounds(part.polygon),
@@ -201,12 +228,16 @@ export function createAssemblyIndex({
           ({ e: o, feature, height: otherHeight }) =>
             (feature || !excluded.has(o.id)) &&
             o.floorId === e.floorId &&
-            (contactMode(entityPolicy(e),entityPolicy(o))==="footprint" ||
-            (contactMode(entityPolicy(e),entityPolicy(o))==="volume" &&
-            !((canStackOn(entityPolicy(o),entityPolicy(e)) && e.position.y + y >= o.position.y + otherHeight) ||
-              (canStackOn(entityPolicy(e),entityPolicy(o)) && o.position.y >= e.position.y + y + height)) &&
-            e.position.y + y <= o.position.y + otherHeight &&
-            e.position.y + y + height >= o.position.y)),
+            (contactMode(entityPolicy(e), entityPolicy(o)) === "footprint" ||
+              (contactMode(entityPolicy(e), entityPolicy(o)) === "volume" &&
+                !(
+                  (canStackOn(entityPolicy(o), entityPolicy(e)) &&
+                    e.position.y + y >= o.position.y + otherHeight) ||
+                  (canStackOn(entityPolicy(e), entityPolicy(o)) &&
+                    o.position.y >= e.position.y + y + height)
+                ) &&
+                e.position.y + y <= o.position.y + otherHeight &&
+                e.position.y + y + height >= o.position.y)),
         );
     }
     const shift = (p: Point) => ({ x: p.x + x, z: p.z + z });
@@ -238,7 +269,9 @@ export function createAssemblyIndex({
       const projected = {
         ...part,
         polygon: points.map(shift),
-        ...(part.holes?.length ? { holes: part.holes.map((h) => h.map(shift)) } : {}),
+        ...(part.holes?.length
+          ? { holes: part.holes.map((h) => h.map(shift)) }
+          : {}),
         center: shift(center),
       };
       for (const o of nearby(e, projected.polygon, 0, part.height)) {
@@ -246,7 +279,11 @@ export function createAssemblyIndex({
           collisions.push({
             entityId: e.id,
             otherId: o.e.id,
-            ...(isProtected(entityPolicy(e))||isProtected(entityPolicy(o.e))?{reason:"protected" as const}:contactMode(entityPolicy(e),entityPolicy(o.e))==="footprint"?{reason:"footprint" as const}:{}),
+            ...(isProtected(entityPolicy(e)) || isProtected(entityPolicy(o.e))
+              ? { reason: "protected" as const }
+              : contactMode(entityPolicy(e), entityPolicy(o.e)) === "footprint"
+                ? { reason: "footprint" as const }
+                : {}),
             ...(part.partId ? { partId: part.partId } : {}),
             ...(o.partId ? { otherPartId: o.partId } : {}),
             ...(o.feature ? { feature: true } : {}),
@@ -269,7 +306,8 @@ export function createAssemblyIndex({
       throw new VenueError("INVALID_ARGUMENT", "席位半径或间距无效");
     const room = document.room;
     const enforceRoom = move.enforceRoom ?? !!room;
-    if (enforceRoom && !room) throw new VenueError("INVALID_ARGUMENT", "缺少房间边界");
+    if (enforceRoom && !room)
+      throw new VenueError("INVALID_ARGUMENT", "缺少房间边界");
     if (seatRadius !== undefined && !seatIndex) {
       seatIndex = createSpatialIndex(
         document.seats.map((value) => {
@@ -307,7 +345,8 @@ export function createAssemblyIndex({
         reach = Math.max(reach, Math.hypot(p.x - pivot.x, p.z - pivot.z));
       const speed =
         Math.hypot(x, z) + (reach * Math.abs(rotation) * Math.PI) / 180;
-      if (!Number.isFinite(speed)) throw new VenueError("INVALID_ARGUMENT", "变换溢出");
+      if (!Number.isFinite(speed))
+        throw new VenueError("INVALID_ARGUMENT", "变换溢出");
       const base = {
         entityId: e.id,
         ...(seat ? { seatId: seat.id } : {}),
@@ -358,7 +397,13 @@ export function createAssemblyIndex({
             swept: !outside,
           });
       }
-      if (seatRadius !== undefined && seatIndex && (seat||entityPolicy(e).occupiesSpace||entityPolicy(e).reserveFootprint)) {
+      if (
+        seatRadius !== undefined &&
+        seatIndex &&
+        (seat ||
+          entityPolicy(e).occupiesSpace ||
+          entityPolicy(e).reserveFootprint)
+      ) {
         const extra = seatRadius + seatClearance;
         for (const other of seatIndex.queryRect(candidates(extra))) {
           if (other.floorId !== e.floorId || excluded.has(other.entityId))
@@ -390,14 +435,17 @@ export function createAssemblyIndex({
           other.e.floorId !== e.floorId
         )
           continue;
-        const mode=contactMode(seat?{}:entityPolicy(e),entityPolicy(other.e))
-        if(!mode)continue
+        const mode = contactMode(
+          seat ? {} : entityPolicy(e),
+          entityPolicy(other.e),
+        );
+        if (!mode) continue;
         const gap = (s: Solid, t: number) => {
           const bottom = initial + y * t,
             otherY = other.e.position.y;
           return Math.max(
             separation(s, other) - (seat ? seatClearance : 0),
-            seat || mode==="footprint"
+            seat || mode === "footprint"
               ? -Infinity
               : Math.max(
                   bottom - otherY - other.height,
@@ -415,7 +463,14 @@ export function createAssemblyIndex({
           collisions.push({
             ...base,
             otherId: other.e.id,
-            reason: seat ? "seat" : (isProtected(entityPolicy(e))||isProtected(entityPolicy(other.e))?"protected":mode==="footprint"?"footprint":"path"),
+            reason: seat
+              ? "seat"
+              : isProtected(entityPolicy(e)) ||
+                  isProtected(entityPolicy(other.e))
+                ? "protected"
+                : mode === "footprint"
+                  ? "footprint"
+                  : "path",
             swept: !hit,
             ...(other.feature ? { feature: true } : {}),
             ...(other.partId ? { otherPartId: other.partId } : {}),
@@ -502,7 +557,8 @@ export function toSpatialVolumes(
 ): SpatialVolume[] {
   const volumes: SpatialVolume[] = [];
   for (const e of entities) {
-    if (options?.floorId !== undefined && e.floorId !== options.floorId) continue;
+    if (options?.floorId !== undefined && e.floorId !== options.floorId)
+      continue;
     const policy = entityPolicy(e);
     for (const shape of solids(e)) {
       volumes.push({

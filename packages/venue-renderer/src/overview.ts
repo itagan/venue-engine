@@ -14,7 +14,11 @@ import type { ViewerTheme } from "./theme";
 
 /** One bounded texture for stationary shapes at overview scale. Selected objects
  * stay in the normal vector layer during movement. Picking always uses geometry. */
-export function createOverview(maxSide = 3072, compact = false, stampLimit = 1024 * 1024) {
+export function createOverview(
+  maxSide = 3072,
+  compact = false,
+  stampLimit = 1024 * 1024,
+) {
   const image = document.createElement("canvas");
   const sprite = new Sprite();
   // Frequent small texture uploads read back the canvas. Avoid GPU round-trips on constrained devices.
@@ -261,7 +265,9 @@ export function createOverview(maxSide = 3072, compact = false, stampLimit = 102
           for (const p of points) ctx.lineTo(p.x, p.y);
           ctx.closePath();
           for (const ring of holes ?? []) {
-            ring.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+            ring.forEach((p, i) =>
+              i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y),
+            );
             ctx.closePath();
           }
           ctx.fill(holes?.length ? "evenodd" : "nonzero");
@@ -276,7 +282,9 @@ export function createOverview(maxSide = 3072, compact = false, stampLimit = 102
           for (const p of polygon) ctx.lineTo(p.x, p.y);
           ctx.closePath();
           for (const ring of holes ?? []) {
-            ring.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+            ring.forEach((p, i) =>
+              i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y),
+            );
             ctx.closePath();
           }
         } else ctx.rect(-b.w / 2, -b.h / 2, b.w, b.h);

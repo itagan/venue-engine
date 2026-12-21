@@ -4,7 +4,11 @@ import type {
   VenueSeat,
   SeatVisualState,
 } from "@itagan/venue-model";
-import { validateVenueDocument, VenueError, isObjectLikeKind } from "@itagan/venue-model/viewer";
+import {
+  validateVenueDocument,
+  VenueError,
+  isObjectLikeKind,
+} from "@itagan/venue-model/viewer";
 import { polygonBounds } from "@itagan/venue-geometry";
 import type { VenueDocument } from "@itagan/venue-model";
 export interface SceneSnapshot {
@@ -152,7 +156,8 @@ export function createSceneSession(
       for (const i of slots.get(e.id) ?? []) {
         const seat = current.document.seats[i];
         const rotation = seat.rotation + angle;
-        if (!Number.isFinite(rotation)) throw new VenueError("INVALID_ARGUMENT", "角度溢出");
+        if (!Number.isFinite(rotation))
+          throw new VenueError("INVALID_ARGUMENT", "角度溢出");
         delta.seats.set(i, {
           ...seat,
           position: move(seat.position),
@@ -176,7 +181,8 @@ export function createSceneSession(
         const localX =
           Math.cos(a) * (x - owner.position.x) +
           Math.sin(a) * (z - owner.position.z);
-        if (!Number.isFinite(localX)) throw new VenueError("INVALID_ARGUMENT", "坐标溢出");
+        if (!Number.isFinite(localX))
+          throw new VenueError("INVALID_ARGUMENT", "坐标溢出");
         delta.seats.set(i, {
           ...seat,
           position: { x, y, z },
@@ -214,7 +220,10 @@ export function createSceneSession(
           2 * Math.abs(x) + width > e.width + 1e-8 ||
           2 * Math.abs(z) + depth > e.depth + 1e-8
         )
-          throw new VenueError("INVALID_ARGUMENT", "组件超出桌面范围或尺寸无效");
+          throw new VenueError(
+            "INVALID_ARGUMENT",
+            "组件超出桌面范围或尺寸无效",
+          );
         parts[i] = {
           ...old,
           x,
@@ -250,7 +259,10 @@ export function createSceneSession(
             ? old !== undefined
             : !old?.extension || !isObjectLikeKind(old.kind))
         )
-          throw new VenueError("INVALID_ARGUMENT", "自定义对象不存在、重复或包含座位");
+          throw new VenueError(
+            "INVALID_ARGUMENT",
+            "自定义对象不存在、重复或包含座位",
+          );
         changed.add(id);
         if (edit.op === "remove") {
           replacements.set(id, null);
@@ -323,7 +335,11 @@ export function createSceneSession(
       for (const { entityId, partId } of delta.parts) {
         const lid = isLayerLocked(entityId);
         if (lid || policy.lockedPart?.(entityId, partId))
-          throw new VenueError("PART_LOCKED", "组件已锁定", { entityId, partId, ...(lid ? { layerId: lid } : {}) });
+          throw new VenueError("PART_LOCKED", "组件已锁定", {
+            entityId,
+            partId,
+            ...(lid ? { layerId: lid } : {}),
+          });
       }
       inverse.parts = delta.parts;
     }
@@ -331,7 +347,10 @@ export function createSceneSession(
       for (const id of delta.structure.ids) {
         const lid = isLayerLocked(id);
         if (lid || policy.locked?.(id))
-          throw new VenueError("ENTITY_LOCKED", "实体已锁定", { entityId: id, ...(lid ? { layerId: lid } : {}) });
+          throw new VenueError("ENTITY_LOCKED", "实体已锁定", {
+            entityId: id,
+            ...(lid ? { layerId: lid } : {}),
+          });
       }
       inverse.structure = {
         items: document.entities,
@@ -339,16 +358,25 @@ export function createSceneSession(
       };
     }
     for (const [i, e] of delta.entities) {
-      const lid = isLayerLocked(e.id) ?? (e.layerId && lockedLayers.has(e.layerId) ? e.layerId : undefined);
+      const lid =
+        isLayerLocked(e.id) ??
+        (e.layerId && lockedLayers.has(e.layerId) ? e.layerId : undefined);
       if (lid || policy.locked?.(e.id))
-        throw new VenueError("ENTITY_LOCKED", "实体已锁定", { entityId: e.id, ...(lid ? { layerId: lid } : {}) });
+        throw new VenueError("ENTITY_LOCKED", "实体已锁定", {
+          entityId: e.id,
+          ...(lid ? { layerId: lid } : {}),
+        });
       inverse.entities.set(i, document.entities[i]);
       next.entities[i] = immutable(e);
     }
     for (const [i, s] of delta.seats) {
       const lid = isLayerLocked(s.entityId);
       if (lid || policy.locked?.(s.id) || policy.locked?.(s.entityId))
-        throw new VenueError("SEAT_LOCKED", "座位已锁定", { seatId: s.id, entityId: s.entityId, ...(lid ? { layerId: lid } : {}) });
+        throw new VenueError("SEAT_LOCKED", "座位已锁定", {
+          seatId: s.id,
+          entityId: s.entityId,
+          ...(lid ? { layerId: lid } : {}),
+        });
       inverse.seats.set(i, document.seats[i]);
       next.seats[i] = immutable(s);
     }
@@ -381,20 +409,25 @@ export function createSceneSession(
               g.members.some((id, i) => target.members[i] !== id)
             ) {
               changed.add(g.id);
-              if (protectedIds.has(g.id)) throw new VenueError("INVALID_ARGUMENT", "组合已锁定");
+              if (protectedIds.has(g.id))
+                throw new VenueError("INVALID_ARGUMENT", "组合已锁定");
             }
           }
         }
         for (const id of changed) {
-          if (locked(id)) throw new VenueError("INVALID_ARGUMENT", "成员已锁定");
+          if (locked(id))
+            throw new VenueError("INVALID_ARGUMENT", "成员已锁定");
           for (const child of children.get(id) ?? []) changed.add(child);
         }
         for (const id of delta.structure?.ids ?? [])
-          if (protectedIds.has(id)) throw new VenueError("INVALID_ARGUMENT", "组合已锁定");
+          if (protectedIds.has(id))
+            throw new VenueError("INVALID_ARGUMENT", "组合已锁定");
         for (const e of delta.entities.values())
-          if (protectedIds.has(e.id)) throw new VenueError("INVALID_ARGUMENT", "组合已锁定");
+          if (protectedIds.has(e.id))
+            throw new VenueError("INVALID_ARGUMENT", "组合已锁定");
         for (const s of delta.seats.values())
-          if (protectedIds.has(s.entityId)) throw new VenueError("INVALID_ARGUMENT", "组合已锁定");
+          if (protectedIds.has(s.entityId))
+            throw new VenueError("INVALID_ARGUMENT", "组合已锁定");
       };
       checkGroups(document, next);
       if (delta.grouping) checkGroups(next, document);
@@ -403,13 +436,15 @@ export function createSceneSession(
     Object.freeze(next.entities);
     Object.freeze(next);
     const errors = policy.validate?.(next);
-    if (errors?.length) throw new VenueError("INVALID_ARGUMENT", errors.join(", "));
+    if (errors?.length)
+      throw new VenueError("INVALID_ARGUMENT", errors.join(", "));
     return { next, inverse };
   }
   function apply(delta: Delta, to: Delta[]) {
     const base = current;
     const { next, inverse } = project(delta);
-    if (base !== current) throw new VenueError("INVALID_ARGUMENT", "命令执行期间修订已改变");
+    if (base !== current)
+      throw new VenueError("INVALID_ARGUMENT", "命令执行期间修订已改变");
     to.push(inverse);
     if (to.length > limit) to.shift();
     current = Object.freeze({
@@ -529,7 +564,10 @@ export function reviewSceneCommand(
     ]);
   }
   if (dependencies(before) !== dependencies(latest))
-    throw new VenueError("INVALID_ARGUMENT", "编辑目标或场地已变更，请重新选择");
+    throw new VenueError(
+      "INVALID_ARGUMENT",
+      "编辑目标或场地已变更，请重新选择",
+    );
   command.baseRevision = latest.geometryRevision;
   const preview = createSceneSession(latest, policy).preview(command);
   return { command, preview };

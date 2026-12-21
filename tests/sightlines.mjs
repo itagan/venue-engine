@@ -15,15 +15,30 @@ import {
 } from "../packages/venue-engine/dist/scene.js";
 
 // SpatialPolicy helpers
-assert.equal(contactMode({ protected: true }, { occupiesSpace: true }), "footprint");
-assert.equal(contactMode({ reserveFootprint: true }, { occupiesSpace: true }), "footprint");
-assert.equal(contactMode({ occupiesSpace: true }, { occupiesSpace: true }), "volume");
-assert.equal(contactMode({ occupiesSpace: false }, { occupiesSpace: true }), undefined);
+assert.equal(
+  contactMode({ protected: true }, { occupiesSpace: true }),
+  "footprint",
+);
+assert.equal(
+  contactMode({ reserveFootprint: true }, { occupiesSpace: true }),
+  "footprint",
+);
+assert.equal(
+  contactMode({ occupiesSpace: true }, { occupiesSpace: true }),
+  "volume",
+);
+assert.equal(
+  contactMode({ occupiesSpace: false }, { occupiesSpace: true }),
+  undefined,
+);
 
 assert.equal(isProtected({ protected: true }), true);
 assert.equal(isProtected({}), false);
 assert.equal(canStackOn({ stackable: true }, { occupiesSpace: true }), true);
-assert.equal(canStackOn({ stackable: true, protected: true }, { occupiesSpace: true }), false);
+assert.equal(
+  canStackOn({ stackable: true, protected: true }, { occupiesSpace: true }),
+  false,
+);
 assert.equal(canStackOn({ stackable: true }, { protected: true }), false);
 assert.equal(isPickable({}), true);
 assert.equal(isPickable({ pickable: false }), false);
@@ -142,7 +157,6 @@ const selfIgnored = checkSightlines(
   ],
 );
 assert.equal(selfIgnored.length, 0);
-
 
 // separation & checkClearance
 assert.equal(separation(wall.shape, pillar.shape), 2.5);

@@ -197,7 +197,10 @@ export function createTransformHandles(
       typeof target !== "string" &&
       !("entities" in target)
     )
-      throw new VenueError("INVALID_ARGUMENT", "组件移动请使用宿主校验，碰撞拒绝仅支持实体与组合");
+      throw new VenueError(
+        "INVALID_ARGUMENT",
+        "组件移动请使用宿主校验，碰撞拒绝仅支持实体与组合",
+      );
     cached = {
       snapshot: editor.snapshot,
       resolved: resolveTarget(editor.snapshot, target),

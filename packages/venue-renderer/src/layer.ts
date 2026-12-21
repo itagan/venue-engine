@@ -4,11 +4,7 @@ import type { CameraContainer } from "./camera";
 import { world, fitViewport } from "@itagan/venue-geometry";
 import { shouldFlipLabels, type DrawShape, type Palette } from "./shape";
 import { paintShape } from "./render";
-import type {
-  ViewerLabels,
-  ViewerRenderHooks,
-  ViewerTheme,
-} from "./theme";
+import type { ViewerLabels, ViewerRenderHooks, ViewerTheme } from "./theme";
 
 export function createLayer(
   layer: Container,
@@ -109,8 +105,7 @@ export function createLayer(
         (b.layout === "fan" &&
           blocks.some(({ b: other }) => other !== b && sameRing?.(b, other)));
       const flipped =
-        shouldFlipLabels(b) &&
-        Math.cos((b.rotation * Math.PI) / 180) < 0;
+        shouldFlipLabels(b) && Math.cos((b.rotation * Math.PI) / 180) < 0;
       const fanSelected =
         b.layout === "fan" && selection.size === 1 && marked === "block";
       const clipKey = clip

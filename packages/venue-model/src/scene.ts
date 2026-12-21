@@ -27,20 +27,20 @@ export interface VenueSeat {
 }
 export interface SpatialPolicy {
   /** Default true for physical objects. Independent of rendering or picking. */
-  occupiesSpace?: boolean
+  occupiesSpace?: boolean;
   /** Disallow any solid above/below this footprint on the same floor. */
-  reserveFootprint?: boolean
+  reserveFootprint?: boolean;
   /** Disallow other occupying objects from overlapping or covering this footprint. */
-  protected?: boolean
+  protected?: boolean;
   /** Allow another non-protected occupying object to rest strictly above this object. */
-  stackable?: boolean
+  stackable?: boolean;
   /** Whether the object participates in hit picking (defaults to true). */
-  pickable?: boolean
+  pickable?: boolean;
   /** Default follows occupancy. Only evaluated for explicit sightlines. */
-  blocksSight?: boolean
+  blocksSight?: boolean;
 }
 export interface VenueEntity {
-  spatial?: SpatialPolicy
+  spatial?: SpatialPolicy;
   extension?: {
     type: string;
     version: number;
@@ -66,7 +66,7 @@ export interface VenueEntity {
   rowSpacing?: number;
   appearance?: {
     color: string;
-    symbol?: "box" | "panel" | "zone" | "platform"
+    symbol?: "box" | "panel" | "zone" | "platform";
     tableShape?: string;
     /** 桌面子矩形，中心为物体局部米制坐标。 */
     parts?: {

@@ -55,7 +55,10 @@ export type SceneConfig = Pick<
   | "camera"
   | "gesture"
 > & { markers?: MarkerOptions };
-export type SceneAppearance = Pick<SceneConfig, "theme" | "grid" | "markers" | "layers">;
+export type SceneAppearance = Pick<
+  SceneConfig,
+  "theme" | "grid" | "markers" | "layers"
+>;
 export type ScenePreset = "default" | "performance" | "meeting";
 
 const presets: Record<ScenePreset, SceneConfig> = {
@@ -269,7 +272,8 @@ export function createSceneViewer(
             key,
             (accept) => {
               const offer = (x: number, y: number, target: SceneTarget) => {
-                if (inputOptions?.focusable?.(target) !== false) accept(x, y, target);
+                if (inputOptions?.focusable?.(target) !== false)
+                  accept(x, y, target);
               };
               for (const m of projected) {
                 const anchor = m.interactive && store.anchor(m.id);
@@ -431,7 +435,8 @@ export function createSceneViewer(
       )
         throw new VenueError("INVALID_ARGUMENT", "此配置需要重建场景");
       config = resolveSceneConfig("default", config, patch);
-      for (const [id, visible] of Object.entries(patch.layers ?? {})) viewer.setLayerVisible(id, visible);
+      for (const [id, visible] of Object.entries(patch.layers ?? {}))
+        viewer.setLayerVisible(id, visible);
       if (patch.theme) viewer.setTheme(patch.theme);
       if (patch.grid !== undefined) viewer.setGrid(patch.grid);
       if (patch.theme || patch.markers) refresh();

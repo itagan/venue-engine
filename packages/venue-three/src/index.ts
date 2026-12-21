@@ -93,10 +93,17 @@ export function createThreeVenue(
 ) {
   const model = build(doc, options).api;
   let floor: string | undefined;
-  const annotations = createAnnotations(model.group, () => doc, () => floor, model.check, model.pick);
+  const annotations = createAnnotations(
+    model.group,
+    () => doc,
+    () => floor,
+    model.check,
+    model.pick,
+  );
   const { check: _check, ...api } = model;
   return {
-    ...api, ...annotations.api,
+    ...api,
+    ...annotations.api,
     switchFloor(id?: string) {
       model.switchFloor(id);
       if (floor !== id) annotations.invalidate();
@@ -115,7 +122,8 @@ function build(doc: VenueDocument, options: ThreeOptions) {
   const issues = options.validate?.(doc);
   if (issues?.length) throw new VenueError("CONFLICT", issues.join(", "));
   const size = options.chunkSize ?? 32;
-  if (!Number.isFinite(size) || size <= 0) throw new VenueError("INVALID_ARGUMENT", "分块尺寸无效");
+  if (!Number.isFinite(size) || size <= 0)
+    throw new VenueError("INVALID_ARGUMENT", "分块尺寸无效");
   const group = new Group(),
     marker = new Vector3();
   const palette = new Map(
@@ -148,7 +156,7 @@ function build(doc: VenueDocument, options: ThreeOptions) {
     group.add(layer);
     visibleFloors.set(f.id, layer);
   }
-  const visible = new Map(visibleEntities(doc).map(e => [e.id, e]));
+  const visible = new Map(visibleEntities(doc).map((e) => [e.id, e]));
   for (const e of visible.values()) {
     centers.set(e.id, { ...e.position });
     if (e.kind === "rows" || e.kind === "text" || e.kind === "boundary")
@@ -265,7 +273,11 @@ function build(doc: VenueDocument, options: ThreeOptions) {
   ): Hit | undefined {
     if (!Number.isSafeInteger(hit.instanceId)) return;
     const item = identities.get(hit.object)?.[hit.instanceId ?? -1];
-    if (item && item.pickable !== false && visibleFloors.get(item.floorId)?.visible)
+    if (
+      item &&
+      item.pickable !== false &&
+      visibleFloors.get(item.floorId)?.visible
+    )
       return {
         floorId: item.floorId,
         entityId: item.entityId,
@@ -427,7 +439,10 @@ function build(doc: VenueDocument, options: ThreeOptions) {
   };
   // 会话只改变位姿，保持实例编号、材质、楼层及已打补丁的颜色。
   let previous = doc;
-  function sync(next: VenueDocument, moved?: (id: string, entity?: VenueEntity) => void) {
+  function sync(
+    next: VenueDocument,
+    moved?: (id: string, entity?: VenueEntity) => void,
+  ) {
     const dirty = new Set<InstancedMesh>();
     function update(
       id: string,
@@ -436,7 +451,7 @@ function build(doc: VenueDocument, options: ThreeOptions) {
       entity?: VenueEntity,
     ) {
       if (!centers.has(id)) return;
-      moved?.(id,entity);
+      moved?.(id, entity);
       centers.set(id, { ...p });
       for (const { mesh, index, item } of refs.get(id) ?? []) {
         const a = (rotation * Math.PI) / 180,
@@ -467,7 +482,8 @@ function build(doc: VenueDocument, options: ThreeOptions) {
     }
     next.entities.forEach((e, i) => {
       if (e !== previous.entities[i]) {
-        for (const ref of refs.get(e.id) ?? []) ref.item.pickable = e.spatial?.pickable;
+        for (const ref of refs.get(e.id) ?? [])
+          ref.item.pickable = e.spatial?.pickable;
         update(e.id, e.position, e.rotation, e);
       }
     });
@@ -503,8 +519,12 @@ export function createThreeEditor(
       next.entities.length !== displayed.entities.length ||
       next.entities.some((e, i) => {
         const old = displayed.entities[i];
-        return old.id !== e.id || old.extension !== e.extension ||
-          old.layerId !== e.layerId || old.spatial?.pickable !== e.spatial?.pickable;
+        return (
+          old.id !== e.id ||
+          old.extension !== e.extension ||
+          old.layerId !== e.layerId ||
+          old.spatial?.pickable !== e.spatial?.pickable
+        );
       })
     );
   }
@@ -534,7 +554,12 @@ export function createThreeEditor(
   displayed = session.snapshot.document;
   let model = build(displayed, options);
   const annotations = createAnnotations(
-    group, () => displayed, () => floor, check, (ray) => model.api.pick(ray), true,
+    group,
+    () => displayed,
+    () => floor,
+    check,
+    (ray) => model.api.pick(ray),
+    true,
   );
   let plans: Parameters<typeof model.api.setUnderlayImages>[0] | undefined;
   group.add(model.api.group);
@@ -565,7 +590,9 @@ export function createThreeEditor(
   return {
     group,
     ...annotations.api,
-    setUnderlayImages(images: Parameters<typeof model.api.setUnderlayImages>[0]) {
+    setUnderlayImages(
+      images: Parameters<typeof model.api.setUnderlayImages>[0],
+    ) {
       check();
       model.api.setUnderlayImages(images);
       plans = new Map(images);

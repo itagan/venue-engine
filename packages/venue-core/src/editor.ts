@@ -288,8 +288,13 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
   const past = ref<string[]>([]),
     future = ref<string[]>([]);
   const snapshot = () =>
-    '{"plan":' + serialized.value + ',"index":' + JSON.stringify(index.value) +
-    ',"band":' + JSON.stringify(band.value) + '}';
+    '{"plan":' +
+    serialized.value +
+    ',"index":' +
+    JSON.stringify(index.value) +
+    ',"band":' +
+    JSON.stringify(band.value) +
+    "}";
   function commit(before: string) {
     if (plan.value.areas.some((a) => a.blocks.some((b) => b.boundaryId))) {
       const previous = JSON.parse(before);

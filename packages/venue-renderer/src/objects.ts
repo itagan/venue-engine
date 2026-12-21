@@ -6,7 +6,11 @@ import { editorFrames } from "./editor-frame";
 import { Application, Container, Graphics } from "pixi.js";
 import { CameraContainer } from "./camera";
 import type { VenueDocument } from "@itagan/venue-model";
-import { validateVenueDocument, isObjectLikeKind, VenueError } from "@itagan/venue-model/viewer";
+import {
+  validateVenueDocument,
+  isObjectLikeKind,
+  VenueError,
+} from "@itagan/venue-model/viewer";
 import {
   objectGesture,
   editorCommand,
@@ -143,22 +147,28 @@ export async function mountObjectEditor(
   let previous = new Set<string>();
   let compactShapes: DrawShape[] | undefined;
   // Restore objects that just left the preview. Uninvolved geometry stays untouched.
-  function updatePreview(moved: Set<string>, change: ReturnType<Gesture>["change"]) {
+  function updatePreview(
+    moved: Set<string>,
+    change: ReturnType<Gesture>["change"],
+  ) {
     let membershipChanged = moved.size !== previous.size;
     for (const id of previous) {
       if (moved.has(id)) continue;
       membershipChanged = true;
-      const b = projected.get(id)!, base = byId.get(id)!;
+      const b = projected.get(id)!,
+        base = byId.get(id)!;
       b.x = base.x;
       b.y = base.y;
       b.rotation = base.rotation;
     }
-    if (change) for (const id of moved) {
-      const b = projected.get(id)!, base = byId.get(id)!;
-      b.x = base.x + change.delta.x;
-      b.y = base.y + change.delta.y;
-      b.rotation = base.rotation + change.degrees;
-    }
+    if (change)
+      for (const id of moved) {
+        const b = projected.get(id)!,
+          base = byId.get(id)!;
+        b.x = base.x + change.delta.x;
+        b.y = base.y + change.delta.y;
+        b.rotation = base.rotation + change.degrees;
+      }
     if (membershipChanged) compactShapes = undefined;
     previous = moved;
   }
@@ -170,8 +180,10 @@ export async function mountObjectEditor(
     const moved = new Set(change?.ids);
     updatePreview(moved, change);
     const compact = tables.length > 0 && zoom < 0.42;
-    if (limits.releaseInactive && !compact && overview.pixels) overview.release();
-    if (limits.releaseInactive && compact && !overview.sprite.visible) layer.release();
+    if (limits.releaseInactive && !compact && overview.pixels)
+      overview.release();
+    if (limits.releaseInactive && compact && !overview.sprite.visible)
+      layer.release();
     overview.sprite.visible = compact;
     if (compact)
       overview.draw(
@@ -258,7 +270,13 @@ export async function mountObjectEditor(
   const toolsPort = createEditorTools({
     native() {
       const t = options.tools?.();
-      return t?.measure ? "measure" : t?.draw ? "draw" : t?.preset ? "place" : "select";
+      return t?.measure
+        ? "measure"
+        : t?.draw
+          ? "draw"
+          : t?.preset
+            ? "place"
+            : "select";
     },
     project: metres,
     enabled: options.enabled,
@@ -337,7 +355,10 @@ export async function mountObjectEditor(
     previous.clear();
     compactShapes = undefined;
     for (const { b, w, h, cy } of list)
-      if ((b.kind === "rows" || b.kind === "table" || isObjectLikeKind(b.kind)) && b.pickable !== false) {
+      if (
+        (b.kind === "rows" || b.kind === "table" || isObjectLikeKind(b.kind)) &&
+        b.pickable !== false
+      ) {
         const o = {
           id: b.id,
           x: b.x,
@@ -379,9 +400,12 @@ export async function mountObjectEditor(
   }
   // The initial observer notification must not cancel a gesture or refit a zoomed view.
   const observer = new ResizeObserver(() => {
-    if (!events.signal.aborted &&
-        (app.screen.width !== Math.max(1, host.clientWidth) ||
-         app.screen.height !== Math.max(1, host.clientHeight))) fit();
+    if (
+      !events.signal.aborted &&
+      (app.screen.width !== Math.max(1, host.clientWidth) ||
+        app.screen.height !== Math.max(1, host.clientHeight))
+    )
+      fit();
   });
   function destroy() {
     if (events.signal.aborted) return;
@@ -512,14 +536,19 @@ export async function mountObjectEditor(
       });
   }
   // Consume history only while a preview is active, including editors without a HUD.
-  canvas.addEventListener("keydown", (e) => {
-    if (!(hold || session || pan || space)) return;
-    const command = editorCommand(e);
-    if (command !== "cancel" && command !== "undo" && command !== "redo") return;
-    e.preventDefault();
-    e.stopPropagation();
-    cancel();
-  }, config);
+  canvas.addEventListener(
+    "keydown",
+    (e) => {
+      if (!(hold || session || pan || space)) return;
+      const command = editorCommand(e);
+      if (command !== "cancel" && command !== "undo" && command !== "redo")
+        return;
+      e.preventDefault();
+      e.stopPropagation();
+      cancel();
+    },
+    config,
+  );
   if (hud) {
     canvas.addEventListener(
       "keydown",
@@ -619,7 +648,11 @@ export async function mountObjectEditor(
       if (e.button === 1) {
         e.preventDefault();
         if (e.isTrusted) canvas.setPointerCapture(e.pointerId);
-        const p = view.local(canvas.getBoundingClientRect(), e.clientX, e.clientY);
+        const p = view.local(
+          canvas.getBoundingClientRect(),
+          e.clientX,
+          e.clientY,
+        );
         pan = {
           pointer: e.pointerId,
           x: view.x - p.x,
@@ -651,7 +684,11 @@ export async function mountObjectEditor(
     (e) => {
       if (toolsPort.route(e)) return;
       if (pan?.pointer === e.pointerId) {
-        const p = view.local(canvas.getBoundingClientRect(), e.clientX, e.clientY);
+        const p = view.local(
+          canvas.getBoundingClientRect(),
+          e.clientX,
+          e.clientY,
+        );
         view.position.set(pan.x + p.x, pan.y + p.y);
         draw();
         return;
@@ -667,7 +704,11 @@ export async function mountObjectEditor(
         return;
       }
       if (session?.pointer !== e.pointerId) return;
-      preview = session.gesture(point(e), options.snap() && !e.altKey, e.shiftKey);
+      preview = session.gesture(
+        point(e),
+        options.snap() && !e.altKey,
+        e.shiftKey,
+      );
       draw();
     },
     config,

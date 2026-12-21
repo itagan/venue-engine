@@ -44,13 +44,17 @@ export interface StageOptions extends PresetOptions {
   depth: number;
 }
 
-export interface PresetEntity<T extends Record<string, unknown> = Record<string, unknown>> {
+export interface PresetEntity<
+  T extends Record<string, unknown> = Record<string, unknown>,
+> {
   block: T;
   spatial: SpatialPolicy;
 }
 
 /** Create a row-seating block preset with host-supplied display name. */
-export function createRowBlock(options: RowBlockOptions): PresetEntity<Partial<Block>> {
+export function createRowBlock(
+  options: RowBlockOptions,
+): PresetEntity<Partial<Block>> {
   const layout = options.layout ?? "linear";
   return {
     block: {
@@ -77,7 +81,9 @@ export function createRowBlock(options: RowBlockOptions): PresetEntity<Partial<B
 }
 
 /** Create a circular table preset with host-supplied display name. */
-export function createRoundTable(options: RoundTableOptions): PresetEntity<Partial<Block>> {
+export function createRoundTable(
+  options: RoundTableOptions,
+): PresetEntity<Partial<Block>> {
   const size = options.diameter ?? 56;
   return {
     block: {
@@ -101,7 +107,9 @@ export function createRoundTable(options: RoundTableOptions): PresetEntity<Parti
 }
 
 /** Create a rectangular table preset with host-supplied display name. */
-export function createRectTable(options: RectTableOptions): PresetEntity<Partial<Block>> {
+export function createRectTable(
+  options: RectTableOptions,
+): PresetEntity<Partial<Block>> {
   return {
     block: {
       kind: "table",
@@ -124,7 +132,9 @@ export function createRectTable(options: RectTableOptions): PresetEntity<Partial
 }
 
 /** Create a standing zone preset reserving its footprint by default. */
-export function createStandingZone(options: StandingZoneOptions): PresetEntity<Partial<Block>> {
+export function createStandingZone(
+  options: StandingZoneOptions,
+): PresetEntity<Partial<Block>> {
   return {
     block: {
       kind: "standing",
@@ -147,7 +157,9 @@ export function createStandingZone(options: StandingZoneOptions): PresetEntity<P
 }
 
 /** Create a stage/platform preset marked as protected from overlap by default. */
-export function createStage(options: StageOptions): PresetEntity<Partial<Block>> {
+export function createStage(
+  options: StageOptions,
+): PresetEntity<Partial<Block>> {
   return {
     block: {
       kind: "stage",

@@ -20,8 +20,18 @@ export function createViewerCache(
 ) {
   const { drawIndices, drawFloors } = space;
   const limits = cacheLimits(compact, budget);
-  const painted = createLayer(layer, onPaint, compact, undefined, limits.rowBytes);
-  const overview = createOverview(Math.sqrt(limits.overviewBytes / 4), compact, limits.stampBytes / 4);
+  const painted = createLayer(
+    layer,
+    onPaint,
+    compact,
+    undefined,
+    limits.rowBytes,
+  );
+  const overview = createOverview(
+    Math.sqrt(limits.overviewBytes / 4),
+    compact,
+    limits.stampBytes / 4,
+  );
   let lastDrawKey = "";
   let visibleCache:
     { key: string; blocks: DrawShape[]; members?: Set<DrawShape> } | undefined;

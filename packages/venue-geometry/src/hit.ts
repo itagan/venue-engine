@@ -2,16 +2,22 @@ import type { Point } from "./index";
 export function createSeatLookup() {
   const cells = new WeakMap<object, Map<string, number[]>>();
   function seatAt<T extends Point & { angle?: number }>(
-    o: { list: T[] }, q: Point, half = 9, circle = false,
+    o: { list: T[] },
+    q: Point,
+    half = 9,
+    circle = false,
   ) {
     if (!Number.isFinite(half) || half <= 0) return;
     const radius = circle ? half : half * Math.SQRT2;
     const match = (s: T) => {
-      const x = q.x - s.x, y = q.y - s.y;
+      const x = q.x - s.x,
+        y = q.y - s.y;
       if (circle) return x * x + y * y < half * half;
       if (!s.angle) return Math.abs(x) < half && Math.abs(y) < half;
-      const a = s.angle * Math.PI / 180, c = Math.cos(a), t = Math.sin(a);
-      return Math.abs(x*c + y*t) < half && Math.abs(y*c - x*t) < half;
+      const a = (s.angle * Math.PI) / 180,
+        c = Math.cos(a),
+        t = Math.sin(a);
+      return Math.abs(x * c + y * t) < half && Math.abs(y * c - x * t) < half;
     };
     // Extremely large custom symbols are cheaper to scan than to enumerate cells.
     if (o.list.length < 500 || radius > 256) return o.list.find(match);
