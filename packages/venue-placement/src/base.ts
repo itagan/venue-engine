@@ -345,9 +345,19 @@ export function geometry(b: Block) {
       : b.layout === "fan"
         ? fanHandle(b)
         : { x: w / 2 + 17, y: (-(b.rows - 1) * b.step) / 2 - b.curve };
-  const clipped =
-    b.kind === "rows" &&
-    (!!b.path || Object.values(b.overrides).some((m) => m.excluded));
+  let hasExcluded = false;
+  if (b.kind === "rows" && !b.path) {
+    for (const key in b.overrides) {
+      if (
+        Object.prototype.hasOwnProperty.call(b.overrides, key) &&
+        b.overrides[key].excluded
+      ) {
+        hasExcluded = true;
+        break;
+      }
+    }
+  }
+  const clipped = b.kind === "rows" && (!!b.path || hasExcluded);
   return { b, list, w, h, cy, handle, clipped };
 }
 export function fanHandle(b: Block) {

@@ -85,7 +85,11 @@ export function toVenueDocument(plan: Plan): VenueDocument {
     doc.floors.push({ id: a.id, name: a.name, elevation: a.elevation });
     const position = (p: { x: number; y: number }, height: number) => {
       const point = { x: p.x * scale, y: a.elevation + height, z: p.y * scale };
-      if (!Object.values(point).every(Number.isFinite))
+      if (
+        !Number.isFinite(point.x) ||
+        !Number.isFinite(point.y) ||
+        !Number.isFinite(point.z)
+      )
         throw new VenueError("INVALID_ARGUMENT", "空间坐标无效");
       return point;
     };
