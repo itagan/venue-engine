@@ -18,16 +18,15 @@ import {
 } from "@itagan/venue-model/viewer";
 import {
   objectGesture,
-  editorCommand,
   align,
   bounds,
   featureAt,
   constrainFeature,
   drawFeature,
-  nudgeDelta,
   type SpaceItem,
   type EditObject,
 } from "@itagan/venue-interaction";
+import { bindObjectKeyboard } from "./objects-keyboard";
 import {
   draftingLayer,
   type DraftingTheme,
@@ -510,109 +509,49 @@ export async function mountObjectEditor(
         rect,
       });
   }
-  // Consume history only while a preview is active, including editors without a HUD.
-  canvas.addEventListener(
-    "keydown",
-    (e) => {
-      if (!(hold || session || pan || space)) return;
-      const command = editorCommand(e);
-      if (command !== "cancel" && command !== "undo" && command !== "redo")
-        return;
-      e.preventDefault();
-      e.stopPropagation();
-      cancel();
-    },
+  bindObjectKeyboard({
+    canvas,
     config,
-  );
-  if (hud) {
-    canvas.addEventListener(
-      "keydown",
-      (e) => {
-        const tools = options.tools?.();
-        if (
-          toolsPort.api.busy ||
-          e.defaultPrevented ||
-          !options.enabled() ||
-          session ||
-          pan ||
-          space ||
-          tools?.draw ||
-          tools?.preset ||
-          tools?.measure ||
-          tools?.selected ||
-          e.ctrlKey ||
-          e.metaKey ||
-          e.altKey ||
-          e.isComposing ||
-          !selection.length ||
-          selection.some((id) => byId.get(id)?.locked)
-        )
-          return;
-        if (!nudgeDelta(e.key, false, 1)) return;
-        e.preventDefault();
-        e.stopPropagation();
-        if ((!hold && e.repeat) || (hold && hold.key !== e.key)) return;
-        hold ??= { key: e.key, fast: e.shiftKey, ticks: 0 };
-        const d = nudgeDelta(hold.key, hold.fast, ++hold.ticks)!;
-        preview = {
-          ids: selection,
-          guides: [],
-          marquee: undefined,
-          blocked: false,
-          change: {
-            ids: selection,
-            delta: { x: d.x / scale, y: d.y / scale },
-            degrees: 0,
-          },
-        };
-        marks = {
-          hint: options.labels?.nudgeHint
-            ? options.labels.nudgeHint(hold.fast ? 1 : 0.1, hold.ticks)
-            : "微调 " +
-              (hold.fast ? 1 : 0.1) +
-              " m × " +
-              hold.ticks +
-              " · 松键保存 / Esc 取消",
-        };
-        draw();
-      },
-      config,
-    );
-    canvas.addEventListener(
-      "keyup",
-      (e) => {
-        if (!hold || hold.key !== e.key) return;
-        e.preventDefault();
-        e.stopPropagation();
-        const d = nudgeDelta(hold.key, hold.fast, hold.ticks)!;
-        cancel();
-        if (options.enabled())
-          options.commit({
-            draftId: snapshot.draftId,
-            revision: snapshot.revision,
-            ids: [...selection],
-            dx: d.x,
-            dz: d.y,
-            degrees: 0,
-          });
-      },
-      config,
-    );
-    canvas.addEventListener(
-      "blur",
-      () => {
-        if (hold) cancel();
-      },
-      config,
-    );
-    canvas.addEventListener(
-      "pointerleave",
-      () => {
-        if (!space && marks.rect) cancel();
-      },
-      config,
-    );
-  }
+    hud: !!hud,
+    scale,
+    isBusy: () => toolsPort.api.busy,
+    isEnabled: () => options.enabled(),
+    getTools: () => options.tools?.(),
+    getSelection: () => selection,
+    isLocked: (id) => !!byId.get(id)?.locked,
+    getDraftMeta: () => ({
+      draftId: snapshot.draftId,
+      revision: snapshot.revision,
+    }),
+    getHold: () => hold,
+    setHold: (next) => {
+      hold = next;
+    },
+    hasActivePointer: () => !!(session || pan || space),
+    hasSpace: () => !!space,
+    hasRectMark: () => !!marks.rect,
+    setNudgePreview: (ids, dxMeters, dzMeters, nextMarks) => {
+      preview = {
+        ids,
+        guides: [],
+        marquee: undefined,
+        blocked: false,
+        change: {
+          ids,
+          delta: { x: dxMeters / scale, y: dzMeters / scale },
+          degrees: 0,
+        },
+      };
+      marks = nextMarks;
+    },
+    formatNudgeHint: (stepM, ticks) =>
+      options.labels?.nudgeHint
+        ? options.labels.nudgeHint(stepM, ticks)
+        : "微调 " + stepM + " m × " + ticks + " · 松键保存 / Esc 取消",
+    cancel,
+    commit: options.commit,
+    draw,
+  });
   canvas.addEventListener(
     "pointerdown",
     (e) => {
