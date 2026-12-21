@@ -1,6 +1,11 @@
 import { createEditorTools } from "./editor-tools";
 export type { EditorTool, ToolPoint } from "./editor-tools";
-import { cacheLimits, cacheUsage, type CacheBudget } from "./cache-budget";
+import {
+  cacheLimits,
+  cacheUsage,
+  resolveRenderResolution,
+  type CacheBudget,
+} from "./cache-budget";
 export type { CacheBudget } from "./cache-budget";
 import { editorFrames } from "./editor-frame";
 import { Application, Container, Graphics } from "pixi.js";
@@ -60,6 +65,8 @@ export type ObjectIntent = {
 };
 type Options = {
   cacheBudget?: CacheBudget;
+  /** Optional device pixel ratio cap (1–4). Defaults to 2. */
+  maxResolution?: number;
   tools?: () => DraftTools;
   draft?: (event: DraftEvent) => void;
   select: (ids: string[]) => void;
@@ -91,7 +98,7 @@ export async function mountObjectEditor(
     autoStart: false,
     backgroundAlpha: 0,
     antialias: true,
-    resolution: Math.min(2, devicePixelRatio),
+    resolution: resolveRenderResolution(options.maxResolution, false),
     autoDensity: true,
     preference: "webgl",
   });

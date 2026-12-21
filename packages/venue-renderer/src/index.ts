@@ -1,6 +1,11 @@
 import { createEditorTools } from "./editor-tools";
 export type { EditorTool, ToolPoint } from "./editor-tools";
-import { cacheLimits, cacheUsage, type CacheBudget } from "./cache-budget";
+import {
+  cacheLimits,
+  cacheUsage,
+  resolveRenderResolution,
+  type CacheBudget,
+} from "./cache-budget";
 export type { CacheBudget } from "./cache-budget";
 import { editorFrames } from "./editor-frame";
 import { bindPointers } from "./pointers";
@@ -27,6 +32,8 @@ export function createScene(
   ed: Editor,
   options?: {
     cacheBudget?: CacheBudget;
+    /** Optional device pixel ratio cap (1–4). Defaults to 2. */
+    maxResolution?: number;
     theme?: ViewerTheme;
     labels?: ViewerLabels;
     onError?: (error: unknown) => void;
@@ -426,7 +433,7 @@ export function createScene(
         backgroundAlpha: 0,
         antialias: true,
         autoDensity: true,
-        resolution: Math.min(devicePixelRatio, 2),
+        resolution: resolveRenderResolution(options?.maxResolution, false),
         preference: "webgl",
       });
       if (closed) {

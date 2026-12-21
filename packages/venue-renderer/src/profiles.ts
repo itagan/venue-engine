@@ -16,7 +16,7 @@ import {
   ImageSource,
 } from "pixi.js";
 import { VenueError } from "@itagan/venue-model/viewer";
-import { cacheLimits } from "./cache-budget";
+import { cacheLimits, resolveRenderResolution } from "./cache-budget";
 export type { CacheBudget } from "./cache-budget";
 import { validateLayers } from "./viewer-layers";
 export type { LayerVisibility, WorldLayerOptions } from "./viewer-layers";
@@ -45,6 +45,7 @@ type ViewerOptions = NonNullable<Parameters<typeof createPixiViewer>[1]>;
 export type SceneConfig = Pick<
   ViewerOptions,
   | "renderProfile"
+  | "maxResolution"
   | "cacheBudget"
   | "textureWarningBytes"
   | "chunkSize"
@@ -106,6 +107,7 @@ export function resolveSceneConfig(
         (k) =>
           ![
             "renderProfile",
+            "maxResolution",
             "cacheBudget",
             "textureWarningBytes",
             "chunkSize",
@@ -121,6 +123,8 @@ export function resolveSceneConfig(
     )
       throw new VenueError("INVALID_ARGUMENT", "未知场景配置项");
     if (next.cacheBudget !== undefined) cacheLimits(false, next.cacheBudget);
+    if (next.maxResolution !== undefined)
+      resolveRenderResolution(next.maxResolution, false, 1);
     if (next.layers !== undefined) validateLayers(next.layers);
     const styles = { ...config.markers?.styles };
     for (const [key, value] of Object.entries(next.markers?.styles ?? {})) {
@@ -202,6 +206,7 @@ export function createSceneViewer(
     textureWarningBytes,
     cacheBudget,
     renderProfile,
+    maxResolution,
     ...hooks
   } = options;
   const override = Object.fromEntries(
@@ -217,6 +222,7 @@ export function createSceneViewer(
       textureWarningBytes,
       cacheBudget,
       renderProfile,
+      maxResolution,
     }).filter(([, v]) => v !== undefined),
   );
   let config = resolveSceneConfig(preset, base, override);

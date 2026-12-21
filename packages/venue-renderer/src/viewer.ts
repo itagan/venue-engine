@@ -1,4 +1,4 @@
-import type { CacheBudget } from "./cache-budget";
+import { resolveRenderResolution, type CacheBudget } from "./cache-budget";
 export type { CacheBudget } from "./cache-budget";
 import { createViewerLayers, type LayerVisibility } from "./viewer-layers";
 export type { LayerVisibility, WorldLayerOptions } from "./viewer-layers";
@@ -134,6 +134,8 @@ export function createPixiViewer(
     chunkSize?: number;
     /** Compact caps the drawing buffer at CSS resolution and disables MSAA. */
     renderProfile?: "auto" | "quality" | "compact";
+    /** Optional device pixel ratio cap (1–4). Defaults to 1 in compact mode, 2 otherwise. */
+    maxResolution?: number;
     /** Notify once on crossing the estimated atlas + row texture budget. */
     textureWarningBytes?: number;
     cacheBudget?: CacheBudget;
@@ -177,6 +179,7 @@ export function createPixiViewer(
       (device?.maxTouchPoints > 0 || (device?.deviceMemory ?? Infinity) <= 4));
   const warning =
     options.textureWarningBytes ?? (compact ? 20 : 56) * 1024 * 1024;
+  resolveRenderResolution(options.maxResolution, compact, 1);
   if (!Number.isSafeInteger(warning) || warning < 1)
     throw new VenueError("INVALID_ARGUMENT", "纹理告警阈值无效");
   const overscan = compact ? 96 : 192;
@@ -588,7 +591,7 @@ export function createPixiViewer(
         backgroundAlpha: 0,
         antialias: !compact,
         autoDensity: true,
-        resolution: Math.min(devicePixelRatio, compact ? 1 : 2),
+        resolution: resolveRenderResolution(options.maxResolution, compact),
         preference: "webgl",
       });
       if (closed) {
