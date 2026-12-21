@@ -21,7 +21,6 @@ import {
   drawFeature,
   nudgeDelta,
   type SpaceItem,
-  objectHandle,
   type EditObject,
 } from "@itagan/venue-interaction";
 import {
@@ -34,7 +33,8 @@ import {
 export type { DraftTools, DraftEvent, DraftingTheme } from "./drafting";
 import { drawBlockSelection, type EditorHandleTheme } from "./editor-handles";
 export type { EditorHandleTheme } from "./editor-handles";
-import { world, type Point } from "@itagan/venue-geometry";
+import { drawObjectSelectionOverlay } from "./object-overlay";
+import { type Point } from "@itagan/venue-geometry";
 import { createOverview } from "./overview";
 import { createLayer, fitScene } from "./layer";
 import type { DrawShape } from "./shape";
@@ -206,49 +206,17 @@ export async function mountObjectEditor(
       undefined,
       !!hud,
     );
-    overlay.clear();
-    const stroke = { color: 0x156bea, width: 1.8 / zoom };
     const chosen = new Set(ids);
-    for (const id of chosen) {
-      const b = projected.get(id);
-      if (!b) continue;
-      const base = byId.get(b.id)!;
-      const o = { ...base, x: b.x, y: b.y, rotation: b.rotation };
-      const w = o.w / 2,
-        h = o.h / 2,
-        cy = o.cy ?? 0;
-      const corners = [
-        [-w, -h],
-        [w, -h],
-        [w, h],
-        [-w, h],
-      ].map(([x, y]) => world(o, { x, y: y + cy }));
-      overlay
-        .poly(corners)
-        .stroke({ ...stroke, color: base.locked ? 0xb7791f : stroke.color });
-      if (ids[0] === o.id && !ids.some((id) => byId.get(id)?.locked)) {
-        const edge = world(o, { x: 0, y: cy - h }),
-          p = objectHandle(o, zoom);
-        overlay.moveTo(edge.x, edge.y).lineTo(p.x, p.y).stroke(stroke);
-        overlay
-          .circle(p.x, p.y, 7 / zoom)
-          .fill(0xffffff)
-          .stroke(stroke);
-      }
-    }
-    const rect = preview?.marquee;
-    if (rect)
-      overlay
-        .rect(rect.x, rect.y, rect.w, rect.h)
-        .fill({ color: stroke.color, alpha: 0.1 })
-        .stroke(stroke);
-    if (!hud)
-      for (const { from, to, gap } of preview?.guides ?? [])
-        if (gap === undefined)
-          overlay
-            .moveTo(from.x, from.y)
-            .lineTo(to.x, to.y)
-            .stroke({ color: 0xe05280, width: 1.5 / zoom });
+    drawObjectSelectionOverlay(overlay, {
+      ids,
+      chosen,
+      projected,
+      byId,
+      zoom,
+      marquee: preview?.marquee,
+      guides: preview?.guides,
+      showGuides: !hud,
+    });
     if (hud && options.tools)
       hud.paint(
         options.tools(),
