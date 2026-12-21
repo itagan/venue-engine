@@ -25,6 +25,56 @@ export {
   type VenueErrorMessages,
 };
 
+const MAX_EXTENSION_DEPTH = 4;
+const MAX_EXTENSION_KEYS = 64;
+const FORBIDDEN_EXTENSION_KEYS = new Set([
+  "__proto__",
+  "constructor",
+  "prototype",
+]);
+
+/**
+ * Validate a structured extension metadata value recursively with bounded depth/size
+ * and prototype-pollution guards.
+ */
+export function isValidExtensionValue(value: unknown, depth = 0): boolean {
+  if (typeof value === "string" || typeof value === "boolean") return true;
+  if (typeof value === "number") return Number.isFinite(value);
+  if (!value || typeof value !== "object" || depth >= MAX_EXTENSION_DEPTH)
+    return false;
+  if (Array.isArray(value)) {
+    if (value.length > MAX_EXTENSION_KEYS) return false;
+    return value.every((item) => isValidExtensionValue(item, depth + 1));
+  }
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype) return false;
+  const keys = Object.keys(value);
+  if (keys.length > MAX_EXTENSION_KEYS) return false;
+  for (const key of keys) {
+    if (FORBIDDEN_EXTENSION_KEYS.has(key)) return false;
+    if (
+      !isValidExtensionValue((value as Record<string, unknown>)[key], depth + 1)
+    )
+      return false;
+  }
+  return true;
+}
+
+/** Validate the root `extension.fields` record of a `VenueEntity`. */
+export function isValidExtensionFields(fields: unknown): boolean {
+  if (!fields || typeof fields !== "object" || Array.isArray(fields))
+    return false;
+  if (Object.getPrototypeOf(fields) !== Object.prototype) return false;
+  const keys = Object.keys(fields);
+  if (keys.length > MAX_EXTENSION_KEYS) return false;
+  for (const key of keys) {
+    if (FORBIDDEN_EXTENSION_KEYS.has(key)) return false;
+    if (!isValidExtensionValue((fields as Record<string, unknown>)[key], 1))
+      return false;
+  }
+  return true;
+}
+
 /**
  * 校验任意宿主直接构造的 VenueDocument（含可选 room/features）。
  * 保持在 viewer 模块内，不依赖 Plan 投影或 venue-layout。
@@ -246,14 +296,7 @@ function inspectDocument(document: VenueDocument): SceneIssue | undefined {
           !e.extension.type.trim() ||
           !Number.isSafeInteger(e.extension.version) ||
           e.extension.version < 1 ||
-          !e.extension.fields ||
-          Object.getPrototypeOf(e.extension.fields) !== Object.prototype ||
-          Object.values(e.extension.fields).some(
-            (v) =>
-              typeof v !== "string" &&
-              typeof v !== "boolean" &&
-              !Number.isFinite(v),
-          ))) ||
+          !isValidExtensionFields(e.extension.fields))) ||
       (e.kind === "standing" &&
         (!Number.isSafeInteger(e.capacity) || e.capacity! < 1)) ||
       (e.outline !== undefined &&

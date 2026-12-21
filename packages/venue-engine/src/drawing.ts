@@ -1,4 +1,8 @@
-import { VenueError, isObjectLikeKind } from "@itagan/venue-model/viewer";
+import {
+  VenueError,
+  isObjectLikeKind,
+  isValidExtensionFields,
+} from "@itagan/venue-model/viewer";
 import type { CustomEntityKind } from "@itagan/venue-model";
 import { polygonBounds } from "@itagan/venue-geometry";
 import type { VenueEntity } from "@itagan/venue-model";
@@ -63,14 +67,7 @@ export function polygonDraft(tool: ObjectTool, active: () => void) {
       )
         throw new VenueError("INVALID_ARGUMENT", "对象轮廓无效");
       const data = Object.freeze({ ...fields });
-      if (
-        Object.values(data).some(
-          (v) =>
-            typeof v !== "string" &&
-            typeof v !== "boolean" &&
-            !Number.isFinite(v),
-        )
-      )
+      if (!isValidExtensionFields(data))
         throw new VenueError("INVALID_ARGUMENT", "对象字段无效");
       const { height, color, name } = tool.describe(data);
       if (

@@ -68,11 +68,15 @@ export {
   type VenueErrorCode,
   isCustomEntityKind,
   isObjectLikeKind,
+  isValidExtensionFields,
+  isValidExtensionValue,
 } from "@itagan/venue-model/viewer";
 export type {
   EntityKind,
   BuiltinEntityKind,
   CustomEntityKind,
+  ExtensionPrimitive,
+  ExtensionValue,
 } from "@itagan/venue-model";
 export {
   createSeatStateStore,
