@@ -1,10 +1,4 @@
-import { constrainDrag } from "./editor-input";
 import {
-  capacity,
-  fanCenter,
-  placeFan,
-  fanControls,
-  fanTips,
   type FanGrip,
   type Shape,
   type Seat,
@@ -13,24 +7,31 @@ import {
   obstacles,
   clearPosition,
   joinTargets,
-  reshapeFan,
-  overlapsFan,
 } from "@itagan/venue-placement";
 import {
   createSeatLookup,
   pointDistance,
   polygonBounds,
-  polygonPoints,
-  inside,
   world,
   local,
-  pointerRotation,
   type Point,
   transform,
 } from "@itagan/venue-geometry";
-import { align, bounds, box, type Guide } from "./guides";
+import { constrainDrag } from "./editor-input";
+import {
+  capturePose,
+  applyBend,
+  applyVertex,
+  applyResize,
+  applyMove,
+  applyRotate,
+  applyDraftShape,
+} from "./editor-drag";
+import { hitTest, hoverFeedback } from "./editor-hit";
+import { bounds, box, type Guide } from "./guides";
 
 type Value<T> = { value: T };
+
 // Only the operations needed by editing tools, independent of the editor/store implementation.
 export interface InteractionHost {
   state: { ref<T>(value: T): Value<T> };
@@ -60,6 +61,7 @@ export interface InteractionHost {
   select(ids: string[]): void;
   paint(ids: Set<string>): void;
 }
+
 // The host maps screen coordinates to the venue and implements camera/pointer capture.
 export interface PointerInput {
   clientX: number;
@@ -69,12 +71,14 @@ export interface PointerInput {
   shiftKey: boolean;
   altKey: boolean;
 }
+
 export interface KeyboardInput {
   key: string;
   metaKey: boolean;
   ctrlKey: boolean;
   preventDefault(): void;
 }
+
 export interface InteractionPort {
   worldAt: (event: PointerInput) => Point;
   screenAt: (x: number, y: number) => Point;
@@ -86,6 +90,76 @@ export interface InteractionPort {
   hint: (title: string, cursor: string) => void;
   redraw: () => void;
 }
+
+export type HitResult = {
+  o: Shape;
+  seat?: Seat;
+  grip?: FanGrip;
+  bend?: boolean;
+  vertex?: number;
+  rotate?: boolean;
+  corner?: Point;
+};
+
+export type GesturePose = {
+  b: Block;
+  x: number;
+  y: number;
+  rotation: number;
+  w: number;
+  h: number;
+  rows: number;
+  cols: number;
+  polygon?: Point[];
+  curve: number;
+  gap: number;
+  fanAngle?: number;
+  layout?: Block["layout"];
+};
+
+export type GestureBase = {
+  from: Point;
+  to: Point;
+  before: string;
+  screen: Point;
+  poses: GesturePose[];
+  base: string[];
+  id: number;
+};
+
+export type MeasureGesture = GestureBase & {
+  mode: "measure";
+  secondPoint?: boolean;
+};
+
+export type CreateGesture = GestureBase & { mode: "create"; draft: Block };
+export type BendGesture = GestureBase & { mode: "bend"; grip?: FanGrip };
+export type VertexGesture = GestureBase & { mode: "vertex"; vertex: number };
+export type ResizeGesture = GestureBase & { mode: "resize"; corner: Point };
+
+export type MoveGesture = GestureBase & {
+  mode: "move";
+  last?: PointerInput;
+  join?: ReturnType<typeof joinTargets>;
+  moving?: ReturnType<typeof bounds>;
+  targets?: ReturnType<typeof bounds>[];
+  blocked?: ReturnType<typeof obstacles>;
+};
+
+export type SeatMoveGesture = GestureBase & {
+  mode: "seatMove";
+  translateSeats: (dx: number, dy: number, restore?: boolean) => void;
+};
+
+export type Gesture =
+  | (GestureBase & { mode: "pan" | "box" | "rotate" | "brush" })
+  | MeasureGesture
+  | CreateGesture
+  | BendGesture
+  | VertexGesture
+  | ResizeGesture
+  | MoveGesture
+  | SeatMoveGesture;
 export function createInteraction(ed: InteractionHost, port: InteractionPort) {
   const { ref } = ed.state;
   const { tool, preview, shapes, plan, chosen, ids } = ed;
@@ -250,152 +324,18 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     return true;
   }
   const seatAt = createSeatLookup();
-  function hit(p: Point) {
-    const stack = [...shapes.value].reverse();
-    // Handles stay reachable even where two groups overlap.
-    for (const o of stack) {
-      if (!chosen.value.has(o.b.id)) continue;
-      const q = local(o.b, p);
-      if (o.b.ellipse) {
-        if (
-          Math.hypot(q.x, q.y - (o.b.rows - 1) * o.b.step - 14 / port.scale()) <
-          10 / port.scale()
-        )
-          return { o, corner: { x: 0, y: 1 } };
-        if (Math.hypot(q.x, q.y + 26 / port.scale()) < 10 / port.scale())
-          return { o, rotate: true };
-        continue;
-      }
-      if (o.b.layout === "fan") {
-        if (
-          tool.value === "select" &&
-          (chosen.value.size === 1 ||
-            (ed.ringSelection.value && ed.selected.value[0] === o.b))
-        ) {
-          const controls = fanControls(o.b, 1 / port.scale());
-          const grip = (Object.keys(controls) as FanGrip[]).find(
-            (k) =>
-              (chosen.value.size === 1 || (k !== "left" && k !== "right")) &&
-              Math.hypot(q.x - controls[k].x, q.y - controls[k].y) <
-                10 / port.scale(),
-          );
-          if (grip) return { o, grip, bend: true };
-        }
-        continue;
-      }
-      if (
-        o.handle &&
-        Math.hypot(q.x - o.handle.x, q.y - o.handle.y) <
-          Math.max(10, 9 / port.scale())
-      )
-        return { o, bend: true };
-      const vertex = polygonPoints(o.b)?.findIndex(
-        (v) => Math.hypot(v.x - q.x, v.y - q.y) < 8 / port.scale(),
-      );
-      if (vertex !== undefined && vertex >= 0) return { o, vertex };
-      if (Math.hypot(q.x, q.y - o.cy + o.h / 2 + 19) < 10)
-        return { o, rotate: true };
-      if (
-        !o.b.path &&
-        !o.b.boundaryId &&
-        Math.abs(Math.abs(q.x) - o.w / 2) < 7 &&
-        Math.abs(Math.abs(q.y - o.cy) - o.h / 2) < 7
-      )
-        return { o, corner: { x: Math.sign(q.x), y: Math.sign(q.y - o.cy) } };
-    }
-    for (const o of stack) {
-      const q = local(o.b, p);
-      if (Math.abs(q.x) > o.w / 2 || Math.abs(q.y - o.cy) > o.h / 2) continue;
-      const polygon = polygonPoints(o.b);
-      if (polygon && !inside(polygon, q)) continue;
-      const seat = seatAt(o, q);
-      if (!seat && o.clipped) continue;
-      if (
-        !seat &&
-        (o.b.layout === "fan" || o.b.ellipse) &&
-        o.list.length &&
-        !o.list.some(
-          (s) =>
-            Math.hypot(s.x - q.x, s.y - q.y) <
-            Math.max(o.b.gap, o.b.step) * 0.8,
-        )
-      )
-        continue;
-      if ((tool.value !== "seat" && tool.value !== "brush") || seat)
-        return { o, seat, rotate: false };
-    }
+  function hit(p: Point): HitResult | undefined {
+    return hitTest(p, {
+      shapes: shapes.value,
+      chosen: chosen.value,
+      selected: ed.selected.value,
+      ringSelection: ed.ringSelection.value,
+      tool: tool.value,
+      scale: port.scale(),
+      seatAt,
+    });
   }
-  type GesturePose = {
-    b: Block;
-    x: number;
-    y: number;
-    rotation: number;
-    w: number;
-    h: number;
-    rows: number;
-    cols: number;
-    polygon?: Point[];
-    curve: number;
-    gap: number;
-    fanAngle?: number;
-    layout?: Block["layout"];
-  };
-  type GestureBase = {
-    from: Point;
-    to: Point;
-    before: string;
-    screen: Point;
-    poses: GesturePose[];
-    base: string[];
-    id: number;
-  };
-  type MeasureGesture = GestureBase & {
-    mode: "measure";
-    secondPoint?: boolean;
-  };
-  type CreateGesture = GestureBase & { mode: "create"; draft: Block };
-  type BendGesture = GestureBase & { mode: "bend"; grip?: FanGrip };
-  type VertexGesture = GestureBase & { mode: "vertex"; vertex: number };
-  type ResizeGesture = GestureBase & { mode: "resize"; corner: Point };
-  type MoveGesture = GestureBase & {
-    mode: "move";
-    last?: PointerInput;
-    join?: ReturnType<typeof joinTargets>;
-    moving?: ReturnType<typeof bounds>;
-    targets?: ReturnType<typeof bounds>[];
-    blocked?: ReturnType<typeof obstacles>;
-  };
-  type SeatMoveGesture = GestureBase & {
-    mode: "seatMove";
-    translateSeats: (dx: number, dy: number, restore?: boolean) => void;
-  };
-  type Gesture =
-    | (GestureBase & { mode: "pan" | "box" | "rotate" | "brush" })
-    | MeasureGesture
-    | CreateGesture
-    | BendGesture
-    | VertexGesture
-    | ResizeGesture
-    | MoveGesture
-    | SeatMoveGesture;
   let drag: Gesture | undefined;
-  function capturePose(b: Block): GesturePose {
-    return {
-      b,
-      x: b.x,
-      y: b.y,
-      rotation: b.rotation,
-      w: b.w,
-      h: b.h,
-      rows: b.rows,
-      cols: b.cols,
-      curve: b.curve,
-      gap: b.gap,
-      fanAngle: b.fanAngle,
-      layout: b.layout,
-      ...(b.polygon ? { polygon: b.polygon } : {}),
-    };
-  }
   function downMeasure(
     base: GestureBase,
     e: PointerInput,
@@ -612,43 +552,14 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
         }
       }
     }
-    const tip = h?.grip
-      ? fanTips[h.grip]
-      : s && h
-        ? [
-            h.o.b.section || h.o.b.name,
-            (s.row ? s.row + " 排 " : "") + s.num + " 座",
-            plan.value.bands.find((v) => v.id === s.band)?.name,
-            s.companion ? "陪同座位" : s.accessible ? "轮椅位" : "",
-            s.note,
-          ]
-            .filter(Boolean)
-            .join(" · ")
-        : "";
-    port.hint(
-      tip,
-      preview.value || space.value || tool.value === "pan"
-        ? "grab"
-        : s && tool.value === "seat" && ed.seatMove.value
-          ? "move"
-          : tool.value !== "select"
-            ? "crosshair"
-            : h?.grip
-              ? "grab"
-              : h?.bend
-                ? "ns-resize"
-                : h?.vertex !== undefined
-                  ? "crosshair"
-                  : h?.corner
-                    ? h.corner.x === h.corner.y
-                      ? "nwse-resize"
-                      : "nesw-resize"
-                    : h?.rotate
-                      ? "crosshair"
-                      : h
-                        ? "move"
-                        : "default",
-    );
+    const { tip, cursor: hintCursor } = hoverFeedback(h, {
+      bands: plan.value.bands,
+      tool: tool.value,
+      preview: preview.value,
+      space: space.value,
+      seatMove: ed.seatMove.value,
+    });
+    port.hint(tip, hintCursor);
     return;
   }
   function dragBend(
@@ -658,143 +569,29 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     dy: number,
     e: PointerInput,
   ) {
-    const { b, ...start } = d.poses[0];
-    const { curve } = start;
-    const diff = transform({ x: dx, y: dy }, -b.rotation);
-    if (d.grip) {
-      try {
-        const next = reshapeFan(
-          { ...b, ...start },
-          d.grip,
-          d.from,
-          p,
-          e.shiftKey,
-        );
-        const updates = d.poses.map(({ b: target, ...pose }, i) => {
-          if (!i) return next;
-          const projected = {
-            ...target,
-            ...pose,
-            rows: next.rows,
-            cols: next.cols,
-          };
-          placeFan(
-            projected,
-            fanCenter(next),
-            pose.rotation + next.rotation - start.rotation,
-          );
-          return projected;
-        });
-        const others = ed.area.value.blocks.filter(
-          (other) => !chosen.value.has(other.id),
-        );
-        if (
-          updates.some((candidate) =>
-            others.some((other) => overlapsFan(candidate, other)),
-          )
-        ) {
-          tooltip.value = "已到相邻看台边界";
-          return;
-        }
-        updates.forEach((update, i) => Object.assign(d.poses[i].b, update));
-        tooltip.value =
-          (d.grip === "turn"
-            ? "旋转 " + b.rotation.toFixed(1)
-            : "扇形 · " + Number((b.fanAngle ?? 90).toFixed(2))) +
-          "° · " +
-          b.rows +
-          " 排 · 首排 " +
-          b.cols +
-          " 座 · 共 " +
-          capacity(b) * updates.length +
-          " 座";
-      } catch (error) {
-        tooltip.value = (error as Error).message;
-      }
-    } else {
-      b.curve = Math.max(-200, Math.min(200, Math.round(curve - diff.y)));
-      if (diff.y || b.layout !== undefined)
-        b.layout = b.curve ? "arc" : "linear";
-      tooltip.value = "弧深 " + b.curve;
-    }
-    redraw();
-    return;
+    const result = applyBend(
+      d,
+      p,
+      dx,
+      dy,
+      e.shiftKey,
+      ed.area.value.blocks,
+      chosen.value,
+    );
+    tooltip.value = result.tooltip;
+    if (result.redraw) redraw();
   }
   /** 返回 true 表示本次拖拽应立即结束，不再执行后续分支与重绘。 */
   function dragVertex(d: VertexGesture, dx: number, dy: number): boolean {
-    const { b, x, y, w, h, polygon } = d.poses[0];
-    const direction = b.mirrored ? -1 : 1;
-    const vertices = polygon!.map((v) => ({ x: v.x * w, y: v.y * h }));
-    const delta = transform({ x: dx, y: dy }, -b.rotation);
-    vertices[d.vertex].x += delta.x * direction;
-    vertices[d.vertex].y += delta.y;
-    const bounds = polygonBounds(vertices);
-    if (!bounds) {
-      tooltip.value = "边线不能交叉，保留最近的有效位置";
-      return true;
-    }
-    tooltip.value = "";
-    const shift = transform(
-      { x: bounds.x * direction, y: bounds.y },
-      b.rotation,
-    );
-    Object.assign(b, bounds, { x: x + shift.x, y: y + shift.y });
-    return false;
+    const result = applyVertex(d, dx, dy);
+    tooltip.value = result.tooltip;
+    return result.stop;
   }
   function dragResize(d: ResizeGesture, dx: number, dy: number): boolean {
-    const { b, w, h, rows, cols, x, y } = d.poses[0];
-    const delta = transform({ x: dx, y: dy }, -b.rotation);
-    const sx = d.corner.x,
-      sy = d.corner.y;
-    if (b.kind === "rows") {
-      const n = Math.min(
-        150,
-        Math.max(1, cols + Math.round((delta.x * sx) / b.gap)),
-      );
-      const r = Math.min(
-        100,
-        Math.max(1, rows + Math.round((delta.y * sy) / b.step)),
-      );
-      if (capacity({ ...b, cols: n, rows: r }) > 15000) {
-        tooltip.value = "单组座位超过 15,000，请分区绘制";
-        return true;
-      }
-      b.cols = n;
-      b.rows = r;
-      if (b.ellipse) {
-        tooltip.value = "椭圆 · " + r + " 排 · " + capacity(b) + " 座";
-        redraw();
-        return true;
-      }
-      tooltip.value =
-        b.layout === "fan"
-          ? r + " 排 · 首排 " + n + " 座 · 共 " + capacity(b) + " 座"
-          : r + " 排 × " + n + " 座";
-      const offset = transform(
-        {
-          x: ((n - cols) * b.gap * sx) / 2,
-          y: ((r - rows) * b.step * sy) / 2,
-        },
-        b.rotation,
-      );
-      b.x = x + offset.x;
-      b.y = y + offset.y;
-    } else if (b.kind === "table" && b.tableShape !== "rect") {
-      b.w = Math.min(
-        500,
-        Math.max(32, Math.round(w + delta.x * sx + delta.y * sy)),
-      );
-    } else {
-      b.w = Math.min(5000, Math.max(24, Math.round(w + delta.x * sx)));
-      b.h = Math.min(5000, Math.max(24, Math.round(h + delta.y * sy)));
-      const offset = transform(
-        { x: ((b.w - w) * sx) / 2, y: ((b.h - h) * sy) / 2 },
-        b.rotation,
-      );
-      b.x = x + offset.x;
-      b.y = y + offset.y;
-    }
-    return false;
+    const result = applyResize(d, dx, dy);
+    if (result.tooltip !== undefined) tooltip.value = result.tooltip;
+    if (result.redraw) redraw();
+    return result.stop;
   }
   function dragMove(
     d: MoveGesture,
@@ -802,75 +599,20 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     dy: number,
     e: PointerInput,
   ): boolean {
-    if (!d.moving || !d.targets) return false;
-    d.last = e;
-    const delta = constrainDrag(dx, dy, e.shiftKey);
-    if (d.join) {
-      const { b, x, y, rotation } = d.poses[0];
-      const joint =
-        ed.snap.value &&
-        !e.altKey &&
-        !delta.axis &&
-        Math.hypot(dx, dy) * port.scale() > 3
-          ? d.join({ x: x + dx, y: y + dy }, Math.min(48, 14 / port.scale()))
-          : null;
-      tooltip.value = "";
-      if (joint) {
-        Object.assign(b, {
-          x: joint.x,
-          y: joint.y,
-          rotation: joint.rotation,
-        });
-        guides.value = [{ from: joint.from, to: joint.to, seam: true }];
-        distances.value = [];
-        tooltip.value = "已吸附 · " + joint.name + " · Alt 取消拼接";
-        redraw();
-        return true;
-      }
-      b.rotation = rotation;
-    }
-    const result =
-      ed.snap.value && !e.altKey && (dx || dy)
-        ? align(
-            d.moving,
-            d.targets,
-            { x: delta.x, y: delta.y },
-            6 / port.scale(),
-            delta.axis,
-          )
-        : { delta, guides: [] };
-    guides.value = result.guides;
-    distances.value = result.guides.flatMap((g) => {
-      if (!g.gap) return [];
-      const p = port.screenAt((g.from.x + g.to.x) / 2, (g.from.y + g.to.y) / 2);
-      return [
-        {
-          x: p.x,
-          y: p.y,
-          value: (g.gap * plan.value.metersPerUnit).toFixed(2) + " m",
-        },
-      ];
+    const result = applyMove(d, dx, dy, e, {
+      snap: ed.snap.value,
+      scale: port.scale(),
+      metersPerUnit: plan.value.metersPerUnit,
+      screenAt: port.screenAt,
     });
-    for (const { b, x, y } of d.poses) {
-      b.x = x + result.delta.x;
-      b.y = y + result.delta.y;
-    }
-    return false;
+    if (result.tooltip !== undefined) tooltip.value = result.tooltip;
+    if (result.guides) guides.value = result.guides;
+    if (result.distances) distances.value = result.distances;
+    if (result.stop) redraw();
+    return result.stop;
   }
   function dragRotate(d: Gesture, p: Point, e: PointerInput) {
-    for (const { b, x, y, rotation } of d.poses) {
-      b.rotation =
-        -Math.round(
-          (pointerRotation(
-            { x, z: y, rotationY: (-rotation * Math.PI) / 180 },
-            { x: d.from.x, z: d.from.y },
-            { x: p.x, z: p.y },
-            e.shiftKey,
-          ) *
-            1800) /
-            Math.PI,
-        ) / 10;
-    }
+    applyRotate(d, p, e.shiftKey);
   }
   function dragShape(
     d: Gesture,
@@ -892,48 +634,15 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
         ed.select([...new Set([...d.base, ...hits])]);
       }
       if (d.mode === "create") {
-        const b = d.draft;
-        b.x = rect.x + rect.w / 2;
-        b.y = rect.y + rect.h / 2;
-        if (b.kind === "rows" && ed.freeRow.value) {
-          const angle = Math.atan2(dy, dx);
-          const degrees = (angle * 180) / Math.PI;
-          b.rotation = e.shiftKey
-            ? Math.round(degrees / 15) * 15
-            : Math.round(degrees * 10) / 10;
-          b.cols = Math.min(150, 1 + Math.round(Math.hypot(dx, dy) / b.gap));
-          const center = transform(
-            { x: ((b.cols - 1) * b.gap) / 2, y: 0 },
-            b.rotation,
-          );
-          b.x = d.from.x + center.x;
-          b.y = d.from.y + center.y;
-          tooltip.value = b.cols + " 座 · " + b.rotation + "°";
-        } else if (b.kind === "rows") {
-          b.cols = Math.min(150, 1 + Math.floor(rect.w / b.gap));
-          b.rows = Math.min(100, 1 + Math.floor(rect.h / b.step));
-          if (b.layout === "fan") while (capacity(b) > 15000) b.rows--;
-          // Snap the opposite edge to the pitch, keeping the pressed seat fixed.
-          else if (!b.curve) {
-            b.x = d.from.x + (Math.sign(dx) * (b.cols - 1) * b.gap) / 2;
-            b.y = d.from.y + (Math.sign(dy) * (b.rows - 1) * b.step) / 2;
-          }
-          tooltip.value =
-            b.layout === "fan"
-              ? b.rows + " 排 · " + b.cols + " 起 · " + capacity(b) + " 座"
-              : b.rows + " 排 × " + b.cols + " 座";
-        } else {
-          b.w = Math.min(
-            b.kind === "table" ? 500 : 5000,
-            Math.max(
-              38,
-              Math.round(
-                b.kind === "table" ? Math.max(rect.w, rect.h) : rect.w,
-              ),
-            ),
-          );
-          b.h = Math.min(5000, Math.max(24, Math.round(rect.h)));
-        }
+        const tip = applyDraftShape(
+          d,
+          rect,
+          dx,
+          dy,
+          e.shiftKey,
+          ed.freeRow.value,
+        );
+        if (tip !== undefined) tooltip.value = tip;
       }
     }
   }

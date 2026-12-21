@@ -62,7 +62,8 @@ export default defineConfig({
               "interaction",
               "geometry",
               "layout",
-              "viewer", "profiles",
+              "viewer",
+              "profiles",
             ]) {
               const seen = new Set<string>();
               const check = (file: string) => {
@@ -71,22 +72,32 @@ export default defineConfig({
                 const chunk = bundle[file];
                 if (!chunk || chunk.type !== "chunk") return;
                 for (const id of Object.keys(chunk.modules)) {
-                  if(name==="space" && !/\/(venue-geometry\/src\/|venue-engine\/src\/(space|solid)\.ts$)/.test(id.replaceAll("\\","/")))this.error("space must remain independent: "+id)
+                  if (
+                    name === "space" &&
+                    !/\/(venue-geometry\/src\/|venue-engine\/src\/(space|solid)\.ts$)/.test(
+                      id.replaceAll("\\", "/"),
+                    )
+                  )
+                    this.error("space must remain independent: " + id);
                   if (
                     (name !== "core" &&
                       (id.includes("/venue-core/src/editor.ts") ||
-                        id.includes("/venue-interaction/src/editor.ts"))) ||
+                        /\/venue-interaction\/src\/editor(-hit|-drag)?\.ts$/.test(
+                          id,
+                        ))) ||
                     (name !== "objects" &&
-                      name !== "viewer" && name !== "profiles" &&
+                      name !== "viewer" &&
+                      name !== "profiles" &&
                       /pixi|venue-renderer/.test(id)) ||
                     ([
                       "space",
-              "scene",
+                      "scene",
                       "seating",
                       "objects",
                       "geometry",
                       "interaction",
-                      "viewer", "profiles",
+                      "viewer",
+                      "profiles",
                     ].includes(name) &&
                       /venue-placement|venue-core|venue-model\/src\/(document|index)\.ts/.test(
                         id,
