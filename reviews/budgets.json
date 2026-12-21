@@ -1,22 +1,22 @@
 {
   "version": "0.11.0-alpha.1",
   "sizes": {
-    ".": 16089,
-    "./core": 38870,
-    "./editor": 46359,
-    "./viewer": 31783,
-    "./profiles": 39729,
-    "./geometry": 4911,
-    "./objects": 30270,
-    "./layout": 18187,
-    "./interaction": 10270,
-    "./scene": 23672,
+    ".": 16128,
+    "./core": 39007,
+    "./editor": 46420,
+    "./viewer": 31776,
+    "./profiles": 39769,
+    "./geometry": 4904,
+    "./objects": 30307,
+    "./layout": 18222,
+    "./interaction": 10353,
+    "./scene": 23715,
     "./seating": 8547,
-    "./space": 2315
+    "./space": 2663
   },
   "perf": {
-    "createViewer50k": 0.2475,
-    "patch100AndClear": 0.0008,
-    "solve2000x3": 0.075
+    "createViewer50k": 0.2363,
+    "patch100AndClear": 0.0007,
+    "solve2000x3": 0.0963
   }
 }

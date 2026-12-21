@@ -227,7 +227,10 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
       scope !== "section" &&
       scope !== "style"
     )
-      throw new RangeError(`Unknown expandSeats scope: ${String(scope)}`);
+      throw new VenueError(
+        "INVALID_ARGUMENT",
+        `Unknown expandSeats scope: ${String(scope)}`,
+      );
     if (tool.value !== "seat" || !picks.value.length) return;
     type Picked = (typeof picks.value)[number];
     function key(b: Block, s: Picked["s"]) {
@@ -626,7 +629,8 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     b.fanAngle = angle;
     b.rows = rows;
     b.cols = firstRowSeats;
-    if (capacity(b) > 15000) throw new RangeError("单组最多 15,000 座");
+    if (capacity(b) > 15000)
+      throw new VenueError("INVALID_ARGUMENT", "单组最多 15,000 座");
 
     add(b);
     return b.id;
@@ -681,7 +685,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
   }
   function createRing(options: RingOptions, center: Point) {
     if (!Number.isFinite(center.x) || !Number.isFinite(center.y))
-      throw new RangeError("圆心无效");
+      throw new VenueError("INVALID_ARGUMENT", "圆心无效");
     const { b, rotations } = ringTemplate(options, band.value);
     const blocks = buildStands(b, center, rotations, area.value.blocks);
     if (!safePlacement(blocks))
@@ -697,7 +701,10 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
       spacing < 0 ||
       spacing > 180
     )
-      throw new RangeError("请选择扇形看台，间隔范围为 0° 至 180°");
+      throw new VenueError(
+        "INVALID_ARGUMENT",
+        "请选择扇形看台，间隔范围为 0° 至 180°",
+      );
     insertStands(
       buildStands(
         b,

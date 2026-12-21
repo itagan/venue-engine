@@ -1,4 +1,4 @@
-import { local, type Point } from "@itagan/venue-geometry";
+import { local, VenueError, type Point } from "@itagan/venue-geometry";
 import {
   type FanGrip,
   block,
@@ -31,17 +31,21 @@ export function ringTemplate(o: RingOptions, band: string) {
     spacing < 0 ||
     sweep > 360
   )
-    throw new RangeError("请检查扇区数量、角度与排座参数");
+    throw new VenueError("INVALID_ARGUMENT", "请检查扇区数量、角度与排座参数");
   const angle = (sweep - spacing * (sweep === 360 ? count : count - 1)) / count;
   if (angle < 10 || angle > 180)
-    throw new RangeError("每区需为 10° 至 180°，请减少分区或缩小间隔");
+    throw new VenueError(
+      "INVALID_ARGUMENT",
+      "每区需为 10° 至 180°，请减少分区或缩小间隔",
+    );
   const b = block("rows", "", 0, 0, band, {
     layout: "fan",
     rows,
     cols,
     fanAngle: angle,
   });
-  if (capacity(b) > 15000) throw new RangeError("每区最多 15,000 座");
+  if (capacity(b) > 15000)
+    throw new VenueError("INVALID_ARGUMENT", "每区最多 15,000 座");
   const rotations = Array.from(
     { length: count },
     (_, i) => rotation + (i - (count - 1) / 2) * (angle + spacing),
@@ -105,7 +109,7 @@ export function buildStands(
     });
     placeFan(b, center, rotation);
     if ([...existing, ...result].some((other) => overlapsFan(b, other)))
-      throw new RangeError("该方向已存在看台或剩余角度不足");
+      throw new VenueError("CONFLICT", "该方向已存在看台或剩余角度不足");
     result.push(b);
   }
   return result;
@@ -155,7 +159,8 @@ export function reshapeFan(
       }
     }
   }
-  if (capacity(next) > 15000) throw new RangeError("单组最多 15,000 座");
+  if (capacity(next) > 15000)
+    throw new VenueError("INVALID_ARGUMENT", "单组最多 15,000 座");
   if (
     rotation !== base.rotation ||
     next.cols !== base.cols ||
@@ -205,5 +210,5 @@ export function fitFanArc(base: Block, next: Block) {
   next.cols = cols;
   next.gap = length / slots;
   if (next.gap < 16 - 1e-6 || next.gap > 200)
-    throw new RangeError("已达座距限制");
+    throw new VenueError("INVALID_ARGUMENT", "已达座距限制");
 }

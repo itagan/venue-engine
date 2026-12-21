@@ -1,5 +1,5 @@
 import { constrainDrag } from "./editor-input";
-import { local, type Point } from "@itagan/venue-geometry";
+import { local, VenueError, type Point } from "@itagan/venue-geometry";
 import { align, box, bounds, type Guide } from "./guides";
 
 /** Flat projection, clockwise degrees. No document, DOM or history dependency. */
@@ -37,9 +37,10 @@ export function objectGesture(
   references: readonly EditObject[] = [],
 ) {
   if (!(scale > 0 && Number.isFinite(scale)))
-    throw new RangeError("视口比例无效");
+    throw new VenueError("INVALID_ARGUMENT", "视口比例无效");
   const map = new Map(items.map((o) => [o.id, o]));
-  if (map.size !== items.length) throw new RangeError("对象 ID 重复");
+  if (map.size !== items.length)
+    throw new VenueError("CONFLICT", "对象 ID 重复");
   const before = new Set(selection.filter((id) => map.has(id)));
   const primary = map.get([...before][0]);
   const handle =
