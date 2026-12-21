@@ -372,6 +372,157 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     id: number;
   };
   let drag: Gesture | undefined;
+  function downMeasure(d: Gesture, e: PointerInput, p: Point) {
+    d.mode = "measure";
+    const last = measurement.value;
+    if (last && !last.done) {
+      d.from = last.from;
+      d.secondPoint = true;
+    }
+    measure(d.from, p, false, e.shiftKey);
+  }
+  /** 返回 true 表示按下事件已处理完毕，无需创建拖拽手势。 */
+  function downBrush(
+    d: Gesture,
+    e: PointerInput,
+    p: Point,
+    found: ReturnType<typeof hit>,
+  ): boolean {
+    if (e.altKey) {
+      if (found?.seat) ed.band.value = found.seat.band;
+      return true;
+    }
+    d.mode = "brush";
+    sweep(p, p);
+    return false;
+  }
+  function downCreate(d: Gesture, t: Kind, p: Point) {
+    d.mode = "create";
+    d.draft = ed.make(t, p);
+    if (t === "rows" && ed.freeRow.value)
+      Object.assign(d.draft, {
+        layout: "linear",
+        curve: 0,
+        rows: 1,
+        cols: 1,
+      });
+  }
+  function downSelect(
+    d: Gesture,
+    e: PointerInput,
+    found: NonNullable<ReturnType<typeof hit>>,
+  ): boolean {
+    const b = found.o.b;
+    if (
+      !found.bend &&
+      found.vertex === undefined &&
+      !found.rotate &&
+      !found.corner &&
+      e.shiftKey &&
+      chosen.value.has(b.id)
+    ) {
+      ed.select(ids.value.filter((i) => i !== b.id));
+      return true;
+    }
+    if (!chosen.value.has(b.id)) ed.select([...d.base, b.id]);
+
+    d.grip = found.grip;
+    d.corner = found.corner;
+    d.vertex = found.vertex;
+    d.mode = found.bend
+      ? "bend"
+      : found.vertex !== undefined
+        ? "vertex"
+        : found.rotate
+          ? "rotate"
+          : found.corner
+            ? "resize"
+            : "move";
+    let moving = ed.selected.value;
+    if (d.mode === "move") {
+      const group = new Set(chosen.value);
+      for (const grid of ed.area.value.blocks)
+        if (
+          grid.boundaryId &&
+          (group.has(grid.id) || group.has(grid.boundaryId))
+        ) {
+          group.add(grid.id);
+          group.add(grid.boundaryId);
+        }
+      moving = ed.area.value.blocks.filter((o) => group.has(o.id));
+      if (b.kind === "rows" && group.size === 1)
+        d.join = joinTargets({ ...b }, ed.area.value.blocks);
+      if (ed.avoid.value && moving.some((b) => b.kind === "rows"))
+        d.blocked = obstacles(shapes.value, group);
+      d.moving = bounds(shapes.value.filter((o) => group.has(o.b.id)));
+      d.targets = shapes.value
+        .filter((o) => !group.has(o.b.id))
+        .map((o) => bounds([o]));
+    }
+    d.poses = moving
+      .filter((o) => d.mode === "move" || d.grip || o === b)
+      .map((b) => ({
+        b,
+        x: b.x,
+        y: b.y,
+        rotation: b.rotation,
+        w: b.w,
+        h: b.h,
+        rows: b.rows,
+        cols: b.cols,
+        curve: b.curve,
+        gap: b.gap,
+        fanAngle: b.fanAngle,
+        layout: b.layout,
+        ...(b.polygon ? { polygon: b.polygon } : {}),
+      }));
+    return false;
+  }
+  function downSeat(d: Gesture, e: PointerInput, id: string) {
+    if (ed.seatMove.value && !ed.toggleSeats && !e.shiftKey) {
+      if (!chosen.value.has(id)) ed.select([id]);
+      const picks = ed.picks.value;
+      const originals = new Map(picks.map(({ b }) => [b, b.overrides]));
+      const blocked = obstacles(shapes.value, chosen.value);
+      d.mode = "seatMove";
+      d.translateSeats = (dx, dy, restore = false) => {
+        if (restore || (!dx && !dy)) {
+          for (const [b, initial] of originals) b.overrides = initial;
+          tooltip.value = "";
+          return;
+        }
+        if (
+          picks.some(({ b, s }) => {
+            const q = world(b, s);
+            return blocked({ x: q.x + dx, y: q.y + dy });
+          })
+        ) {
+          tooltip.value = "与座位或物体重叠，保留上一个有效位置";
+          return;
+        }
+        const next = new Map<Block, Block["overrides"]>();
+        for (const [b, m] of originals) next.set(b, { ...m });
+        for (const { b, s } of picks) {
+          const delta = transform({ x: dx, y: dy }, -b.rotation);
+          const meta = originals.get(b)![s.key] ?? {};
+          next.get(b)![s.key] = {
+            ...meta,
+            offset: {
+              x: (meta.offset?.x ?? 0) + delta.x * (b.mirrored ? -1 : 1),
+              y: (meta.offset?.y ?? 0) + delta.y,
+            },
+          };
+        }
+        for (const [b, m] of next) b.overrides = m;
+        tooltip.value = picks.length + " 座 · 偏移 " + dx + " / " + dy;
+      };
+    } else
+      ed.select(
+        (e.shiftKey || ed.toggleSeats) && chosen.value.has(id)
+          ? ids.value.filter((i) => i !== id)
+          : [...(ed.toggleSeats ? ids.value : d.base), id],
+      );
+  }
   function down(e: PointerInput) {
     if (e.button > 1 || drag) return;
     clearHover();
@@ -395,142 +546,14 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     };
     if (preview.value || space.value || e.button === 1 || t === "pan")
       d.mode = "pan";
-    else if (t === "measure") {
-      d.mode = "measure";
-      const last = measurement.value;
-      if (last && !last.done) {
-        d.from = last.from;
-        d.secondPoint = true;
-      }
-      measure(d.from, p, false, e.shiftKey);
-    } else if (t === "brush") {
-      if (e.altKey) {
-        if (found?.seat) ed.band.value = found.seat.band;
-        return;
-      }
-      d.mode = "brush";
-      sweep(p, p);
-    } else if (t !== "select" && t !== "seat") {
-      d.mode = "create";
-      d.draft = ed.make(t, p);
-      if (t === "rows" && ed.freeRow.value)
-        Object.assign(d.draft, {
-          layout: "linear",
-          curve: 0,
-          rows: 1,
-          cols: 1,
-        });
-    } else if (t === "select" && found) {
-      const b = found.o.b;
-      if (
-        !found.bend &&
-        found.vertex === undefined &&
-        !found.rotate &&
-        !found.corner &&
-        e.shiftKey &&
-        chosen.value.has(b.id)
-      ) {
-        ed.select(ids.value.filter((i) => i !== b.id));
-        return;
-      }
-      if (!chosen.value.has(b.id)) ed.select([...d.base, b.id]);
-
-      d.grip = found.grip;
-      d.corner = found.corner;
-      d.vertex = found.vertex;
-      d.mode = found.bend
-        ? "bend"
-        : found.vertex !== undefined
-          ? "vertex"
-          : found.rotate
-            ? "rotate"
-            : found.corner
-              ? "resize"
-              : "move";
-      let moving = ed.selected.value;
-      if (d.mode === "move") {
-        const group = new Set(chosen.value);
-        for (const grid of ed.area.value.blocks)
-          if (
-            grid.boundaryId &&
-            (group.has(grid.id) || group.has(grid.boundaryId))
-          ) {
-            group.add(grid.id);
-            group.add(grid.boundaryId);
-          }
-        moving = ed.area.value.blocks.filter((o) => group.has(o.id));
-        if (b.kind === "rows" && group.size === 1)
-          d.join = joinTargets({ ...b }, ed.area.value.blocks);
-        if (ed.avoid.value && moving.some((b) => b.kind === "rows"))
-          d.blocked = obstacles(shapes.value, group);
-        d.moving = bounds(shapes.value.filter((o) => group.has(o.b.id)));
-        d.targets = shapes.value
-          .filter((o) => !group.has(o.b.id))
-          .map((o) => bounds([o]));
-      }
-      d.poses = moving
-        .filter((o) => d.mode === "move" || d.grip || o === b)
-        .map((b) => ({
-          b,
-          x: b.x,
-          y: b.y,
-          rotation: b.rotation,
-          w: b.w,
-          h: b.h,
-          rows: b.rows,
-          cols: b.cols,
-          curve: b.curve,
-          gap: b.gap,
-          fanAngle: b.fanAngle,
-          layout: b.layout,
-          ...(b.polygon ? { polygon: b.polygon } : {}),
-        }));
-    } else if (t === "seat" && found?.seat) {
-      const id = found.seat.id;
-      if (ed.seatMove.value && !ed.toggleSeats && !e.shiftKey) {
-        if (!chosen.value.has(id)) ed.select([id]);
-        const picks = ed.picks.value;
-        const originals = new Map(picks.map(({ b }) => [b, b.overrides]));
-        const blocked = obstacles(shapes.value, chosen.value);
-        d.mode = "seatMove";
-        d.translateSeats = (dx, dy, restore = false) => {
-          if (restore || (!dx && !dy)) {
-            for (const [b, initial] of originals) b.overrides = initial;
-            tooltip.value = "";
-            return;
-          }
-          if (
-            picks.some(({ b, s }) => {
-              const q = world(b, s);
-              return blocked({ x: q.x + dx, y: q.y + dy });
-            })
-          ) {
-            tooltip.value = "与座位或物体重叠，保留上一个有效位置";
-            return;
-          }
-          const next = new Map<Block, Block["overrides"]>();
-          for (const [b, m] of originals) next.set(b, { ...m });
-          for (const { b, s } of picks) {
-            const delta = transform({ x: dx, y: dy }, -b.rotation);
-            const meta = originals.get(b)![s.key] ?? {};
-            next.get(b)![s.key] = {
-              ...meta,
-              offset: {
-                x: (meta.offset?.x ?? 0) + delta.x * (b.mirrored ? -1 : 1),
-                y: (meta.offset?.y ?? 0) + delta.y,
-              },
-            };
-          }
-          for (const [b, m] of next) b.overrides = m;
-          tooltip.value = picks.length + " 座 · 偏移 " + dx + " / " + dy;
-        };
-      } else
-        ed.select(
-          (e.shiftKey || ed.toggleSeats) && chosen.value.has(id)
-            ? ids.value.filter((i) => i !== id)
-            : [...(ed.toggleSeats ? ids.value : d.base), id],
-        );
-    } else ed.select(d.base);
+    else if (t === "measure") downMeasure(d, e, p);
+    else if (t === "brush") {
+      if (downBrush(d, e, p, found)) return;
+    } else if (t !== "select" && t !== "seat") downCreate(d, t, p);
+    else if (t === "select" && found) {
+      if (downSelect(d, e, found)) return;
+    } else if (t === "seat" && found?.seat) downSeat(d, e, found.seat.id);
+    else ed.select(d.base);
     drag = d;
     port.capture(e.pointerId);
     redraw();
