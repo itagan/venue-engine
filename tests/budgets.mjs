@@ -34,6 +34,11 @@ for (const [key, v] of Object.entries(pkg.exports)) {
     0,
   );
 }
+if (existsSync("packages/venue-three/dist/index.js")) {
+  sizes["@itagan/venue-three"] = gzipSync(
+    readFileSync("packages/venue-three/dist/index.js"),
+  ).length;
+}
 
 const median = (fn, n = 7) => {
   fn();
