@@ -12,7 +12,7 @@
     "./interaction": 10888,
     "./scene": 24251,
     "./seating": 9023,
-    "./space": 3136
+    "./space": 4664
   },
   "perf": {
     "createViewer50k": 0.2215,
