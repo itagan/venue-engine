@@ -145,7 +145,7 @@ export function createAssemblyIndex({
     if (f.role !== "obstacle" && f.role !== "corridor") continue;
     const e: VenueEntity = {
       ...f,
-      kind: "stage",
+      kind: "object",
       height: f.height ?? Infinity,
     };
     const part = solids(e)[0];
