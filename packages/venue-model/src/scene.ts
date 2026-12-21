@@ -39,12 +39,18 @@ export interface SpatialPolicy {
   /** Default follows occupancy. Only evaluated for explicit sightlines. */
   blocksSight?: boolean;
 }
+export type ExtensionPrimitive = string | number | boolean;
+export type ExtensionValue =
+  | ExtensionPrimitive
+  | readonly ExtensionValue[]
+  | { readonly [key: string]: ExtensionValue };
+
 export interface VenueEntity {
   spatial?: SpatialPolicy;
   extension?: {
     type: string;
     version: number;
-    fields: Record<string, string | number | boolean>;
+    fields: Record<string, ExtensionValue>;
   };
   id: string;
   floorId: string;
