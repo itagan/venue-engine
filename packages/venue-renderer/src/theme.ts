@@ -72,6 +72,16 @@ export interface SeatCanvasContext {
   ctx: CanvasRenderingContext2D;
 }
 
+export interface EntityRenderContext {
+  entity: Readonly<DrawShape["b"]>;
+  color: string;
+  width: number;
+  height: number;
+  outline?: ReadonlyArray<{ x: number; y: number }>;
+  holes?: ReadonlyArray<ReadonlyArray<{ x: number; y: number }>>;
+  graphics: Graphics;
+}
+
 export interface ViewerRenderHooks {
   /** 返回 true 表示宿主已接管该座位主体绘制，跳过默认形状 */
   drawSeat?: (ctx: SeatRenderContext) => boolean | void;
@@ -82,4 +92,9 @@ export interface ViewerRenderHooks {
    * 返回 true 表示宿主已接管该座位绘制；选中座位仍会走矢量 `drawSelection`。
    */
   drawSeatCanvas?: (ctx: SeatCanvasContext) => boolean | void;
+  /**
+   * 返回 true 表示宿主已接管 `object` / `stage` / `x-*` 自定义实体绘制，跳过默认填充与轮廓。
+   * 返回 false/void 时在默认绘制前可叠加装饰，或继续走默认绘制。
+   */
+  drawEntity?: (ctx: EntityRenderContext) => boolean | void;
 }

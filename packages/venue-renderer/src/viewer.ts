@@ -31,6 +31,7 @@ import {
 } from "./viewer-labels";
 import type { DrawShape, Palette } from "./shape";
 import type {
+  EntityRenderContext,
   SeatRenderContext,
   ViewerCameraOptions,
   ViewerGestureOptions,
@@ -40,6 +41,7 @@ import type {
   ViewerTheme,
 } from "./theme";
 export type {
+  EntityRenderContext,
   SeatRenderContext,
   ViewerCameraOptions,
   ViewerGestureOptions,
