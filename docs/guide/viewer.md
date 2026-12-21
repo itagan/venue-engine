@@ -27,13 +27,14 @@ await viewer.mount(container); // container 必须已挂载且具备非零宽高
 |---|---|---|---|
 | `chunkSize` | `number` | 内置分块上限 | 详情视图每个分块的最大座位数（大看台常用 `128`） |
 | `renderProfile` | `"auto" \| "quality" \| "compact"` | `"auto"` | `auto` 在 ≥10,000 席且支持触控或设备内存 ≤4 GB 时启用 `compact` |
+| `maxResolution` | `number` | `compact`: `1`；普通: `2` | 渲染分辨率 DPR 上限，有效范围 `1`–`4`（同样适用于 `profiles` / `objects` / `editor`） |
 | `textureWarningBytes` | `number` | `compact`: 20 MiB；普通: 56 MiB | 跨过估算纹理预算阈值时触发 `onTexturePressure`（仅告警，不强制限额） |
 | `onTexturePressure` | `(bytes: number) => void` | — | 跨过阈值时通知一次 |
 | `onPaint` | `(entityId: string, seatCount: number) => void` | — | 详情分块重绘回调，用于性能诊断 |
 | `validate` / `style` / `label` | 回调 | — | 可直接传入 `createExtensions(...)` 的对应属性 |
 
 ::: warning 启发式 `compact` 判断提醒
-`renderProfile: "auto"` 使用触控能力做启发式判断，带触控屏的桌面笔记本也可能触发 `compact`（关闭 MSAA，绘制缓冲上限降为 CSS 1x，总览纹理长边上限降至 1280 像素）。高分屏桌面若追求锐利边缘，请显式传入 `"quality"`。
+`renderProfile: "auto"` 使用触控能力做启发式判断，带触控屏的桌面笔记本也可能触发 `compact`（关闭 MSAA，绘制缓冲上限降为 CSS 1x，总览纹理长边上限降至 1280 像素）。高分屏桌面若追求锐利边缘，请显式传入 `"quality"` 或通过 `maxResolution` 放宽 DPR 上限（最高 `4`）。
 :::
 
 ## 增量状态、覆盖层与调色板
@@ -152,6 +153,11 @@ const viewer = createPixiViewer(doc, {
     drawSeat({ seat, color, graphics }) {
       graphics.circle(seat.x, seat.y, 7).fill(color);
       return true;
+    },
+    // 自定义非座位实体（舞台、桌台、站区、x-* 对象）绘制，上下文类型为 EntityRenderContext
+    drawEntity({ entity, graphics }) {
+      // 返回 true 表示宿主已接管该实体绘制
+      return false;
     },
   },
 });

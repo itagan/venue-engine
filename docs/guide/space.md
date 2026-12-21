@@ -66,10 +66,19 @@ const policy: SpatialPolicy = {
 - [模块划分与依赖关系](./modules)
 - [数据模型与坐标系](/model)
 
-## 2D/2.5D 视线遮挡检查
+## 2D/2.5D 视线遮挡检查与通道净距
 
-`./space` 与 `./scene` 导出纯计算函数 `checkSightlines(volumes, sightlines)`，不依赖 Three.js 或 Pixi.js：
+`./space` 与 `./scene` 导出纯计算函数 `checkSightlines(volumes, sightlines)` 与 `checkClearance(volumes, minGap)`，不依赖 Three.js 或 Pixi.js：
 
 - `volumes: SpatialVolume[]`：包含 `id`、`floorId?`、`shape: Solid`（多边形或 `radius` 圆柱体）、`baseY?`、`topY?` 及 `policy?: SpatialPolicy`。
 - `sightlines: Sightline[]`：显式定义的起点与终点射线 `from` / `to`（支持可选高度 `y`），可通过 `sourceId` / `targetId` 跳过起终点自身，通过 `floorId` 过滤楼层。
 - 仅评估 `blocksSight(volume.policy ?? {}) === true` 的对象，返回按射线参数 `t` 排序的 `OcclusionIssue[]`。
+- `checkClearance` 在体积数超过 `32` 时自动启用 `createSpatialIndex` 均匀网格索引，并通过 `volumeBounds(shape)` 正确计算多边形与圆形 `Solid`（`radius` + 空 `polygon`）的包围盒。
+
+## 多楼层空间寻路（`./routing`）
+
+独立子入口 `@itagan/venue-engine/routing` 基于空间体积提供无渲染依赖的寻路能力：
+
+- `findRoute(document, from, to, options?)` 支持同楼层 A* 与跨楼层 `FloorConnector` 懒计算 Dijkstra 寻路。
+- 启用走廊加权时使用可采纳启发式（`Math.min(1, corridorWeight)`），禁止单侧斜穿障碍物拐角，并支持圆形障碍物避让。
+- 详细类型与导出声明见 [./routing](/reference/routing)。
