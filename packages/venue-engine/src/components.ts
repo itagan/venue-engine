@@ -1,3 +1,4 @@
+import { createYielder } from "./yield";
 import type {
   AllocationRequest,
   AllocationPreview,
@@ -99,7 +100,7 @@ export async function solveComponents(
     assignments: [],
     unassigned: [],
   };
-  let tick = performance.now();
+  const pause = createYielder();
   for (const {
     people,
     seats,
@@ -110,10 +111,7 @@ export async function solveComponents(
     limits,
     neighbors,
   } of parts.values()) {
-    if (performance.now() - tick > 8) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      tick = performance.now();
-    }
+    await pause();
     check();
     if (!candidates.length) {
       for (const personId of people)

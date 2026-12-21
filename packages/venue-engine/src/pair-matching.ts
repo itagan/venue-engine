@@ -1,3 +1,4 @@
+import { createYielder } from "./yield";
 import type { AllocationRequest, AllocationPreview } from "./seating";
 import { conflictOf } from "./rules";
 
@@ -90,19 +91,15 @@ export async function auction<T extends { slot: string; cost: number }>(
     owners = new Map<string, number>();
   const queue = rows.map((_, i) => i),
     chosen: T[] = [];
-  let work = 0,
-    last = performance.now();
+  const pause = createYielder();
+  let work = 0;
   const cap = Math.min(8000000, Math.max(50000, edges * 60));
   while (queue.length) {
     const i = queue.pop()!,
       row = rows[i];
     if (work + row.options.length > cap) return;
     work += row.options.length;
-    if (performance.now() - last > 8) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      check();
-      last = performance.now();
-    }
+    if (await pause()) check();
     let best = Infinity,
       next = Infinity,
       choice: T | undefined;

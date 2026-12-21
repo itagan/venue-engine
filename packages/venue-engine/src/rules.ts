@@ -1,3 +1,4 @@
+import { createYielder } from "./yield";
 import { VenueError } from "@itagan/venue-model/viewer";
 import type {
   AllocationRequest,
@@ -196,12 +197,9 @@ export async function solveTables(
         );
       }),
   ];
-  let tick = performance.now();
+  const pause = createYielder();
   while (pending.length) {
-    if (performance.now() - tick > 8) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      tick = performance.now();
-    }
+    await pause();
     check();
     const candidates = pending.pop()!();
     const result = await solve(
