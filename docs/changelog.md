@@ -1,6 +1,23 @@
 # CHANGELOG 版本变更记录
 
-所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.11.0-alpha.0` 为已发布至 npm 的首个预发布版本（dist-tag `alpha`）；此前的 `*-local.0` 均为本地验证版本，未发布。完整的逐项变更见仓库根目录 `CHANGELOG.md` 的 `[Unreleased]` 小节。
+所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.12.0-alpha.0` 为当前预发布版本（`0.11.0-alpha.2` 已发布至 npm dist-tag `alpha`）；此前的 `*-local.0` 均为本地验证版本，未发布。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
+
+## [0.12.0-alpha.0]
+
+- **破坏性 / 行为变更**：`polygonDraft().finish()` 未指定 `tool.kind` 时默认 `kind` 由 `"stage"` 调整为 `"object"`（支持显式传入 `x-*` 自定义类型并校验）。
+- **独立寻路子入口 `./routing`**：拆分无渲染依赖的多楼层 A* + 走廊加权 + 懒计算 Dijkstra 寻路入口（`dist/routing.js` `3.39 kB` gzip），修复启发式可采纳性与单侧斜穿拐角问题，支持圆形障碍物。
+- **清晰度与自定义渲染**：`viewer` / `profiles` / `objects` / `editor` 支持可配置 `maxResolution`（1–4x DPR 上限）；`ViewerRenderHooks` 新增 `drawEntity`（`EntityRenderContext`）。
+- **空间索引与净距修复**：`spatial-index.ts` 改为无碰撞二维格坐标偏移打包；`checkClearance` 在 `> 32` 体积时启用空间索引，并新增 `volumeBounds` 修复圆形 `Solid` 边界计算。
+- **扩展字段与不可变保护**：`extension.fields` 支持递归受限 `ExtensionValue`（深度 ≤ 4、键/数组 ≤ 64、防原型污染）；`polygonDraft().finish()` 对嵌套 `fields` 执行 `structuredClone` + 递归 `deepFreeze`。
+- **测试与体积基线**：扩充 Vitest 单测并锁定 18 条覆盖率阈值（总行覆盖 `27.38%` / 函数 `57.75%`）；纳入 `@itagan/venue-three` gzip 体积监控并补充 2D/3D 能力矩阵。
+
+## [0.11.0-alpha.2]
+
+- **错误模型收口与文案国际化**：`VenueError` / `VenueErrorCode` / `isVenueError` 下沉至 `@itagan/venue-geometry`，新增 `DEFAULT_VENUE_ERROR_MESSAGES`、`setVenueErrorMessages`、`formatVenueError`；全仓库清理全部裸 `Error` / `RangeError`；`createScene` 与 `VenueEditor` 新增可选 `onError`。
+- **模块拆分与边界治理**：拆分 `venue-interaction`（`editor-hit.ts` / `editor-drag.ts`）、`venue-renderer`（`viewer-labels.ts` / `viewer-hover.ts` / `viewer-overlays.ts` / `object-overlay.ts`）、`venue-core`（`stands.ts`）、`venue-three`（`editor.ts`）。
+- **渲染器定制与性能**：新增 `drawSeatCanvas` 快路径钩子、`ViewerTheme` / `ViewerLabels` / `ViewerLodOptions` / `ViewerCameraOptions` / `ViewerGestureOptions`、`onHover` / `onHoverEntity` / `onDoubleClick` / `onContextMenu` / `getCustomLayer()`；`EditorHandleTheme` 与 `DraftingTheme` 主题化。
+- **工程化与测试**：引入 `CONTRIBUTING.md`、ESLint + Prettier、并行测试脚本 `scripts/run-tests.mjs`、Vitest 2 + `@vitest/coverage-v8` 与浏览器 E2E 测试。
+- **包命名空间与枚举重构**：内部包统一为 `@itagan/venue-*`；核心/交互/排布层枚举英文化；`VenueEntity.kind` 支持 `x-*` 自定义类型及带孔多边形 `holes`；新增 `createSolverRegistry` 与 Worker 池化。
 
 ## [0.11.0-alpha.0] — 首个 npm 预发布
 

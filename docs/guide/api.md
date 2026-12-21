@@ -16,7 +16,8 @@
 | `@itagan/venue-engine/viewer` | [./viewer](/reference/viewer) | 高性能二维只读 PixiJS 查看器 |
 | `@itagan/venue-engine/objects` | [./objects](/reference/objects) | 无状态受控二维对象编辑器 |
 | `@itagan/venue-engine/editor` | [./editor](/reference/editor) | 自带撤销栈的离线场馆设计器 |
-| `@itagan/venue-engine/space` | 规划中（见 [模块划分](./modules)） | 纯几何实体与碰撞原语（`solid.ts` 已就绪，`src/space.ts` 待创建） |
+| `@itagan/venue-engine/space` | [./space](/reference/space) | 纯几何实体、碰撞原语、净距与视线遮挡检查 |
+| `@itagan/venue-engine/routing` | [./routing](/reference/routing) | 无渲染依赖的多楼层 A* 与走廊加权寻路 |
 | `@itagan/venue-three` | [@itagan/venue-three](/reference/three) | 三维只读查看、编辑、变换手柄 |
 
 ---
@@ -34,6 +35,7 @@
     options?: {
       chunkSize?: number;
       renderProfile?: "auto" | "quality" | "compact";
+      maxResolution?: number;
       textureWarningBytes?: number;
       onTexturePressure?: (bytes: number) => void;
       onPaint?: (entityId: string, seatCount: number) => void;
@@ -43,7 +45,7 @@
     }
   ): PixiViewerInstance;
   ```
-- **参数及默认值**：`chunkSize` 默认使用内置上限（大看台常用 `128`）；`renderProfile` 默认 `"auto"`（≥10,000 席且触控或内存 ≤4 GB 切至 `"compact"`）；`textureWarningBytes` 默认 `compact` 20 MiB / 普通 56 MiB。
+- **参数及默认值**：`chunkSize` 默认使用内置上限（大看台常用 `128`）；`renderProfile` 默认 `"auto"`（≥10,000 席且触控或内存 ≤4 GB 切至 `"compact"`）；`maxResolution` 范围 `1`–`4`（默认 `compact` 为 `1`、`quality` 为 `2`）；`textureWarningBytes` 默认 `compact` 20 MiB / 普通 56 MiB。
 - **返回值**：查看器实例，含 `mount`、`destroy`、`fit`、`select`、`focusSeat`、`focusEntity`、`moveCenter`、`setPalette`、`setSeatStates`、`patchSeatStates`、`setSeatOverlays`、`patchSeatOverlays`、`prepareOverview`、`trimCaches`、`textureBudget`、`onPick`、`onPickEntity`、`onViewportChange`、`onContextLost`、`onContextRestored`、`onRenderError`。
 - **使用示例**：见 [二维选座查看器开发指南](./viewer) 与 [娱乐演出案例](./show)。
 - **生命周期**：`createPixiViewer` → `await mount(el)` → 增量更新/交互 → 取消事件订阅 → `destroy()`。
@@ -316,10 +318,18 @@
 - 几何原语：`rotate`、`footprint`、`bounds`、`overlaps`、`separation`、`contains`、`intersects`（源自 `solid.ts`，零渲染依赖）。
 - 通道净距与视线遮挡：`checkClearance(volumes, minGap)`、`checkSightlines(volumes, sightlines)`；`./scene` 额外提供 `toSpatialVolumes(entities, options?)` 与 `checkEntitySightlines(entities, sightlines, options?)`。
 
-### `@itagan/venue-engine/scene`（v2 文档迁移与结构化错误）
+### `@itagan/venue-engine/routing`（多楼层空间寻路）
+
+- **导入路径**：`@itagan/venue-engine/routing`（独立子入口，零渲染依赖，不打入 `./scene`）。
+- **核心函数**：`findRoute(document, from, to, options?)` 返回 `RouteResult`（含 `segments: RouteSegment[]` 与总代价 `cost`），支持同楼层 A* 与跨楼层 `FloorConnector` 懒计算 Dijkstra 寻路。
+- **行为约束**：启用走廊权重时启发式使用 `Math.min(1, corridorWeight)` 保持可采纳性；禁止单侧斜穿障碍物拐角；支持多边形与圆形障碍物。
+- **导出类型**：`RouteEndpoint`、`FloorConnector`、`RouteOptions`、`RouteSegment`、`RouteResult`（完整声明见 [./routing](/reference/routing)）。
+
+### `@itagan/venue-engine/scene`（v2 文档迁移、扩展字段与结构化错误）
 
 - 文档演进：`CURRENT_SCHEMA_VERSION`（`2`）、`migrateVenueDocument(doc)`、`VenueLayer`（含 `visible`/`locked`/`zIndex`）、`VenueUnderlay`。
-- 结构化错误：`VenueError`（继承 `RangeError`，携带只读 `code` 与 `context`）与 `isVenueError(err, code?)`。
+- 扩展字段校验：`ExtensionPrimitive`、`ExtensionValue`、`isValidExtensionValue(value)`、`isValidExtensionFields(fields)`（限制递归深度 ≤ 4、键/数组 ≤ 64，防止原型污染）。
+- 结构化错误：`VenueError`（继承 `RangeError`，携带只读 `code` 与 `context`）与 `isVenueError(err, code?)`（下沉自 `@itagan/venue-geometry`）。
 
 ### `@itagan/venue-seating`（轻量会场排座封装包）
 
