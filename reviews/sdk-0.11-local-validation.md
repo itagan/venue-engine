@@ -76,3 +76,20 @@
 - 演出通过 npm run verify、Vue 2.7 示例构建与测试、node apps/h5/tests/bench.mjs。内置浏览器使用 http://127.0.0.1:54117/#/shows/demo-a/seats 模拟场次，方向键从 E 排 6 座移到 7 座，确认提示不可售，返回 6 座后选择全价票仅增加 1 张，金额 580 元。随后补充票种弹层输入隔离并由移动端 E2E 验证。360、390、430 像素回归通过，截图在 apps/h5/test-results/sdk-order.png。390×844 无头 Chrome 的 6 万座样本中，更新两条标记中的一条到下一帧 P95 为 17.6 ms。20 次挂载销毁后残留画布为 0。
 - 会务管理端通过 npm run check、npm test（306 项）、npm run build、npm run test:sites（4 项）、npm run sdk:check，以及 node sdk-validation/three-markers.mjs。三维模式移除宿主的指针与射线代码，验证禁用选择、拖动回原点、键盘选桌和释放。截图在 apps/admin-web/test-results/sdk-three-markers.png。H5 通过检查、14 项单测、构建和 node tests/sdk-canvas.mjs，验证长按不选座、键盘确认只派发一次以及连续切图。python3 docs/scripts/check_docs.py 通过。
 - 两个宿主仍有 Vite 大分块提示。浏览器测量使用本机和模拟数据，未覆盖真机多点触控、生产库存或真实排座服务。演出 PC 编辑器与会务 2D 编辑工具仍使用原有编辑手势，本次统一输入接入集中在两端 H5 和会务管理端 3D。
+
+## 第六轮 · 编辑输入与渲染管线
+
+三个仓库继续使用 feat/venue-audit-local。SDK 运行时 cc716fe6b0，演出 2ee4aab，会务 0562fdc。本地版本 0.11.0-audit.gcc716fe6b0 由 node scripts/pack-local.mjs 构建。三个依赖树在临时目录执行 npm ci --offline --ignore-scripts 成功，scripts/check-local.py 核对五处安装通过。没有发布、合并或推送。
+
+### 实现与取舍
+
+- interaction 提供 editorCommand、constrainDrag 和可配置步长的 nudgeDelta。演出端每步 1 或 10 个绘图单位，会务端每步 0.1 或 1 米。拖动开始后按 Shift 约束主轴，吸附不改变另一轴。拖动中撤销取消预览，不再追加一次历史操作。两端的框选几何、旋转基准和业务提交仍各自保留，避免改变演出弧排与会务锁定、权限、修订语义。
+- 两类 Pixi 编辑器和查看器共用 frame.ts 处理同帧合并、重入和销毁。viewer-camera.ts 管理适配、滚轮和容器尺寸变化。viewer-pipeline.ts 管理可见性、上下文和渲染通知。恢复后成功绘制才增加 restores。viewer.ts 从 940 行降至 847 行，仍负责组织图层和选择细节级别。
+- npm run verify、npm run test:viewer-e2e、npm run docs:check 通过。新增模拟帧队列和恢复失败测试，打包测试继续覆盖 WebGL 丢失和恢复。传递依赖 gzip 口径为 viewer 29377、profiles 37382、editor 43269、objects 28055、interaction 9894 字节。均在既有预算内，viewer 和 profiles 各增加 307 字节，interaction 增加 316 字节。
+
+### 两端验证
+
+- 演出使用内置浏览器打开 http://127.0.0.1:54116/ 的模拟星河剧院。正厅全选得到 13 件，Shift 加右方向键后可撤销，撤销一次后仅重做可用，全场保持 470 座。PC 自动化在 50 座拖动过程中按 Ctrl+Z，松手仍为 50 座，原位旋转手柄可转到 90 度。npm run verify、Vue 2.7 示例构建与测试、node apps/h5/tests/bench.mjs 通过。H5 390×844 的 6 万座样本中，两条标记更新一条到下一帧 P95 为 16.7 ms，20 次卸载残留画布为 0。截图在 apps/pc/test-results/measure.png 与 apps/h5/test-results/sdk-order.png。
+- 会务管理端 npm run check、npm test（306 项）、npm run build、npm run test:sites（4 项）与 npm run sdk:check 通过。双画布验证覆盖 47 席、六类桌椅以及双向切换。PixiJS 预览撤销不改变修订，双选斜拖锁轴后保持原 X。用实际起点核对 X，消除像素映射到米的舍入误差。SVG 初次布局完成后，键盘重复两次松键一次，从 X 15.00 到 14.80 只增加一次修订，快速步长再到 13.80。切换画布时发生的首轮布局会取消旧预览，测试等待布局后再按键并检查预览状态。
+- 管理端万人场景 1440×900 SwiftShader 的一次采样中，预览 CPU 提交 P95 为 0.6 ms，帧间隔 P95 为 16.8 ms。截图在 apps/admin-web/test-results/sdk-edit.png 和 sdk-10000.png。回归发现轨道惯性会在定位后清除键盘焦点，修复后 node sdk-validation/three-markers.mjs 连续三次通过，包括连续五帧的位置检查。H5 检查、14 项测试、构建与 node tests/sdk-canvas.mjs 通过。python3 docs/scripts/check_docs.py 通过。
+- 测试使用本地模拟数据，未接入真实库存、排座服务或隔离 Java/MySQL 的在线场景。真机触摸和硬件 GPU 未专项测试。Vite 仍有大分块提示。单次浏览器数据用于回归观察，不能据此判定性能提升。
