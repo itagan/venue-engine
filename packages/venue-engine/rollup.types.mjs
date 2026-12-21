@@ -24,6 +24,7 @@ export default Object.entries({
           "@itagan/venue-interaction/editor": [
             "../venue-interaction/src/editor.ts",
           ],
+          "@itagan/venue-model/markers": ["../venue-model/src/markers.ts"],
           "@itagan/venue-model/viewer": ["../venue-model/src/viewer.ts"],
           "@itagan/venue-model/seat-state": ["../venue-model/src/seat-state.ts"],
           "@itagan/*": ["../*/src/index.ts"],

@@ -1,4 +1,11 @@
-import { Container, Graphics, Text } from "pixi.js";
+import {
+  Container,
+  Graphics,
+  Text,
+  Sprite,
+  Texture,
+  ImageSource,
+} from "pixi.js";
 import { VenueError } from "@itagan/venue-model/viewer";
 import { createPixiViewer, type VenueDocument } from "./viewer";
 import {
@@ -7,14 +14,14 @@ import {
   type MarkerViewport,
   type VenueMarker,
   type ProjectedMarker,
-} from "./markers";
+} from "@itagan/venue-model/markers";
 export type {
   MarkerAnchor,
   MarkerOptions,
   MarkerStyle,
   ProjectedMarker,
   VenueMarker,
-} from "./markers";
+} from "@itagan/venue-model/markers";
 
 type ViewerOptions = NonNullable<Parameters<typeof createPixiViewer>[1]>;
 export type SceneConfig = Pick<
@@ -176,6 +183,15 @@ export function createSceneViewer(
     }).filter(([, v]) => v !== undefined),
   );
   let config = resolveSceneConfig(preset, base, override);
+  const background = new Container();
+  background.eventMode = "none";
+  const unit = doc.presentation?.metersPerUnit ?? 0.03;
+  const plans = new Map<Sprite, string>();
+  function clearPlans() {
+    for (const sprite of plans.keys())
+      sprite.destroy({ texture: true, textureSource: true });
+    plans.clear();
+  }
   const layer = new Container();
   layer.eventMode = "none";
   const graphics = new Graphics();
@@ -200,6 +216,8 @@ export function createSceneViewer(
     if (last === key) return;
     last = key;
     surface = canvas;
+    for (const [sprite, floor] of plans)
+      sprite.visible = frame.floorId === floor;
     projected = store.project(frame, config.markers!, measure);
     graphics.clear();
     const count =
@@ -235,7 +253,7 @@ export function createSceneViewer(
   const viewer = createPixiViewer(doc, {
     ...config,
     ...hooks,
-    screenOverlay: { layer, draw },
+    screenOverlay: { layer, draw, background },
     onBeforePick(hit, event) {
       if (hooks.onBeforePick?.(hit, event) === false) return false;
       const rect = surface?.getBoundingClientRect();
@@ -264,6 +282,31 @@ export function createSceneViewer(
     viewer.invalidate();
   }
   return Object.assign(viewer, {
+    /** Host owns decoded images. Never fetch URLs from untrusted documents. */
+    setUnderlayImages(
+      images: ReadonlyMap<string, HTMLImageElement | HTMLCanvasElement>,
+    ) {
+      requireActive();
+      clearPlans();
+      for (const u of doc.underlays ?? []) {
+        const resource = images.get(u.url);
+        if (!resource) continue;
+        const sprite = new Sprite(
+          new Texture({ source: new ImageSource({ resource }) }),
+        );
+        sprite.anchor.set(0.5);
+        sprite.position.set(
+          (u.position?.x ?? 0) / unit,
+          (u.position?.z ?? 0) / unit,
+        );
+        sprite.angle = u.rotation ?? 0;
+        sprite.alpha = u.opacity ?? 1;
+        sprite.width = u.width / unit;
+        sprite.height = u.depth / unit;
+        plans.set(background.addChild(sprite), u.floorId);
+      }
+      refresh();
+    },
     setMarkers(items: readonly VenueMarker[]) {
       requireActive();
       store.update(
@@ -309,7 +352,9 @@ export function createSceneViewer(
       texts.length = 0;
       surface = undefined;
       context = null;
+      clearPlans();
       dispose();
+      if (!background.destroyed) background.destroy();
       if (!layer.destroyed) layer.destroy({ children: true });
     },
   });

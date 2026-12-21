@@ -140,8 +140,9 @@ export function createPixiViewer(
   options: {
     /** Optional CSS-pixel layer, rendered after all world layers. */
     screenOverlay?: {
+      background?: Container;
       layer: Container;
-      draw(frame: import("./markers").MarkerViewport, canvas: HTMLCanvasElement): void;
+      draw(frame: import("@itagan/venue-model/markers").MarkerViewport, canvas: HTMLCanvasElement): void;
     };
     chunkSize?: number;
     /** Compact caps the drawing buffer at CSS resolution and disables MSAA. */
@@ -819,6 +820,7 @@ export function createPixiViewer(
       app.stage.addChild(view);
       if (options.screenOverlay) app.stage.addChild(options.screenOverlay.layer);
       if (theme.background) app.renderer.background.color = theme.background;
+      if (options.screenOverlay?.background) view.addChild(options.screenOverlay.background);
       view.addChild(gridLayer);
       view.addChild(overview.sprite);
       view.addChild(layer);

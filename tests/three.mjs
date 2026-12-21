@@ -354,3 +354,58 @@ for (const hidden of [true, false]) {
   else assert.ok(masked.focus("seata"));
   masked.dispose();
 }
+
+// Floor plans are non-pickable. Text and sparse markers share camera coordinates.
+import { OrthographicCamera } from "three";
+const top = new OrthographicCamera(-5,5,5,-5,0.1,50);
+top.position.set(0,10,0);
+top.up.set(0,0,-1);
+top.lookAt(0,0,0);
+const caption = {...entities[0],kind:"text",id:"note",appearance:{caption:"出口",color:"#fedcba",fontSize:16}};
+const marked = createThreeVenue({...doc,schemaVersion:2,
+  layers:[{id:"hide",name:"Hide",visible:false}],
+  entities:[...entities,caption,{...caption,id:"hidden",layerId:"hide"}],
+  underlays:[{floorId:"b",url:"plan",width:6,depth:4,rotation:90,opacity:0.6}]});
+marked.setUnderlayImages(new Map([["plan",{}]]));
+const plane = marked.group.children[1].children.at(-1);
+assert.equal(plane.position.y,4);
+assert.equal(plane.material.opacity,0.6);
+assert.equal(plane.rotation.y,-Math.PI/2);
+assert.equal(marked.pick(ray).seatId,"seatb");
+let freed=0;
+plane.material.map.addEventListener("dispose",()=>freed++);
+marked.setUnderlayImages(new Map());
+assert.equal(freed,1);
+const pin={id:"me",label:"我",anchor:{kind:"seat",id:"seata"},priority:9,offset:{x:0,y:0}};
+marked.setMarkers([pin,{...pin,id:"other",anchor:{kind:"entity",id:"rowb"}},
+  {...pin,id:"hidden",anchor:{kind:"entity",id:"hidden"}},
+  {...pin,id:"behind",anchor:{kind:"point",floorId:"a",x:0,y:11,z:0}}]);
+const projected=()=>marked.projectMarkers(top,500,500);
+assert.deepEqual(projected().map(p=>p.id),["me","other"]);
+assert.notEqual(projected()[0].y,projected()[1].y);
+marked.switchFloor("a");
+marked.group.position.x=1;
+assert.deepEqual(projected().map(p=>p.x),[300]);
+assert.throws(()=>marked.patchMarkers([["me",null],["bad",{...pin,id:"bad",anchor:{kind:"seat",id:"missing"}}]]));
+assert.equal(projected().length,1);
+const notes=marked.projectText(top,500,500);
+assert.deepEqual(notes.map(n=>[n.text,n.x,n.color,n.rotation]),[["出口",300,"#fedcba",90]]);
+marked.switchFloor("b");
+assert.deepEqual(marked.projectText(top,500,500),[]);
+assert.deepEqual(projected().map(p=>p.id),["other"]);
+marked.dispose();
+assert.throws(projected);
+const moving=createThreeEditor(sceneSnapshot(doc,2));
+moving.switchFloor("a");
+moving.setMarkers([pin]);
+const markerX=()=>moving.projectMarkers(top,500,500)[0].x;
+assert.equal(markerX(),250);
+moving.preview(command);
+assert.equal(markerX(),350);
+moving.cancel();
+assert.equal(markerX(),250);
+moving.commit(command);
+assert.equal(markerX(),350);
+moving.undo(3);
+assert.equal(markerX(),250);
+moving.dispose();

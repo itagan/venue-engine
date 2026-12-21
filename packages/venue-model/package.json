@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./markers": "./src/markers.ts",
     "./viewer": "./src/viewer.ts",
     "./seat-state": "./src/seat-state.ts"
   },

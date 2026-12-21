@@ -101,3 +101,19 @@ editor.dispose();
 - [二维三维协同开发指南](./sync-2d-3d)
 - [组合、嵌套、吸附与碰撞检测指南](./assembly)
 - [逐入口 API 声明：@itagan/venue-three](/reference/three)
+
+## 底图、文字和虚拟标记
+
+只读场景和编辑器使用相同接口。宿主提供已解码的图片，以文档中的 URL 为键。相机、场景或容器大小改变后，用 CSS 像素尺寸重新投影，再由宿主绘制到 Canvas 或 DOM。
+
+```ts
+venue3d.setUnderlayImages(new Map([[url, image]]))
+venue3d.setMarkers([{ id: "mine", label: "我的座位", anchor: { kind: "seat", id: seatId } }])
+const markers = venue3d.projectMarkers(camera, width, height, { limit: 20 })
+const captions = venue3d.projectText(camera, width, height)
+venue3d.patchMarkers([["mine", null]])
+```
+
+底图和二维场景共用米制宽深、中心点和顺时针角度。未指定位置时，中心为 XZ 原点，高度为楼层标高。底图不参与射线拾取。更新图片集合会替换旧纹理，传空 Map 清空。
+
+文字取 `appearance.caption ?? name`，返回颜色、屏幕字号、最大宽度和原始旋转角度，宿主可保持文字朝向相机。标记的点锚可选填世界高度 `y`，默认取楼层标高。缩放门槛按锚点处每展示单位对应的 CSS 像素计算。标记和文字按可见层、楼层和相机视锥过滤，作为屏幕提示，不做实体遮挡检测。宿主可传入第五个参数测量标记文字宽度，并用返回的中心和宽高处理点击。

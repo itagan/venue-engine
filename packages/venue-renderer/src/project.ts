@@ -28,7 +28,7 @@ export function projectDocument(doc: VenueDocument) {
       ...point(e.position),
       id: e.id,
       kind: e.kind,
-      name: e.name,
+      name: e.kind === "text" ? v?.caption ?? e.name : e.name,
       rotation: e.rotation,
       w: e.width / scale,
       h: e.depth / scale,

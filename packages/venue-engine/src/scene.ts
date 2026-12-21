@@ -1,3 +1,4 @@
+export * from "@itagan/venue-model/markers";
 export { openSceneCheckpoints } from "./checkpoints";
 export * from "./assembly";
 import type { SceneSnapshot } from "./session";

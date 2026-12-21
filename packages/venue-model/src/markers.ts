@@ -1,10 +1,10 @@
-import { VenueError, visibleEntities } from "@itagan/venue-model/viewer";
-import type { VenueDocument } from "@itagan/venue-model";
+import { VenueError, visibleEntities } from "./viewer";
+import type { VenueDocument } from "./scene";
 
 export type MarkerAnchor =
   | { kind: "seat"; id: string }
   | { kind: "entity"; id: string }
-  | { kind: "point"; floorId: string; x: number; z: number };
+  | { kind: "point"; floorId: string; x: number; y?: number; z: number };
 
 /** Anchor coordinates are metres. Offsets and label bounds are CSS pixels. */
 export interface VenueMarker {
@@ -53,7 +53,12 @@ export interface MarkerViewport {
   originY: number;
 }
 
-type RecordAtPoint = VenueMarker & { floorId: string; x: number; z: number };
+type RecordAtPoint = VenueMarker & {
+  floorId: string;
+  x: number;
+  y?: number;
+  z: number;
+};
 
 function invalid(message: string): never {
   throw new VenueError("INVALID_ARGUMENT", message);
@@ -70,7 +75,7 @@ export function createMarkerStore(
   const unit = doc.presentation?.metersPerUnit ?? 0.03;
   const records = new Map<string, RecordAtPoint>();
   const byFloor = new Map<string, Map<string, RecordAtPoint>>();
-  const ordered = new Map<string, RecordAtPoint[]>();
+  const ordered = new Map<string | undefined, RecordAtPoint[]>();
 
   function resolve(m: VenueMarker): RecordAtPoint | undefined {
     const a = m?.anchor;
@@ -92,11 +97,12 @@ export function createMarkerStore(
       (m.style !== undefined && typeof m.style !== "string")
     )
       invalid("标记属性无效");
-    let point: { floorId: string; x: number; z: number };
+    let point: { floorId: string; x: number; y?: number; z: number };
     if (a.kind === "point") {
       if (
         !floors.has(a.floorId) ||
         !Number.isFinite(a.x) ||
+        !Number.isFinite(a.y ?? 0) ||
         !Number.isFinite(a.z)
       )
         invalid("标记楼层或坐标无效");
@@ -108,12 +114,13 @@ export function createMarkerStore(
       );
       if (!entity) invalid("标记锚点不存在");
       if (!visible.has(entity.id)) return;
-      const { x, z } = (s ?? entity).position;
-      point = { floorId: entity.floorId, x, z };
+      const { x, y, z } = (s ?? entity).position;
+      point = { floorId: entity.floorId, x, y, z };
     }
     return {
       ...m,
       x: point.x,
+      y: point.y ?? doc.floors.find((f) => f.id === point.floorId)?.elevation,
       z: point.z,
       floorId: point.floorId,
       anchor: { ...a },
@@ -142,6 +149,7 @@ export function createMarkerStore(
       byFloor.clear();
       ordered.clear();
     }
+    ordered.delete(undefined);
     for (const [id, m] of pending) {
       const old = records.get(id);
       if (old) {
@@ -159,13 +167,19 @@ export function createMarkerStore(
   }
 
   function project(
-    v: MarkerViewport,
+    v: Omit<MarkerViewport, "floorId"> & { floorId?: string },
     options: MarkerOptions,
     measure: (text: string) => number,
+    projectPoint?: (
+      point: Readonly<RecordAtPoint>,
+    ) => { x: number; y: number; scale: number } | undefined,
   ) {
     let list = ordered.get(v.floorId);
     if (!list) {
-      list = [...(byFloor.get(v.floorId)?.values() ?? [])];
+      list =
+        v.floorId === undefined
+          ? [...records.values()]
+          : [...(byFloor.get(v.floorId)?.values() ?? [])];
       list.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
       ordered.set(v.floorId, list);
     }
@@ -173,10 +187,20 @@ export function createMarkerStore(
     const gap = options.gap ?? 4;
     for (const m of list) {
       if (result.length >= (options.limit ?? 100)) break;
-      if (v.scale < (m.minScale ?? 0) || v.scale > (m.maxScale ?? Infinity))
+      const point = projectPoint
+        ? projectPoint(m)
+        : {
+            x: v.originX + (m.x / unit) * v.scale,
+            y: v.originY + (m.z / unit) * v.scale,
+            scale: v.scale,
+          };
+      if (
+        !point ||
+        point.scale < (m.minScale ?? 0) ||
+        point.scale > (m.maxScale ?? Infinity)
+      )
         continue;
-      const cx = v.originX + (m.x / unit) * v.scale;
-      const cy = v.originY + (m.z / unit) * v.scale;
+      const { x: cx, y: cy } = point;
       if (cx < 0 || cx > v.width || cy < 0 || cy > v.height) continue;
       const width = Math.min(v.width, Math.ceil(measure(m.label)) + 16);
       const height = 22;

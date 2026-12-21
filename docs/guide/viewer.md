@@ -202,3 +202,7 @@ viewer.patchAppearance({ markers: { gap: 6 }, grid: true })
 - 标记 ID 独立于座位和实体 ID。点坐标为楼层米制 XZ，实体使用中心点，座位跟随其所属楼层和图层。隐藏图层不显示，未知锚点或同批重复 ID 拒绝整批。增量值为完整替换记录，null 删除。标记不写入几何、库存或分配。
 - `offset` 为相对锚点的 CSS 像素偏移，默认上方 24 px。先按当前楼层、可视范围和相机 scale 过滤，再按 priority 降序、同级插入顺序布局。优先尝试指定位置，冲突时尝试下方和更远位置，无空间则隐藏。避让只在本标记层内生效。可配置 `avoidOverlap`、`gap`、`limit`。大规模逐席色环、徽标继续用分块的 `patchSeatOverlays`。
 - 默认使用画布单行文本。设 `markers.labelMode` 为 `external` 后可在 `onViewportChange` 中用 `projectMarkers()` 取得最近渲染帧的屏幕中心、尺寸和颜色，供 DOM 以相同边界定位。使用纯文本绑定并保持容器指针穿透。仅 `interactive: true` 在点击时拦截底层选择，`onBeforePick` 仍可取消派发。
+
+## 已校准底图
+
+在 `createSceneViewer` 返回的实例上调用 `viewer.setUnderlayImages(new Map([[url, image]]))`。键对应 `doc.underlays[].url`，值为宿主已加载的 HTMLImageElement 或 HTMLCanvasElement。SDK 不发起下载，缺失资源会跳过，传空 Map 清空。宿主负责校验地址和图片大小。底图按楼层显示，中心取 position 的 XZ 坐标（默认原点），宽深单位为米，按顺时针角度旋转，在网格和实体下方绘制。底图不影响自动取景和拾取。文字实体优先显示 appearance.caption，缺省时使用 name。

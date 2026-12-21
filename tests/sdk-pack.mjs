@@ -198,14 +198,20 @@ try {
  if(validateVenueDocument(raw))throw Error("valid document rejected");
  if(!validateVenueDocument({...raw,room:{width:0,depth:10}}))throw Error("invalid room accepted");
  if(!validateVenueDocument({...raw,features:[...features,features[0]]}))throw Error("duplicate feature accepted");
- const adapter=createThreeVenue(raw);
+ const adapter=createThreeVenue({...raw,underlays:[{floorId:"f",url:"memory",width:10,depth:10}],
+   entities:[...raw.entities,{...raw.entities[0],id:"sign",kind:"text",name:"Entry"}]});
+ const plan=document.createElement("canvas");
+ plan.getContext("2d")!.fillRect(0,0,300,150);
+ adapter.setUnderlayImages(new Map([["memory",plan]]));
+ adapter.setMarkers([{id:"here",label:"Here",anchor:{kind:"entity",id:"zone"}}]);
  const renderer=new WebGLRenderer();
  const scene=new Scene(),camera=new PerspectiveCamera(60,1,0.1,100);
  camera.position.set(0,8,5);camera.lookAt(adapter.focus("zone"));
  scene.add(adapter.group);
  renderer.setSize(128,128);
  renderer.render(scene,camera);
- if(renderer.info.render.calls===0)throw Error("3D scene blank");
+ if(adapter.projectText(camera,128,128)[0]?.text!=="Entry"||adapter.projectMarkers(camera,128,128)[0]?.id!=="here")throw Error("3D projection failed");
+ if(renderer.info.render.calls<2)throw Error("3D scene blank");
  adapter.dispose();renderer.dispose();
  const zone=createPixiViewer(raw);
  await zone.mount(container);

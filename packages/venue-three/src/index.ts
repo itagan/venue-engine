@@ -1,3 +1,4 @@
+import {createPlans,createAnnotations} from "./annotations.js";
 import {
   BoxGeometry,
   Path,
@@ -90,7 +91,21 @@ export function createThreeVenue(
   doc: VenueDocument,
   options: ThreeOptions = {},
 ) {
-  return build(doc, options).api;
+  const model = build(doc, options).api;
+  let floor: string | undefined;
+  const annotations = createAnnotations(model.group, () => doc, () => floor, model.check);
+  const { check: _check, ...api } = model;
+  return {
+    ...api, ...annotations.api,
+    switchFloor(id?: string) {
+      model.switchFloor(id);
+      floor = id;
+    },
+    dispose() {
+      annotations.clear();
+      model.dispose();
+    },
+  };
 }
 function build(doc: VenueDocument, options: ThreeOptions) {
   const solids = new Set<BufferGeometry>();
@@ -257,8 +272,17 @@ function build(doc: VenueDocument, options: ThreeOptions) {
         ...(item.partId ? { partId: item.partId } : {}),
       };
   }
+  const plans = createPlans(doc, visibleFloors);
+  function check() {
+    if (disposed) throw new VenueError("DISPOSED", "场景已释放");
+  }
   const api = {
     group,
+    check,
+    setUnderlayImages(images: Parameters<typeof plans.set>[0]) {
+      check();
+      plans.set(images);
+    },
     identify,
     /** 仅投影可见分块，屏幕标签由宿主绘制，不为每个座位创建 Text 或 DOM。 */
     labels(camera: Camera, width: number, height: number, limit = 200) {
@@ -381,6 +405,7 @@ function build(doc: VenueDocument, options: ThreeOptions) {
     dispose() {
       if (disposed) return;
       disposed = true;
+      plans.clear();
       group.removeFromParent();
       for (const layer of visibleFloors.values()) {
         for (const mesh of layer.children) (mesh as InstancedMesh).dispose();
@@ -487,6 +512,7 @@ export function createThreeEditor(
     if (!structural(next)) return;
     const fresh = build(next, { ...options, validate: undefined });
     try {
+      if (plans) fresh.api.setUnderlayImages(plans);
       fresh.api.patch(states);
       fresh.api.switchFloor(floor);
       staged = fresh;
@@ -505,6 +531,8 @@ export function createThreeEditor(
   });
   displayed = session.snapshot.document;
   let model = build(displayed, options);
+  const annotations = createAnnotations(group, () => displayed, () => floor, check);
+  let plans: Parameters<typeof model.api.setUnderlayImages>[0] | undefined;
   group.add(model.api.group);
   function sync(next: VenueDocument) {
     if (!staged && structural(next)) prepare(next);
@@ -526,6 +554,12 @@ export function createThreeEditor(
   }
   return {
     group,
+    ...annotations.api,
+    setUnderlayImages(images: Parameters<typeof model.api.setUnderlayImages>[0]) {
+      check();
+      model.api.setUnderlayImages(images);
+      plans = new Map(images);
+    },
     identify: (...args: Parameters<typeof model.api.identify>) =>
       model.api.identify(...args),
     labels: (...args: Parameters<typeof model.api.labels>) =>
@@ -643,6 +677,8 @@ export function createThreeEditor(
     dispose() {
       if (closed) return;
       closed = true;
+      annotations.clear();
+      plans = undefined;
       staged?.api.dispose();
       model.api.dispose();
       states.clear();

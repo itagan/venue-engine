@@ -107,8 +107,8 @@ try {
   await page.waitForFunction(() => Boolean(window.__custom), null, { timeout: 20000 });
 
   // Sample the center of the active seat, first with a route and then after switching floors.
-  const center = async () => {
-    const shot = await page.screenshot({clip:{x:150,y:150,width:1,height:1}});
+  const center = async (x=150,y=150) => {
+    const shot = await page.screenshot({clip:{x,y,width:1,height:1}});
     return page.evaluate(async data => {
       const img = new Image();
       img.src = "data:image/png;base64," + data;
@@ -236,8 +236,14 @@ try {
     const overrides = {theme:{seat:{size:22}},markers:{styles:{personal:{color:"#fedcba"}}}};
     const cfg = resolveSceneConfig("meeting", overrides, {theme:{seat:{shape:"circle"}},grid:false});
     overrides.theme.seat.size = 1;
+    doc.underlays = [{floorId:"f1",url:"local",width:100,depth:100,rotation:90}];
     const v = createSceneViewer(doc, {preset:"performance",markers:{limit:3}});
     await v.mount(document.getElementById("host"));
+    const image=document.createElement("canvas");
+    const ctx=image.getContext("2d");
+    ctx.fillStyle="#ff00ff";
+    ctx.fillRect(0,0,image.width,image.height);
+    v.setUnderlayImages(new Map([["local",image]]));
     v.focusSeat("s1");
     const hits = [];
     v.onPickMarker(id => hits.push(id));
@@ -268,6 +274,7 @@ try {
     window.__profile = {v, hits, seat, waitRaf};
     return {cfg, initial, rejected, top:v.projectMarkers(),compact:v.textureBudget().compact};
   });
+  assert.deepEqual(await center(12,12),[255,0,255]);
   assert.deepEqual(projection.cfg.theme.seat,{size:22,shape:"circle"});
   assert.equal(projection.cfg.grid,false);
   assert.deepEqual(projection.cfg.markers.styles.personal,{color:"#fedcba",background:"#e11d48"});
@@ -286,14 +293,20 @@ try {
     await waitRaf();
   });
   await page.mouse.click(150,150);
-  const checks = await page.evaluate(async () => {
-    const {v,hits,waitRaf} = window.__profile;
+  await page.evaluate(async () => {
+    const {v,waitRaf} = window.__profile;
     v.patchMarkers([["pin",null]]);
     await waitRaf();
     const next = v.projectMarkers()[0]?.id;
     v.switchFloor("f2");
     await waitRaf();
     const other = v.projectMarkers()[0]?.id;
+    window.__profile.other=other;
+    window.__profile.next=next;
+  });
+  assert.notDeepEqual(await center(12,12),[255,0,255]);
+  const after = await page.evaluate(async () => {
+    const {v,hits,waitRaf,next,other} = window.__profile;
     v.panBy(1000,0);
     await waitRaf();
     const offscreen = v.projectMarkers().length;
@@ -301,7 +314,7 @@ try {
     v.destroy();
     return {hits,next,other,offscreen};
   });
-  assert.deepEqual(checks,{hits:["pin","s1"],next:"table",other:"other",offscreen:0});
+  assert.deepEqual(after,{hits:["pin","s1"],next:"table",other:"other",offscreen:0});
   assert.deepEqual(errors,[]);
 
   console.log("viewer-customize-e2e tests passed", {
