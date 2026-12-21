@@ -12,14 +12,6 @@ export {
   type SceneTarget,
   type SceneFocusPoint,
 } from "@itagan/venue-model/markers";
-export {
-  findRoute,
-  type FloorConnector,
-  type RouteEndpoint,
-  type RouteOptions,
-  type RouteResult,
-  type RouteSegment,
-} from "./routing";
 export { openSceneCheckpoints } from "./checkpoints";
 export {
   entityPolicy,

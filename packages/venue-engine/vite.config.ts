@@ -2,6 +2,7 @@ import { defineConfig, transformWithEsbuild } from "vite";
 
 const CHECKED_ENTRIES = [
   "space",
+  "routing",
   "scene",
   "seating",
   "objects",
@@ -16,6 +17,7 @@ const CHECKED_ENTRIES = [
 
 const NO_CORE_OR_PLACEMENT = [
   "space",
+  "routing",
   "scene",
   "seating",
   "objects",
@@ -74,6 +76,7 @@ export default defineConfig({
       entry: {
         index: "src/index.ts",
         space: "src/space.ts",
+        routing: "src/routing.ts",
         scene: "src/scene.ts",
         seating: "src/seating.ts",
         core: "src/core.ts",
