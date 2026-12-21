@@ -29,6 +29,7 @@ export function createScene(
     cacheBudget?: CacheBudget;
     theme?: ViewerTheme;
     labels?: ViewerLabels;
+    onError?: (error: unknown) => void;
   },
 ) {
   const { ref } = ed.state;
@@ -477,8 +478,12 @@ export function createScene(
       observer.observe(host);
     } catch (e) {
       destroy();
-      // eslint-disable-next-line no-console -- 初始化失败需保留原始错误供宿主排查
-      console.error(e);
+      if (options?.onError) {
+        options.onError(e);
+      } else {
+        // eslint-disable-next-line no-console -- 初始化失败需保留原始错误供宿主排查
+        console.error(e);
+      }
       tooltip.value =
         "WebGL initialization failed; ensure WebGL is enabled in the browser.";
     }

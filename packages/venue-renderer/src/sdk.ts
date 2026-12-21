@@ -41,6 +41,7 @@ export class VenueEditor {
     cacheBudget?: CacheBudget;
     data: Plan;
     notify?: (text: string) => void;
+    onError?: (error: unknown) => void;
     theme?: ViewerTheme;
     labels?: ViewerLabels;
   }) {
@@ -49,6 +50,7 @@ export class VenueEditor {
       cacheBudget: options.cacheBudget,
       theme: options.theme,
       labels: options.labels,
+      onError: options.onError,
     });
     this.ready = this.scene.mount(options.container).then(() => {
       if (!this.disposed && !this.scene.ready.value)
