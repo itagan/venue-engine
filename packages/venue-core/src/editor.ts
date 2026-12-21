@@ -1,4 +1,5 @@
 import { remember, restore } from "./history";
+import { createGeometryCache } from "./editor-geometry-cache";
 import {
   computeAlignShifts,
   computeTierUpdates,
@@ -25,7 +26,6 @@ import {
   world,
   fanCenter,
   block,
-  geometry,
   capacity,
   VenueError,
   type Layout,
@@ -150,53 +150,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     ids = ref<string[]>([]),
     band = ref(plan.value.bands[1]?.id || plan.value.bands[0].id);
   const preview = ref(false);
-  // Coordinates and orientation do not affect the local seat grid.
-  // Keep stable shape identities so Pixi can reuse the other blocks during live edits.
-  const cache = new WeakMap<
-    Block,
-    { key: string; shape: ReturnType<typeof geometry> }
-  >();
-  function shapeFor(b: Block) {
-    const key = JSON.stringify([
-      b.kind,
-      b.layout,
-      b.fanAngle,
-      b.ellipse,
-      b.w,
-      b.h,
-      b.rows,
-      b.cols,
-      b.step,
-      b.gap,
-      b.curve,
-      b.aisles,
-      b.extra,
-      b.start,
-      b.first,
-      b.numbering,
-      b.rowOffsets,
-      b.rowWidths,
-      b.path,
-      b.boundaryId,
-      b.letters,
-      b.rowMode,
-      b.reverse,
-      b.mirrored,
-      b.tableShape,
-      b.band,
-      b.z,
-      b.rise,
-      b.seatNamespace,
-      b.seatIds,
-      b.rowBands,
-      b.overrides,
-    ]);
-    const previous = cache.get(b);
-    if (previous?.key === key) return previous.shape;
-    const shape = geometry(b);
-    cache.set(b, { key, shape });
-    return shape;
-  }
+  const shapeFor = createGeometryCache();
   const shapes = computed(() => area.value.blocks.map(shapeFor));
   // The selection is replaced atomically. Reuse the set even without computed caching.
   let lastIds: string[] | undefined;
