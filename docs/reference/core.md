@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`BatchOrder`、`Block`、`Caption`、`Cell`、`Contact`、`EditObject`、`Editor`、`EditorOptions`、`FanGrip`、`FanSection`、`FeatureBox`、`GesturePort`、`Guide`、`InputPoint`、`InteractionHost`、`InteractionPort`、`KeyboardInput`、`Kind`、`Layout`、`Motion`、`NumberingOptions`、`ObjectChange`、`Override`、`PointerInput`、`RingOptions`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`Seat`、`Shape`、`Size`、`SpaceItem`、`StadiumOptions`、`StateFactory`、`Tool`
+`BatchOrder`、`BendGesture`、`Block`、`Caption`、`Cell`、`Contact`、`CreateGesture`、`EditObject`、`Editor`、`EditorOptions`、`FanGrip`、`FanSection`、`FeatureBox`、`Gesture`、`GestureBase`、`GesturePort`、`GesturePose`、`Guide`、`HitResult`、`InputPoint`、`InteractionHost`、`InteractionPort`、`KeyboardInput`、`Kind`、`Layout`、`MeasureGesture`、`Motion`、`MoveGesture`、`NumberingOptions`、`ObjectChange`、`Override`、`PointerInput`、`ResizeGesture`、`RingOptions`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`Seat`、`SeatMoveGesture`、`Shape`、`Size`、`SpaceItem`、`StadiumOptions`、`StateFactory`、`Tool`、`VertexGesture`
 
 ## 完整声明
 

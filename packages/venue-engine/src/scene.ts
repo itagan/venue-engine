@@ -1,6 +1,27 @@
-export * from "@itagan/venue-model/markers";
+export {
+  createMarkerStore,
+  createSceneInteraction,
+  diffMarkers,
+  findSceneFocus,
+  type MarkerAnchor,
+  type VenueMarker,
+  type MarkerStyle,
+  type MarkerOptions,
+  type ProjectedMarker,
+  type MarkerViewport,
+  type SceneTarget,
+  type SceneFocusPoint,
+} from "@itagan/venue-model/markers";
 export { openSceneCheckpoints } from "./checkpoints";
-export * from "./assembly";
+export {
+  entityPolicy,
+  createAssemblyIndex,
+  toSpatialVolumes,
+  checkEntitySightlines,
+  type AssemblyTarget,
+  type AssemblyCollision,
+  type AssemblyMove,
+} from "./assembly";
 import type { SceneSnapshot } from "./session";
 export {
   sceneSnapshot,
