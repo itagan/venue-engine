@@ -325,93 +325,121 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
         return { o, seat, rotate: false };
     }
   }
-  type Gesture = {
-    mode:
-      | "measure"
-      | "pan"
-      | "move"
-      | "rotate"
-      | "box"
-      | "create"
-      | "resize"
-      | "vertex"
-      | "seatMove"
-      | "brush"
-      | "bend";
-    translateSeats?: (dx: number, dy: number, restore?: boolean) => void;
-    blocked?: ReturnType<typeof obstacles>;
-    grip?: FanGrip;
-    secondPoint?: boolean;
-    last?: PointerInput;
-    join?: ReturnType<typeof joinTargets>;
-    moving?: ReturnType<typeof bounds>;
-    targets?: ReturnType<typeof bounds>[];
-    vertex?: number;
-    corner?: Point;
+  type GesturePose = {
+    b: Block;
+    x: number;
+    y: number;
+    rotation: number;
+    w: number;
+    h: number;
+    rows: number;
+    cols: number;
+    polygon?: Point[];
+    curve: number;
+    gap: number;
+    fanAngle?: number;
+    layout?: Block["layout"];
+  };
+  type GestureBase = {
     from: Point;
     to: Point;
     before: string;
     screen: Point;
-    poses: {
-      b: Block;
-      x: number;
-      y: number;
-      rotation: number;
-      w: number;
-      h: number;
-      rows: number;
-      cols: number;
-      polygon?: Point[];
-      curve: number;
-      gap: number;
-      fanAngle?: number;
-      layout?: Block["layout"];
-    }[];
-    draft?: Block;
+    poses: GesturePose[];
     base: string[];
     id: number;
   };
+  type MeasureGesture = GestureBase & {
+    mode: "measure";
+    secondPoint?: boolean;
+  };
+  type CreateGesture = GestureBase & { mode: "create"; draft: Block };
+  type BendGesture = GestureBase & { mode: "bend"; grip?: FanGrip };
+  type VertexGesture = GestureBase & { mode: "vertex"; vertex: number };
+  type ResizeGesture = GestureBase & { mode: "resize"; corner: Point };
+  type MoveGesture = GestureBase & {
+    mode: "move";
+    last?: PointerInput;
+    join?: ReturnType<typeof joinTargets>;
+    moving?: ReturnType<typeof bounds>;
+    targets?: ReturnType<typeof bounds>[];
+    blocked?: ReturnType<typeof obstacles>;
+  };
+  type SeatMoveGesture = GestureBase & {
+    mode: "seatMove";
+    translateSeats: (dx: number, dy: number, restore?: boolean) => void;
+  };
+  type Gesture =
+    | (GestureBase & { mode: "pan" | "box" | "rotate" | "brush" })
+    | MeasureGesture
+    | CreateGesture
+    | BendGesture
+    | VertexGesture
+    | ResizeGesture
+    | MoveGesture
+    | SeatMoveGesture;
   let drag: Gesture | undefined;
-  function downMeasure(d: Gesture, e: PointerInput, p: Point) {
-    d.mode = "measure";
+  function capturePose(b: Block): GesturePose {
+    return {
+      b,
+      x: b.x,
+      y: b.y,
+      rotation: b.rotation,
+      w: b.w,
+      h: b.h,
+      rows: b.rows,
+      cols: b.cols,
+      curve: b.curve,
+      gap: b.gap,
+      fanAngle: b.fanAngle,
+      layout: b.layout,
+      ...(b.polygon ? { polygon: b.polygon } : {}),
+    };
+  }
+  function downMeasure(
+    base: GestureBase,
+    e: PointerInput,
+    p: Point,
+  ): MeasureGesture {
+    const d: MeasureGesture = { ...base, mode: "measure" };
     const last = measurement.value;
     if (last && !last.done) {
       d.from = last.from;
       d.secondPoint = true;
     }
     measure(d.from, p, false, e.shiftKey);
+    return d;
   }
-  /** 返回 true 表示按下事件已处理完毕，无需创建拖拽手势。 */
+  /** 返回 null 表示按下事件已处理完毕，无需创建拖拽手势。 */
   function downBrush(
-    d: Gesture,
+    base: GestureBase,
     e: PointerInput,
     p: Point,
     found: ReturnType<typeof hit>,
-  ): boolean {
+  ): Gesture | null {
     if (e.altKey) {
       if (found?.seat) ed.band.value = found.seat.band;
-      return true;
+      return null;
     }
-    d.mode = "brush";
     sweep(p, p);
-    return false;
+    return { ...base, mode: "brush" };
   }
-  function downCreate(d: Gesture, t: Kind, p: Point) {
-    d.mode = "create";
-    d.draft = ed.make(t, p);
+  function downCreate(base: GestureBase, t: Kind, p: Point): CreateGesture {
+    const draft = ed.make(t, p);
     if (t === "rows" && ed.freeRow.value)
-      Object.assign(d.draft, {
+      Object.assign(draft, {
         layout: "linear",
         curve: 0,
         rows: 1,
         cols: 1,
       });
+    return { ...base, mode: "create", draft };
   }
   function downSelect(
-    d: Gesture,
+    base: GestureBase,
     e: PointerInput,
     found: NonNullable<ReturnType<typeof hit>>,
-  ): boolean {
+  ): Gesture | null {
     const b = found.o.b;
     if (
       !found.bend &&
@@ -422,106 +450,103 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
       chosen.value.has(b.id)
     ) {
       ed.select(ids.value.filter((i) => i !== b.id));
-      return true;
+      return null;
     }
-    if (!chosen.value.has(b.id)) ed.select([...d.base, b.id]);
+    if (!chosen.value.has(b.id)) ed.select([...base.base, b.id]);
 
-    d.grip = found.grip;
-    d.corner = found.corner;
-    d.vertex = found.vertex;
-    d.mode = found.bend
-      ? "bend"
-      : found.vertex !== undefined
-        ? "vertex"
-        : found.rotate
-          ? "rotate"
-          : found.corner
-            ? "resize"
-            : "move";
     let moving = ed.selected.value;
-    if (d.mode === "move") {
-      const group = new Set(chosen.value);
-      for (const grid of ed.area.value.blocks)
-        if (
-          grid.boundaryId &&
-          (group.has(grid.id) || group.has(grid.boundaryId))
-        ) {
-          group.add(grid.id);
-          group.add(grid.boundaryId);
-        }
-      moving = ed.area.value.blocks.filter((o) => group.has(o.id));
-      if (b.kind === "rows" && group.size === 1)
-        d.join = joinTargets({ ...b }, ed.area.value.blocks);
-      if (ed.avoid.value && moving.some((b) => b.kind === "rows"))
-        d.blocked = obstacles(shapes.value, group);
-      d.moving = bounds(shapes.value.filter((o) => group.has(o.b.id)));
-      d.targets = shapes.value
-        .filter((o) => !group.has(o.b.id))
-        .map((o) => bounds([o]));
+    if (found.bend) {
+      const poses = moving
+        .filter((o) => found.grip || o === b)
+        .map(capturePose);
+      return { ...base, mode: "bend", grip: found.grip, poses };
     }
-    d.poses = moving
-      .filter((o) => d.mode === "move" || d.grip || o === b)
-      .map((b) => ({
-        b,
-        x: b.x,
-        y: b.y,
-        rotation: b.rotation,
-        w: b.w,
-        h: b.h,
-        rows: b.rows,
-        cols: b.cols,
-        curve: b.curve,
-        gap: b.gap,
-        fanAngle: b.fanAngle,
-        layout: b.layout,
-        ...(b.polygon ? { polygon: b.polygon } : {}),
-      }));
-    return false;
+    if (found.vertex !== undefined) {
+      const poses = moving.filter((o) => o === b).map(capturePose);
+      return { ...base, mode: "vertex", vertex: found.vertex, poses };
+    }
+    if (found.rotate) {
+      const poses = moving.filter((o) => o === b).map(capturePose);
+      return { ...base, mode: "rotate", poses };
+    }
+    if (found.corner) {
+      const poses = moving.filter((o) => o === b).map(capturePose);
+      return { ...base, mode: "resize", corner: found.corner, poses };
+    }
+
+    const group = new Set(chosen.value);
+    for (const grid of ed.area.value.blocks)
+      if (
+        grid.boundaryId &&
+        (group.has(grid.id) || group.has(grid.boundaryId))
+      ) {
+        group.add(grid.id);
+        group.add(grid.boundaryId);
+      }
+    moving = ed.area.value.blocks.filter((o) => group.has(o.id));
+    const d: MoveGesture = {
+      ...base,
+      mode: "move",
+      poses: moving.map(capturePose),
+      moving: bounds(shapes.value.filter((o) => group.has(o.b.id))),
+      targets: shapes.value
+        .filter((o) => !group.has(o.b.id))
+        .map((o) => bounds([o])),
+    };
+    if (b.kind === "rows" && group.size === 1)
+      d.join = joinTargets({ ...b }, ed.area.value.blocks);
+    if (ed.avoid.value && moving.some((o) => o.kind === "rows"))
+      d.blocked = obstacles(shapes.value, group);
+    return d;
   }
-  function downSeat(d: Gesture, e: PointerInput, id: string) {
+  function downSeat(base: GestureBase, e: PointerInput, id: string): Gesture {
     if (ed.seatMove.value && !ed.toggleSeats && !e.shiftKey) {
       if (!chosen.value.has(id)) ed.select([id]);
       const picks = ed.picks.value;
       const originals = new Map(picks.map(({ b }) => [b, b.overrides]));
       const blocked = obstacles(shapes.value, chosen.value);
-      d.mode = "seatMove";
-      d.translateSeats = (dx, dy, restore = false) => {
-        if (restore || (!dx && !dy)) {
-          for (const [b, initial] of originals) b.overrides = initial;
-          tooltip.value = "";
-          return;
-        }
-        if (
-          picks.some(({ b, s }) => {
-            const q = world(b, s);
-            return blocked({ x: q.x + dx, y: q.y + dy });
-          })
-        ) {
-          tooltip.value = "与座位或物体重叠，保留上一个有效位置";
-          return;
-        }
-        const next = new Map<Block, Block["overrides"]>();
-        for (const [b, m] of originals) next.set(b, { ...m });
-        for (const { b, s } of picks) {
-          const delta = transform({ x: dx, y: dy }, -b.rotation);
-          const meta = originals.get(b)![s.key] ?? {};
-          next.get(b)![s.key] = {
-            ...meta,
-            offset: {
-              x: (meta.offset?.x ?? 0) + delta.x * (b.mirrored ? -1 : 1),
-              y: (meta.offset?.y ?? 0) + delta.y,
-            },
-          };
-        }
-        for (const [b, m] of next) b.overrides = m;
-        tooltip.value = picks.length + " 座 · 偏移 " + dx + " / " + dy;
+      return {
+        ...base,
+        mode: "seatMove",
+        translateSeats: (dx, dy, restore = false) => {
+          if (restore || (!dx && !dy)) {
+            for (const [b, initial] of originals) b.overrides = initial;
+            tooltip.value = "";
+            return;
+          }
+          if (
+            picks.some(({ b, s }) => {
+              const q = world(b, s);
+              return blocked({ x: q.x + dx, y: q.y + dy });
+            })
+          ) {
+            tooltip.value = "与座位或物体重叠，保留上一个有效位置";
+            return;
+          }
+          const next = new Map<Block, Block["overrides"]>();
+          for (const [b, m] of originals) next.set(b, { ...m });
+          for (const { b, s } of picks) {
+            const delta = transform({ x: dx, y: dy }, -b.rotation);
+            const meta = originals.get(b)![s.key] ?? {};
+            next.get(b)![s.key] = {
+              ...meta,
+              offset: {
+                x: (meta.offset?.x ?? 0) + delta.x * (b.mirrored ? -1 : 1),
+                y: (meta.offset?.y ?? 0) + delta.y,
+              },
+            };
+          }
+          for (const [b, m] of next) b.overrides = m;
+          tooltip.value = picks.length + " 座 · 偏移 " + dx + " / " + dy;
+        },
       };
-    } else
-      ed.select(
-        (e.shiftKey || ed.toggleSeats) && chosen.value.has(id)
-          ? ids.value.filter((i) => i !== id)
-          : [...(ed.toggleSeats ? ids.value : d.base), id],
-      );
+    }
+    ed.select(
+      (e.shiftKey || ed.toggleSeats) && chosen.value.has(id)
+        ? ids.value.filter((i) => i !== id)
+        : [...(ed.toggleSeats ? ids.value : base.base), id],
+    );
+    return { ...base, mode: "box" };
   }
   function down(e: PointerInput) {
     if (e.button > 1 || drag) return;
@@ -534,8 +559,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
       finishCurve();
       return;
     }
-    const d: Gesture = {
-      mode: "box",
+    const base: GestureBase = {
       from: p,
       to: p,
       before: t === "measure" ? "" : ed.snapshot(),
@@ -544,16 +568,19 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
       base: e.shiftKey ? ids.value : [],
       id: e.pointerId,
     };
+    let d: Gesture | null;
     if (preview.value || space.value || e.button === 1 || t === "pan")
-      d.mode = "pan";
-    else if (t === "measure") downMeasure(d, e, p);
-    else if (t === "brush") {
-      if (downBrush(d, e, p, found)) return;
-    } else if (t !== "select" && t !== "seat") downCreate(d, t, p);
-    else if (t === "select" && found) {
-      if (downSelect(d, e, found)) return;
-    } else if (t === "seat" && found?.seat) downSeat(d, e, found.seat.id);
-    else ed.select(d.base);
+      d = { ...base, mode: "pan" };
+    else if (t === "measure") d = downMeasure(base, e, p);
+    else if (t === "brush") d = downBrush(base, e, p, found);
+    else if (t !== "select" && t !== "seat") d = downCreate(base, t, p);
+    else if (t === "select" && found) d = downSelect(base, e, found);
+    else if (t === "seat" && found?.seat) d = downSeat(base, e, found.seat.id);
+    else {
+      ed.select(base.base);
+      d = { ...base, mode: "box" };
+    }
+    if (!d) return;
     drag = d;
     port.capture(e.pointerId);
     redraw();
@@ -625,7 +652,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     return;
   }
   function dragBend(
-    d: Gesture,
+    d: BendGesture,
     p: Point,
     dx: number,
     dy: number,
@@ -694,18 +721,13 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     return;
   }
   /** 返回 true 表示本次拖拽应立即结束，不再执行后续分支与重绘。 */
-  function dragVertex(
-    d: Gesture,
-    index: number,
-    dx: number,
-    dy: number,
-  ): boolean {
+  function dragVertex(d: VertexGesture, dx: number, dy: number): boolean {
     const { b, x, y, w, h, polygon } = d.poses[0];
     const direction = b.mirrored ? -1 : 1;
     const vertices = polygon!.map((v) => ({ x: v.x * w, y: v.y * h }));
     const delta = transform({ x: dx, y: dy }, -b.rotation);
-    vertices[index].x += delta.x * direction;
-    vertices[index].y += delta.y;
+    vertices[d.vertex].x += delta.x * direction;
+    vertices[d.vertex].y += delta.y;
     const bounds = polygonBounds(vertices);
     if (!bounds) {
       tooltip.value = "边线不能交叉，保留最近的有效位置";
@@ -719,8 +741,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     Object.assign(b, bounds, { x: x + shift.x, y: y + shift.y });
     return false;
   }
-  function dragResize(d: Gesture, dx: number, dy: number): boolean {
-    if (d.mode !== "resize" || !d.corner) return false;
+  function dragResize(d: ResizeGesture, dx: number, dy: number): boolean {
     const { b, w, h, rows, cols, x, y } = d.poses[0];
     const delta = transform({ x: dx, y: dy }, -b.rotation);
     const sx = d.corner.x,
@@ -776,7 +797,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     return false;
   }
   function dragMove(
-    d: Gesture,
+    d: MoveGesture,
     dx: number,
     dy: number,
     e: PointerInput,
@@ -870,7 +891,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
         );
         ed.select([...new Set([...d.base, ...hits])]);
       }
-      if (d.draft) {
+      if (d.mode === "create") {
         const b = d.draft;
         b.x = rect.x + rect.w / 2;
         b.y = rect.y + rect.h / 2;
@@ -936,7 +957,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     d.to = p;
     const dx = p.x - d.from.x,
       dy = p.y - d.from.y;
-    if (d.translateSeats) {
+    if (d.mode === "seatMove") {
       const stay = Math.hypot(dx, dy) * port.scale() < 3;
       const delta = constrainDrag(dx, dy, e.shiftKey);
       d.translateSeats(
@@ -956,13 +977,8 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
       dragBend(d, p, dx, dy, e);
       return;
     }
-    if (
-      d.mode === "vertex" &&
-      d.vertex !== undefined &&
-      dragVertex(d, d.vertex, dx, dy)
-    )
-      return;
-    if (dragResize(d, dx, dy)) return;
+    if (d.mode === "vertex" && dragVertex(d, dx, dy)) return;
+    if (d.mode === "resize" && dragResize(d, dx, dy)) return;
     if (d.mode === "move" && dragMove(d, dx, dy, e)) return;
     if (d.mode === "rotate" && (dx || dy)) dragRotate(d, p, e);
     dragShape(d, p, dx, dy, e);
@@ -979,6 +995,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
       measure(d.from, done ? position(e) : d.from, !!done, e.shiftKey);
     }
     if (
+      d.mode === "move" &&
       d.blocked &&
       !e.altKey &&
       Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y) * port.scale() > 3
@@ -1004,8 +1021,9 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     drag = undefined;
     port.release();
     tooltip.value = "";
+    const draft = d.mode === "create" ? d.draft : undefined;
     if (
-      (d.draft?.kind === "standing" || d.draft?.kind === "boundary") &&
+      (draft?.kind === "standing" || draft?.kind === "boundary") &&
       (corners.value.length ||
         Math.hypot(e.clientX - d.screen.x, e.clientY - d.screen.y) < 4)
     ) {
@@ -1020,18 +1038,18 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
         cursor = d.to;
       }
     } else if (
-      d.draft?.kind === "rows" &&
+      draft?.kind === "rows" &&
       ed.freeRow.value &&
       ed.curveRow.value
     ) {
-      const b = d.draft;
+      const b = draft;
       if (b.cols < 3) ed.notify("请至少拖出三个座位再设置弧度");
       else {
         bending = { b, mid: { x: b.x, y: b.y } };
         tooltip.value = "移动鼠标调整弧度 · 单击确认 · Esc 取消";
       }
-    } else if (d.draft) ed.add(d.draft);
-    if (d.poses.length || d.translateSeats) ed.commit(d.before);
+    } else if (draft) ed.add(draft);
+    if (d.poses.length || d.mode === "seatMove") ed.commit(d.before);
     redraw();
   }
   function cancel() {
@@ -1039,7 +1057,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     clearMeasure();
     resetStroke();
     if (!drag) return;
-    drag.translateSeats?.(0, 0, true);
+    if (drag.mode === "seatMove") drag.translateSeats(0, 0, true);
     for (const { b, ...pose } of drag.poses) Object.assign(b, pose);
     drag = undefined;
     tooltip.value = "";
@@ -1048,7 +1066,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
   }
 
   function setAlt(altKey: boolean) {
-    const p = drag?.last;
+    const p = drag?.mode === "move" ? drag.last : undefined;
     if (!p || p.altKey === altKey) return;
     move({
       clientX: p.clientX,
@@ -1081,7 +1099,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     touched,
     clearCurve,
     get draft() {
-      return bending?.b ?? drag?.draft;
+      return bending?.b ?? (drag?.mode === "create" ? drag.draft : undefined);
     },
     get cursor() {
       return cursor;
