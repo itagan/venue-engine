@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 数据模型与查询
 
-`@itagan/venue-engine` · `0.12.0-alpha.0` · [使用指南](/guide/concepts) · [入口速查](/guide/api)
+`@itagan/venue-engine` · `0.14.0-alpha.0` · [使用指南](/guide/concepts) · [入口速查](/guide/api)
 
 ## 运行时导出
 
@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`Block`、`BuiltinEntityKind`、`CustomEntityKind`、`EntityKind`、`ExtensionPrimitive`、`ExtensionValue`、`Plan`、`Position3`、`SeatStateStore`、`SeatVisualState`、`StandingOverlapIssue`、`VenueDocument`、`VenueEntity`、`VenueEntitySummary`、`VenueRoomBounds`、`VenueSeat`、`VenueSpatialFeature`
+`Block`、`BuiltinEntityKind`、`CustomEntityKind`、`EntityKind`、`ExtensionPrimitive`、`ExtensionValue`、`ParametricGenerator`、`ParametricSpec`、`Plan`、`Position3`、`SeatStateStore`、`SeatVisualState`、`StandingOverlapIssue`、`VenueDocument`、`VenueEntity`、`VenueEntitySummary`、`VenueRoomBounds`、`VenueSeat`、`VenueSpatialFeature`
 
 ## 完整声明
 

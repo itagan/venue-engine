@@ -270,6 +270,10 @@ function volumeBounds(shape: Solid) {
 /**
  * Check minimum horizontal clearance between spatial volumes on the same floor.
  * Skips pairs with the same `id` or pairs whose policies have no spatial contact.
+ *
+ * Note: `contactMode` already skips pure `occupiesSpace: false` volumes; only
+ * volumes that additionally set `reserveFootprint` or `protected` are checked
+ * for projected footprint clearance.
  */
 export function checkClearance(
   volumes: readonly SpatialVolume[],

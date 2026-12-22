@@ -1,6 +1,15 @@
 # CHANGELOG 版本变更记录
 
-所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.12.0-alpha.0` 为当前预发布版本（`0.11.0-alpha.2` 已发布至 npm dist-tag `alpha`）；此前的 `*-local.0` 均为本地验证版本，未发布。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
+所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.14.0-alpha.0` 为当前预发布版本（`0.11.0-alpha.2` 已发布至 npm dist-tag `alpha`）；此前的 `*-local.0` 均为本地验证版本，未发布。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
+
+## [0.14.0-alpha.0]
+
+- **版本对齐与打包治理**：三包统一升至 `0.14.0-alpha.0`，`scripts/pack-all.mjs` 新增三包版本与内部依赖一致性校验。
+- **统一参数化文档 Phase A**：`VenueEntity` 新增可选 `parametric?: ParametricSpec`（`ParametricGenerator` / `ParametricSpec` 从根入口与 `./scene` 导出），复用 `isValidExtensionFields` 校验；`toVenueDocument(plan)` 按米制无损写入。
+- **`mountObjectEditor` 只读预览层与标记投影**：新增 `object-preview.ts`，`./objects` 补齐 `setPreviewShapes`、`setMarkers`、`patchMarkers`、`projectMarkers` 与完整 `destroy()` 清理。
+- **寻路去重与缓存**：`findRoute` 内部复用 `extractRoutingLayout`，`RouteOptions` 支持可选 `layouts` 缓存（自动排除起终点所在实体）。
+- **`viewer.ts` 拆解与选区聚焦**：拆分 `viewer-types.ts`、`viewer-marquee.ts`、`viewer-focus.ts`、`viewer-draw.ts`（`viewer.ts` 从 1,038 行降至 730 行），新增 `focusSeats` / `focusSelection`（`createSceneViewer` 自动继承）。
+- **文档与预算**：补充 `checkClearance` JSDoc（语义不变），更新 `reviews/budgets.json` 并同步参考文档。
 
 ## [0.12.0-alpha.0]
 

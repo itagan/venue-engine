@@ -4,6 +4,31 @@
 
 ## [Unreleased]
 
+## [0.14.0-alpha.0]
+
+- **R1 — 版本对齐与打包治理**：
+  - `@itagan/venue-engine`、`@itagan/venue-seating`、`@itagan/venue-three` 三包 `package.json` 统一升至 `0.14.0-alpha.0`，同步内部依赖版本声明；
+  - `scripts/pack-all.mjs` 新增三包版本与内部依赖一致性校验，不一致时直接报错退出，防止后续版本漂移。
+- **C1 — 统一参数化文档 Phase A（`VenueEntity.parametric`）**：
+  - 在 `venue-model` 新增 `ParametricGenerator`（`"rows" | "table" | "fan" | "ellipse" | "stadium"`）、`ParametricSpec` 与可选字段 `VenueEntity.parametric`，从根入口 `@itagan/venue-engine` 及 `./scene` 导出（同步导出 `isValidParametricSpec`）；
+  - `validateVenueDocument` / `parseVenueDocument` 复用 `isValidExtensionFields` 校验 `generator`、`version`（正安全整数）与 `params`（含原型污染防护），非法时报错；
+  - `toVenueDocument(plan)` 按米制（`metersPerUnit`）无损写入块级 `entity.parametric`，`seats[]` 展开源保持不变，2D/3D 只读查看器零开销忽略该字段。
+- **C2 — `mountObjectEditor` 只读预览层与标记投影（`./objects`）**：
+  - 新增 `packages/venue-renderer/src/object-preview.ts` 绘制通用只读幽灵轮廓（支持矩形/圆/多边形、半透明填充与虚线描边，`eventMode = "none"` 不可拾取），挂载于实体层之上、选中手柄层之下；
+  - `mountObjectEditor` 返回句柄新增 `setPreviewShapes(shapes)`、`setMarkers(items)`、`patchMarkers(changes)`、`projectMarkers()`（复用 `@itagan/venue-model/markers` 的 `createMarkerStore` 与统一视口帧），且在 `destroy()` 中彻底清理并使后续调用抛出 `DISPOSED`；
+  - 新增 `tests/vitest/object-preview.test.ts` 与浏览器 E2E `tests/objects-preview-e2e.mjs`（并纳入 `test:viewer-e2e`）。
+- **R2 — `routing.ts` 去重与 `layouts` 缓存**：
+  - `findRoute` 内部复用 `extractRoutingLayout`，消除重复的实体/走廊收集逻辑；
+  - `RouteOptions` 新增可选 `layouts?: ReadonlyMap<string, FloorRoutingLayout> | Readonly<Record<string, FloorRoutingLayout>>`，命中楼层跳过 `toSpatialVolumes` 遍历，并自动排除起终点所在实体避免缓存导致起终点被自身障碍锁死。
+- **R3 — `viewer.ts` 模块拆解 + `focusSeats` / `focusSelection`**：
+  - 将 `viewer.ts`（1,038 行）拆分为 `viewer-types.ts`、`viewer-marquee.ts`、`viewer-focus.ts`、`viewer-draw.ts`，`viewer.ts` 瘦身至 **730 行**（零破坏公开导出）；
+  - 新增 `focusSeats(seatIds, options?): boolean` 与 `focusSelection(options?): boolean`（`createSceneViewer` 自动继承），覆盖空集合、单座、多座跨排与跨楼层过滤场景。
+- **R4 — 文档、预算与收口**：
+  - 补充 `checkClearance` JSDoc 说明（`contactMode` 已自动跳过纯 `occupiesSpace: false` 体元，语义不变）；
+  - 审阅并更新 `reviews/budgets.json`（`0.14.0-alpha.0`），同步 `docs/changelog.md`、`docs/reference/` 与指南文档。
+
+## [0.13]（已合并至 `main`）
+
 - **行为变更提示**：
   - `bindPointers` 将 `tap` 回调从 `pointerup` 延后至原生 `click` 触发，**外部测试如手工派发 `pointerdown`+`pointerup` 验证选座，需补发 `click` 事件**。
   - `createSceneViewer` 在 `preset` 为 `"performance"` 或 `"meeting"` 时，默认将 `viewer.trimCaches()` **串联**在自定义 `onTexturePressure` 回调之前执行（不再静默覆盖）；如需完全手动接管裁剪，请显式传入 `autoTrimOnPressure: false`。
