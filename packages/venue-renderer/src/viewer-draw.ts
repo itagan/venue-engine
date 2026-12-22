@@ -1,0 +1,202 @@
+import type { Application, Container, Graphics } from "pixi.js";
+import type { VenueDocument } from "@itagan/venue-model";
+import type { CameraContainer } from "./camera";
+import type { DrawShape, Palette } from "./shape";
+import type { ViewerLabels, ViewerRenderHooks, ViewerTheme } from "./theme";
+import type { createViewerCache } from "./viewer-cache";
+import type { createViewerLayers } from "./viewer-layers";
+import type {
+  createOverlayTiles,
+  drawViewerGrid,
+  drawViewerRoutes,
+} from "./viewer-overlays";
+import { drawDocumentSpatialLayers } from "./spatial-layer";
+import type { RouteOverlay } from "./viewer-types";
+import type { MarkerViewport } from "@itagan/venue-model/markers";
+
+export interface ViewerFrameContext {
+  app: Application;
+  view: CameraContainer;
+  data: VenueDocument;
+  floor: string;
+  shapes: DrawShape[];
+  colors: Palette;
+  selected: Set<string>;
+  compact: boolean;
+  overscan: number;
+  metersPerUnit: number;
+  paletteVersion: number;
+  contentRevision: number;
+  theme: ViewerTheme;
+  themeVersion: number;
+  labels?: ViewerLabels;
+  renderHooks?: ViewerRenderHooks;
+  lodOverviewMinSeats: number;
+  lodOverviewMaxScale: number;
+  lodDetailLabelMinScale: number;
+  lodOverlayLabelMinScale: number;
+  lodRasterMaxScale: number;
+  floorSeatCount: ReadonlyMap<string, number>;
+  placeOwner: ReadonlyMap<string, unknown>;
+  getSeat(
+    id: string,
+  ): { floorId: string; position: { x: number; z: number } } | undefined;
+  cache: ReturnType<typeof createViewerCache>;
+  layer: Container;
+  marks: Graphics;
+  gridLayer: Graphics;
+  roomLayer: Graphics;
+  featuresLayer: Graphics;
+  routeLayer: Graphics;
+  overlayLayer: Container;
+  overlays: ReturnType<typeof createOverlayTiles>;
+  layers: ReturnType<typeof createViewerLayers>;
+  showGrid: boolean;
+  routes: ReadonlyMap<string, RouteOverlay[]>;
+  routeVersion: number;
+  renderedGridKey: string;
+  renderedRouteKey: string;
+  renderedSpatialKey: string;
+  drawGrid: typeof drawViewerGrid;
+  drawRoutes: typeof drawViewerRoutes;
+  screenOverlay?: {
+    draw(frame: MarkerViewport, canvas: HTMLCanvasElement): void;
+  };
+}
+
+/**
+ * Render one viewer frame (overview or detail venue pass, grid, spatial layers,
+ * routes, overlays, user layers, and screen overlay). Returns updated cache keys.
+ */
+export function renderViewerFrame(ctx: ViewerFrameContext) {
+  const { app, view, floor, metersPerUnit, theme, cache, layer, marks } = ctx;
+  const scale = view.scale.x;
+  const overviewMode =
+    (ctx.floorSeatCount.get(floor) ?? 0) >= ctx.lodOverviewMinSeats &&
+    scale < ctx.lodOverviewMaxScale;
+  const region = JSON.stringify([
+    floor,
+    scale,
+    Math.floor(-view.x / ctx.overscan),
+    Math.floor(-view.y / ctx.overscan),
+    Math.floor((app.screen.width - view.x) / ctx.overscan),
+    Math.floor((app.screen.height - view.y) / ctx.overscan),
+  ]);
+  const drawKey = region + "|" + ctx.paletteVersion + "|" + ctx.contentRevision;
+  if (drawKey !== cache.lastDrawKey) {
+    marks.clear();
+    if (overviewMode) {
+      cache.refreshOverview(
+        floor,
+        ctx.shapes,
+        ctx.colors,
+        theme,
+        ctx.paletteVersion,
+        ctx.themeVersion,
+      );
+      cache.overview.sprite.visible = true;
+      if ((ctx.compact || cache.limits.releaseInactive) && layer.visible) {
+        cache.releaseDetail();
+      }
+      layer.visible = false;
+      for (const id of ctx.selected) {
+        const seat = ctx.getSeat(id);
+        if (!seat || !ctx.placeOwner.has(id) || seat.floorId !== floor)
+          continue;
+        marks
+          .circle(
+            seat.position.x / metersPerUnit,
+            seat.position.z / metersPerUnit,
+            Math.max(10, 4 / scale),
+          )
+          .fill(theme.selectionStroke ?? "#132c37")
+          .stroke({
+            color: theme.selectionIconColor ?? "#ffffff",
+            width: 1.5 / scale,
+          });
+      }
+    } else {
+      layer.visible = true;
+      if (cache.limits.releaseInactive && cache.overview.pixels)
+        cache.releaseOverview();
+      cache.overview.sprite.visible = false;
+      cache.painted.draw(
+        app,
+        view,
+        cache.visibleBlocks(floor, view, region),
+        ctx.colors,
+        ctx.selected,
+        scale >= ctx.lodDetailLabelMinScale,
+        undefined,
+        false,
+        theme,
+        ctx.labels,
+        ctx.renderHooks,
+        ctx.lodRasterMaxScale,
+        ctx.themeVersion,
+      );
+    }
+    cache.lastDrawKey = drawKey;
+  }
+  const renderedGridKey = ctx.gridLayer.renderable
+    ? ctx.drawGrid(
+        ctx.gridLayer,
+        view,
+        ctx.showGrid,
+        app.screen.width,
+        app.screen.height,
+        metersPerUnit,
+        theme.gridColor ?? "#dce5f2",
+        ctx.renderedGridKey,
+      )
+    : ctx.renderedGridKey;
+  const renderedSpatialKey =
+    ctx.roomLayer.renderable || ctx.featuresLayer.renderable
+      ? drawDocumentSpatialLayers(
+          ctx.roomLayer,
+          ctx.featuresLayer,
+          ctx.data,
+          floor,
+          metersPerUnit,
+          scale,
+          ctx.renderedSpatialKey,
+          theme,
+          ctx.themeVersion,
+          ctx.roomLayer.renderable,
+          ctx.featuresLayer.renderable,
+        )
+      : ctx.renderedSpatialKey;
+  const renderedRouteKey = ctx.routeLayer.renderable
+    ? ctx.drawRoutes(
+        ctx.routeLayer,
+        view,
+        ctx.routes.get(floor) ?? [],
+        ctx.routeVersion,
+        metersPerUnit,
+        ctx.renderedRouteKey,
+        theme.routeColor,
+      )
+    : ctx.renderedRouteKey;
+  if (ctx.overlayLayer.renderable)
+    ctx.overlays.draw(
+      view,
+      floor,
+      ctx.overscan,
+      app.screen.width,
+      app.screen.height,
+      theme,
+      ctx.lodOverlayLabelMinScale,
+    );
+  const frame: MarkerViewport = {
+    floorId: floor,
+    originX: view.x,
+    originY: view.y,
+    scale,
+    width: app.screen.width,
+    height: app.screen.height,
+  };
+  ctx.layers.draw(frame);
+  ctx.screenOverlay?.draw(frame, app.canvas);
+  app.render();
+  return { renderedGridKey, renderedRouteKey, renderedSpatialKey };
+}

@@ -1,0 +1,149 @@
+import type { Container } from "pixi.js";
+import type { VenueDocument } from "@itagan/venue-model";
+import type { SeatVisualState } from "@itagan/venue-model/seat-state";
+import type { CacheBudget } from "./cache-budget";
+import type { LayerVisibility } from "./viewer-layers";
+import type {
+  ViewerCameraOptions,
+  ViewerGestureOptions,
+  ViewerLabels,
+  ViewerLodOptions,
+  ViewerRenderHooks,
+  ViewerTheme,
+} from "./theme";
+
+export interface ViewerMarqueeOptions {
+  /** 是否开启矩形框选模式（默认 false，零破坏现有平移/点击行为） */
+  enabled?: boolean;
+  /** 触发框选的修饰键，默认 "shift"；设为 "none" 时主按键拖拽直接框选 */
+  modifier?: "shift" | "none";
+  /** 视为有效框选的最小拖拽像素距离，默认 4 */
+  minDistance?: number;
+  fill?: string;
+  fillAlpha?: number;
+  stroke?: string;
+  strokeWidth?: number;
+}
+
+export interface ViewerViewportState {
+  /** 相对适屏倍率的百分比（100 = 适屏） */
+  zoom: number;
+  /** 原始视口缩放比例 */
+  scale: number;
+  /** 视口中心世界坐标（米） */
+  center: { x: number; z: number };
+}
+
+export interface FocusEntityOptions {
+  /** 适屏四周留白像素，默认 48 */
+  padding?: number;
+  /** 最大缩放比例上限，默认 2.8 */
+  maxZoom?: number;
+  /** 底部预留安全像素（如移动端底抽屉高度），居中时会向上避让 */
+  bottomInset?: number;
+}
+
+export interface ViewerBounds {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+export interface RouteOverlay {
+  /** Defaults to the active floor when set. */
+  floorId?: string;
+  id: string;
+  /** 世界米制折线点列 */
+  points: readonly { x: number; z: number }[];
+  color?: string;
+  width?: number;
+  dashed?: boolean;
+  startMarker?: boolean;
+  endMarker?: boolean;
+}
+
+export interface ProjectedLabel2D {
+  id: string;
+  text: string;
+  kind: "entity" | "seat" | "feature";
+  role?: string;
+  x: number;
+  y: number;
+}
+
+/**
+ * 轻量座位覆盖层：在不修改 VenueDocument 或占用 styleId 的前提下，
+ * 按 seatId 附加外圈高亮、角标圆点与短文本标签（如姓名、票价、分组标记）。
+ */
+export interface SeatOverlay {
+  /** 短标签文本（放大后显示） */
+  label?: string;
+  /** 标签文字颜色，默认 #17314d */
+  labelColor?: string;
+  /** 外圈高亮描边颜色 */
+  ringColor?: string;
+  /** 右上角角标圆点颜色 */
+  badgeColor?: string;
+}
+
+/** Options accepted by `createPixiViewer`. */
+export interface PixiViewerOptions {
+  /** Optional CSS-pixel layer, rendered after all world layers. */
+  screenOverlay?: {
+    background?: Container;
+    resetInput?(): void;
+    layer: Container;
+    draw(
+      frame: import("@itagan/venue-model/markers").MarkerViewport,
+      canvas: HTMLCanvasElement,
+    ): void;
+  };
+  layers?: LayerVisibility;
+  chunkSize?: number;
+  /** Compact caps the drawing buffer at CSS resolution and disables MSAA. */
+  renderProfile?: "auto" | "quality" | "compact";
+  /** Optional device pixel ratio cap (1–4). Defaults to 1 in compact mode, 2 otherwise. */
+  maxResolution?: number;
+  /** Notify once on crossing the estimated atlas + row texture budget. */
+  textureWarningBytes?: number;
+  cacheBudget?: CacheBudget;
+  onTexturePressure?: (bytes: number) => void;
+  onPaint?: (entityId: string, seatCount: number) => void;
+  label?: (
+    seat: Readonly<import("@itagan/venue-model").VenueSeat>,
+  ) => string | undefined;
+  validate?: (doc: VenueDocument) => readonly string[];
+  style?: (id: string, state: Readonly<SeatVisualState>) => SeatVisualState;
+  /** Custom predicate for non-seat selectable areas (defaults to kind === "standing"). */
+  isSelectableArea?: (
+    entity: Readonly<import("@itagan/venue-model").VenueEntity>,
+  ) => boolean;
+  /** 显示自适应世界坐标网格（默认 false） */
+  grid?: boolean;
+  /** 原生绘制 `doc.room` 房间边界层（默认 true，不可拾取） */
+  showRoom?: boolean;
+  /** 原生绘制 `doc.features` 空间要素层（默认 true，不可拾取） */
+  showFeatures?: boolean;
+  /** 初始画布主题颜色、字体与座位几何 Token */
+  theme?: ViewerTheme;
+  /** 可覆盖的展示文案与无障碍标签 */
+  labels?: ViewerLabels;
+  /** LOD 切换与栅格化阈值 */
+  lod?: ViewerLodOptions;
+  /** 自定义座位与选中态绘制钩子 */
+  renderHooks?: ViewerRenderHooks;
+  /** 相机缩放范围与滚轮/捏合/平移开关 */
+  camera?: ViewerCameraOptions;
+  /** 手势点击容差配置 */
+  gesture?: ViewerGestureOptions;
+  /** 可选矩形框选模式（默认关闭） */
+  marquee?: ViewerMarqueeOptions;
+  /** 框选松手后的回调，返回当前楼层选框内可见且可拾取的座位 ID 列表 */
+  onMarqueeSelect?: (seatIds: string[], event: PointerEvent) => void;
+  /** 派发 onPick/onPickEntity 前的拦截钩子；返回 false 阻止默认派发 */
+  onBeforePick?: (
+    hit: { placeId?: string; entityId?: string; kind?: string },
+    event: PointerEvent,
+  ) => boolean | void;
+}
