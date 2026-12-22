@@ -27,6 +27,8 @@
 | 0.7 | 紧凑模式总览上限降至 1280 px、`trimCaches`/`textureBudget`、组合持久化、双座拍卖优化 | 确认 `restoreScene` 校验 `format: "venue-scene"` 与 `minimumRevision` |
 | 0.8 | 上下文丢失/恢复回调、`continuous` 扫掠碰撞、`seatRadius`/`seatClearance`、`openSceneCheckpoints`、`adjacentRun`、`diagnoseAllocation`、`reviewSceneCommand` | 处理冷回切预热（`prepareOverview`）、部分排入校验（`complete`）及冲突重核 |
 | 0.9（分支 `feat/sdk-spatial-decouple`） | 落地 `./space`（`SpatialPolicy` 扩展 + `checkSightlines`）、破坏性英文枚举重构（不兼容旧中文枚举）、移除默认业务名、新增 `@itagan/venue-seating` | 按下方 0.9 枚举迁移表替换字段值，由宿主或 `@itagan/venue-seating` 显式提供对象名称 |
+| 0.12（`0.12.0-alpha.0`） | `polygonDraft().finish()` 默认 `kind` 由 `"stage"` 改为 `"object"`（支持 `x-*`）；拆分独立 `./routing` 子入口；`extension.fields` 支持受限递归嵌套 | 依赖旧 `"stage"` 默认值的下游需显式传 `kind: "stage"` |
+| 0.13（当前 `feat/0.13-iteration`） | `bindPointers` 将 `tap` 延后至原生 `click`；`createSceneViewer` 在 `performance`/`meeting` 预设下改为先执行 `trimCaches()` 再触发自定义 `onTexturePressure`（可用 `autoTrimOnPressure: false` 关闭）；根入口补齐 `EntityKind` / `Extension*` 类型导出；新增原生 `room` / `features` 分层、`objects` / `editor` 的 `renderHooks.drawEntity`、可选框选 `marquee`、`resolveEntityAssetKey`、`extractRoutingLayout`、`npm run pack:all` | 手工派发 `pointerdown`+`pointerup` 验证选座的测试需补发 `click`；自定义 `onTexturePressure` 如需手动接管裁剪请传 `autoTrimOnPressure: false`；有 `doc.room`/`doc.features` 的宿主可移除 `kind: "boundary"` 伪实体 |
 
 ## 0.9 枚举英文化破坏性迁移表
 
