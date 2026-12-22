@@ -223,6 +223,43 @@ export function createViewerSpace(
         }
       }
     },
+    /** Query all pickable seat IDs whose center falls inside a world-unit rectangle. */
+    querySeatsInRect(
+      floor: string,
+      minX: number,
+      minY: number,
+      maxX: number,
+      maxY: number,
+    ): string[] {
+      const loX = Math.min(minX, maxX);
+      const hiX = Math.max(minX, maxX);
+      const loY = Math.min(minY, maxY);
+      const hiY = Math.max(minY, maxY);
+      const blocks =
+        drawIndices.get(floor)?.queryRect({
+          minX: loX,
+          minY: loY,
+          maxX: hiX,
+          maxY: hiY,
+        }) ??
+        drawFloors.get(floor) ??
+        [];
+      const ids: string[] = [];
+      const seen = new Set<string>();
+      for (const { b, list } of blocks) {
+        if (b.pickable === false || !list.length) continue;
+        for (const seat of list) {
+          const pt = world(b, seat);
+          if (pt.x >= loX && pt.x <= hiX && pt.y >= loY && pt.y <= hiY) {
+            if (!seen.has(seat.id)) {
+              seen.add(seat.id);
+              ids.push(seat.id);
+            }
+          }
+        }
+      }
+      return ids;
+    },
     placeOwner,
     entityIndex,
     drawFloors,

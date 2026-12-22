@@ -18,6 +18,7 @@ export type {
 } from "@itagan/venue-model";
 export type { SeatVisualState } from "@itagan/venue-model/seat-state";
 import {
+  drawMarqueeRect,
   drawViewerGrid,
   createOverlayTiles,
   drawViewerRoutes,
@@ -56,6 +57,19 @@ import { bindViewerCamera } from "./viewer-camera";
 import { createViewerPipeline } from "./viewer-pipeline";
 import { createViewerSpace, shapeWorldBounds } from "./viewer-space";
 import { createViewerCache } from "./viewer-cache";
+
+export interface ViewerMarqueeOptions {
+  /** 是否开启矩形框选模式（默认 false，零破坏现有平移/点击行为） */
+  enabled?: boolean;
+  /** 触发框选的修饰键，默认 "shift"；设为 "none" 时主按键拖拽直接框选 */
+  modifier?: "shift" | "none";
+  /** 视为有效框选的最小拖拽像素距离，默认 4 */
+  minDistance?: number;
+  fill?: string;
+  fillAlpha?: number;
+  stroke?: string;
+  strokeWidth?: number;
+}
 
 export interface ViewerViewportState {
   /** 相对适屏倍率的百分比（100 = 适屏） */
@@ -171,6 +185,10 @@ export function createPixiViewer(
     camera?: ViewerCameraOptions;
     /** 手势点击容差配置 */
     gesture?: ViewerGestureOptions;
+    /** 可选矩形框选模式（默认关闭） */
+    marquee?: ViewerMarqueeOptions;
+    /** 框选松手后的回调，返回当前楼层选框内可见且可拾取的座位 ID 列表 */
+    onMarqueeSelect?: (seatIds: string[], event: PointerEvent) => void;
     /** 派发 onPick/onPickEntity 前的拦截钩子；返回 false 阻止默认派发 */
     onBeforePick?: (
       hit: { placeId?: string; entityId?: string; kind?: string },
@@ -234,6 +252,10 @@ export function createPixiViewer(
   const routeLayer = new Graphics();
   const overlayLayer = new Container();
   overlayLayer.eventMode = "none";
+  const marqueeLayer = new Graphics();
+  marqueeLayer.eventMode = "none";
+  marqueeLayer.visible = false;
+  let marqueeConfig: ViewerMarqueeOptions = { ...options.marquee };
   const overlays = createOverlayTiles(overlayLayer, metersPerUnit, (id) =>
     placeOwner.has(id) ? model.getSeat(id) : undefined,
   );
@@ -267,6 +289,7 @@ export function createPixiViewer(
     error: emitError,
     resetInput() {
       pointers?.cancel();
+      drawMarqueeRect(marqueeLayer, undefined);
       pointerEvents.clearHover();
       options.screenOverlay?.resetInput?.();
     },
@@ -646,12 +669,61 @@ export function createPixiViewer(
       app.stage.addChild(view);
       if (options.screenOverlay)
         app.stage.addChild(options.screenOverlay.layer);
+      app.stage.addChild(marqueeLayer);
       if (theme.background) app.renderer.background.color = theme.background;
       layers.attach(view);
+      const clientToScreen = (clientX: number, clientY: number) => {
+        const rect = app.canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return { x: 0, y: 0 };
+        return {
+          x: ((clientX - rect.left) * app.screen.width) / rect.width,
+          y: ((clientY - rect.top) * app.screen.height) / rect.height,
+        };
+      };
       pointers = bindPointers(app.canvas, view, () => redraw(true), {
         pan: options.camera?.pan,
         mouseTapSlop: options.gesture?.mouseTapSlop,
         touchTapSlop: options.gesture?.touchTapSlop,
+        marquee: {
+          isActive(e) {
+            if (!marqueeConfig.enabled) return false;
+            const mod = marqueeConfig.modifier ?? "shift";
+            return mod === "none" ? true : e.shiftKey;
+          },
+          get minDistance() {
+            return marqueeConfig.minDistance ?? 4;
+          },
+          move(from, to) {
+            const a = clientToScreen(from.x, from.y);
+            const b = clientToScreen(to.x, to.y);
+            drawMarqueeRect(
+              marqueeLayer,
+              {
+                x: Math.min(a.x, b.x),
+                y: Math.min(a.y, b.y),
+                width: Math.abs(b.x - a.x),
+                height: Math.abs(b.y - a.y),
+              },
+              marqueeConfig,
+            );
+            app.render();
+          },
+          end(from, to, e) {
+            drawMarqueeRect(marqueeLayer, undefined);
+            app.render();
+            if (!view) return;
+            const a = clientToScreen(from.x, from.y);
+            const b = clientToScreen(to.x, to.y);
+            const wa = view.toWorld(a.x, a.y);
+            const wb = view.toWorld(b.x, b.y);
+            const ids = space.querySeatsInRect(floor, wa.x, wa.y, wb.x, wb.y);
+            options.onMarqueeSelect?.(ids, e);
+          },
+          cancel() {
+            drawMarqueeRect(marqueeLayer, undefined);
+            app.render();
+          },
+        },
         tap(e) {
           const hit = hitTest(e);
           if (options.onBeforePick?.(hit, e) === false) return;
@@ -780,6 +852,18 @@ export function createPixiViewer(
     mount,
     destroy,
     fit,
+    /** 动态开关或更新可选矩形框选配置 */
+    setMarquee(next: boolean | Partial<ViewerMarqueeOptions>) {
+      if (typeof next === "boolean") {
+        marqueeConfig = { ...marqueeConfig, enabled: next };
+      } else {
+        marqueeConfig = { ...marqueeConfig, ...next };
+      }
+      if (!marqueeConfig.enabled) {
+        drawMarqueeRect(marqueeLayer, undefined);
+        if (initialized && view) app.render();
+      }
+    },
     select: model.select,
     getSeat: model.getSeat,
     switchFloor: model.switchFloor,
