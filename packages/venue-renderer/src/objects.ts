@@ -93,6 +93,17 @@ type Options = {
   /** CPU time through Pixi command submission, not GPU presentation. */
   onProject?: () => void;
   onRender?: (durationMs: number, dragging: boolean) => void;
+  /**
+   * Fired after initial mount completes whenever the camera viewport
+   * (`floorId`, `scale`, `x`, `y`) changes (e.g. pan, zoom, fit, floor switch).
+   * Safe for calling `projectMarkers()` to sync external DOM overlays.
+   */
+  onViewChange?: (view: {
+    floorId: string;
+    scale: number;
+    x: number;
+    y: number;
+  }) => void;
   enabled: () => boolean;
   snap: () => boolean;
   /** 可覆盖的无障碍标签与键盘微调提示文案 */
@@ -180,6 +191,8 @@ export async function mountObjectEditor(
       }
     | undefined;
   let hold: { key: string; fast: boolean; ticks: number } | undefined;
+  let ready = false;
+  let lastViewKey = "";
   const events = new AbortController(),
     config = { signal: events.signal };
   let snapshot: ObjectSnapshot, shapes: DrawShape[];
@@ -296,6 +309,18 @@ export async function mountObjectEditor(
         compact,
       );
     app.render();
+    if (ready && options.onViewChange) {
+      const viewKey = `${activeFloor}|${zoom}|${view.x}|${view.y}`;
+      if (viewKey !== lastViewKey) {
+        lastViewKey = viewKey;
+        options.onViewChange({
+          floorId: activeFloor,
+          scale: zoom,
+          x: view.x,
+          y: view.y,
+        });
+      }
+    }
     options.onRender?.(performance.now() - start, !!change);
   }
   const queue = editorFrames(paint, cancel);
@@ -468,6 +493,7 @@ export async function mountObjectEditor(
   try {
     host.appendChild(canvas);
     update(initial);
+    ready = true;
     observer.observe(host);
   } catch (e) {
     destroy();
@@ -790,19 +816,28 @@ export async function mountObjectEditor(
       overview.release();
       draw();
     },
-    /** 通用只读幽灵轮廓（米制）。传 `[]` 清空；不修改 snapshot、不进入命令历史。 */
+    /**
+     * 通用只读幽灵轮廓（米制）。传 `[]` 清空；不修改 snapshot、不进入命令历史。
+     * 注意：`shape.floorId` 与当前楼层不匹配时会被静默跳过（不抛错）。
+     */
     setPreviewShapes(items: readonly ObjectPreviewShape[]) {
       requireActive();
       ghosts.set(items);
       draw();
     },
-    /** 全量替换标记；整批校验失败时保持原状并抛出 `VenueError`。 */
+    /**
+     * 全量替换标记；整批校验失败时保持原状并抛出 `VenueError`。
+     * 注意：`point.floorId` 必须存在于 `doc.floors` 中，否则抛出 `INVALID_ARGUMENT`。
+     */
     setMarkers(items: readonly VenueMarker[]) {
       requireActive();
       markers.set(snapshot.document, items);
       draw();
     },
-    /** 增量更新标记；值为 `null` 表示删除。 */
+    /**
+     * 增量更新标记；值为 `null` 表示删除。
+     * 注意：`point.floorId` 必须存在于 `doc.floors` 中，否则抛出 `INVALID_ARGUMENT`。
+     */
     patchMarkers(changes: Iterable<readonly [string, VenueMarker | null]>) {
       requireActive();
       markers.patch(snapshot.document, changes);

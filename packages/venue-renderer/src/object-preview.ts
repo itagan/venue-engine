@@ -4,7 +4,7 @@ import { VenueError } from "@itagan/venue-model/viewer";
 
 /** 样式字段：颜色为 CSS 颜色串，线宽/虚线单位为屏幕 CSS 像素。 */
 export interface ObjectPreviewStyle {
-  /** 仅在该楼层显示；省略时在所有楼层显示。 */
+  /** 仅在该楼层显示；省略时在所有楼层显示。不匹配当前楼层的图形会被静默跳过（不抛错）。 */
   floorId?: string;
   /** 填充色，默认 `#156bea`。传 `null` 表示不填充。 */
   fill?: string | null;

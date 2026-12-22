@@ -34,13 +34,17 @@ export interface MarkerOptions {
   gap?: number;
   avoidOverlap?: boolean;
   labelMode?: "canvas" | "external";
+  /** Optional CSS font used when measuring label bounds (e.g. `"600 11px system-ui, sans-serif"`). */
+  font?: string;
   styles?: Record<string, MarkerStyle>;
 }
 
 export interface ProjectedMarker {
   id: string;
   label: string;
+  /** Label box **center** X coordinate in CSS pixels (not top-left). */
   x: number;
+  /** Label box **center** Y coordinate in CSS pixels (not top-left). */
   y: number;
   width: number;
   height: number;

@@ -27,7 +27,7 @@ export function createObjectMarkers(options?: MarkerOptions) {
   function measureLabel(label: string) {
     measureContext ??= document.createElement("canvas").getContext("2d");
     if (!measureContext) return label.length * 12;
-    measureContext.font = "600 12px system-ui, sans-serif";
+    measureContext.font = options?.font ?? "600 12px system-ui, sans-serif";
     return measureContext.measureText(label).width;
   }
 
