@@ -5,6 +5,8 @@ import type { MarkerViewport } from "@itagan/venue-model/markers";
 const slots = [
   "underlay",
   "grid",
+  "room",
+  "features",
   "venue",
   "routes",
   "custom",

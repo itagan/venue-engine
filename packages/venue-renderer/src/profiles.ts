@@ -52,6 +52,8 @@ export type SceneConfig = Pick<
   | "theme"
   | "layers"
   | "grid"
+  | "showRoom"
+  | "showFeatures"
   | "lod"
   | "camera"
   | "gesture"
@@ -121,6 +123,8 @@ export function resolveSceneConfig(
             "chunkSize",
             "theme",
             "grid",
+            "showRoom",
+            "showFeatures",
             "layers",
             "lod",
             "camera",
@@ -165,6 +169,9 @@ export function resolveSceneConfig(
   const { minScale = 0.001, maxScale = 10 } = config.camera!;
   if (
     typeof config.grid !== "boolean" ||
+    (config.showRoom !== undefined && typeof config.showRoom !== "boolean") ||
+    (config.showFeatures !== undefined &&
+      typeof config.showFeatures !== "boolean") ||
     [config.textureWarningBytes, config.chunkSize].some(
       (v) => v !== undefined && (!Number.isSafeInteger(v) || v < 1),
     ) ||
@@ -241,6 +248,8 @@ export function createSceneViewer(
     autoTrimOnPressure,
     theme,
     grid,
+    showRoom,
+    showFeatures,
     layers,
     camera,
     gesture,
@@ -259,6 +268,8 @@ export function createSceneViewer(
       markers,
       theme,
       grid,
+      showRoom,
+      showFeatures,
       layers,
       camera,
       gesture,

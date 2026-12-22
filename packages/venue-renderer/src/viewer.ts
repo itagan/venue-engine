@@ -22,6 +22,7 @@ import {
   createOverlayTiles,
   drawViewerRoutes,
 } from "./viewer-overlays";
+import { drawDocumentSpatialLayers } from "./spatial-layer";
 import { createViewerPointerEvents } from "./viewer-hover";
 import {
   computeFocusFrame,
@@ -154,6 +155,10 @@ export function createPixiViewer(
     ) => boolean;
     /** 显示自适应世界坐标网格（默认 false） */
     grid?: boolean;
+    /** 原生绘制 `doc.room` 房间边界层（默认 true，不可拾取） */
+    showRoom?: boolean;
+    /** 原生绘制 `doc.features` 空间要素层（默认 true，不可拾取） */
+    showFeatures?: boolean;
     /** 初始画布主题颜色、字体与座位几何 Token */
     theme?: ViewerTheme;
     /** 可覆盖的展示文案与无障碍标签 */
@@ -220,7 +225,12 @@ export function createPixiViewer(
   let routeVersion = 0;
   let renderedRouteKey = "";
   let renderedGridKey = "";
+  let renderedSpatialKey = "";
   const gridLayer = new Graphics();
+  const roomLayer = new Graphics();
+  roomLayer.eventMode = "none";
+  const featuresLayer = new Graphics();
+  featuresLayer.eventMode = "none";
   const routeLayer = new Graphics();
   const overlayLayer = new Container();
   overlayLayer.eventMode = "none";
@@ -264,6 +274,7 @@ export function createPixiViewer(
       pressure = false;
       cache.reset();
       overlays.invalidate();
+      renderedSpatialKey = "";
       layers.invalidate();
     },
   });
@@ -285,18 +296,25 @@ export function createPixiViewer(
   let closed = false;
   let initialized = false;
   let floor = model.floorId;
+  const initialLayerVisibility: LayerVisibility = {
+    ...(options.showRoom === false ? { room: false } : {}),
+    ...(options.showFeatures === false ? { features: false } : {}),
+    ...options.layers,
+  };
   const layers = createViewerLayers(
     {
       underlay: options.screenOverlay?.background
         ? [options.screenOverlay.background]
         : [],
       grid: [gridLayer],
+      room: [roomLayer],
+      features: [featuresLayer],
       venue: [overview.sprite, layer, marks],
       routes: [routeLayer],
       custom: [customLayer],
       overlays: [overlayLayer],
     },
-    options.layers ?? {},
+    initialLayerVisibility,
     redraw,
   );
 
@@ -474,6 +492,21 @@ export function createPixiViewer(
         cache.lastDrawKey = drawKey;
       }
       if (gridLayer.renderable) drawGrid();
+      if (roomLayer.renderable || featuresLayer.renderable) {
+        renderedSpatialKey = drawDocumentSpatialLayers(
+          roomLayer,
+          featuresLayer,
+          data,
+          floor,
+          metersPerUnit,
+          scale,
+          renderedSpatialKey,
+          theme,
+          themeVersion,
+          roomLayer.renderable,
+          featuresLayer.renderable,
+        );
+      }
       if (routeLayer.renderable) drawRoutes();
       if (overlayLayer.renderable)
         overlays.draw(
@@ -507,6 +540,7 @@ export function createPixiViewer(
     shapes = floors.get(floor) ?? [];
     cache.dropVisible();
     renderedRouteKey = "";
+    renderedSpatialKey = "";
     pointerEvents.clearHover();
     options.screenOverlay?.resetInput?.();
   }
@@ -559,6 +593,7 @@ export function createPixiViewer(
     routes.clear();
     renderedRouteKey = "";
     renderedGridKey = "";
+    renderedSpatialKey = "";
     host = undefined;
     view = undefined;
     layers.destroy();
