@@ -6,7 +6,7 @@
 
 - **版本对齐与打包治理**：三包统一升至 `0.14.0-alpha.0`，`scripts/pack-all.mjs` 新增三包版本与内部依赖一致性校验。
 - **统一参数化文档 Phase A**：`VenueEntity` 新增可选 `parametric?: ParametricSpec`（`ParametricGenerator` / `ParametricSpec` 从根入口与 `./scene` 导出），复用 `isValidExtensionFields` 校验；`toVenueDocument(plan)` 按米制无损写入。
-- **`mountObjectEditor` 只读预览层与标记投影**：新增 `object-preview.ts`，`./objects` 补齐 `setPreviewShapes`、`setMarkers`、`patchMarkers`、`projectMarkers` 与完整 `destroy()` 清理。
+- **`mountObjectEditor` 只读预览层与标记投影**：新增 `object-preview.ts`，`./objects` 补齐 `setPreviewShapes`、`setMarkers`、`patchMarkers`、`projectMarkers` 与完整 `destroy()` 清理；随后补齐 `onViewChange` 相机变化回调、`MarkerOptions.font` 测量字体配置，并在 JSDoc 中明确 `ProjectedMarker` 中心点语义与 `floorId` 校验差异。
 - **寻路去重与缓存**：`findRoute` 内部复用 `extractRoutingLayout`，`RouteOptions` 支持可选 `layouts` 缓存（自动排除起终点所在实体）。
 - **`viewer.ts` 拆解与选区聚焦**：拆分 `viewer-types.ts`、`viewer-marquee.ts`、`viewer-focus.ts`、`viewer-draw.ts`（`viewer.ts` 从 1,038 行降至 730 行），新增 `focusSeats` / `focusSelection`（`createSceneViewer` 自动继承）。
 - **文档与预算**：补充 `checkClearance` JSDoc（语义不变），更新 `reviews/budgets.json` 并同步参考文档。

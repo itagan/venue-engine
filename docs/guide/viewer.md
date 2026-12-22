@@ -216,7 +216,7 @@ viewer.patchAppearance({ markers: { gap: 6 }, grid: true })
 - `default` 使用自动渲染、关闭网格、最多 100 条。演出 `performance` 使用 compact 和 20 条上限，会务 `meeting` 使用自动渲染、网格和个人、换座、引导样式。两业务预设默认纹理告警为 24 MiB。
 - 标记 ID 独立于座位和实体 ID。点坐标为楼层米制 XZ，实体使用中心点，座位跟随其所属楼层和图层。隐藏图层不显示，未知锚点或同批重复 ID 拒绝整批。增量值为完整替换记录，null 删除。标记不写入几何、库存或分配。
 - `offset` 为相对锚点的 CSS 像素偏移，默认上方 24 px。先按当前楼层、可视范围和相机 scale 过滤，再按 priority 降序、同级插入顺序布局。优先尝试指定位置，冲突时尝试下方和更远位置，无空间则隐藏。避让只在本标记层内生效。可配置 `avoidOverlap`、`gap`、`limit`。大规模逐席色环、徽标继续用分块的 `patchSeatOverlays`。
-- 默认使用画布单行文本。设 `markers.labelMode` 为 `external` 后可在 `onViewportChange` 中用 `projectMarkers()` 取得最近渲染帧的屏幕中心、尺寸和颜色，供 DOM 以相同边界定位。使用纯文本绑定并保持容器指针穿透。仅 `interactive: true` 在点击时拦截底层选择，`onBeforePick` 仍可取消派发。
+- 默认使用画布单行文本。设 `markers.labelMode` 为 `external` 后可在 `onViewportChange` 中用 `projectMarkers()` 取得最近渲染帧的屏幕**中心点**（`x` / `y`，CSS 像素，非左上角）、尺寸和颜色，供 DOM 以相同边界定位（例如 `transform: translate(-50%, -50%)`）。可通过 `markers.font` 指定测量字体（默认 `"600 12px system-ui, sans-serif"`），以与外部 DOM 样式严格一致。使用纯文本绑定并保持容器指针穿透。仅 `interactive: true` 在点击时拦截底层选择，`onBeforePick` 仍可取消派发。
 
 ## 已校准底图
 

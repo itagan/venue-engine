@@ -55,6 +55,13 @@ const editor = await mountObjectEditor(host, {
 - 一旦几何、标签或展示比例发生任何变化，必须递增 `geometryRevision`；同文档同修订必须保证几何内容完全一致。
 - 传入新快照会立即中止当前未完成的手势拖动。
 
+### 只读预览层与冲突标记投影（`0.14`）
+
+- **`setPreviewShapes(items: readonly ObjectPreviewShape[])`**：在实体层之上、选中手柄层之下绘制只读不可拾取的米制幽灵轮廓（`rect` / `circle` / `polygon`，支持 `floorId` / `fill` / `stroke` / `dash`）；传 `[]` 清空，不修改 `snapshot` 与撤销历史。注意：与当前楼层不匹配的 `shape.floorId` 会被**静默跳过**（不抛错）。
+- **`setMarkers(items)` / `patchMarkers(changes)` / `projectMarkers()` + `options.markers`**：维护独立 ID 空间的标记存储，文档更新时自动清理失效的 `entity` / `seat` 锚点，不进入命令历史。注意：`point.floorId` 必须存在于 `doc.floors` 中，否则抛出 `VenueError("INVALID_ARGUMENT")`。
+- **`onViewChange`**：初始化挂载完成后，仅在 `(floorId, scale, x, y)` 实际变化时触发（平移、缩放、`fit`、切楼层），适合直接调用 `editor.projectMarkers()` 同步外部 DOM 浮标，无需再借用 `onRender`。
+- **`ProjectedMarker` 坐标与字体**：`x` / `y` 为标签盒**中心点**坐标（CSS 像素，DOM 定位需配合 `transform: translate(-50%, -50%)`）；可通过 `options.markers.font` 指定与宿主 CSS 一致的测量字体（默认 `"600 12px system-ui, sans-serif"`）。
+
 ## 方案 C：无画布编辑核心（`createEditor`）
 
 ```ts
