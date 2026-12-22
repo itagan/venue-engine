@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+- **行为变更提示**：
+  - `bindPointers` 将 `tap` 回调从 `pointerup` 延后至原生 `click` 触发，**外部测试如手工派发 `pointerdown`+`pointerup` 验证选座，需补发 `click` 事件**。
+- **`0.13-prep` 收口修复**：
+  - `checkClearance` 分别判定 `aPlanar` 与 `bPlanar`，修复「2D 零高度投影 + 3D 同层有高度实体」混合场景的漏检（零高度面落于 3D 顶面之上仍跳过）；
+  - `bindPointers` 为 `pendingTap` 增加陈旧事件兜底（校验可信非指针 `click` `isTrusted && detail === 0`、时间间隔 `<= 500ms` 与坐标距离 `<= 24px`），避免残留 `pendingTap` 被后续无关 `click` 误消费；
+  - `presets.meeting` 补齐默认 `cacheBudget`（与 `performance` 对齐，支持调用方覆盖），`createSceneViewer` 默认 `onTexturePressure` 自动调用 `trimCaches()` 扩展至 `preset === "performance" || preset === "meeting"`。
+
 ## [0.12.0-alpha.0]
 
 - **破坏性/行为变更提醒**：

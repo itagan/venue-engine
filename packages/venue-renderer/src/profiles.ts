@@ -62,6 +62,12 @@ export type SceneAppearance = Pick<
 >;
 export type ScenePreset = "default" | "performance" | "meeting";
 
+const DEFAULT_PRESSURE_CACHE_BUDGET = {
+  overviewBytes: 4 * 1024 ** 2,
+  rowBytes: 12 * 1024 ** 2,
+  stampBytes: 2 * 1024 ** 2,
+};
+
 const presets: Record<ScenePreset, SceneConfig> = {
   default: {
     renderProfile: "auto",
@@ -76,16 +82,13 @@ const presets: Record<ScenePreset, SceneConfig> = {
   },
   performance: {
     renderProfile: "compact",
-    cacheBudget: {
-      overviewBytes: 4 * 1024 ** 2,
-      rowBytes: 12 * 1024 ** 2,
-      stampBytes: 2 * 1024 ** 2,
-    },
+    cacheBudget: DEFAULT_PRESSURE_CACHE_BUDGET,
     textureWarningBytes: 24 * 1024 * 1024,
     markers: { limit: 20, styles: { selection: { background: "#17314d" } } },
   },
   meeting: {
     grid: true,
+    cacheBudget: DEFAULT_PRESSURE_CACHE_BUDGET,
     textureWarningBytes: 24 * 1024 * 1024,
     markers: {
       styles: {
@@ -338,7 +341,8 @@ export function createSceneViewer(
   const viewer = createPixiViewer(doc, {
     ...config,
     ...hooks,
-    ...(preset === "performance" && !hooks.onTexturePressure
+    ...((preset === "performance" || preset === "meeting") &&
+    !hooks.onTexturePressure
       ? {
           onTexturePressure() {
             viewer.trimCaches();

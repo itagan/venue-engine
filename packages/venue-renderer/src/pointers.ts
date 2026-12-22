@@ -1,6 +1,9 @@
 import { createGestures, type GesturePort } from "@itagan/venue-interaction";
 import type { CameraContainer } from "./camera";
 
+const PENDING_TAP_MAX_AGE_MS = 500;
+const PENDING_TAP_MAX_DIST_PX = 24;
+
 // DOM capture and viewport projection stay outside the headless state machine.
 export function bindPointers(
   canvas: HTMLCanvasElement,
@@ -13,12 +16,12 @@ export function bindPointers(
   // Decouple gesture recognition (pointerup) from pick commitment (click):
   // firing host `tap` inside native `click` prevents trailing clicks from
   // penetrating newly mounted modal overlays while preserving User Activation.
-  let pendingTap: PointerEvent | undefined;
+  let pendingTap: { event: PointerEvent; time: number } | undefined;
   const gestures = createGestures<PointerEvent>({
     ...options,
     tap: options.tap
       ? (e) => {
-          pendingTap = e;
+          pendingTap = { event: e, time: Date.now() };
         }
       : undefined,
     camera({ from, to, factor }) {
@@ -54,9 +57,16 @@ export function bindPointers(
     "click",
     (e) => {
       if (!pendingTap) return;
-      const tapEvent = pendingTap;
+      const { event: tapEvent, time } = pendingTap;
       pendingTap = undefined;
       if (e.button !== 0) return;
+      if (e.isTrusted && e.detail === 0) return;
+      if (Date.now() - time > PENDING_TAP_MAX_AGE_MS) return;
+      if (
+        Math.hypot(e.clientX - tapEvent.clientX, e.clientY - tapEvent.clientY) >
+        PENDING_TAP_MAX_DIST_PX
+      )
+        return;
       options.tap?.(tapEvent);
     },
     config,
