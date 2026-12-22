@@ -294,7 +294,17 @@ export function checkClearance(
       const aTop = a.topY ?? aBase + a.shape.height;
       const bBase = b.baseY ?? 0;
       const bTop = b.topY ?? bBase + b.shape.height;
-      if (aTop <= bBase + 1e-6 || bTop <= aBase + 1e-6) return;
+      const aPlanar = aTop - aBase <= 1e-6;
+      const bPlanar = bTop - bBase <= 1e-6;
+      if (aPlanar && bPlanar) {
+        if (Math.abs(aBase - bBase) > 1e-6) return;
+      } else if (aPlanar) {
+        if (aBase < bBase - 1e-6 || aBase >= bTop - 1e-6) return;
+      } else if (bPlanar) {
+        if (bBase < aBase - 1e-6 || bBase >= aTop - 1e-6) return;
+      } else if (aTop <= bBase + 1e-6 || bTop <= aBase + 1e-6) {
+        return;
+      }
     }
     const gap = separation(a.shape, b.shape);
     if (gap + 1e-6 < minGap) {

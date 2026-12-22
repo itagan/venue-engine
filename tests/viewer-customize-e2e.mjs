@@ -228,6 +228,14 @@ try {
           bubbles: true,
         }),
       );
+      canvas.dispatchEvent(
+        new MouseEvent("click", {
+          button: 0,
+          clientX: cx,
+          clientY: cy,
+          bubbles: true,
+        }),
+      );
     };
     tap();
     const pickedWhileBlocked = picked.length;

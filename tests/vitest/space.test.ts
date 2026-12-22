@@ -206,4 +206,44 @@ describe("checkClearance", () => {
     expect(actual.length).toBeGreaterThan(0);
     expect(actual.map((x) => ({ aId: x.aId, bId: x.bId }))).toEqual(expected);
   });
+
+  it("checks horizontal clearance for coplanar 2D zero-height volumes", () => {
+    const a = { ...makeBox("p-a", 0, 0, 2, 0), baseY: 0, topY: 0 };
+    const b = { ...makeBox("p-b", 1, 0, 2, 0), baseY: 0, topY: 0 };
+    const upper = { ...makeBox("p-c", 1, 0, 2, 0), baseY: 4, topY: 4 };
+    const issues = checkClearance([a, b, upper], 0.6);
+    expect(issues).toHaveLength(1);
+    expect(issues[0].aId).toBe("p-a");
+    expect(issues[0].bId).toBe("p-b");
+    expect(issues[0].gap).toBe(0);
+  });
+
+  it("detects clearance between a zero-height planar volume and a same-layer 3D volume", () => {
+    const planar = { ...makeBox("planar", 0, 0, 2, 0), baseY: 0, topY: 0 };
+    const box = { ...makeBox("box", 2.4, 0, 2, 1.2), baseY: 0, topY: 1.2 };
+
+    const issuesAB = checkClearance([planar, box], 0.8);
+    expect(issuesAB).toHaveLength(1);
+    expect(issuesAB[0].aId).toBe("planar");
+    expect(issuesAB[0].bId).toBe("box");
+    expect(issuesAB[0].gap).toBeCloseTo(0.4, 6);
+
+    const issuesBA = checkClearance([box, planar], 0.8);
+    expect(issuesBA).toHaveLength(1);
+    expect(issuesBA[0].aId).toBe("box");
+    expect(issuesBA[0].bId).toBe("planar");
+    expect(issuesBA[0].gap).toBeCloseTo(0.4, 6);
+  });
+
+  it("skips collision when a zero-height planar volume sits on top of a 3D volume", () => {
+    const upperPlanar = {
+      ...makeBox("upper-planar", 0, 0, 2, 0),
+      baseY: 1.2,
+      topY: 1.2,
+    };
+    const box = { ...makeBox("box", 1, 0, 2, 1.2), baseY: 0, topY: 1.2 };
+
+    expect(checkClearance([upperPlanar, box], 0.8)).toEqual([]);
+    expect(checkClearance([box, upperPlanar], 0.8)).toEqual([]);
+  });
 });
