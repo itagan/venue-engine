@@ -45,6 +45,47 @@ export interface ViewerTheme {
   };
 }
 
+/** Merge two `ViewerTheme` objects, preserving nested `room`, per-role `features`, and `seat` overrides. */
+export function mergeViewerTheme(
+  base: ViewerTheme | undefined,
+  next: ViewerTheme | undefined,
+): ViewerTheme {
+  if (!next) return base ? { ...base } : {};
+  let mergedFeatures: ViewerTheme["features"] | undefined;
+  if (base?.features || next.features) {
+    const features: NonNullable<ViewerTheme["features"]> = {};
+    if (base?.features) {
+      for (const [role, style] of Object.entries(base.features)) {
+        if (style) {
+          features[role as keyof NonNullable<ViewerTheme["features"]>] = {
+            ...style,
+          };
+        }
+      }
+    }
+    if (next.features) {
+      for (const [role, style] of Object.entries(next.features)) {
+        if (style) {
+          const key = role as keyof NonNullable<ViewerTheme["features"]>;
+          features[key] = { ...features[key], ...style };
+        }
+      }
+    }
+    mergedFeatures = features;
+  }
+  return {
+    ...base,
+    ...next,
+    ...(base?.room || next.room
+      ? { room: { ...base?.room, ...next.room } }
+      : {}),
+    ...(mergedFeatures ? { features: mergedFeatures } : {}),
+    ...(base?.seat || next.seat
+      ? { seat: { ...base?.seat, ...next.seat } }
+      : {}),
+  };
+}
+
 export interface ViewerLabels {
   standingCapacity?: (name: string, capacity: number) => string;
   companion?: string;

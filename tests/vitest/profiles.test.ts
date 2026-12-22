@@ -184,4 +184,39 @@ describe("profiles presets and pressure defaults", () => {
     expect(mockTrimCaches).toHaveBeenCalledTimes(1);
     expect(customPressure).toHaveBeenCalledWith(123);
   });
+
+  it("deep-merges theme.room and per-role theme.features across config layers", () => {
+    const merged = resolveSceneConfig(
+      "meeting",
+      {
+        theme: {
+          room: { fill: "#ffffff", strokeWidth: 2 },
+          features: {
+            zone: { fill: "#eff6ff", stroke: "#60a5fa" },
+            entrance: { fill: "#dcfce7" },
+          },
+        },
+      },
+      {
+        theme: {
+          room: { stroke: "#334155" },
+          features: {
+            zone: { fillAlpha: 0.25 },
+            exit: { fill: "#fee2e2" },
+          },
+        },
+      },
+    );
+
+    expect(merged.theme?.room).toEqual({
+      fill: "#ffffff",
+      strokeWidth: 2,
+      stroke: "#334155",
+    });
+    expect(merged.theme?.features).toEqual({
+      zone: { fill: "#eff6ff", stroke: "#60a5fa", fillAlpha: 0.25 },
+      entrance: { fill: "#dcfce7" },
+      exit: { fill: "#fee2e2" },
+    });
+  });
 });

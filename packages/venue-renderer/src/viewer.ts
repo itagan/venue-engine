@@ -32,15 +32,16 @@ import {
   resolveFocusSeatFrame,
 } from "./viewer-labels";
 import type { DrawShape, Palette } from "./shape";
-import type {
-  EntityRenderContext,
-  SeatRenderContext,
-  ViewerCameraOptions,
-  ViewerGestureOptions,
-  ViewerLabels,
-  ViewerLodOptions,
-  ViewerRenderHooks,
-  ViewerTheme,
+import {
+  mergeViewerTheme,
+  type EntityRenderContext,
+  type SeatRenderContext,
+  type ViewerCameraOptions,
+  type ViewerGestureOptions,
+  type ViewerLabels,
+  type ViewerLodOptions,
+  type ViewerRenderHooks,
+  type ViewerTheme,
 } from "./theme";
 export type {
   EntityRenderContext,
@@ -711,7 +712,7 @@ export function createPixiViewer(
           end(from, to, e) {
             drawMarqueeRect(marqueeLayer, undefined);
             app.render();
-            if (!view) return;
+            if (!view || !marqueeConfig.enabled) return;
             const a = clientToScreen(from.x, from.y);
             const b = clientToScreen(to.x, to.y);
             const wa = view.toWorld(a.x, a.y);
@@ -860,6 +861,7 @@ export function createPixiViewer(
         marqueeConfig = { ...marqueeConfig, ...next };
       }
       if (!marqueeConfig.enabled) {
+        pointers?.cancel();
         drawMarqueeRect(marqueeLayer, undefined);
         if (initialized && view) app.render();
       }
@@ -902,11 +904,7 @@ export function createPixiViewer(
       if (overlays.patch(changes) && overlayLayer.renderable) redraw();
     },
     setTheme(next: ViewerTheme) {
-      theme = {
-        ...theme,
-        ...next,
-        ...(next.seat ? { seat: { ...theme.seat, ...next.seat } } : {}),
-      };
+      theme = mergeViewerTheme(theme, next);
       themeVersion++;
       contentRevision++;
       if (initialized && next.background) {

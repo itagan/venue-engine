@@ -268,4 +268,39 @@ describe("bindPointers", () => {
 
     binding.destroy();
   });
+
+  it("cancels an active marquee drag via binding.cancel() without firing end on pointerup", () => {
+    const canvas = createMockTarget();
+    const win = createMockTarget();
+    vi.stubGlobal("window", win);
+    const tap = vi.fn();
+    const marquee = {
+      isActive: () => true,
+      minDistance: 4,
+      move: vi.fn(),
+      end: vi.fn(),
+      cancel: vi.fn(),
+    };
+    const binding = bindPointers(
+      canvas as unknown as HTMLCanvasElement,
+      createMockView(),
+      vi.fn(),
+      { tap, marquee },
+    );
+
+    canvas.dispatch("pointerdown", makePointer({ clientX: 10, clientY: 10 }));
+    canvas.dispatch("pointermove", makePointer({ clientX: 80, clientY: 90 }));
+    expect(marquee.move).toHaveBeenCalledTimes(1);
+
+    binding.cancel();
+    expect(marquee.cancel).toHaveBeenCalledTimes(1);
+
+    canvas.dispatch("pointerup", makePointer({ clientX: 80, clientY: 90 }));
+    canvas.dispatch("click", makeClick({ clientX: 80, clientY: 90 }));
+
+    expect(marquee.end).not.toHaveBeenCalled();
+    expect(tap).not.toHaveBeenCalled();
+
+    binding.destroy();
+  });
 });
