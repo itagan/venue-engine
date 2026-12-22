@@ -1,4 +1,4 @@
-import { resolveRenderResolution, type CacheBudget } from "./cache-budget";
+import { resolveRenderResolution } from "./cache-budget";
 export type { CacheBudget } from "./cache-budget";
 import { createViewerLayers, type LayerVisibility } from "./viewer-layers";
 export type { LayerVisibility, WorldLayerOptions } from "./viewer-layers";
@@ -18,19 +18,13 @@ export type {
 } from "@itagan/venue-model";
 export type { SeatVisualState } from "@itagan/venue-model/seat-state";
 import {
-  drawMarqueeRect,
   drawViewerGrid,
   createOverlayTiles,
   drawViewerRoutes,
 } from "./viewer-overlays";
-import { drawDocumentSpatialLayers } from "./spatial-layer";
 import { createViewerPointerEvents } from "./viewer-hover";
-import {
-  computeFocusFrame,
-  groupRoutesByFloor,
-  projectViewerLabels,
-  resolveFocusSeatFrame,
-} from "./viewer-labels";
+import { groupRoutesByFloor, projectViewerLabels } from "./viewer-labels";
+import { renderViewerFrame } from "./viewer-draw";
 import type { DrawShape, Palette } from "./shape";
 import {
   mergeViewerTheme,
@@ -53,149 +47,37 @@ export type {
   ViewerRenderHooks,
   ViewerTheme,
 };
+import type {
+  FocusEntityOptions,
+  PixiViewerOptions,
+  ProjectedLabel2D,
+  RouteOverlay,
+  SeatOverlay,
+  ViewerBounds,
+  ViewerMarqueeOptions,
+  ViewerViewportState,
+} from "./viewer-types";
+export type {
+  FocusEntityOptions,
+  ProjectedLabel2D,
+  RouteOverlay,
+  SeatOverlay,
+  ViewerBounds,
+  ViewerMarqueeOptions,
+  ViewerViewportState,
+};
 import { projectDocument } from "./project";
 import { bindViewerCamera } from "./viewer-camera";
 import { createViewerPipeline } from "./viewer-pipeline";
-import { createViewerSpace, shapeWorldBounds } from "./viewer-space";
+import { createViewerSpace } from "./viewer-space";
+import { createViewerMarquee } from "./viewer-marquee";
+import { createViewerFocus } from "./viewer-focus";
 import { createViewerCache } from "./viewer-cache";
-
-export interface ViewerMarqueeOptions {
-  /** 是否开启矩形框选模式（默认 false，零破坏现有平移/点击行为） */
-  enabled?: boolean;
-  /** 触发框选的修饰键，默认 "shift"；设为 "none" 时主按键拖拽直接框选 */
-  modifier?: "shift" | "none";
-  /** 视为有效框选的最小拖拽像素距离，默认 4 */
-  minDistance?: number;
-  fill?: string;
-  fillAlpha?: number;
-  stroke?: string;
-  strokeWidth?: number;
-}
-
-export interface ViewerViewportState {
-  /** 相对适屏倍率的百分比（100 = 适屏） */
-  zoom: number;
-  /** 原始视口缩放比例 */
-  scale: number;
-  /** 视口中心世界坐标（米） */
-  center: { x: number; z: number };
-}
-
-export interface FocusEntityOptions {
-  /** 适屏四周留白像素，默认 48 */
-  padding?: number;
-  /** 最大缩放比例上限，默认 2.8 */
-  maxZoom?: number;
-  /** 底部预留安全像素（如移动端底抽屉高度），居中时会向上避让 */
-  bottomInset?: number;
-}
-
-export interface ViewerBounds {
-  minX: number;
-  maxX: number;
-  minZ: number;
-  maxZ: number;
-}
-
-export interface RouteOverlay {
-  /** Defaults to the active floor when set. */
-  floorId?: string;
-  id: string;
-  /** 世界米制折线点列 */
-  points: readonly { x: number; z: number }[];
-  color?: string;
-  width?: number;
-  dashed?: boolean;
-  startMarker?: boolean;
-  endMarker?: boolean;
-}
-
-export interface ProjectedLabel2D {
-  id: string;
-  text: string;
-  kind: "entity" | "seat" | "feature";
-  role?: string;
-  x: number;
-  y: number;
-}
-
-/**
- * 轻量座位覆盖层：在不修改 VenueDocument 或占用 styleId 的前提下，
- * 按 seatId 附加外圈高亮、角标圆点与短文本标签（如姓名、票价、分组标记）。
- */
-export interface SeatOverlay {
-  /** 短标签文本（放大后显示） */
-  label?: string;
-  /** 标签文字颜色，默认 #17314d */
-  labelColor?: string;
-  /** 外圈高亮描边颜色 */
-  ringColor?: string;
-  /** 右上角角标圆点颜色 */
-  badgeColor?: string;
-}
 
 // This adapter has no editing tools, command history or document mutation API.
 export function createPixiViewer(
   data: VenueDocument,
-  options: {
-    /** Optional CSS-pixel layer, rendered after all world layers. */
-    screenOverlay?: {
-      background?: Container;
-      resetInput?(): void;
-      layer: Container;
-      draw(
-        frame: import("@itagan/venue-model/markers").MarkerViewport,
-        canvas: HTMLCanvasElement,
-      ): void;
-    };
-    layers?: LayerVisibility;
-    chunkSize?: number;
-    /** Compact caps the drawing buffer at CSS resolution and disables MSAA. */
-    renderProfile?: "auto" | "quality" | "compact";
-    /** Optional device pixel ratio cap (1–4). Defaults to 1 in compact mode, 2 otherwise. */
-    maxResolution?: number;
-    /** Notify once on crossing the estimated atlas + row texture budget. */
-    textureWarningBytes?: number;
-    cacheBudget?: CacheBudget;
-    onTexturePressure?: (bytes: number) => void;
-    onPaint?: (entityId: string, seatCount: number) => void;
-    label?: (
-      seat: Readonly<import("@itagan/venue-model").VenueSeat>,
-    ) => string | undefined;
-    validate?: (doc: VenueDocument) => readonly string[];
-    style?: (id: string, state: Readonly<SeatVisualState>) => SeatVisualState;
-    /** Custom predicate for non-seat selectable areas (defaults to kind === "standing"). */
-    isSelectableArea?: (
-      entity: Readonly<import("@itagan/venue-model").VenueEntity>,
-    ) => boolean;
-    /** 显示自适应世界坐标网格（默认 false） */
-    grid?: boolean;
-    /** 原生绘制 `doc.room` 房间边界层（默认 true，不可拾取） */
-    showRoom?: boolean;
-    /** 原生绘制 `doc.features` 空间要素层（默认 true，不可拾取） */
-    showFeatures?: boolean;
-    /** 初始画布主题颜色、字体与座位几何 Token */
-    theme?: ViewerTheme;
-    /** 可覆盖的展示文案与无障碍标签 */
-    labels?: ViewerLabels;
-    /** LOD 切换与栅格化阈值 */
-    lod?: ViewerLodOptions;
-    /** 自定义座位与选中态绘制钩子 */
-    renderHooks?: ViewerRenderHooks;
-    /** 相机缩放范围与滚轮/捏合/平移开关 */
-    camera?: ViewerCameraOptions;
-    /** 手势点击容差配置 */
-    gesture?: ViewerGestureOptions;
-    /** 可选矩形框选模式（默认关闭） */
-    marquee?: ViewerMarqueeOptions;
-    /** 框选松手后的回调，返回当前楼层选框内可见且可拾取的座位 ID 列表 */
-    onMarqueeSelect?: (seatIds: string[], event: PointerEvent) => void;
-    /** 派发 onPick/onPickEntity 前的拦截钩子；返回 false 阻止默认派发 */
-    onBeforePick?: (
-      hit: { placeId?: string; entityId?: string; kind?: string },
-      event: PointerEvent,
-    ) => boolean | void;
-  } = {},
+  options: PixiViewerOptions = {},
 ) {
   const device = globalThis.navigator as Navigator & { deviceMemory?: number };
   const compact =
@@ -253,10 +135,14 @@ export function createPixiViewer(
   const routeLayer = new Graphics();
   const overlayLayer = new Container();
   overlayLayer.eventMode = "none";
-  const marqueeLayer = new Graphics();
-  marqueeLayer.eventMode = "none";
-  marqueeLayer.visible = false;
-  let marqueeConfig: ViewerMarqueeOptions = { ...options.marquee };
+  const marquee = createViewerMarquee({
+    app,
+    view: () => view,
+    floor: () => floor,
+    options: options.marquee,
+    query: (f, ax, ay, bx, by) => space.querySeatsInRect(f, ax, ay, bx, by),
+    onSelect: options.onMarqueeSelect,
+  });
   const overlays = createOverlayTiles(overlayLayer, metersPerUnit, (id) =>
     placeOwner.has(id) ? model.getSeat(id) : undefined,
   );
@@ -290,7 +176,7 @@ export function createPixiViewer(
     error: emitError,
     resetInput() {
       pointers?.cancel();
-      drawMarqueeRect(marqueeLayer, undefined);
+      marquee.clear();
       pointerEvents.clearHover();
       options.screenOverlay?.resetInput?.();
     },
@@ -389,31 +275,6 @@ export function createPixiViewer(
     viewportListeners.forEach((fn) => fn(snapshot));
   }
 
-  function drawGrid() {
-    renderedGridKey = drawViewerGrid(
-      gridLayer,
-      view,
-      showGrid,
-      app.screen.width,
-      app.screen.height,
-      metersPerUnit,
-      theme.gridColor ?? "#dce5f2",
-      renderedGridKey,
-    );
-  }
-
-  function drawRoutes() {
-    renderedRouteKey = drawViewerRoutes(
-      routeLayer,
-      view,
-      routes.get(floor) ?? [],
-      routeVersion,
-      metersPerUnit,
-      renderedRouteKey,
-      theme.routeColor,
-    );
-  }
-
   /** Prepaint the CPU atlas at the end of a gesture, without changing the camera. */
   function prepareOverview() {
     if (
@@ -447,112 +308,52 @@ export function createPixiViewer(
   }
   function draw() {
     if (!closed && view && !state.lost) {
-      const scale = view.scale.x;
-      const overviewMode =
-        (floorSeatCount.get(floor) ?? 0) >= lodOverviewMinSeats &&
-        scale < lodOverviewMaxScale;
-      const region = JSON.stringify([
-        floor,
-        scale,
-        Math.floor(-view.x / overscan),
-        Math.floor(-view.y / overscan),
-        Math.floor((app.screen.width - view.x) / overscan),
-        Math.floor((app.screen.height - view.y) / overscan),
-      ]);
-      const drawKey = region + "|" + paletteVersion + "|" + contentRevision;
-      if (drawKey !== cache.lastDrawKey) {
-        marks.clear();
-        if (overviewMode) {
-          cache.refreshOverview(
-            floor,
-            shapes,
-            colors,
-            theme,
-            paletteVersion,
-            themeVersion,
-          );
-          overview.sprite.visible = true;
-          if ((compact || cache.limits.releaseInactive) && layer.visible) {
-            cache.releaseDetail();
-          }
-          layer.visible = false;
-          for (const id of selected) {
-            const seat = model.getSeat(id);
-            if (!seat || !placeOwner.has(id) || seat.floorId !== floor)
-              continue;
-            marks
-              .circle(
-                seat.position.x / metersPerUnit,
-                seat.position.z / metersPerUnit,
-                Math.max(10, 4 / scale),
-              )
-              .fill(theme.selectionStroke ?? "#132c37")
-              .stroke({
-                color: theme.selectionIconColor ?? "#ffffff",
-                width: 1.5 / scale,
-              });
-          }
-        } else {
-          layer.visible = true;
-          if (cache.limits.releaseInactive && overview.pixels)
-            cache.releaseOverview();
-          overview.sprite.visible = false;
-          painted.draw(
-            app,
-            view,
-            cache.visibleBlocks(floor, view, region),
-            colors,
-            selected,
-            scale >= lodDetailLabelMinScale,
-            undefined,
-            false,
-            theme,
-            labels,
-            renderHooks,
-            lodRasterMaxScale,
-            themeVersion,
-          );
-        }
-        cache.lastDrawKey = drawKey;
-      }
-      if (gridLayer.renderable) drawGrid();
-      if (roomLayer.renderable || featuresLayer.renderable) {
-        renderedSpatialKey = drawDocumentSpatialLayers(
-          roomLayer,
-          featuresLayer,
+      ({ renderedGridKey, renderedRouteKey, renderedSpatialKey } =
+        renderViewerFrame({
+          app,
+          view,
           data,
           floor,
+          shapes,
+          colors,
+          selected,
+          compact,
+          overscan,
           metersPerUnit,
-          scale,
-          renderedSpatialKey,
+          paletteVersion,
+          contentRevision,
           theme,
           themeVersion,
-          roomLayer.renderable,
-          featuresLayer.renderable,
-        );
-      }
-      if (routeLayer.renderable) drawRoutes();
-      if (overlayLayer.renderable)
-        overlays.draw(
-          view,
-          floor,
-          overscan,
-          app.screen.width,
-          app.screen.height,
-          theme,
+          labels,
+          renderHooks,
+          lodOverviewMinSeats,
+          lodOverviewMaxScale,
+          lodDetailLabelMinScale,
           lodOverlayLabelMinScale,
-        );
-      const frame = {
-        floorId: floor,
-        originX: view.x,
-        originY: view.y,
-        scale,
-        width: app.screen.width,
-        height: app.screen.height,
-      };
-      layers.draw(frame);
-      options.screenOverlay?.draw(frame, app.canvas);
-      app.render();
+          lodRasterMaxScale,
+          floorSeatCount,
+          placeOwner,
+          getSeat: model.getSeat,
+          cache,
+          layer,
+          marks,
+          gridLayer,
+          roomLayer,
+          featuresLayer,
+          routeLayer,
+          overlayLayer,
+          overlays,
+          layers,
+          showGrid,
+          routes,
+          routeVersion,
+          renderedGridKey,
+          renderedRouteKey,
+          renderedSpatialKey,
+          drawGrid: drawViewerGrid,
+          drawRoutes: drawViewerRoutes,
+          screenOverlay: options.screenOverlay,
+        }));
     }
   }
 
@@ -670,61 +471,14 @@ export function createPixiViewer(
       app.stage.addChild(view);
       if (options.screenOverlay)
         app.stage.addChild(options.screenOverlay.layer);
-      app.stage.addChild(marqueeLayer);
+      app.stage.addChild(marquee.layer);
       if (theme.background) app.renderer.background.color = theme.background;
       layers.attach(view);
-      const clientToScreen = (clientX: number, clientY: number) => {
-        const rect = app.canvas.getBoundingClientRect();
-        if (!rect.width || !rect.height) return { x: 0, y: 0 };
-        return {
-          x: ((clientX - rect.left) * app.screen.width) / rect.width,
-          y: ((clientY - rect.top) * app.screen.height) / rect.height,
-        };
-      };
       pointers = bindPointers(app.canvas, view, () => redraw(true), {
         pan: options.camera?.pan,
         mouseTapSlop: options.gesture?.mouseTapSlop,
         touchTapSlop: options.gesture?.touchTapSlop,
-        marquee: {
-          isActive(e) {
-            if (!marqueeConfig.enabled) return false;
-            const mod = marqueeConfig.modifier ?? "shift";
-            return mod === "none" ? true : e.shiftKey;
-          },
-          get minDistance() {
-            return marqueeConfig.minDistance ?? 4;
-          },
-          move(from, to) {
-            const a = clientToScreen(from.x, from.y);
-            const b = clientToScreen(to.x, to.y);
-            drawMarqueeRect(
-              marqueeLayer,
-              {
-                x: Math.min(a.x, b.x),
-                y: Math.min(a.y, b.y),
-                width: Math.abs(b.x - a.x),
-                height: Math.abs(b.y - a.y),
-              },
-              marqueeConfig,
-            );
-            app.render();
-          },
-          end(from, to, e) {
-            drawMarqueeRect(marqueeLayer, undefined);
-            app.render();
-            if (!view || !marqueeConfig.enabled) return;
-            const a = clientToScreen(from.x, from.y);
-            const b = clientToScreen(to.x, to.y);
-            const wa = view.toWorld(a.x, a.y);
-            const wb = view.toWorld(b.x, b.y);
-            const ids = space.querySeatsInRect(floor, wa.x, wa.y, wb.x, wb.y);
-            options.onMarqueeSelect?.(ids, e);
-          },
-          cancel() {
-            drawMarqueeRect(marqueeLayer, undefined);
-            app.render();
-          },
-        },
+        marquee: marquee.port,
         tap(e) {
           const hit = hitTest(e);
           if (options.onBeforePick?.(hit, e) === false) return;
@@ -752,6 +506,18 @@ export function createPixiViewer(
       throw error;
     }
   }
+
+  const focus = createViewerFocus({
+    app,
+    view: () => view,
+    closed: () => closed,
+    floor: () => floor,
+    metersPerUnit,
+    redraw,
+    placeOwner,
+    entityIndex,
+    model,
+  });
 
   const api = {
     ...layers.api,
@@ -855,14 +621,10 @@ export function createPixiViewer(
     fit,
     /** 动态开关或更新可选矩形框选配置 */
     setMarquee(next: boolean | Partial<ViewerMarqueeOptions>) {
-      if (typeof next === "boolean") {
-        marqueeConfig = { ...marqueeConfig, enabled: next };
-      } else {
-        marqueeConfig = { ...marqueeConfig, ...next };
-      }
-      if (!marqueeConfig.enabled) {
+      marquee.configure(next);
+      if (!marquee.enabled) {
         pointers?.cancel();
-        drawMarqueeRect(marqueeLayer, undefined);
+        marquee.clear();
         if (initialized && view) app.render();
       }
     },
@@ -947,77 +709,7 @@ export function createPixiViewer(
         toGlobal: (p) => view!.toGlobal(p),
       });
     },
-    focusBounds(bounds: ViewerBounds, focusOpts?: FocusEntityOptions) {
-      if (!view)
-        throw new VenueError(
-          closed ? "DISPOSED" : "INVALID_ARGUMENT",
-          "Viewer is not mounted",
-        );
-      const frame = computeFocusFrame(
-        {
-          minX: bounds.minX / metersPerUnit,
-          maxX: bounds.maxX / metersPerUnit,
-          minY: bounds.minZ / metersPerUnit,
-          maxY: bounds.maxZ / metersPerUnit,
-        },
-        app.screen.width,
-        app.screen.height,
-        focusOpts,
-      );
-      view.setZoom(frame.scale, false);
-      view.moveCenter(frame.cx, frame.cy);
-      redraw(true);
-    },
-    focusSeat(
-      id: string,
-      focusOpts?: { bottomInset?: number; minScale?: number },
-    ) {
-      if (!view)
-        throw new VenueError(
-          closed ? "DISPOSED" : "INVALID_ARGUMENT",
-          "Viewer is not mounted",
-        );
-      if (!placeOwner.has(id))
-        throw new VenueError("UNKNOWN_SEAT", "座位不存在或不可见", {
-          seatId: id,
-        });
-      const frame = resolveFocusSeatFrame(
-        model.focusSeat(id),
-        view.scale.x,
-        app.screen.height,
-        metersPerUnit,
-        focusOpts,
-      );
-      view.setZoom(frame.scale, false);
-      view.moveCenter(frame.cx, frame.cy);
-      redraw(true);
-    },
-    moveCenter(x: number, z: number) {
-      if (!view || !Number.isFinite(x) || !Number.isFinite(z)) return;
-      view.moveCenter(x / metersPerUnit, z / metersPerUnit);
-      redraw(true);
-    },
-    focusEntity(entityId: string, options?: FocusEntityOptions) {
-      if (!view)
-        throw new VenueError(
-          closed ? "DISPOSED" : "INVALID_ARGUMENT",
-          "Viewer is not mounted",
-        );
-      const ref = entityIndex.get(entityId);
-      if (!ref) throw new VenueError("UNKNOWN_ENTITY", "空间对象不存在");
-      if (ref.floorId !== floor) {
-        model.switchFloor(ref.floorId);
-      }
-      const frame = computeFocusFrame(
-        shapeWorldBounds(ref.shape),
-        app.screen.width,
-        app.screen.height,
-        options,
-      );
-      view.setZoom(frame.scale, false);
-      view.moveCenter(frame.cx, frame.cy);
-      redraw(true);
-    },
+    ...focus,
     scale(k: number) {
       if (view && Number.isFinite(k) && k > 0) {
         view.setZoom(view.scale.x * k, true);

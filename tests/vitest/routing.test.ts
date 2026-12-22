@@ -342,3 +342,150 @@ describe("findRoute", () => {
     expect(() => extractRoutingLayout(doc, "missing")).toThrow(VenueError);
   });
 });
+
+describe("findRoute layouts cache", () => {
+  const connectors = [
+    {
+      id: "stairs",
+      fromFloorId: "f1",
+      toFloorId: "f2",
+      from: { x: -8, z: 8 },
+      to: { x: -8, z: 8 },
+      cost: 2,
+    },
+  ];
+  function cachedDoc(): VenueDocument {
+    const doc = makeDoc();
+    doc.entities.push(
+      {
+        id: "stand-f1",
+        floorId: "f1",
+        kind: "rows",
+        name: "Stand",
+        position: { x: 0, y: 0, z: 0 },
+        rotation: 0,
+        width: 4,
+        depth: 4,
+        height: 1,
+        spatial: { occupiesSpace: true },
+      },
+      {
+        id: "stand-f2",
+        floorId: "f2",
+        kind: "rows",
+        name: "Stand2",
+        position: { x: 10, y: 5, z: 0 },
+        rotation: 0,
+        width: 4,
+        depth: 4,
+        height: 1,
+        spatial: { occupiesSpace: true },
+      },
+    );
+    return doc;
+  }
+  const all = (doc: VenueDocument) =>
+    new Map(
+      doc.floors.map((f) => [f.id, extractRoutingLayout(doc, f.id)] as const),
+    );
+
+  it("matches the uncached result for same-floor seat endpoints (Map and Record)", () => {
+    const doc = cachedDoc();
+    const from = { seatId: "seat-f1" };
+    const to = { floorId: "f1", x: 12, z: 0 };
+    const base = findRoute(doc, from, to);
+    // The seat sits inside its own occupying entity, which must not lock it in.
+    expect(base).toBeDefined();
+    const layouts = all(doc);
+    const obstacleCount = layouts.get("f1")!.obstacles.length;
+    expect(findRoute(doc, from, to, { layouts })).toEqual(base);
+    expect(
+      findRoute(doc, from, to, { layouts: Object.fromEntries(layouts) }),
+    ).toEqual(base);
+    // The shared cache is never mutated by endpoint exclusion.
+    expect(layouts.get("f1")!.obstacles).toHaveLength(obstacleCount);
+    expect(findRoute(doc, from, to, { layouts })).toEqual(base);
+  });
+
+  it("excludes entity endpoints and both endpoint entities", () => {
+    const doc = cachedDoc();
+    const to = { floorId: "f1", x: 12, z: 0 };
+    const layouts = all(doc);
+    const byEntity = findRoute(doc, { entityId: "stand-f1" }, to);
+    expect(byEntity).toBeDefined();
+    expect(findRoute(doc, { entityId: "stand-f1" }, to, { layouts })).toEqual(
+      byEntity,
+    );
+    // Without exclusion the start would be boxed in; prove the cache isn't simply ignoring it.
+    const boxed = findRoute(doc, { floorId: "f1", x: 0, z: 0 }, to, {
+      layouts,
+    });
+    expect(boxed).toBeUndefined();
+  });
+
+  it("works when the cache was extracted with the endpoint already excluded", () => {
+    const doc = cachedDoc();
+    const to = { floorId: "f1", x: 12, z: 0 };
+    const layouts = new Map([
+      [
+        "f1",
+        extractRoutingLayout(doc, "f1", {
+          excludeEntityIds: new Set(["stand-f1"]),
+        }),
+      ],
+    ]);
+    expect(findRoute(doc, { seatId: "seat-f1" }, to, { layouts })).toEqual(
+      findRoute(doc, { seatId: "seat-f1" }, to),
+    );
+  });
+
+  it("supports cross-floor routes with partial and mixed caches", () => {
+    const doc = cachedDoc();
+    const args = [doc, { seatId: "seat-f1" }, { seatId: "seat-f2" }] as const;
+    const base = findRoute(...args, { connectors });
+    expect(base?.connectorsUsed).toEqual(["stairs"]);
+    const layouts = all(doc);
+    expect(findRoute(...args, { connectors, layouts })).toEqual(base);
+    // Only f2 cached: f1 is extracted from the document.
+    const partial = new Map([["f2", layouts.get("f2")!]]);
+    expect(findRoute(...args, { connectors, layouts: partial })).toEqual(base);
+    expect(
+      findRoute(...args, { connectors, layouts: { f1: layouts.get("f1")! } }),
+    ).toEqual(base);
+  });
+
+  it("ignores cached connectors and honors options.connectors", () => {
+    const doc = cachedDoc();
+    const layouts = new Map(
+      doc.floors.map((f) => [
+        f.id,
+        extractRoutingLayout(doc, f.id, { connectors }),
+      ]),
+    );
+    expect(
+      findRoute(doc, { seatId: "seat-f1" }, { seatId: "seat-f2" }, { layouts }),
+    ).toBeUndefined();
+  });
+
+  it("rejects malformed cache entries and falls back for missing floors", () => {
+    const doc = cachedDoc();
+    const to = { floorId: "f1", x: 12, z: 0 };
+    expect(() =>
+      findRoute(doc, { seatId: "seat-f1" }, to, {
+        layouts: { f1: {} as never },
+      }),
+    ).toThrow(VenueError);
+    expect(findRoute(doc, { seatId: "seat-f1" }, to, { layouts: {} })).toEqual(
+      findRoute(doc, { seatId: "seat-f1" }, to),
+    );
+  });
+
+  it("keeps routing on floors missing from doc.floors as an empty layout", () => {
+    const doc = cachedDoc();
+    doc.seats.push({ ...doc.seats[0], id: "ghost-a", floorId: "ghost" });
+    doc.seats.push({ ...doc.seats[0], id: "ghost-b", floorId: "ghost" });
+    expect(
+      findRoute(doc, { seatId: "ghost-a" }, { seatId: "ghost-b" })?.distance,
+    ).toBeCloseTo(0);
+  });
+});

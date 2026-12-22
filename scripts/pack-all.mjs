@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -19,6 +19,37 @@ function parseOutDir(argv) {
 }
 
 const root = resolve(import.meta.dirname, "..");
+
+/** 三包版本必须一致，否则直接报错退出，避免版本漂移。 */
+function assertVersionsAligned() {
+  const versions = PACKAGES.map((name) => {
+    const dir = name.replace("@itagan/", "");
+    const pkg = JSON.parse(
+      readFileSync(join(root, "packages", dir, "package.json"), "utf8"),
+    );
+    return { name, version: pkg.version, deps: pkg.dependencies ?? {} };
+  });
+  const errors = [];
+  const expected = versions[0].version;
+  for (const v of versions)
+    if (v.version !== expected)
+      errors.push(`${v.name}@${v.version} != ${versions[0].name}@${expected}`);
+  for (const v of versions)
+    for (const [dep, range] of Object.entries(v.deps))
+      if (PACKAGES.includes(dep) && range !== expected)
+        errors.push(
+          `${v.name} depends on ${dep}@${range}, expected ${expected}`,
+        );
+  if (errors.length) {
+    console.error(
+      `[pack:all] package versions are not aligned:\n  ${errors.join("\n  ")}`,
+    );
+    process.exit(1);
+  }
+  return expected;
+}
+const alignedVersion = assertVersionsAligned();
+console.log(`[pack:all] package versions aligned at ${alignedVersion}`);
 const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], {
   cwd: root,
   encoding: "utf8",

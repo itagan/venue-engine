@@ -70,6 +70,7 @@ export {
   isObjectLikeKind,
   isValidExtensionFields,
   isValidExtensionValue,
+  isValidParametricSpec,
 } from "@itagan/venue-model/viewer";
 export type {
   EntityKind,
@@ -77,6 +78,8 @@ export type {
   CustomEntityKind,
   ExtensionPrimitive,
   ExtensionValue,
+  ParametricGenerator,
+  ParametricSpec,
 } from "@itagan/venue-model";
 export {
   createSeatStateStore,
