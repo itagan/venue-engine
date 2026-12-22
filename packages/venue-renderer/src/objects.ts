@@ -39,7 +39,12 @@ import { drawBlockSelection, type EditorHandleTheme } from "./editor-handles";
 export type { EditorHandleTheme } from "./editor-handles";
 import { drawObjectSelectionOverlay } from "./object-overlay";
 import { drawDocumentSpatialLayers } from "./spatial-layer";
-import type { ViewerTheme } from "./theme";
+import type {
+  EntityRenderContext,
+  ViewerRenderHooks,
+  ViewerTheme,
+} from "./theme";
+export type { EntityRenderContext, ViewerRenderHooks };
 import { type Point } from "@itagan/venue-geometry";
 import { createOverview } from "./overview";
 import { createLayer, fitScene } from "./layer";
@@ -88,6 +93,12 @@ type Options = {
   showRoom?: boolean;
   /** 只读绘制 `doc.features` 空间要素层（默认 true，不可拾取） */
   showFeatures?: boolean;
+  /**
+   * 自定义实体绘制钩子，与 `createPixiViewer` / `createSceneViewer` 的
+   * `ViewerRenderHooks["drawEntity"]` 完全同构。返回 `true` 接管绘制，
+   * 返回 `false`/`void` 回退默认绘制。
+   */
+  renderHooks?: Pick<ViewerRenderHooks, "drawEntity">;
 };
 type Gesture = ReturnType<typeof objectGesture>;
 
@@ -236,6 +247,9 @@ export async function mountObjectEditor(
       zoom >= 1.65,
       undefined,
       !!hud,
+      undefined,
+      undefined,
+      options.renderHooks,
     );
     const chosen = new Set(ids);
     drawObjectSelectionOverlay(overlay, {

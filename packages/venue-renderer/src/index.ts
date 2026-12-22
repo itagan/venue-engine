@@ -26,7 +26,13 @@ import { drawFan } from "./fan";
 import { seatPath, paintShape } from "./render";
 import { drawBlockSelection } from "./editor-handles";
 import { createOverview } from "./overview";
-import type { ViewerLabels, ViewerTheme } from "./theme";
+import type {
+  EntityRenderContext,
+  ViewerLabels,
+  ViewerRenderHooks,
+  ViewerTheme,
+} from "./theme";
+export type { EntityRenderContext, ViewerRenderHooks };
 
 export function createScene(
   ed: Editor,
@@ -36,6 +42,8 @@ export function createScene(
     maxResolution?: number;
     theme?: ViewerTheme;
     labels?: ViewerLabels;
+    /** 自定义实体绘制钩子，与 Viewer 共享 `ViewerRenderHooks["drawEntity"]` 签名 */
+    renderHooks?: Pick<ViewerRenderHooks, "drawEntity">;
     onError?: (error: unknown) => void;
   },
 ) {
@@ -298,6 +306,7 @@ export function createScene(
         true,
         options?.theme,
         options?.labels,
+        options?.renderHooks,
       );
     } else {
       if (limits.releaseInactive && overview.pixels) overview.release();
@@ -313,6 +322,7 @@ export function createScene(
         false,
         options?.theme,
         options?.labels,
+        options?.renderHooks,
       );
     }
     if (

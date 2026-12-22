@@ -8,8 +8,18 @@ import {
   type Layout,
 } from "@itagan/venue-model";
 import { createScene } from "./index";
-import type { ViewerLabels, ViewerTheme } from "./theme";
-export type { ViewerLabels, ViewerTheme };
+import type {
+  EntityRenderContext,
+  ViewerLabels,
+  ViewerRenderHooks,
+  ViewerTheme,
+} from "./theme";
+export type {
+  EntityRenderContext,
+  ViewerLabels,
+  ViewerRenderHooks,
+  ViewerTheme,
+};
 export { readPlan } from "@itagan/venue-model";
 export { createScene };
 export type { EditorTool, ToolPoint } from "./editor-tools";
@@ -44,12 +54,15 @@ export class VenueEditor {
     onError?: (error: unknown) => void;
     theme?: ViewerTheme;
     labels?: ViewerLabels;
+    /** 自定义实体绘制钩子，与 Viewer 共享 `ViewerRenderHooks["drawEntity"]` 签名 */
+    renderHooks?: Pick<ViewerRenderHooks, "drawEntity">;
   }) {
     this.core = createEditor(options.data, { notify: options.notify });
     this.scene = createScene(this.core, {
       cacheBudget: options.cacheBudget,
       theme: options.theme,
       labels: options.labels,
+      renderHooks: options.renderHooks,
       onError: options.onError,
     });
     this.ready = this.scene.mount(options.container).then(() => {
