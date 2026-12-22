@@ -205,10 +205,13 @@ export function createObjectPreview(layer: Graphics) {
   layer.eventMode = "none";
   let shapes: ObjectPreviewShape[] = [];
   let dirty = false;
+  let version = 0;
+  let lastKey = "";
   return {
     /** Replace all ghosts. Invalid input throws and keeps the previous set. */
     set(next: readonly ObjectPreviewShape[]) {
       shapes = normalizePreviewShapes(next);
+      version++;
       dirty = true;
     },
     get size() {
@@ -218,9 +221,13 @@ export function createObjectPreview(layer: Graphics) {
       if (!shapes.length) {
         if (dirty) layer.clear();
         dirty = false;
+        lastKey = "";
         return;
       }
-      dirty = true;
+      const key = `${version}|${floorId}|${scale}|${zoom}`;
+      if (!dirty && key === lastKey) return;
+      dirty = false;
+      lastKey = key;
       layer.clear();
       for (const s of shapes) {
         if (s.floorId !== undefined && s.floorId !== floorId) continue;
@@ -245,7 +252,9 @@ export function createObjectPreview(layer: Graphics) {
     },
     clear() {
       shapes = [];
+      version++;
       dirty = false;
+      lastKey = "";
       layer.clear();
     },
   };

@@ -488,4 +488,43 @@ describe("findRoute layouts cache", () => {
       findRoute(doc, { seatId: "ghost-a" }, { seatId: "ghost-b" })?.distance,
     ).toBeCloseTo(0);
   });
+
+  it("preserves feature obstacles matching an excluded entity footprint and supports hand-constructed layout fallback", () => {
+    const doc = cachedDoc();
+    // Place a feature obstacle with the exact same footprint as stand-f1.
+    doc.features = [
+      {
+        id: "feature-over-stand",
+        floorId: "f1",
+        role: "obstacle",
+        name: "Feature Wall",
+        position: { x: 0, y: 0, z: 0 },
+        rotation: 0,
+        width: 4,
+        depth: 4,
+      },
+    ];
+    const from = { seatId: "seat-f1" };
+    const to = { floorId: "f1", x: 12, z: 0 };
+    // Uncached and extractRoutingLayout-cached both exclude only stand-f1 (by ID),
+    // keeping feature-over-stand intact so the seat stays enclosed.
+    expect(findRoute(doc, from, to)).toBeUndefined();
+    const extracted = extractRoutingLayout(doc, "f1");
+    expect(
+      findRoute(doc, from, to, { layouts: { f1: extracted } }),
+    ).toBeUndefined();
+
+    // Hand-constructed / cloned layouts without WeakMap provenance still exclude
+    // endpoint entities via geometric fallback.
+    const cleanDoc = cachedDoc();
+    const cleanLayout = extractRoutingLayout(cleanDoc, "f1");
+    const cloned = {
+      obstacles: [...cleanLayout.obstacles],
+      corridors: [...cleanLayout.corridors],
+      connectors: [...cleanLayout.connectors],
+    };
+    expect(findRoute(cleanDoc, from, to, { layouts: { f1: cloned } })).toEqual(
+      findRoute(cleanDoc, from, to),
+    );
+  });
 });
