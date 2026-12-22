@@ -20,6 +20,7 @@ import { cacheLimits, resolveRenderResolution } from "./cache-budget";
 export type { CacheBudget } from "./cache-budget";
 import { validateLayers } from "./viewer-layers";
 export type { LayerVisibility, WorldLayerOptions } from "./viewer-layers";
+import { mergeViewerTheme } from "./theme";
 import { createPixiViewer, type VenueDocument } from "./viewer";
 import {
   createMarkerStore,
@@ -158,8 +159,7 @@ export function resolveSceneConfig(
       gesture: { ...config.gesture, ...next.gesture },
       lod: { ...config.lod, ...next.lod },
       theme: {
-        ...config.theme,
-        ...next.theme,
+        ...mergeViewerTheme(config.theme, next.theme),
         seat: { ...config.theme?.seat, ...next.theme?.seat },
       },
       markers: { ...config.markers, ...next.markers, styles },
