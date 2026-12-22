@@ -5,7 +5,7 @@ export default defineConfig({
   outDir: "../_site",
   lang: "zh-CN",
   title: "@itagan/venue-engine",
-  description: "通用场馆空间引擎开发文档 · 0.12.0-alpha.0",
+  description: "通用场馆空间引擎开发文档 · 0.14.0-alpha.0",
   cleanUrls: true,
   themeConfig: {
     nav: [
