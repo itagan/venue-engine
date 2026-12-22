@@ -294,7 +294,12 @@ export function checkClearance(
       const aTop = a.topY ?? aBase + a.shape.height;
       const bBase = b.baseY ?? 0;
       const bTop = b.topY ?? bBase + b.shape.height;
-      if (aTop <= bBase + 1e-6 || bTop <= aBase + 1e-6) return;
+      // Treat coplanar zero-height 2D projections on the same elevation as contacting horizontally.
+      const bothPlanar =
+        aTop - aBase <= 1e-6 &&
+        bTop - bBase <= 1e-6 &&
+        Math.abs(aBase - bBase) <= 1e-6;
+      if (!bothPlanar && (aTop <= bBase + 1e-6 || bTop <= aBase + 1e-6)) return;
     }
     const gap = separation(a.shape, b.shape);
     if (gap + 1e-6 < minGap) {

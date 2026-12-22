@@ -206,4 +206,15 @@ describe("checkClearance", () => {
     expect(actual.length).toBeGreaterThan(0);
     expect(actual.map((x) => ({ aId: x.aId, bId: x.bId }))).toEqual(expected);
   });
+
+  it("checks horizontal clearance for coplanar 2D zero-height volumes", () => {
+    const a = { ...makeBox("p-a", 0, 0, 2, 0), baseY: 0, topY: 0 };
+    const b = { ...makeBox("p-b", 1, 0, 2, 0), baseY: 0, topY: 0 };
+    const upper = { ...makeBox("p-c", 1, 0, 2, 0), baseY: 4, topY: 4 };
+    const issues = checkClearance([a, b, upper], 0.6);
+    expect(issues).toHaveLength(1);
+    expect(issues[0].aId).toBe("p-a");
+    expect(issues[0].bId).toBe("p-b");
+    expect(issues[0].gap).toBe(0);
+  });
 });
