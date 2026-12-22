@@ -25,7 +25,8 @@
   - 新增 `focusSeats(seatIds, options?): boolean` 与 `focusSelection(options?): boolean`（`createSceneViewer` 自动继承），覆盖空集合、单座、多座跨排与跨楼层过滤场景。
 - **R4 — 文档、预算与收口**：
   - 补充 `checkClearance` JSDoc 说明（`contactMode` 已自动跳过纯 `occupiesSpace: false` 体元，语义不变）；
-  - 审阅并更新 `reviews/budgets.json`（`0.14.0-alpha.0`），同步 `docs/changelog.md`、`docs/reference/` 与指南文档。
+  - 审阅并更新 `reviews/budgets.json`（`0.14.0-alpha.0`），同步 `docs/changelog.md`、`docs/reference/` 与指南文档；
+  - 稳定化修复：`mountObjectEditor` 新增 `onViewChange` 相机变化回调（挂载完成且视图键变更时触发）；`MarkerOptions` 新增可选 `font` 测量字体；在 JSDoc 与指南中明确 `ProjectedMarker` `(x, y)` 为标签中心点及 `setPreviewShapes` / `setMarkers` 对 `floorId` 的处理差异。
 
 ## [0.13]（已合并至 `main`）
 
