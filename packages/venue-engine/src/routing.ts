@@ -110,7 +110,6 @@ function resolveEndpoint(
   return { floorId: endpoint.floorId, x: endpoint.x, z: endpoint.z };
 }
 
-
 export interface RoutingLayoutOptions {
   /** Entity IDs to exclude from obstacle extraction. */
   excludeEntityIds?: ReadonlySet<string>;
