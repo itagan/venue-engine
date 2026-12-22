@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`Block`、`Plan`、`Position3`、`SeatStateStore`、`SeatVisualState`、`StandingOverlapIssue`、`VenueDocument`、`VenueEntity`、`VenueEntitySummary`、`VenueRoomBounds`、`VenueSeat`、`VenueSpatialFeature`
+`Block`、`BuiltinEntityKind`、`CustomEntityKind`、`EntityKind`、`ExtensionPrimitive`、`ExtensionValue`、`Plan`、`Position3`、`SeatStateStore`、`SeatVisualState`、`StandingOverlapIssue`、`VenueDocument`、`VenueEntity`、`VenueEntitySummary`、`VenueRoomBounds`、`VenueSeat`、`VenueSpatialFeature`
 
 ## 完整声明
 

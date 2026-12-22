@@ -88,7 +88,9 @@ type Options = {
     nudgeHint?: (stepM: number, ticks: number) => string;
   };
   /** 可覆盖编辑手柄与辅助标尺配色 */
-  theme?: EditorHandleTheme & DraftingTheme & Pick<ViewerTheme, "room" | "features">;
+  theme?: EditorHandleTheme &
+    DraftingTheme &
+    Pick<ViewerTheme, "room" | "features">;
   /** 只读绘制 `doc.room` 房间边界层（默认 true，不可拾取） */
   showRoom?: boolean;
   /** 只读绘制 `doc.features` 空间要素层（默认 true，不可拾取） */
@@ -219,7 +221,8 @@ export async function mountObjectEditor(
         snapshot.document.presentation?.palette ?? [],
         moved,
       );
-    const activeFloor = snapshot.floorId ?? snapshot.document.floors[0]?.id ?? "";
+    const activeFloor =
+      snapshot.floorId ?? snapshot.document.floors[0]?.id ?? "";
     renderedSpatialKey = drawDocumentSpatialLayers(
       roomLayer,
       featuresLayer,

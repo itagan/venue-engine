@@ -5,11 +5,11 @@
 
 ## 运行时导出
 
-`findRoute`
+`extractRoutingLayout`、`findRoute`
 
 ## 类型导出
 
-`FloorConnector`、`RouteEndpoint`、`RouteOptions`、`RouteResult`、`RouteSegment`
+`FloorConnector`、`FloorRoutingLayout`、`RouteEndpoint`、`RouteOptions`、`RouteResult`、`RouteSegment`、`RoutingLayoutOptions`
 
 ## 完整声明
 

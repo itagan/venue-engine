@@ -8,7 +8,11 @@ function createMockTarget() {
   const listeners = new Map<string, Set<Listener>>();
   return {
     style: { touchAction: "" },
-    addEventListener(type: string, fn: Listener, options?: { signal?: AbortSignal }) {
+    addEventListener(
+      type: string,
+      fn: Listener,
+      options?: { signal?: AbortSignal },
+    ) {
       let set = listeners.get(type);
       if (!set) {
         set = new Set();
@@ -111,7 +115,9 @@ describe("bindPointers", () => {
 
     canvas.dispatch("click", makeClick());
     expect(tap).toHaveBeenCalledTimes(1);
-    expect(tap).toHaveBeenCalledWith(expect.objectContaining({ clientX: 100, clientY: 120 }));
+    expect(tap).toHaveBeenCalledWith(
+      expect.objectContaining({ clientX: 100, clientY: 120 }),
+    );
 
     canvas.dispatch("click", makeClick());
     expect(tap).toHaveBeenCalledTimes(1);
@@ -197,9 +203,18 @@ describe("bindPointers", () => {
       { tap, marquee },
     );
 
-    canvas.dispatch("pointerdown", { ...makePointer({ clientX: 10, clientY: 10 }), shiftKey: true });
-    canvas.dispatch("pointermove", { ...makePointer({ clientX: 80, clientY: 90 }), shiftKey: true });
-    canvas.dispatch("pointerup", { ...makePointer({ clientX: 80, clientY: 90 }), shiftKey: true });
+    canvas.dispatch("pointerdown", {
+      ...makePointer({ clientX: 10, clientY: 10 }),
+      shiftKey: true,
+    });
+    canvas.dispatch("pointermove", {
+      ...makePointer({ clientX: 80, clientY: 90 }),
+      shiftKey: true,
+    });
+    canvas.dispatch("pointerup", {
+      ...makePointer({ clientX: 80, clientY: 90 }),
+      shiftKey: true,
+    });
     canvas.dispatch("click", makeClick({ clientX: 80, clientY: 90 }));
 
     expect(marquee.start).toHaveBeenCalledTimes(1);
@@ -208,8 +223,14 @@ describe("bindPointers", () => {
     expect(tap).not.toHaveBeenCalled();
 
     // Non-shift click continues to work normally.
-    canvas.dispatch("pointerdown", { ...makePointer({ clientX: 20, clientY: 20 }), shiftKey: false });
-    canvas.dispatch("pointerup", { ...makePointer({ clientX: 20, clientY: 20 }), shiftKey: false });
+    canvas.dispatch("pointerdown", {
+      ...makePointer({ clientX: 20, clientY: 20 }),
+      shiftKey: false,
+    });
+    canvas.dispatch("pointerup", {
+      ...makePointer({ clientX: 20, clientY: 20 }),
+      shiftKey: false,
+    });
     canvas.dispatch("click", makeClick({ clientX: 20, clientY: 20 }));
     expect(tap).toHaveBeenCalledTimes(1);
 

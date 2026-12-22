@@ -492,6 +492,8 @@ try {
     order: [
       "underlay",
       "grid",
+      "room",
+      "features",
       "aisles",
       "highlight",
       "venue",

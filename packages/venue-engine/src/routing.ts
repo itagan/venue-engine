@@ -470,8 +470,12 @@ export function extractRoutingLayout(
   const connectors = (options.connectors ?? []).filter((c) => {
     if (options.accessibleOnly && !c.accessible) return false;
     if (!Number.isFinite(c.cost) || c.cost < 0) return false;
-    if (!floorIds.has(c.fromFloorId) || !floorIds.has(c.toFloorId)) return false;
-    return c.fromFloorId === floorId || (c.bidirectional !== false && c.toFloorId === floorId);
+    if (!floorIds.has(c.fromFloorId) || !floorIds.has(c.toFloorId))
+      return false;
+    return (
+      c.fromFloorId === floorId ||
+      (c.bidirectional !== false && c.toFloorId === floorId)
+    );
   });
   return { obstacles, corridors, connectors };
 }

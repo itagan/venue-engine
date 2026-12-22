@@ -140,12 +140,7 @@ export function featureCornersPx(
     x: cx + lx * cos - ly * sin,
     y: cy + lx * sin + ly * cos,
   });
-  return [
-    corner(-hw, -hh),
-    corner(hw, -hh),
-    corner(hw, hh),
-    corner(-hw, hh),
-  ];
+  return [corner(-hw, -hh), corner(hw, -hh), corner(hw, hh), corner(-hw, hh)];
 }
 
 export function drawRoomBounds(
