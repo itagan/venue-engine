@@ -6,6 +6,14 @@
 
 - **行为变更提示**：
   - `bindPointers` 将 `tap` 回调从 `pointerup` 延后至原生 `click` 触发，**外部测试如手工派发 `pointerdown`+`pointerup` 验证选座，需补发 `click` 事件**。
+  - `createSceneViewer` 在 `preset` 为 `"performance"` 或 `"meeting"` 时，默认将 `viewer.trimCaches()` **串联**在自定义 `onTexturePressure` 回调之前执行（不再静默覆盖）；如需完全手动接管裁剪，请显式传入 `autoTrimOnPressure: false`。
+- **`0.13` 迭代功能与修复**：
+  - **T1**：根入口 `@itagan/venue-engine` 转发导出 `EntityKind`、`BuiltinEntityKind`、`CustomEntityKind`、`ExtensionPrimitive`、`ExtensionValue`；`createSceneViewer` 支持 `autoTrimOnPressure` 并串联 `onTexturePressure`；补齐 `renderHooks: { drawEntity }` 与 `validateVenueDocument` JSDoc；根 `package.json` 新增 `pack:all`（`scripts/pack-all.mjs`）一键构建并打包三包并输出 commit/shasum 摘要。
+  - **T2**：`venue-renderer` 新增不可拾取原生 `room` 与 `features` 分层（位于 `grid` 之上、`venue` 之下），支持 `VenueSpatialFeature.role`（`boundary`/`zone`/`obstacle`/`corridor`/`entrance`/`exit`）中性默认样式与 `theme.room`/`theme.features` 定制、`showRoom`/`showFeatures` 显隐开关及 `setLayerVisible` 控制；`mountObjectEditor` 同步只读展示。
+  - **T3**：`mountObjectEditor`（`./objects`）、`createScene` 与 `VenueEditor`（`./editor`）补齐与 `viewer` 同构的 `renderHooks.drawEntity` 钩子（返回 `true` 接管绘制，返回 `false`/`void` 回退默认绘制）。
+  - **T4**：`createPixiViewer` / `createSceneViewer` 新增默认关闭的可选矩形框选模式（`marquee`、`onMarqueeSelect`、`setMarquee`），基于空间索引按楼层高效查询可拾取座位，并在 `pointers.ts` 中抑制有效框选松手后的尾随 `click`。
+  - **T5**：`@itagan/venue-three` 导出 `resolveEntityAssetKey`，明确 `assets` 注入槽匹配优先级（`assetKey(entity)` → `entity.kind`（含 `x-*`）→ `entity.extension.type` → `entity.appearance.objectType`）并补充自定义网格 `computeBoundingBox()` 与生命周期单测。
+  - **T6**：`./routing` 新增轻量辅助函数 `extractRoutingLayout(doc, floorId, options?)`，一键提取单楼层障碍、走廊与可用跨楼层连接器。
 - **`0.13-prep` 收口修复**：
   - `checkClearance` 分别判定 `aPlanar` 与 `bPlanar`，修复「2D 零高度投影 + 3D 同层有高度实体」混合场景的漏检（零高度面落于 3D 顶面之上仍跳过）；
   - `bindPointers` 为 `pendingTap` 增加陈旧事件兜底（校验可信非指针 `click` `isTrusted && detail === 0`、时间间隔 `<= 500ms` 与坐标距离 `<= 24px`），避免残留 `pendingTap` 被后续无关 `click` 误消费；
