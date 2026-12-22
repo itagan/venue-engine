@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`CacheBudget`、`DraftEvent`、`DraftTools`、`DraftingTheme`、`EditorHandleTheme`、`EditorTool`、`ObjectIntent`、`ObjectSnapshot`、`ToolPoint`
+`CacheBudget`、`DraftEvent`、`DraftTools`、`DraftingTheme`、`EditorHandleTheme`、`EditorTool`、`EntityRenderContext`、`ObjectIntent`、`ObjectSnapshot`、`ToolPoint`、`ViewerRenderHooks`
 
 ## 完整声明
 

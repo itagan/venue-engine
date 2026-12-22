@@ -3,6 +3,15 @@ import type { DrawShape } from "./shape";
 
 export const DEFAULT_FONT_FAMILY = "system-ui, -apple-system, sans-serif";
 
+export interface SpatialFeatureStyle {
+  fill?: string;
+  fillAlpha?: number;
+  stroke?: string;
+  strokeWidth?: number;
+  strokeAlpha?: number;
+  dashed?: boolean;
+}
+
 export interface ViewerTheme {
   /** 画布背景颜色 */
   background?: string;
@@ -20,6 +29,15 @@ export interface ViewerTheme {
   noteStroke?: string;
   routeColor?: string;
   overlayLabelColor?: string;
+  /** 原生房间边界 (`doc.room`) 默认样式 */
+  room?: SpatialFeatureStyle;
+  /** 原生空间要素 (`doc.features`) 按角色划分的默认样式 */
+  features?: Partial<
+    Record<
+      "boundary" | "zone" | "obstacle" | "corridor" | "entrance" | "exit",
+      SpatialFeatureStyle
+    >
+  >;
   seat?: {
     size?: number;
     radius?: number;

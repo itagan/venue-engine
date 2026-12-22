@@ -415,6 +415,71 @@ function runAStar(
  * Compute an obstacle-avoiding 2D or multi-floor route over a `VenueDocument`.
  * Returns `undefined` when no navigable path exists.
  */
+export interface RoutingLayoutOptions {
+  /** Entity IDs to exclude from obstacle extraction. */
+  excludeEntityIds?: ReadonlySet<string>;
+  /** When true, entities with `spatial.pickable === false` are excluded from obstacles. */
+  excludeNonPickable?: boolean;
+  /** Optional cross-floor connectors to filter for the requested floor. */
+  connectors?: readonly FloorConnector[];
+  /** When true, only connectors marked `accessible: true` are returned. */
+  accessibleOnly?: boolean;
+}
+
+export interface FloorRoutingLayout {
+  obstacles: Solid[];
+  corridors: Solid[];
+  connectors: FloorConnector[];
+}
+
+/**
+ * Extract obstacles, corridors, and eligible connectors attached to a floor
+ * from a `VenueDocument`. Useful for caching or custom pathfinding pipelines.
+ */
+export function extractRoutingLayout(
+  doc: VenueDocument,
+  floorId: string,
+  options: RoutingLayoutOptions = {},
+): FloorRoutingLayout {
+  const floorIds = new Set(doc.floors.map((f) => f.id));
+  if (!floorIds.has(floorId)) {
+    throw new VenueError("UNKNOWN_FLOOR", "未知楼层");
+  }
+  const obstacles: Solid[] = [];
+  const corridors: Solid[] = [];
+  const exclude = options.excludeEntityIds;
+  const entities = options.excludeNonPickable
+    ? doc.entities.filter((e) => e.spatial?.pickable !== false)
+    : doc.entities;
+  for (const v of toSpatialVolumes(entities)) {
+    if (v.floorId !== floorId) continue;
+    if (exclude?.has(v.id)) continue;
+    if (!v.policy?.occupiesSpace) continue;
+    obstacles.push(v.shape);
+  }
+  for (const f of doc.features ?? []) {
+    if (f.floorId !== floorId) continue;
+    if (f.role !== "obstacle" && f.role !== "corridor") continue;
+    const v = toSpatialVolumes([
+      { ...f, kind: "object", height: f.height ?? 1 },
+    ])[0];
+    if (!v) continue;
+    if (f.role === "obstacle") obstacles.push(v.shape);
+    else corridors.push(v.shape);
+  }
+  const connectors = (options.connectors ?? []).filter((c) => {
+    if (options.accessibleOnly && !c.accessible) return false;
+    if (!Number.isFinite(c.cost) || c.cost < 0) return false;
+    if (!floorIds.has(c.fromFloorId) || !floorIds.has(c.toFloorId))
+      return false;
+    return (
+      c.fromFloorId === floorId ||
+      (c.bidirectional !== false && c.toFloorId === floorId)
+    );
+  });
+  return { obstacles, corridors, connectors };
+}
+
 export function findRoute(
   doc: VenueDocument,
   from: RouteEndpoint,

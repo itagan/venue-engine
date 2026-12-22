@@ -52,6 +52,8 @@ export type SceneConfig = Pick<
   | "theme"
   | "layers"
   | "grid"
+  | "showRoom"
+  | "showFeatures"
   | "lod"
   | "camera"
   | "gesture"
@@ -121,6 +123,8 @@ export function resolveSceneConfig(
             "chunkSize",
             "theme",
             "grid",
+            "showRoom",
+            "showFeatures",
             "layers",
             "lod",
             "camera",
@@ -165,6 +169,9 @@ export function resolveSceneConfig(
   const { minScale = 0.001, maxScale = 10 } = config.camera!;
   if (
     typeof config.grid !== "boolean" ||
+    (config.showRoom !== undefined && typeof config.showRoom !== "boolean") ||
+    (config.showFeatures !== undefined &&
+      typeof config.showFeatures !== "boolean") ||
     [config.textureWarningBytes, config.chunkSize].some(
       (v) => v !== undefined && (!Number.isSafeInteger(v) || v < 1),
     ) ||
@@ -186,6 +193,25 @@ export function resolveSceneConfig(
   return config;
 }
 
+/**
+ * Options for {@link createSceneViewer}.
+ *
+ * Custom entity rendering is supported via `renderHooks: { drawEntity }`.
+ * Return `true` to take over drawing `object` / `stage` / `x-*` entities;
+ * return `false` or `void` to fall back to the built-in renderer:
+ * ```ts
+ * createSceneViewer(doc, {
+ *   preset: "performance",
+ *   renderHooks: {
+ *     drawEntity({ entity, width, height, graphics }) {
+ *       if (entity.kind !== "x-custom") return false;
+ *       graphics.rect(-width / 2, -height / 2, width, height).fill("#94a3b8");
+ *       return true;
+ *     },
+ *   },
+ * });
+ * ```
+ */
 export type SceneViewerOptions = Omit<ViewerOptions, "screenOverlay"> & {
   input?: Omit<SceneInputOptions, "mouseTapSlop" | "touchTapSlop"> & {
     focusable?: (target: SceneTarget) => boolean;
@@ -193,8 +219,23 @@ export type SceneViewerOptions = Omit<ViewerOptions, "screenOverlay"> & {
   preset?: ScenePreset;
   config?: SceneConfig;
   markers?: MarkerOptions;
+  /**
+   * Whether to automatically call `viewer.trimCaches()` before forwarding
+   * `onTexturePressure`. Defaults to `true` for `"performance"` and `"meeting"`
+   * presets, and `false` for `"default"`. Set to `false` to take full manual
+   * control of cache eviction.
+   */
+  autoTrimOnPressure?: boolean;
 };
 
+/**
+ * Create a high-performance 2D scene viewer with presets, markers, underlay
+ * images, and unified pointer/keyboard interaction.
+ *
+ * Pass `renderHooks: { drawEntity }` to customize `object` / `stage` / `x-*`
+ * entity drawing (returning `true` replaces the built-in renderer; returning
+ * `false` or `void` keeps it).
+ */
 export function createSceneViewer(
   doc: VenueDocument,
   options: SceneViewerOptions = {},
@@ -204,8 +245,11 @@ export function createSceneViewer(
     input: inputOptions,
     config: base = {},
     markers,
+    autoTrimOnPressure,
     theme,
     grid,
+    showRoom,
+    showFeatures,
     layers,
     camera,
     gesture,
@@ -217,11 +261,15 @@ export function createSceneViewer(
     maxResolution,
     ...hooks
   } = options;
+  const shouldAutoTrim =
+    autoTrimOnPressure ?? (preset === "performance" || preset === "meeting");
   const override = Object.fromEntries(
     Object.entries({
       markers,
       theme,
       grid,
+      showRoom,
+      showFeatures,
       layers,
       camera,
       gesture,
@@ -341,14 +389,12 @@ export function createSceneViewer(
   const viewer = createPixiViewer(doc, {
     ...config,
     ...hooks,
-    ...((preset === "performance" || preset === "meeting") &&
-    !hooks.onTexturePressure
-      ? {
-          onTexturePressure() {
-            viewer.trimCaches();
-          },
+    onTexturePressure: shouldAutoTrim
+      ? (bytes) => {
+          viewer.trimCaches();
+          hooks.onTexturePressure?.(bytes);
         }
-      : {}),
+      : hooks.onTexturePressure,
     screenOverlay: { layer, draw, background, resetInput: () => input.reset() },
     onBeforePick(hit, event) {
       if (input.consume(event) || inputOptions?.enabled?.() === false)

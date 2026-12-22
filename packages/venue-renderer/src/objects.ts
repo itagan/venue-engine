@@ -38,6 +38,13 @@ export type { DraftTools, DraftEvent, DraftingTheme } from "./drafting";
 import { drawBlockSelection, type EditorHandleTheme } from "./editor-handles";
 export type { EditorHandleTheme } from "./editor-handles";
 import { drawObjectSelectionOverlay } from "./object-overlay";
+import { drawDocumentSpatialLayers } from "./spatial-layer";
+import type {
+  EntityRenderContext,
+  ViewerRenderHooks,
+  ViewerTheme,
+} from "./theme";
+export type { EntityRenderContext, ViewerRenderHooks };
 import { type Point } from "@itagan/venue-geometry";
 import { createOverview } from "./overview";
 import { createLayer, fitScene } from "./layer";
@@ -81,7 +88,19 @@ type Options = {
     nudgeHint?: (stepM: number, ticks: number) => string;
   };
   /** 可覆盖编辑手柄与辅助标尺配色 */
-  theme?: EditorHandleTheme & DraftingTheme;
+  theme?: EditorHandleTheme &
+    DraftingTheme &
+    Pick<ViewerTheme, "room" | "features">;
+  /** 只读绘制 `doc.room` 房间边界层（默认 true，不可拾取） */
+  showRoom?: boolean;
+  /** 只读绘制 `doc.features` 空间要素层（默认 true，不可拾取） */
+  showFeatures?: boolean;
+  /**
+   * 自定义实体绘制钩子，与 `createPixiViewer` / `createSceneViewer` 的
+   * `ViewerRenderHooks["drawEntity"]` 完全同构。返回 `true` 接管绘制，
+   * 返回 `false`/`void` 回退默认绘制。
+   */
+  renderHooks?: Pick<ViewerRenderHooks, "drawEntity">;
 };
 type Gesture = ReturnType<typeof objectGesture>;
 
@@ -110,6 +129,11 @@ export async function mountObjectEditor(
   );
   const view = new CameraContainer();
   app.stage.addChild(view);
+  const roomLayer = view.addChild(new Graphics());
+  roomLayer.eventMode = "none";
+  const featuresLayer = view.addChild(new Graphics());
+  featuresLayer.eventMode = "none";
+  let renderedSpatialKey = "";
   const layer = createLayer(
     view.addChild(new Container()),
     undefined,
@@ -197,6 +221,21 @@ export async function mountObjectEditor(
         snapshot.document.presentation?.palette ?? [],
         moved,
       );
+    const activeFloor =
+      snapshot.floorId ?? snapshot.document.floors[0]?.id ?? "";
+    renderedSpatialKey = drawDocumentSpatialLayers(
+      roomLayer,
+      featuresLayer,
+      snapshot.document,
+      activeFloor,
+      scale,
+      zoom,
+      renderedSpatialKey,
+      options.theme,
+      0,
+      options.showRoom !== false,
+      options.showFeatures !== false,
+    );
     layer.draw(
       app,
       view,
@@ -211,6 +250,9 @@ export async function mountObjectEditor(
       zoom >= 1.65,
       undefined,
       !!hud,
+      undefined,
+      undefined,
+      options.renderHooks,
     );
     const chosen = new Set(ids);
     drawObjectSelectionOverlay(overlay, {
@@ -314,6 +356,7 @@ export async function mountObjectEditor(
       snapshot.floorId !== next.floorId ||
       scale !== projection.scale;
     cancel();
+    renderedSpatialKey = "";
     snapshot = next;
     scale = projection.scale;
     shapes = list;

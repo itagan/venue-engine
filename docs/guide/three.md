@@ -43,7 +43,8 @@ const visibleLabels = venue3d.labels(camera, width, height, 60);
 ### 外部资产与内存释放约定
 
 - **归一化单位模型**：传入的 `BufferGeometry` 必须以包围盒中心为原点。
-- **批量实例化**：SDK 按 `assetKey` 与空间分块使用 `InstancedMesh` 批量渲染；席位 `instanceId` 仅在当前分块内有效，请始终通过 `pick()` / `identify()` 换算回稳定 `seatId`。
+- **实体资产匹配优先级（`resolveEntityAssetKey`）**：当未命中显式 `assetKey(entity)` 时，SDK 会按以下顺序自动匹配 `options.assets` 键名：`assetKey(entity)` → `entity.kind`（含 `x-*` 自定义类型）→ `entity.extension?.type` → `entity.appearance?.objectType`；均未命中时降级为内建几何体（异形轮廓挤出 / 圆柱 / 方块）。
+- **批量实例化**：SDK 按匹配到的资产键与空间分块使用 `InstancedMesh` 批量渲染（构建时同步计算 `boundingSphere` 与 `boundingBox`）；席位 `instanceId` 仅在当前分块内有效，请始终通过 `pick()` / `identify()` 换算回稳定 `seatId`。
 - **释放责任**：`venue3d.dispose()` 只释放 SDK 内建几何与材质；**宿主传入的 `assets` 必须由宿主持有并负责释放**。
 
 ## 三维编辑与变换手柄

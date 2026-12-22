@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { Raycaster, Vector3 } from "three";
-import { createThreeVenue } from "../../packages/venue-three/src/index";
+import { BoxGeometry, CylinderGeometry, Raycaster, Vector3 } from "three";
+import {
+  createThreeVenue,
+  resolveEntityAssetKey,
+} from "../../packages/venue-three/src/index";
 import { createViewer } from "../../packages/venue-model/src/viewer";
 import type { VenueDocument } from "../../packages/venue-model/src";
 
@@ -168,5 +171,74 @@ describe("createThreeVenue", () => {
     expect(scene.pick(hitHole)).toBeUndefined();
 
     scene.dispose();
+  });
+
+  it("matches x-* custom assets by priority: assetKey -> kind -> extension.type -> appearance.objectType", () => {
+    const geomCustom = new CylinderGeometry(0.5, 0.5, 1, 8);
+    const geomKind = new BoxGeometry(1, 1, 1);
+    const geomExt = new BoxGeometry(1, 1, 1);
+    const geomType = new BoxGeometry(1, 1, 1);
+
+    const baseEntity = {
+      id: "ent-x",
+      floorId: "a",
+      kind: "x-console" as const,
+      name: "Console",
+      position: { x: 0, y: 0, z: 0 },
+      rotation: 0,
+      width: 2,
+      depth: 2,
+      height: 1.5,
+      extension: { type: "console-ext", version: 1, fields: {} },
+      appearance: { color: "#334155", objectType: "panel" },
+    };
+
+    const fullAssets = new Map([
+      ["override", { geometry: geomCustom }],
+      ["x-console", { geometry: geomKind }],
+      ["console-ext", { geometry: geomExt }],
+      ["panel", { geometry: geomType }],
+    ]);
+
+    expect(
+      resolveEntityAssetKey(baseEntity, fullAssets, () => "override"),
+    ).toBe("override");
+    expect(resolveEntityAssetKey(baseEntity, fullAssets)).toBe("x-console");
+
+    const noKind = new Map(fullAssets);
+    noKind.delete("x-console");
+    expect(resolveEntityAssetKey(baseEntity, noKind)).toBe("console-ext");
+
+    const onlyType = new Map([["panel", { geometry: geomType }]]);
+    expect(resolveEntityAssetKey(baseEntity, onlyType)).toBe("panel");
+    expect(resolveEntityAssetKey(baseEntity, new Map())).toBeUndefined();
+
+    const doc = makeBaseDoc();
+    doc.entities = [baseEntity];
+    doc.seats = [];
+    const scene = createThreeVenue(doc, {
+      assets: new Map([["x-console", { geometry: geomCustom }]]),
+    });
+    scene.switchFloor("a");
+
+    const mesh = scene.group.children[0].children[0] as {
+      geometry: unknown;
+      boundingBox: { isEmpty: () => boolean } | null;
+      instanceColor?: { array: Float32Array };
+    };
+    expect(mesh.geometry).toBe(geomCustom);
+    expect(mesh.boundingBox?.isEmpty()).toBe(false);
+
+    const ray = new Raycaster(new Vector3(0, 10, 0), new Vector3(0, -1, 0));
+    expect(scene.pick(ray)?.entityId).toBe("ent-x");
+
+    scene.patch([["ent-x", { color: "#00ff00" }]]);
+    expect([...(mesh.instanceColor?.array ?? [])]).toEqual([0, 1, 0]);
+
+    scene.dispose();
+    geomCustom.dispose();
+    geomKind.dispose();
+    geomExt.dispose();
+    geomType.dispose();
   });
 });

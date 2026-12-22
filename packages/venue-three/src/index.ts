@@ -84,6 +84,33 @@ type Instance = Hit & {
 };
 type Ref = { mesh: InstancedMesh; index: number; item: Instance };
 
+/**
+ * Resolve the matching asset key for an entity in `options.assets`.
+ * Priority:
+ * 1. Explicit `assetKey(entity)` callback result (if present in `assets`)
+ * 2. Exact `entity.kind` (including `x-*` custom kinds)
+ * 3. `entity.extension?.type`
+ * 4. `entity.appearance?.objectType`
+ * Returns `undefined` when no slot matches (falls back to built-in geometry).
+ */
+export function resolveEntityAssetKey(
+  entity: VenueEntity,
+  assets: ReadonlyMap<string, ThreeAsset> | undefined,
+  assetKey?: (source: VenueSeat | VenueEntity) => string | undefined,
+): string | undefined {
+  if (!assets || assets.size === 0) return undefined;
+  const candidates = [
+    assetKey?.(entity),
+    entity.kind,
+    entity.extension?.type,
+    entity.appearance?.objectType,
+  ];
+  for (const key of candidates) {
+    if (key !== undefined && assets.has(key)) return key;
+  }
+  return undefined;
+}
+
 /** Read-only scene adapter. Host owns camera, WebGL context, render loop and fallback UI. */
 export function createThreeVenue(
   doc: VenueDocument,
@@ -162,7 +189,7 @@ function build(doc: VenueDocument, options: ThreeOptions) {
     const angle = (e.rotation * Math.PI) / 180,
       c = Math.cos(angle),
       s = Math.sin(angle);
-    const asset = options.assetKey?.(e);
+    const asset = resolveEntityAssetKey(e, options.assets, options.assetKey);
     const parts =
       asset && options.assets?.has(asset) ? undefined : e.appearance?.parts;
     let solid: BufferGeometry | undefined;
@@ -263,6 +290,7 @@ function build(doc: VenueDocument, options: ThreeOptions) {
       refs.get(id)!.push({ mesh, index, item });
     });
     mesh.computeBoundingSphere();
+    mesh.computeBoundingBox();
     visibleFloors.get(items[0].floorId)!.add(mesh);
   }
   batches.clear();

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { findRoute } from "../../packages/venue-engine/src/routing";
+import {
+  extractRoutingLayout,
+  findRoute,
+} from "../../packages/venue-engine/src/routing";
 import { VenueError } from "../../packages/venue-geometry/src/errors";
 import type { VenueDocument } from "../../packages/venue-model/src";
 
@@ -269,5 +272,73 @@ describe("findRoute", () => {
     );
     expect(res).toBeDefined();
     expect(res!.distance).toBeGreaterThan(10.2);
+  });
+
+  it("extracts floor obstacles, corridors, and eligible connectors via extractRoutingLayout", () => {
+    const doc = makeDoc();
+    doc.floors.push({ id: "f2", name: "Floor 2", elevation: 4 });
+    doc.entities.push({
+      id: "ghost-prop",
+      floorId: "f1",
+      kind: "object",
+      name: "Ghost",
+      position: { x: 2, y: 0, z: 2 },
+      rotation: 0,
+      width: 2,
+      depth: 2,
+      height: 1,
+      spatial: { pickable: false, occupiesSpace: true },
+    });
+    doc.features = [
+      {
+        id: "feat-obs",
+        floorId: "f1",
+        role: "obstacle",
+        name: "Pillar",
+        position: { x: 0, y: 0, z: 0 },
+        rotation: 0,
+        width: 1,
+        depth: 1,
+      },
+      {
+        id: "feat-cor",
+        floorId: "f1",
+        role: "corridor",
+        name: "Hallway",
+        position: { x: 4, y: 0, z: 0 },
+        rotation: 0,
+        width: 6,
+        depth: 2,
+      },
+    ];
+    const layout = extractRoutingLayout(doc, "f1", {
+      excludeNonPickable: true,
+      accessibleOnly: true,
+      connectors: [
+        {
+          id: "lift",
+          fromFloorId: "f1",
+          toFloorId: "f2",
+          from: { x: 0, z: 0 },
+          to: { x: 0, z: 0 },
+          cost: 5,
+          accessible: true,
+        },
+        {
+          id: "stairs",
+          fromFloorId: "f1",
+          toFloorId: "f2",
+          from: { x: 2, z: 0 },
+          to: { x: 2, z: 0 },
+          cost: 3,
+          accessible: false,
+        },
+      ],
+    });
+    // ghost-prop excluded; feat-obs + initial doc obstacles included
+    expect(layout.corridors).toHaveLength(1);
+    expect(layout.obstacles.length).toBeGreaterThanOrEqual(1);
+    expect(layout.connectors.map((c) => c.id)).toEqual(["lift"]);
+    expect(() => extractRoutingLayout(doc, "missing")).toThrow(VenueError);
   });
 });

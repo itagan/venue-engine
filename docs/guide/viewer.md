@@ -29,7 +29,11 @@ await viewer.mount(container); // container 必须已挂载且具备非零宽高
 | `renderProfile` | `"auto" \| "quality" \| "compact"` | `"auto"` | `auto` 在 ≥10,000 席且支持触控或设备内存 ≤4 GB 时启用 `compact` |
 | `maxResolution` | `number` | `compact`: `1`；普通: `2` | 渲染分辨率 DPR 上限，有效范围 `1`–`4`（同样适用于 `profiles` / `objects` / `editor`） |
 | `textureWarningBytes` | `number` | `compact`: 20 MiB；普通: 56 MiB | 跨过估算纹理预算阈值时触发 `onTexturePressure`（仅告警，不强制限额） |
-| `onTexturePressure` | `(bytes: number) => void` | — | 跨过阈值时通知一次 |
+| `onTexturePressure` | `(bytes: number) => void` | — | 跨过阈值时通知一次；在 `createSceneViewer` 的 `performance` / `meeting` 预设下默认先执行 `trimCaches()` 再调用此回调 |
+| `autoTrimOnPressure` | `boolean` | `performance` / `meeting`: `true`；`default`: `false` | 是否在 `onTexturePressure` 前自动调用 `viewer.trimCaches()`；设为 `false` 可完全手动接管裁剪策略 |
+| `showRoom` / `showFeatures` | `boolean` | `true` | 是否原生绘制不可拾取的 `doc.room` 边界层与 `doc.features` 空间要素层（位于 `grid` 之上、`venue` 之下） |
+| `marquee` | `ViewerMarqueeOptions` | 默认关闭 | 可选矩形框选模式（`enabled`、`modifier: "shift" \| "none"`、`minDistance`、选框颜色/描边），也可通过 `viewer.setMarquee()` 动态切换 |
+| `onMarqueeSelect` | `(seatIds: string[], event: PointerEvent) => void` | — | 有效框选松手后回调当前楼层选框内可拾取的座位 ID 列表，且自动抑制尾随 `click` 误触单点拾取 |
 | `onPaint` | `(entityId: string, seatCount: number) => void` | — | 详情分块重绘回调，用于性能诊断 |
 | `validate` / `style` / `label` | 回调 | — | 可直接传入 `createExtensions(...)` 的对应属性 |
 
@@ -156,7 +160,7 @@ const viewer = createPixiViewer(doc, {
     },
     // 自定义非座位实体（舞台、桌台、站区、x-* 对象）绘制，上下文类型为 EntityRenderContext
     drawEntity({ entity, graphics }) {
-      // 返回 true 表示宿主已接管该实体绘制
+      // 返回 true 表示宿主已接管该实体绘制；返回 false/void 回退默认绘制
       return false;
     },
   },
@@ -167,10 +171,15 @@ viewer.onHoverEntity((hit, ev) => highlightSection(hit, ev));
 viewer.onDoubleClick((hit) => zoomTo(hit));
 viewer.onContextMenu((hit) => openMenu(hit));
 
+// 动态开关矩形框选模式（有效框选拖拽结束后自动抑制尾随 click）
+viewer.setMarquee({ enabled: true, modifier: "shift" });
+
 // 在 overlayLayer 下方挂载随相机变换的自定义 Pixi 内容（热力图、推荐连线等）
 const customLayer = viewer.getCustomLayer();
 ```
 
+- `renderHooks.drawEntity` 同样支持挂载在 `mountObjectEditor`（`./objects`）、`createScene` 与 `VenueEditor`（`./editor`），签名与查看器完全同构。
+- `doc.room` 与 `doc.features` 会自动渲染在不可拾取的 `room` / `features` 原生层（位于 `grid` 之上、`venue` 之下），可通过 `theme.room` / `theme.features` 自定义颜色与虚线，并通过 `showRoom` / `showFeatures` 或 `setLayerVisible("room" | "features", visible)` 控制显隐；`mountObjectEditor` 同样支持只读展示。
 - `options.label(seat)` 仍可用于自定义单个座位的默认号码显示文本。
 - `mountObjectEditor` 支持可选 `labels: { canvasAriaLabel, nudgeHint }`，覆盖画布无障碍名称与键盘微调提示。
 

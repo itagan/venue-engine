@@ -28,6 +28,7 @@
     "build:pages": "rm -rf _site && npm run build && npm run docs:build && npm run build:pages -w @itagan/venue-engine-playground",
     "verify": "npm run typecheck && npm run test",
     "pack:sdk": "npm run build && npm pack -w @itagan/venue-engine",
+    "pack:all": "node scripts/pack-all.mjs",
     "docs:sync": "npm run build && node tests/docs-reference.mjs --write",
     "docs:examples": "tsc -p examples/docs && node tests/docs-examples.mjs",
     "docs:check": "npm run docs:build && npm run docs:examples",

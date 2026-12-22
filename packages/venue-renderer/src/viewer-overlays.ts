@@ -5,6 +5,34 @@ import type { CameraContainer } from "./camera";
 import type { RouteOverlay, SeatOverlay } from "./viewer";
 import { DEFAULT_FONT_FAMILY, type ViewerTheme } from "./theme";
 
+export function drawMarqueeRect(
+  layer: Graphics,
+  rect: { x: number; y: number; width: number; height: number } | undefined,
+  style?: {
+    fill?: string;
+    fillAlpha?: number;
+    stroke?: string;
+    strokeWidth?: number;
+  },
+) {
+  layer.clear();
+  if (!rect || (rect.width <= 0 && rect.height <= 0)) {
+    layer.visible = false;
+    return;
+  }
+  layer.visible = true;
+  layer
+    .rect(rect.x, rect.y, rect.width, rect.height)
+    .fill({
+      color: style?.fill ?? "#2563eb",
+      alpha: style?.fillAlpha ?? 0.14,
+    })
+    .stroke({
+      color: style?.stroke ?? "#2563eb",
+      width: style?.strokeWidth ?? 1.5,
+    });
+}
+
 export function sameOverlay(a: SeatOverlay | undefined, b: SeatOverlay) {
   return (
     !!a &&

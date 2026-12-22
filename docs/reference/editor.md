@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`CacheBudget`、`Cell`、`Editor`、`EditorTool`、`FanSection`、`Layout`、`Plan`、`StateFactory`、`Tool`、`ToolPoint`、`ViewerLabels`、`ViewerTheme`
+`CacheBudget`、`Cell`、`Editor`、`EditorTool`、`EntityRenderContext`、`FanSection`、`Layout`、`Plan`、`StateFactory`、`Tool`、`ToolPoint`、`ViewerLabels`、`ViewerRenderHooks`、`ViewerTheme`
 
 ## 完整声明
 

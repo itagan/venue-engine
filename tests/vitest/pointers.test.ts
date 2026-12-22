@@ -8,7 +8,11 @@ function createMockTarget() {
   const listeners = new Map<string, Set<Listener>>();
   return {
     style: { touchAction: "" },
-    addEventListener(type: string, fn: Listener, options?: { signal?: AbortSignal }) {
+    addEventListener(
+      type: string,
+      fn: Listener,
+      options?: { signal?: AbortSignal },
+    ) {
       let set = listeners.get(type);
       if (!set) {
         set = new Set();
@@ -111,7 +115,9 @@ describe("bindPointers", () => {
 
     canvas.dispatch("click", makeClick());
     expect(tap).toHaveBeenCalledTimes(1);
-    expect(tap).toHaveBeenCalledWith(expect.objectContaining({ clientX: 100, clientY: 120 }));
+    expect(tap).toHaveBeenCalledWith(
+      expect.objectContaining({ clientX: 100, clientY: 120 }),
+    );
 
     canvas.dispatch("click", makeClick());
     expect(tap).toHaveBeenCalledTimes(1);
@@ -173,6 +179,92 @@ describe("bindPointers", () => {
     // Pending tap is consumed and cannot be triggered by a later matching click.
     canvas.dispatch("click", makeClick({ clientX: 100, clientY: 120 }));
     expect(tap).not.toHaveBeenCalled();
+
+    binding.destroy();
+  });
+
+  it("suppresses trailing click after a valid marquee drag", () => {
+    const canvas = createMockTarget();
+    const win = createMockTarget();
+    vi.stubGlobal("window", win);
+    const tap = vi.fn();
+    const marquee = {
+      isActive: vi.fn((e: PointerEvent) => Boolean(e.shiftKey)),
+      minDistance: 4,
+      start: vi.fn(),
+      move: vi.fn(),
+      end: vi.fn(),
+      cancel: vi.fn(),
+    };
+    const binding = bindPointers(
+      canvas as unknown as HTMLCanvasElement,
+      createMockView(),
+      vi.fn(),
+      { tap, marquee },
+    );
+
+    canvas.dispatch("pointerdown", {
+      ...makePointer({ clientX: 10, clientY: 10 }),
+      shiftKey: true,
+    });
+    canvas.dispatch("pointermove", {
+      ...makePointer({ clientX: 80, clientY: 90 }),
+      shiftKey: true,
+    });
+    canvas.dispatch("pointerup", {
+      ...makePointer({ clientX: 80, clientY: 90 }),
+      shiftKey: true,
+    });
+    canvas.dispatch("click", makeClick({ clientX: 80, clientY: 90 }));
+
+    expect(marquee.start).toHaveBeenCalledTimes(1);
+    expect(marquee.move).toHaveBeenCalledTimes(1);
+    expect(marquee.end).toHaveBeenCalledTimes(1);
+    expect(tap).not.toHaveBeenCalled();
+
+    // Non-shift click continues to work normally.
+    canvas.dispatch("pointerdown", {
+      ...makePointer({ clientX: 20, clientY: 20 }),
+      shiftKey: false,
+    });
+    canvas.dispatch("pointerup", {
+      ...makePointer({ clientX: 20, clientY: 20 }),
+      shiftKey: false,
+    });
+    canvas.dispatch("click", makeClick({ clientX: 20, clientY: 20 }));
+    expect(tap).toHaveBeenCalledTimes(1);
+
+    binding.destroy();
+  });
+
+  it("cancels marquee without calling end when drag is shorter than minDistance", () => {
+    const canvas = createMockTarget();
+    const win = createMockTarget();
+    vi.stubGlobal("window", win);
+    const tap = vi.fn();
+    const marquee = {
+      isActive: () => true,
+      minDistance: 8,
+      move: vi.fn(),
+      end: vi.fn(),
+      cancel: vi.fn(),
+    };
+    const binding = bindPointers(
+      canvas as unknown as HTMLCanvasElement,
+      createMockView(),
+      vi.fn(),
+      { tap, marquee },
+    );
+
+    canvas.dispatch("pointerdown", makePointer({ clientX: 10, clientY: 10 }));
+    canvas.dispatch("pointermove", makePointer({ clientX: 12, clientY: 11 }));
+    canvas.dispatch("pointerup", makePointer({ clientX: 12, clientY: 11 }));
+    canvas.dispatch("click", makeClick({ clientX: 12, clientY: 11 }));
+
+    expect(marquee.move).not.toHaveBeenCalled();
+    expect(marquee.end).not.toHaveBeenCalled();
+    expect(marquee.cancel).toHaveBeenCalledTimes(1);
+    expect(tap).toHaveBeenCalledTimes(1);
 
     binding.destroy();
   });

@@ -80,5 +80,6 @@ const policy: SpatialPolicy = {
 独立子入口 `@itagan/venue-engine/routing` 基于空间体积提供无渲染依赖的寻路能力：
 
 - `findRoute(document, from, to, options?)` 支持同楼层 A* 与跨楼层 `FloorConnector` 懒计算 Dijkstra 寻路。
+- `extractRoutingLayout(document, floorId, options?)` 可一键提取单楼层的障碍物、走廊与可用跨楼层连接器（支持 `excludeEntityIds`、`excludeNonPickable`、`accessibleOnly` 过滤），便于缓存或自定义寻路构图。
 - 启用走廊加权时使用可采纳启发式（`Math.min(1, corridorWeight)`），禁止单侧斜穿障碍物拐角，并支持圆形障碍物避让。
 - 详细类型与导出声明见 [./routing](/reference/routing)。

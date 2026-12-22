@@ -5,7 +5,7 @@
 
 ## 运行时导出
 
-`createRoomShell`、`createThreeEditor`、`createThreeVenue`、`createTransformHandles`
+`createRoomShell`、`createThreeEditor`、`createThreeVenue`、`createTransformHandles`、`resolveEntityAssetKey`
 
 ## 类型导出
 
