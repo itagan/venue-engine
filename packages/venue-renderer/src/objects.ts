@@ -56,13 +56,13 @@ import {
   type ObjectPreviewStyle,
 } from "./object-preview";
 export type { ObjectPreviewShape, ObjectPreviewStyle };
-import {
-  createMarkerStore,
-  type MarkerOptions,
-  type ProjectedMarker,
-  type VenueMarker,
+import type {
+  MarkerOptions,
+  ProjectedMarker,
+  VenueMarker,
 } from "@itagan/venue-model/markers";
 export type { MarkerOptions, ProjectedMarker, VenueMarker };
+import { createObjectMarkers } from "./object-markers";
 
 export type ObjectSnapshot = {
   document: VenueDocument;
@@ -422,7 +422,7 @@ export async function mountObjectEditor(
             cy,
           }))
       : [];
-    rebuildMarkers();
+    markers.rebuild(snapshot.document);
     select(next.selection);
     if (reset) fit();
   }
@@ -444,43 +444,9 @@ export async function mountObjectEditor(
     )
       fit();
   });
-  // Sparse annotations: independent ID space, never touches snapshot or history.
-  let markerStore: ReturnType<typeof createMarkerStore> | undefined;
-  const markerItems = new Map<string, VenueMarker>();
-  let measureContext: CanvasRenderingContext2D | null | undefined;
+  const markers = createObjectMarkers(options.markers);
   function activeFloorId() {
     return snapshot.floorId ?? snapshot.document.floors[0]?.id ?? "";
-  }
-  function measureLabel(label: string) {
-    measureContext ??= document.createElement("canvas").getContext("2d");
-    if (!measureContext) return label.length * 12;
-    measureContext.font = "600 12px system-ui, sans-serif";
-    return measureContext.measureText(label).width;
-  }
-  function buildMarkerStore(doc: VenueDocument) {
-    let seats: Map<string, VenueDocument["seats"][number]> | undefined;
-    return createMarkerStore(doc, (id) => {
-      seats ??= new Map(doc.seats.map((s) => [s.id, s]));
-      return seats.get(id);
-    });
-  }
-  // A new document may drop anchors. Keep only markers that still resolve.
-  function rebuildMarkers() {
-    if (!markerItems.size) {
-      markerStore?.clear();
-      markerStore = undefined;
-      return;
-    }
-    const next = buildMarkerStore(snapshot.document);
-    for (const [id, m] of [...markerItems]) {
-      try {
-        next.update([[id, m]]);
-      } catch {
-        markerItems.delete(id);
-      }
-    }
-    markerStore?.clear();
-    markerStore = next;
   }
   function requireActive() {
     if (events.signal.aborted) throw new VenueError("DISPOSED", "场景已释放");
@@ -496,9 +462,7 @@ export async function mountObjectEditor(
     overview.destroy();
     layer.clear();
     ghosts.clear();
-    markerStore?.clear();
-    markerStore = undefined;
-    markerItems.clear();
+    markers.clear();
     app.destroy(true, { children: true });
   }
   try {
@@ -835,48 +799,26 @@ export async function mountObjectEditor(
     /** 全量替换标记；整批校验失败时保持原状并抛出 `VenueError`。 */
     setMarkers(items: readonly VenueMarker[]) {
       requireActive();
-      const batch = Array.from(items, (m) => [m?.id, m] as const);
-      const store = markerStore ?? buildMarkerStore(snapshot.document);
-      store.update(batch, true);
-      markerStore = store;
-      markerItems.clear();
-      for (const [id, m] of batch) markerItems.set(id, m);
+      markers.set(snapshot.document, items);
       draw();
     },
     /** 增量更新标记；值为 `null` 表示删除。 */
     patchMarkers(changes: Iterable<readonly [string, VenueMarker | null]>) {
       requireActive();
-      const batch = Array.from(changes);
-      const store = markerStore ?? buildMarkerStore(snapshot.document);
-      store.update(batch);
-      markerStore = store;
-      for (const [id, m] of batch)
-        if (m === null) markerItems.delete(id);
-        else markerItems.set(id, m);
-      if (!markerItems.size) {
-        store.clear();
-        markerStore = undefined;
-      }
+      markers.patch(snapshot.document, changes);
       draw();
     },
     /** 当前楼层、当前视口下的标记屏幕坐标（CSS 像素），供宿主渲染冲突标记或标签。 */
     projectMarkers(): ProjectedMarker[] {
       requireActive();
-      if (!markerStore) return [];
-      return markerStore
-        .project(
-          {
-            floorId: activeFloorId(),
-            width: app.screen.width,
-            height: app.screen.height,
-            scale: view.scale.x,
-            originX: view.x,
-            originY: view.y,
-          },
-          options.markers ?? {},
-          measureLabel,
-        )
-        .map((p) => ({ ...p }));
+      return markers.project({
+        floorId: activeFloorId(),
+        width: app.screen.width,
+        height: app.screen.height,
+        scale: view.scale.x,
+        originX: view.x,
+        originY: view.y,
+      });
     },
     screenPoint(x: number, z: number) {
       return {

@@ -158,4 +158,22 @@ describe("createObjectPreview", () => {
     expect(() => p.set([{ kind: "circle", x: 0, z: 0, radius: -1 }])).toThrow();
     expect(p.size).toBe(1);
   });
+  it("skips redundant redraws when shapes, floor, scale, and zoom are unchanged", () => {
+    const g = graphics();
+    const p = createObjectPreview(g);
+    p.set([{ ...rect, dash: true }]);
+    p.draw("f", 0.5, 1);
+    const firstCalls = g.calls.length;
+    expect(firstCalls).toBeGreaterThan(0);
+    // Repeated frame (pan/hover/selection) should be a no-op.
+    p.draw("f", 0.5, 1);
+    expect(g.calls).toHaveLength(firstCalls);
+    // Zoom or shape change invalidates the cache and redraws.
+    p.draw("f", 0.5, 2);
+    expect(g.calls.length).toBeGreaterThan(firstCalls);
+    const afterZoom = g.calls.length;
+    p.set([{ ...rect, dash: true }]);
+    p.draw("f", 0.5, 2);
+    expect(g.calls.length).toBeGreaterThan(afterZoom);
+  });
 });
