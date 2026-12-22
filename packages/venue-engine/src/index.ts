@@ -20,6 +20,11 @@ export {
   type VenueEntitySummary,
   type SeatVisualState,
   type SeatStateStore,
+  type EntityKind,
+  type BuiltinEntityKind,
+  type CustomEntityKind,
+  type ExtensionPrimitive,
+  type ExtensionValue,
 } from "@itagan/venue-model";
 export {
   createViewer,

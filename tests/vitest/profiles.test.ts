@@ -131,24 +131,57 @@ describe("profiles presets and pressure defaults", () => {
     expect(mockTrimCaches).toHaveBeenCalledTimes(2);
   });
 
-  it("preserves caller-provided onTexturePressure and omits default for default preset", () => {
-    const customPressure = vi.fn();
+  it("chains auto-trim before custom onTexturePressure by default for performance/meeting presets", () => {
+    const order: string[] = [];
+    mockTrimCaches.mockImplementationOnce(() => order.push("trim"));
+    const customPressure = vi.fn(() => order.push("custom"));
     createSceneViewer(doc, {
       preset: "meeting",
       onTexturePressure: customPressure,
     });
-    const customOpts = mockCreatePixiViewer.mock.calls[0]?.[1] as {
-      onTexturePressure?: () => void;
+    const chainedOpts = mockCreatePixiViewer.mock.calls[0]?.[1] as {
+      onTexturePressure?: (bytes: number) => void;
     };
-    expect(customOpts.onTexturePressure).toBe(customPressure);
-    customOpts.onTexturePressure?.();
-    expect(customPressure).toHaveBeenCalledTimes(1);
+    chainedOpts.onTexturePressure?.(42);
+    expect(order).toEqual(["trim", "custom"]);
+    expect(mockTrimCaches).toHaveBeenCalledTimes(1);
+    expect(customPressure).toHaveBeenCalledWith(42);
+  });
+
+  it("allows disabling auto-trim with autoTrimOnPressure: false", () => {
+    const customPressure = vi.fn();
+    createSceneViewer(doc, {
+      preset: "meeting",
+      autoTrimOnPressure: false,
+      onTexturePressure: customPressure,
+    });
+    const manualOpts = mockCreatePixiViewer.mock.calls[0]?.[1] as {
+      onTexturePressure?: (bytes: number) => void;
+    };
+    expect(manualOpts.onTexturePressure).toBe(customPressure);
+    manualOpts.onTexturePressure?.(99);
+    expect(customPressure).toHaveBeenCalledWith(99);
     expect(mockTrimCaches).not.toHaveBeenCalled();
 
     createSceneViewer(doc, { preset: "default" });
     const defaultOpts = mockCreatePixiViewer.mock.calls[1]?.[1] as {
-      onTexturePressure?: () => void;
+      onTexturePressure?: (bytes: number) => void;
     };
     expect(defaultOpts.onTexturePressure).toBeUndefined();
+  });
+
+  it("supports enabling auto-trim explicitly on default preset", () => {
+    const customPressure = vi.fn();
+    createSceneViewer(doc, {
+      preset: "default",
+      autoTrimOnPressure: true,
+      onTexturePressure: customPressure,
+    });
+    const opts = mockCreatePixiViewer.mock.calls[0]?.[1] as {
+      onTexturePressure?: (bytes: number) => void;
+    };
+    opts.onTexturePressure?.(123);
+    expect(mockTrimCaches).toHaveBeenCalledTimes(1);
+    expect(customPressure).toHaveBeenCalledWith(123);
   });
 });

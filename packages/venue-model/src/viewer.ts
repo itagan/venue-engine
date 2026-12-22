@@ -95,6 +95,10 @@ function issue(
 ): SceneIssue {
   return { code, path, severity: "error", message, entityId };
 }
+/**
+ * Validate a venue document structurally without throwing.
+ * Returns the first error message string, or `undefined` when the document is valid.
+ */
 export function validateVenueDocument(document: VenueDocument) {
   return inspectDocument(document)?.message;
 }
