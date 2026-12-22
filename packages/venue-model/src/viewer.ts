@@ -75,6 +75,22 @@ export function isValidExtensionFields(fields: unknown): boolean {
   return true;
 }
 
+const PARAMETRIC_GENERATORS = ["rows", "table", "fan", "ellipse", "stadium"];
+
+/** Validate an optional `VenueEntity.parametric` payload. */
+export function isValidParametricSpec(spec: unknown): boolean {
+  if (!spec || typeof spec !== "object" || Array.isArray(spec)) return false;
+  const s = spec as Record<string, unknown>;
+  return (
+    Object.getPrototypeOf(s) === Object.prototype &&
+    typeof s.generator === "string" &&
+    PARAMETRIC_GENERATORS.includes(s.generator) &&
+    Number.isSafeInteger(s.version) &&
+    (s.version as number) >= 1 &&
+    isValidExtensionFields(s.params)
+  );
+}
+
 /**
  * 校验任意宿主直接构造的 VenueDocument（含可选 room/features）。
  * 保持在 viewer 模块内，不依赖 Plan 投影或 venue-layout。
@@ -301,6 +317,7 @@ function inspectDocument(document: VenueDocument): SceneIssue | undefined {
           !Number.isSafeInteger(e.extension.version) ||
           e.extension.version < 1 ||
           !isValidExtensionFields(e.extension.fields))) ||
+      (e.parametric !== undefined && !isValidParametricSpec(e.parametric)) ||
       (e.kind === "standing" &&
         (!Number.isSafeInteger(e.capacity) || e.capacity! < 1)) ||
       (e.outline !== undefined &&

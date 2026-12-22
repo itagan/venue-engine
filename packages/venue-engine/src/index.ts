@@ -25,6 +25,8 @@ export {
   type CustomEntityKind,
   type ExtensionPrimitive,
   type ExtensionValue,
+  type ParametricGenerator,
+  type ParametricSpec,
 } from "@itagan/venue-model";
 export {
   createViewer,

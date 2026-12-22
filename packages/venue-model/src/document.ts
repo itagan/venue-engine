@@ -2,6 +2,7 @@ import { VenueError } from "./errors";
 import { sameRing, seatId, rowCount, geometry } from "@itagan/venue-placement";
 import { world, polygonPoints } from "@itagan/venue-geometry";
 import type { Plan } from "./index";
+import type { Block } from "@itagan/venue-placement";
 
 // All IDs are opaque and scoped to a document. Hidden slots still reserve an ID.
 export function identityError(plan: Plan) {
@@ -50,7 +51,12 @@ export function identityError(plan: Plan) {
 }
 
 export * from "./scene";
-import type { VenueDocument } from "./scene";
+import type {
+  ExtensionValue,
+  ParametricGenerator,
+  ParametricSpec,
+  VenueDocument,
+} from "./scene";
 // One-way projection. Plan retains the parametric authoring data and style palette.
 export function toVenueDocument(plan: Plan): VenueDocument {
   const styles = checkStructure(plan);
@@ -132,6 +138,7 @@ export function toVenueDocument(plan: Plan): VenueDocument {
             (b.rows > 1 && (b.start !== 1 || !b.letters) ? b.name : undefined),
         },
         outline: polygonPoints(b)?.map((p) => position(world(b, p), b.z)),
+        parametric: parametricOf(b, scale),
       });
       for (const s of shape.list) {
         if (!styles.has(s.band))
@@ -163,6 +170,53 @@ export function toVenueDocument(plan: Plan): VenueDocument {
     }
   }
   return doc;
+}
+
+const METER_PARAMS = ["w", "h", "gap", "step", "curve", "rise"] as const;
+const PLAIN_PARAMS = [
+  "rows",
+  "cols",
+  "extra",
+  "start",
+  "first",
+  "letters",
+  "reverse",
+  "mirrored",
+  "numbering",
+  "aisles",
+  "rowMode",
+  "tableShape",
+  "fanAngle",
+] as const;
+
+// Lossless block-level layout provenance. Lengths are converted to meters;
+// angles/counts/flags are copied as is. Seats stay expanded in `seats[]`.
+function parametricOf(b: Block, scale: number): ParametricSpec | undefined {
+  if (b.kind !== "rows" && b.kind !== "table") return undefined;
+  const params: Record<string, ExtensionValue> = {};
+  for (const k of METER_PARAMS) params[k] = b[k] * scale;
+  for (const k of PLAIN_PARAMS) if (b[k] !== undefined) params[k] = b[k]!;
+  if (b.ellipse)
+    params.ellipse = {
+      a: b.ellipse.a * scale,
+      b: b.ellipse.b * scale,
+      start: b.ellipse.start,
+      end: b.ellipse.end,
+    };
+  if (b.rowOffsets) params.rowOffsets = b.rowOffsets.map((v) => v * scale);
+  if (b.rowWidths) params.rowWidths = b.rowWidths.map((v) => v * scale);
+  if (b.stadiumId !== undefined) params.stadiumId = b.stadiumId;
+  const generator: ParametricGenerator =
+    b.kind === "table"
+      ? "table"
+      : b.stadiumId
+        ? "stadium"
+        : b.layout === "fan"
+          ? "fan"
+          : b.layout === "ellipse"
+            ? "ellipse"
+            : "rows";
+  return { generator, version: 1, params };
 }
 
 // Validate a detached JSON snapshot before replacing any host state.

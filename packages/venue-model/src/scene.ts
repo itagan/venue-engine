@@ -45,8 +45,25 @@ export type ExtensionValue =
   | readonly ExtensionValue[]
   | { readonly [key: string]: ExtensionValue };
 
+/** Parametric layout generators that may describe an entity's expanded seats. */
+export type ParametricGenerator =
+  "rows" | "table" | "fan" | "ellipse" | "stadium";
+
+/**
+ * Optional, read-only layout provenance for an entity. `params` use world
+ * meters (never drawing units); `seats[]` remains the single source of truth.
+ */
+export interface ParametricSpec {
+  generator: ParametricGenerator;
+  /** Generator algorithm version for future compatible migrations. */
+  version: number;
+  params: Record<string, ExtensionValue>;
+}
+
 export interface VenueEntity {
   spatial?: SpatialPolicy;
+  /** Optional parametric layout metadata. Viewers ignore it. */
+  parametric?: ParametricSpec;
   extension?: {
     type: string;
     version: number;
