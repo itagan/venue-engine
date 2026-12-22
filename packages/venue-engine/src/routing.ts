@@ -34,6 +34,16 @@ export interface RouteOptions {
   maxCells?: number;
   /** Optional stroke color copied onto emitted route segments (matches RouteOverlay). */
   color?: string;
+  /**
+   * Optional pre-extracted per-floor layouts (see `extractRoutingLayout`), keyed by floor ID.
+   * Floors present here skip the entity/feature traversal; other floors are extracted from
+   * `doc`. Layouts must come from the same document. The start/goal entities are removed from
+   * a cached floor's obstacles automatically, so extract caches with default (no-exclusion)
+   * options. Cached `connectors` are ignored; use `options.connectors`.
+   */
+  layouts?:
+    | ReadonlyMap<string, FloorRoutingLayout>
+    | Readonly<Record<string, FloorRoutingLayout>>;
 }
 
 export interface RouteSegment {
@@ -451,8 +461,7 @@ export function extractRoutingLayout(
   const entities = options.excludeNonPickable
     ? doc.entities.filter((e) => e.spatial?.pickable !== false)
     : doc.entities;
-  for (const v of toSpatialVolumes(entities)) {
-    if (v.floorId !== floorId) continue;
+  for (const v of toSpatialVolumes(entities, { floorId })) {
     if (exclude?.has(v.id)) continue;
     if (!v.policy?.occupiesSpace) continue;
     obstacles.push(v.shape);
@@ -478,6 +487,62 @@ export function extractRoutingLayout(
     );
   });
   return { obstacles, corridors, connectors };
+}
+
+function cachedLayout(
+  layouts: RouteOptions["layouts"],
+  floorId: string,
+): FloorRoutingLayout | undefined {
+  if (!layouts) return undefined;
+  const layout =
+    layouts instanceof Map
+      ? layouts.get(floorId)
+      : Object.prototype.hasOwnProperty.call(layouts, floorId)
+        ? (layouts as Readonly<Record<string, FloorRoutingLayout>>)[floorId]
+        : undefined;
+  if (layout === undefined) return undefined;
+  if (!Array.isArray(layout?.obstacles) || !Array.isArray(layout.corridors))
+    throw new VenueError("INVALID_ARGUMENT", "路径布局缓存无效");
+  return layout;
+}
+
+const samePoints = (a: readonly Point[], b: readonly Point[]) =>
+  a.length === b.length && a.every((p, i) => p.x === b[i].x && p.z === b[i].z);
+
+function sameSolid(a: Solid, b: Solid) {
+  return (
+    a.radius === b.radius &&
+    a.center.x === b.center.x &&
+    a.center.z === b.center.z &&
+    samePoints(a.polygon, b.polygon) &&
+    (a.holes?.length ?? 0) === (b.holes?.length ?? 0) &&
+    (a.holes ?? []).every((h, i) => samePoints(h, b.holes![i]))
+  );
+}
+
+/**
+ * A cached layout is extracted without knowing the route's endpoints. Remove the
+ * start/goal entities' own solids so the endpoints are never boxed in by themselves.
+ */
+function withoutEntities(
+  doc: VenueDocument,
+  layout: FloorRoutingLayout,
+  floorId: string,
+  ids: ReadonlySet<string>,
+): FloorRoutingLayout {
+  if (!ids.size) return layout;
+  const owned = doc.entities.filter(
+    (e) => e.floorId === floorId && ids.has(e.id),
+  );
+  let obstacles = layout.obstacles;
+  for (const v of toSpatialVolumes(owned)) {
+    if (!v.policy?.occupiesSpace) continue;
+    const i = obstacles.findIndex((s) => sameSolid(s, v.shape));
+    if (i < 0) continue;
+    if (obstacles === layout.obstacles) obstacles = [...obstacles];
+    obstacles.splice(i, 1);
+  }
+  return obstacles === layout.obstacles ? layout : { ...layout, obstacles };
 }
 
 export function findRoute(
@@ -511,36 +576,27 @@ export function findRoute(
   if (start.excludeEntityId) exclude.add(start.excludeEntityId);
   if (goal.excludeEntityId) exclude.add(goal.excludeEntityId);
 
-  const obstaclesByFloor = new Map<string, Solid[]>();
-  const corridorsByFloor = new Map<string, Solid[]>();
-  const push = (map: Map<string, Solid[]>, fid: string, s: Solid) => {
-    let list = map.get(fid);
-    if (!list) {
-      list = [];
-      map.set(fid, list);
-    }
-    list.push(s);
+  // Per-floor layouts are extracted lazily so unrelated floors cost nothing.
+  const layouts = new Map<string, FloorRoutingLayout>();
+  const layoutOf = (floorId: string): FloorRoutingLayout => {
+    let layout = layouts.get(floorId);
+    if (layout) return layout;
+    const cached = cachedLayout(options.layouts, floorId);
+    if (cached) layout = withoutEntities(doc, cached, floorId, exclude);
+    else if (floorIds.has(floorId))
+      layout = extractRoutingLayout(doc, floorId, {
+        excludeEntityIds: exclude,
+      });
+    else layout = { obstacles: [], corridors: [], connectors: [] };
+    layouts.set(floorId, layout);
+    return layout;
   };
-  for (const v of toSpatialVolumes(doc.entities)) {
-    if (exclude.has(v.id)) continue;
-    if (!v.policy?.occupiesSpace || !v.floorId) continue;
-    push(obstaclesByFloor, v.floorId, v.shape);
-  }
-  for (const f of doc.features ?? []) {
-    if (f.role !== "obstacle" && f.role !== "corridor") continue;
-    const v = toSpatialVolumes([
-      { ...f, kind: "object", height: f.height ?? 1 },
-    ])[0];
-    if (!v) continue;
-    if (f.role === "obstacle") push(obstaclesByFloor, f.floorId, v.shape);
-    else push(corridorsByFloor, f.floorId, v.shape);
-  }
 
   // Same floor fast path
   if (start.floorId === goal.floorId) {
     const grid = buildFloorGrid(
-      obstaclesByFloor.get(start.floorId) ?? [],
-      corridorsByFloor.get(start.floorId) ?? [],
+      layoutOf(start.floorId).obstacles,
+      layoutOf(start.floorId).corridors,
       [start, goal],
       cellSize,
       agentRadius,
@@ -631,8 +687,8 @@ export function findRoute(
     let grid = gridsByFloor.get(u.floorId);
     if (!grid) {
       grid = buildFloorGrid(
-        obstaclesByFloor.get(u.floorId) ?? [],
-        corridorsByFloor.get(u.floorId) ?? [],
+        layoutOf(u.floorId).obstacles,
+        layoutOf(u.floorId).corridors,
         floorPorts,
         cellSize,
         agentRadius,
