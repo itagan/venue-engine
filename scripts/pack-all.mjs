@@ -20,29 +20,43 @@ function parseOutDir(argv) {
 
 const root = resolve(import.meta.dirname, "..");
 
-/** 三包版本必须一致，否则直接报错退出，避免版本漂移。 */
+/** 三包版本与发布元数据必须一致，否则直接报错退出，避免版本漂移或发布失败。 */
 function assertVersionsAligned() {
   const versions = PACKAGES.map((name) => {
     const dir = name.replace("@itagan/", "");
     const pkg = JSON.parse(
       readFileSync(join(root, "packages", dir, "package.json"), "utf8"),
     );
-    return { name, version: pkg.version, deps: pkg.dependencies ?? {} };
+    return { name, pkg };
   });
   const errors = [];
-  const expected = versions[0].version;
-  for (const v of versions)
-    if (v.version !== expected)
-      errors.push(`${v.name}@${v.version} != ${versions[0].name}@${expected}`);
-  for (const v of versions)
-    for (const [dep, range] of Object.entries(v.deps))
-      if (PACKAGES.includes(dep) && range !== expected)
-        errors.push(
-          `${v.name} depends on ${dep}@${range}, expected ${expected}`,
-        );
+  const expected = versions[0].pkg.version;
+  for (const { name, pkg } of versions) {
+    if (pkg.version !== expected)
+      errors.push(`${name}@${pkg.version} != ${versions[0].name}@${expected}`);
+    if (pkg.private !== false)
+      errors.push(`${name} must set "private": false for publishing`);
+    if (!pkg.exports || typeof pkg.exports !== "object")
+      errors.push(`${name} missing "exports" field`);
+    if (!Array.isArray(pkg.files) || !pkg.files.includes("dist"))
+      errors.push(`${name} must include "dist" in "files"`);
+    if (!pkg.license) errors.push(`${name} missing "license" field`);
+    if (pkg.publishConfig?.access !== "public")
+      errors.push(`${name} must set publishConfig.access to "public"`);
+    if (!pkg.repository?.url || !pkg.homepage || !pkg.bugs?.url)
+      errors.push(`${name} missing repository/homepage/bugs metadata`);
+    for (const field of ["dependencies", "peerDependencies"]) {
+      for (const [dep, range] of Object.entries(pkg[field] ?? {})) {
+        if (PACKAGES.includes(dep) && range !== expected)
+          errors.push(
+            `${name} ${field} on ${dep}@${range}, expected ${expected}`,
+          );
+      }
+    }
+  }
   if (errors.length) {
     console.error(
-      `[pack:all] package versions are not aligned:\n  ${errors.join("\n  ")}`,
+      `[pack:all] package publish checks failed:\n  ${errors.join("\n  ")}`,
     );
     process.exit(1);
   }
