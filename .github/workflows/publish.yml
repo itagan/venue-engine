@@ -70,6 +70,10 @@ jobs:
             DIST_TAG="rc"
           fi
           for pkg in @itagan/venue-engine @itagan/venue-seating @itagan/venue-three; do
+            if npm view "$pkg@$PKG_VERSION" version >/dev/null 2>&1; then
+              echo "Skipping $pkg@$PKG_VERSION (already published on npm)"
+              continue
+            fi
             echo "Publishing $pkg@$PKG_VERSION with dist-tag: $DIST_TAG"
             npm publish -w "$pkg" --access public --provenance --tag "$DIST_TAG"
           done

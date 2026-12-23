@@ -11,7 +11,7 @@ import type {
   drawViewerRoutes,
 } from "./viewer-overlays";
 import { drawDocumentSpatialLayers } from "./spatial-layer";
-import type { RouteOverlay } from "./viewer-types";
+import type { OverlayLabelMode, RouteOverlay } from "./viewer-types";
 import type { MarkerViewport } from "@itagan/venue-model/markers";
 
 export interface ViewerFrameContext {
@@ -36,6 +36,7 @@ export interface ViewerFrameContext {
   lodDetailLabelMinScale: number;
   lodOverlayLabelMinScale: number;
   lodRasterMaxScale: number;
+  overlayLabelMode?: OverlayLabelMode;
   floorSeatCount: ReadonlyMap<string, number>;
   placeOwner: ReadonlyMap<string, unknown>;
   getSeat(
@@ -186,6 +187,7 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
       app.screen.height,
       theme,
       ctx.lodOverlayLabelMinScale,
+      (ctx.overlayLabelMode ?? "canvas") === "canvas",
     );
   const frame: MarkerViewport = {
     floorId: floor,

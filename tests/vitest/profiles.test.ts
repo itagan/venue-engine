@@ -219,4 +219,26 @@ describe("profiles presets and pressure defaults", () => {
       exit: { fill: "#fee2e2" },
     });
   });
+
+  it("validates and forwards overlayLabelMode through resolveSceneConfig and createSceneViewer", () => {
+    for (const mode of ["canvas", "external", "none"] as const) {
+      const cfg = resolveSceneConfig("default", { overlayLabelMode: mode });
+      expect(cfg.overlayLabelMode).toBe(mode);
+    }
+
+    expect(() =>
+      resolveSceneConfig("default", {
+        overlayLabelMode: "invalid" as "canvas",
+      }),
+    ).toThrow("场景配置无效");
+
+    createSceneViewer(doc, {
+      preset: "meeting",
+      overlayLabelMode: "external",
+    });
+    const opts = mockCreatePixiViewer.mock.calls[0]?.[1] as {
+      overlayLabelMode?: string;
+    };
+    expect(opts.overlayLabelMode).toBe("external");
+  });
 });

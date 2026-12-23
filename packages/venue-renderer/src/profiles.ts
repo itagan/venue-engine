@@ -21,7 +21,13 @@ export type { CacheBudget } from "./cache-budget";
 import { validateLayers } from "./viewer-layers";
 export type { LayerVisibility, WorldLayerOptions } from "./viewer-layers";
 import { mergeViewerTheme } from "./theme";
-import { createPixiViewer, type VenueDocument } from "./viewer";
+import {
+  createPixiViewer,
+  type OverlayLabelMode,
+  type ProjectLabelsOptions,
+  type VenueDocument,
+} from "./viewer";
+export type { OverlayLabelMode, ProjectLabelsOptions };
 import {
   createMarkerStore,
   createSceneInteraction,
@@ -56,6 +62,7 @@ export type SceneConfig = Pick<
   | "showRoom"
   | "showFeatures"
   | "pickableFeatures"
+  | "overlayLabelMode"
   | "lod"
   | "camera"
   | "gesture"
@@ -128,6 +135,7 @@ export function resolveSceneConfig(
             "showRoom",
             "showFeatures",
             "pickableFeatures",
+            "overlayLabelMode",
             "layers",
             "lod",
             "camera",
@@ -176,6 +184,8 @@ export function resolveSceneConfig(
       typeof config.showFeatures !== "boolean") ||
     (config.pickableFeatures !== undefined &&
       typeof config.pickableFeatures !== "boolean") ||
+    (config.overlayLabelMode !== undefined &&
+      !["canvas", "external", "none"].includes(config.overlayLabelMode)) ||
     [config.textureWarningBytes, config.chunkSize].some(
       (v) => v !== undefined && (!Number.isSafeInteger(v) || v < 1),
     ) ||
@@ -255,6 +265,7 @@ export function createSceneViewer(
     showRoom,
     showFeatures,
     pickableFeatures,
+    overlayLabelMode,
     layers,
     camera,
     gesture,
@@ -276,6 +287,7 @@ export function createSceneViewer(
       showRoom,
       showFeatures,
       pickableFeatures,
+      overlayLabelMode,
       layers,
       camera,
       gesture,

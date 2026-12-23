@@ -72,9 +72,33 @@ export interface ProjectedLabel2D {
   y: number;
 }
 
+export interface ProjectLabelsOptions {
+  /** 最多返回的标签数量，默认 120 */
+  limit?: number;
+  /** 是否启用屏幕空间 AABB 避让（默认 false，保持与 0.15 行为完全兼容） */
+  avoidOverlap?: boolean;
+  /** 避让外扩间距（CSS 像素，默认 4；仅 avoidOverlap: true 时生效） */
+  gap?: number;
+  /**
+   * 仅当当前相机 scale >= minSeatLabelScale 时才输出 kind === "seat" 的标签。
+   * 低缩放下自动跳过座位标签，保留 feature / entity 标签不被挤出 limit。
+   */
+  minSeatLabelScale?: number;
+  /** 可选类别过滤，缺省输出全部类别（"seat" | "feature" | "entity"） */
+  kinds?: readonly ProjectedLabel2D["kind"][];
+  /**
+   * 可选自定义标签边界估算函数（CSS 像素），用于精确匹配宿主 HTML 胶囊宽高；
+   * 缺省使用轻量字符宽度估算（区分 CJK/ASCII）与默认高度 22px。
+   */
+  measure?: (label: ProjectedLabel2D) => { width: number; height: number };
+}
+
+export type OverlayLabelMode = "canvas" | "external" | "none";
+
 /**
  * 轻量座位覆盖层：在不修改 VenueDocument 或占用 styleId 的前提下，
  * 按 seatId 附加外圈高亮、角标圆点与短文本标签（如姓名、票价、分组标记）。
+ * 文本渲染模式由 `PixiViewerOptions.overlayLabelMode` 控制（`"canvas"` / `"external"` / `"none"`）。
  */
 export interface SeatOverlay {
   /** 短标签文本（放大后显示） */
@@ -127,6 +151,14 @@ export interface PixiViewerOptions {
   showFeatures?: boolean;
   /** 允许点击拾取 doc.features 空间要素（默认 false，零破坏现有行为） */
   pickableFeatures?: boolean;
+  /**
+   * 座位覆盖层文本（SeatOverlay.label）渲染模式（默认 "canvas"）：
+   * - "canvas"：画布内按 lod.overlayLabelMinScale 渲染 Pixi 文本，且 projectLabels() 可投影；
+   * - "external"：跳过画布内 Pixi 文本创建（避免与宿主 HTML 胶囊重影并节省文本纹理内存），
+   *   仍正常绘制 ringColor/badgeColor，并由 projectLabels() 投影文本；
+   * - "none"：画布内与 projectLabels() 均不渲染/投影座位覆盖层文本（仅保留 ringColor/badgeColor）。
+   */
+  overlayLabelMode?: OverlayLabelMode;
   /** 初始画布主题颜色、字体与座位几何 Token */
   theme?: ViewerTheme;
   /** 可覆盖的展示文案与无障碍标签 */

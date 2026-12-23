@@ -1,13 +1,13 @@
 {
-  "version": "0.15.0-alpha.0",
+  "version": "0.16.0",
   "sizes": {
     ".": 19877,
     "./core": 40121,
     "./editor": 48329,
-    "./viewer": 36549,
-    "./profiles": 44770,
+    "./viewer": 37135,
+    "./profiles": 45384,
     "./geometry": 5665,
-    "./objects": 39871,
+    "./objects": 40328,
     "./layout": 19040,
     "./interaction": 11109,
     "./scene": 28323,
@@ -17,8 +17,8 @@
     "@itagan/venue-three": 4950
   },
   "perf": {
-    "createViewer50k": 0.2158,
+    "createViewer50k": 0.2224,
     "patch100AndClear": 0.0008,
-    "solve2000x3": 0.0777
+    "solve2000x3": 0.0747
   }
 }

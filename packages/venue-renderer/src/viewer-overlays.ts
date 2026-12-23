@@ -290,9 +290,10 @@ export function createOverlayTiles(
     screenHeight: number,
     theme: ViewerTheme,
     labelMinScale: number,
+    drawLabels = true,
   ) {
     const scaleX = view.scale.x || 1;
-    const showLabels = scaleX >= labelMinScale;
+    const showLabels = drawLabels && scaleX >= labelMinScale;
     const unitSize = overscan / scaleX;
     const edge = (px: number) => Math.floor(px / overscan) * unitSize;
     const minX = edge(-view.x) - unitSize;
