@@ -353,6 +353,32 @@ try {
     ["pt"],
   );
 
+  // Viewport primitives: focusEntity centers screenPoint, getViewport/setViewport round-trips.
+  const savedVp = await page.evaluate(() => window.__editor.getViewport());
+  assert.ok(savedVp.scale > 0 && Number.isFinite(savedVp.center.x));
+  await page.evaluate(() => window.__editor.focusEntity("right"));
+  await frame();
+  const rightSp = await sp(6, 0);
+  assert.ok(
+    Math.abs(rightSp.x - 200) < 1 && Math.abs(rightSp.y - 150) < 1,
+    `focusEntity should center right entity, got (${rightSp.x}, ${rightSp.y})`,
+  );
+  const crossFloorCode = await page.evaluate(() => {
+    try {
+      window.__editor.focusEntity("upstairs");
+      return "none";
+    } catch (e) {
+      return e.code;
+    }
+  });
+  assert.equal(crossFloorCode, "UNKNOWN_ENTITY");
+  await page.evaluate((vp) => window.__editor.setViewport(vp), savedVp);
+  await frame();
+  const restoredVp = await page.evaluate(() => window.__editor.getViewport());
+  assert.ok(Math.abs(restoredVp.scale - savedVp.scale) < 1e-6);
+  assert.ok(Math.abs(restoredVp.center.x - savedVp.center.x) < 1e-4);
+  assert.ok(Math.abs(restoredVp.center.z - savedVp.center.z) < 1e-4);
+
   // destroy() releases the canvas and every new API rejects with DISPOSED.
   const after = await page.evaluate(() => {
     window.__editor.setPreviewShapes([
@@ -365,6 +391,11 @@ try {
       () => window.__editor.setMarkers([]),
       () => window.__editor.patchMarkers([]),
       () => window.__editor.projectMarkers(),
+      () => window.__editor.getViewport(),
+      () => window.__editor.setViewport({ scale: 1 }),
+      () => window.__editor.scale(2),
+      () => window.__editor.focusBounds({ minX: 0, maxX: 1, minZ: 0, maxZ: 1 }),
+      () => window.__editor.focusEntity("right"),
     ])
       try {
         call();
@@ -374,7 +405,7 @@ try {
       }
     return { codes, canvases: document.querySelectorAll("canvas").length };
   });
-  assert.deepEqual(after.codes, Array(4).fill("DISPOSED"));
+  assert.deepEqual(after.codes, Array(9).fill("DISPOSED"));
   assert.equal(after.canvases, 0);
   assert.deepEqual(errors, [], "errors: " + errors.join("; "));
   console.log("objects preview/markers e2e ok");

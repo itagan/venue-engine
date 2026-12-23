@@ -1,6 +1,13 @@
 # CHANGELOG 版本变更记录
 
-所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.14.0-alpha.0` 为当前预发布版本（`0.11.0-alpha.2` 已发布至 npm dist-tag `alpha`）；此前的 `*-local.0` 均为本地验证版本，未发布。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
+所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.15.0-alpha.0` 为当前预发布版本（`0.11.0-alpha.2` 已发布至 npm dist-tag `alpha`）；此前的 `*-local.0` 均为本地验证版本，未发布。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
+
+## [0.15.0-alpha.0]
+
+- **R1 — 三包版本与发布对齐**：三包统一升至 `0.15.0-alpha.0` 并对齐 `peerDependencies`，解除 `@itagan/venue-seating` / `@itagan/venue-three` 私有标记并补齐发布元数据；CI 发布工作流按 `@itagan/venue-engine` → `@itagan/venue-seating` → `@itagan/venue-three` 顺序共享 `$DIST_TAG` 发布。
+- **C1 — `mountObjectEditor` 细粒度视口控制原语**：新增 `focusBounds` / `focusEntity` / `scale` / `getViewport` / `setViewport` 与 `ObjectEditorViewportState`；优化 `ResizeObserver` 仅在适屏态自动 `fit()`。
+- **C2 — `VenueEntity.parametric` 扩展命名空间与 Phase B 重算契约**：支持 `x-*` 自定义生成器、`VenueSeat.anchorId`，以及纯函数 `rebuildEntityFromParametric`（内置 5 种生成器 + 宿主注入 `x-*` 生成器，按锚点保留稳定 ID 与单座覆盖）。
+- **C3 — `createPixiViewer` / `createSceneViewer` 可选 `features` 只读点选**：新增默认关闭的 `pickableFeatures?: boolean`、`onPickFeature(fn)` 与 `hitTest` 的 `featureId` / `featureRole`。
 
 ## [0.14.0-alpha.0]
 

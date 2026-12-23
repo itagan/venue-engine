@@ -1,8 +1,13 @@
 {
   "name": "@itagan/venue-three",
-  "version": "0.14.0-alpha.0",
-  "private": true,
+  "version": "0.15.0-alpha.0",
+  "license": "MIT",
+  "private": false,
   "type": "module",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "files": [
     "dist"
   ],
@@ -16,11 +21,19 @@
     "build": "tsc -p tsconfig.json"
   },
   "peerDependencies": {
-    "@itagan/venue-engine": "0.14.0-alpha.0",
+    "@itagan/venue-engine": "0.15.0-alpha.0",
     "three": "^0.186.1"
   },
   "devDependencies": {
     "@types/three": "0.186.0",
     "three": "0.186.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/itagan/venue-engine.git"
+  },
+  "homepage": "https://github.com/itagan/venue-engine#readme",
+  "bugs": {
+    "url": "https://github.com/itagan/venue-engine/issues"
   }
 }

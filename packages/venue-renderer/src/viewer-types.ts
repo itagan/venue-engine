@@ -1,5 +1,5 @@
 import type { Container } from "pixi.js";
-import type { VenueDocument } from "@itagan/venue-model";
+import type { VenueDocument, VenueSpatialFeature } from "@itagan/venue-model";
 import type { SeatVisualState } from "@itagan/venue-model/seat-state";
 import type { CacheBudget } from "./cache-budget";
 import type { LayerVisibility } from "./viewer-layers";
@@ -125,6 +125,8 @@ export interface PixiViewerOptions {
   showRoom?: boolean;
   /** 原生绘制 `doc.features` 空间要素层（默认 true，不可拾取） */
   showFeatures?: boolean;
+  /** 允许点击拾取 doc.features 空间要素（默认 false，零破坏现有行为） */
+  pickableFeatures?: boolean;
   /** 初始画布主题颜色、字体与座位几何 Token */
   theme?: ViewerTheme;
   /** 可覆盖的展示文案与无障碍标签 */
@@ -141,9 +143,15 @@ export interface PixiViewerOptions {
   marquee?: ViewerMarqueeOptions;
   /** 框选松手后的回调，返回当前楼层选框内可见且可拾取的座位 ID 列表 */
   onMarqueeSelect?: (seatIds: string[], event: PointerEvent) => void;
-  /** 派发 onPick/onPickEntity 前的拦截钩子；返回 false 阻止默认派发 */
+  /** 派发 onPick/onPickEntity/onPickFeature 前的拦截钩子；返回 false 阻止默认派发 */
   onBeforePick?: (
-    hit: { placeId?: string; entityId?: string; kind?: string },
+    hit: {
+      placeId?: string;
+      entityId?: string;
+      kind?: string;
+      featureId?: string;
+      featureRole?: VenueSpatialFeature["role"];
+    },
     event: PointerEvent,
   ) => boolean | void;
 }

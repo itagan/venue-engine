@@ -24,17 +24,19 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Verify package version matches git tag
+      - name: Verify package versions match git tag
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
           TAG_VERSION="${GITHUB_REF_NAME#v}"
-          PKG_VERSION="$(node -p "require('./packages/venue-engine/package.json').version")"
           echo "Tag version: $TAG_VERSION"
-          echo "Package version: $PKG_VERSION"
-          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
-            echo "::error::Tag version ($TAG_VERSION) does not match package.json version ($PKG_VERSION)"
-            exit 1
-          fi
+          for pkg in venue-engine venue-seating venue-three; do
+            PKG_VERSION="$(node -p "require('./packages/$pkg/package.json').version")"
+            echo "$pkg version: $PKG_VERSION"
+            if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+              echo "::error::Tag version ($TAG_VERSION) does not match $pkg package.json version ($PKG_VERSION)"
+              exit 1
+            fi
+          done
 
       - name: Typecheck and build SDK
         run: npm run typecheck
@@ -67,5 +69,7 @@ jobs:
           elif echo "$PKG_VERSION" | grep -qE -- "-rc(\.|$)"; then
             DIST_TAG="rc"
           fi
-          echo "Publishing @itagan/venue-engine@$PKG_VERSION with dist-tag: $DIST_TAG"
-          npm publish -w @itagan/venue-engine --access public --provenance --tag "$DIST_TAG"
+          for pkg in @itagan/venue-engine @itagan/venue-seating @itagan/venue-three; do
+            echo "Publishing $pkg@$PKG_VERSION with dist-tag: $DIST_TAG"
+            npm publish -w "$pkg" --access public --provenance --tag "$DIST_TAG"
+          done

@@ -55,6 +55,7 @@ export type SceneConfig = Pick<
   | "grid"
   | "showRoom"
   | "showFeatures"
+  | "pickableFeatures"
   | "lod"
   | "camera"
   | "gesture"
@@ -126,6 +127,7 @@ export function resolveSceneConfig(
             "grid",
             "showRoom",
             "showFeatures",
+            "pickableFeatures",
             "layers",
             "lod",
             "camera",
@@ -172,6 +174,8 @@ export function resolveSceneConfig(
     (config.showRoom !== undefined && typeof config.showRoom !== "boolean") ||
     (config.showFeatures !== undefined &&
       typeof config.showFeatures !== "boolean") ||
+    (config.pickableFeatures !== undefined &&
+      typeof config.pickableFeatures !== "boolean") ||
     [config.textureWarningBytes, config.chunkSize].some(
       (v) => v !== undefined && (!Number.isSafeInteger(v) || v < 1),
     ) ||
@@ -250,6 +254,7 @@ export function createSceneViewer(
     grid,
     showRoom,
     showFeatures,
+    pickableFeatures,
     layers,
     camera,
     gesture,
@@ -270,6 +275,7 @@ export function createSceneViewer(
       grid,
       showRoom,
       showFeatures,
+      pickableFeatures,
       layers,
       camera,
       gesture,

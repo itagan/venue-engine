@@ -10,7 +10,7 @@ import {
   createSeatStateStore,
   type SeatVisualState,
 } from "@itagan/venue-model/seat-state";
-import type { VenueDocument } from "@itagan/venue-model";
+import type { VenueDocument, VenueSpatialFeature } from "@itagan/venue-model";
 export type {
   VenueDocument,
   VenueSeat,
@@ -98,7 +98,14 @@ export function createPixiViewer(
   const issues = options.validate?.(data);
   if (issues?.length) throw new VenueError("CONFLICT", issues.join(", "));
   const { floors, scale: metersPerUnit } = projectDocument(data);
-  const space = createViewerSpace(data, floors, size, model, options);
+  const space = createViewerSpace(
+    data,
+    floors,
+    size,
+    model,
+    options,
+    metersPerUnit,
+  );
   const { placeOwner, entityIndex, floorSeatCount } = space;
   const stateStore = createSeatStateStore();
   const app = new Application();
@@ -161,6 +168,9 @@ export function createPixiViewer(
 
   const picks = new Set<(id: string) => void>();
   const entityPicks = new Set<(entityId: string, kind: string) => void>();
+  const featurePicks = new Set<
+    (featureId: string, role: VenueSpatialFeature["role"]) => void
+  >();
   const pointerEvents = createViewerPointerEvents(
     (event) => hitTest(event),
     () => closed,
@@ -405,6 +415,7 @@ export function createPixiViewer(
     pointers?.destroy();
     picks.clear();
     entityPicks.clear();
+    featurePicks.clear();
     viewportListeners.clear();
     errorListeners.clear();
     model.destroy();
@@ -429,6 +440,8 @@ export function createPixiViewer(
     placeId?: string;
     entityId?: string;
     kind?: string;
+    featureId?: string;
+    featureRole?: VenueSpatialFeature["role"];
   } {
     if (!view) return {};
     const rect = app.canvas.getBoundingClientRect();
@@ -437,7 +450,9 @@ export function createPixiViewer(
       ((event.clientX - rect.left) * app.screen.width) / rect.width,
       ((event.clientY - rect.top) * app.screen.height) / rect.height,
     );
-    return space.hit(floor, p, theme);
+    const canPickFeatures =
+      !!options.pickableFeatures && featuresLayer.renderable;
+    return space.hit(floor, p, theme, canPickFeatures);
   }
 
   async function mount(element: HTMLElement) {
@@ -487,6 +502,9 @@ export function createPixiViewer(
           }
           if (hit.entityId && hit.kind) {
             entityPicks.forEach((fn) => fn(hit.entityId!, hit.kind!));
+          }
+          if (hit.featureId && hit.featureRole) {
+            featurePicks.forEach((fn) => fn(hit.featureId!, hit.featureRole!));
           }
         },
       });
@@ -574,6 +592,14 @@ export function createPixiViewer(
       entityPicks.add(fn);
       return () => {
         entityPicks.delete(fn);
+      };
+    },
+    onPickFeature(
+      fn: (featureId: string, role: VenueSpatialFeature["role"]) => void,
+    ) {
+      featurePicks.add(fn);
+      return () => {
+        featurePicks.delete(fn);
       };
     },
     onHover: pointerEvents.onHover,

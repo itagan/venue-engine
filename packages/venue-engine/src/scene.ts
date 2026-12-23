@@ -67,17 +67,27 @@ export {
   isVenueError,
   type VenueErrorCode,
   isCustomEntityKind,
+  isCustomParametricGenerator,
   isObjectLikeKind,
   isValidExtensionFields,
   isValidExtensionValue,
   isValidParametricSpec,
 } from "@itagan/venue-model/viewer";
+export {
+  rebuildEntityFromParametric,
+  type ParametricSeatBuilder,
+  type ParametricSeatDraft,
+  type RebuildParametricOptions,
+  type RebuildParametricResult,
+} from "@itagan/venue-model/parametric";
 export type {
   EntityKind,
   BuiltinEntityKind,
   CustomEntityKind,
   ExtensionPrimitive,
   ExtensionValue,
+  BuiltinParametricGenerator,
+  CustomParametricGenerator,
   ParametricGenerator,
   ParametricSpec,
 } from "@itagan/venue-model";

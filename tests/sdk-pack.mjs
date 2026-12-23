@@ -16,6 +16,37 @@ import { chromium } from "playwright";
 const cwd = realpathSync(mkdtempSync(join(tmpdir(), "venue-sdk-")));
 let browser, server;
 try {
+  // Verify publish metadata and version alignment across all three publishable packages.
+  const publishable = ["venue-engine", "venue-seating", "venue-three"].map(
+    (dir) =>
+      JSON.parse(
+        readFileSync(resolve("packages", dir, "package.json"), "utf8"),
+      ),
+  );
+  const expectedVersion = publishable[0].version;
+  for (const meta of publishable) {
+    assert.equal(meta.version, expectedVersion, `${meta.name} version drift`);
+    assert.equal(meta.private, false, `${meta.name} must not be private`);
+    assert.equal(meta.license, "MIT", `${meta.name} missing license`);
+    assert.equal(
+      meta.publishConfig?.access,
+      "public",
+      `${meta.name} publishConfig.access`,
+    );
+    assert.ok(meta.repository?.url, `${meta.name} missing repository`);
+    assert.ok(meta.homepage, `${meta.name} missing homepage`);
+    assert.ok(meta.bugs?.url, `${meta.name} missing bugs`);
+    assert.ok(Array.isArray(meta.files) && meta.files.includes("dist"));
+    assert.ok(meta.exports && typeof meta.exports === "object");
+    if (meta.peerDependencies?.["@itagan/venue-engine"]) {
+      assert.equal(
+        meta.peerDependencies["@itagan/venue-engine"],
+        expectedVersion,
+        `${meta.name} peerDependency version drift`,
+      );
+    }
+  }
+
   const [pack] = JSON.parse(
     execFileSync(
       "npm",
