@@ -45,10 +45,16 @@ function num(v: unknown, fallback: number): number {
 
 function numArray(v: unknown): number[] {
   if (!Array.isArray(v)) return [];
-  return v.filter((x): x is number => typeof x === "number" && Number.isFinite(x));
+  return v.filter(
+    (x): x is number => typeof x === "number" && Number.isFinite(x),
+  );
 }
 
-function formatRowLabel(index: number, letters: boolean, start: number): string {
+function formatRowLabel(
+  index: number,
+  letters: boolean,
+  start: number,
+): string {
   if (!letters) return String(start + index);
   let n = start + index;
   if (n <= 0) return String(n);
@@ -190,7 +196,9 @@ function buildTable(
     const lz = rz * Math.sin(theta);
     const localAngle = ((theta + Math.PI / 2) * 180) / Math.PI + 180;
     const seatLabel = String(reverse ? first + (cols - 1 - c) : first + c);
-    out.push(makeDraft(entity, 0, c, lx, 0, lz, localAngle, "1", seatLabel, false));
+    out.push(
+      makeDraft(entity, 0, c, lx, 0, lz, localAngle, "1", seatLabel, false),
+    );
   }
   return out;
 }

@@ -71,11 +71,7 @@ import {
   type ObjectEditorViewportState,
 } from "./objects-viewport";
 import type { FocusEntityOptions, ViewerBounds } from "./viewer-types";
-export type {
-  FocusEntityOptions,
-  ObjectEditorViewportState,
-  ViewerBounds,
-};
+export type { FocusEntityOptions, ObjectEditorViewportState, ViewerBounds };
 
 export type ObjectSnapshot = {
   document: VenueDocument;
@@ -831,7 +827,10 @@ export async function mountObjectEditor(
   );
   const viewport = createObjectEditorViewport({
     view,
-    getScreenSize: () => ({ width: app.screen.width, height: app.screen.height }),
+    getScreenSize: () => ({
+      width: app.screen.width,
+      height: app.screen.height,
+    }),
     getMetersPerUnit: () => scale,
     getEntityBounds(entityId) {
       const shape = shapes.find((s) => s.b.id === entityId);

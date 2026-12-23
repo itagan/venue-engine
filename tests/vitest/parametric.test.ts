@@ -149,14 +149,30 @@ describe("custom x-* parametric generators", () => {
   it("validates x-* generator naming symmetrically with EntityKind", () => {
     for (const ok of ["x-u", "x-u-shape", "x-vip-2", "x-0"]) {
       expect(isCustomParametricGenerator(ok)).toBe(true);
-      expect(isValidParametricSpec({ generator: ok, version: 1, params: {} })).toBe(true);
+      expect(
+        isValidParametricSpec({ generator: ok, version: 1, params: {} }),
+      ).toBe(true);
     }
-    for (const bad of ["x-", "x- ", "x-Upper", "x-a b", "x-_bad", "u-shape", ""]) {
+    for (const bad of [
+      "x-",
+      "x- ",
+      "x-Upper",
+      "x-a b",
+      "x-_bad",
+      "u-shape",
+      "",
+    ]) {
       expect(isCustomParametricGenerator(bad)).toBe(false);
-      expect(isValidParametricSpec({ generator: bad, version: 1, params: {} })).toBe(false);
+      expect(
+        isValidParametricSpec({ generator: bad, version: 1, params: {} }),
+      ).toBe(false);
     }
-    expect(engine.isCustomParametricGenerator).toBe(isCustomParametricGenerator);
-    expect(engine.rebuildEntityFromParametric).toBe(rebuildEntityFromParametric);
+    expect(engine.isCustomParametricGenerator).toBe(
+      isCustomParametricGenerator,
+    );
+    expect(engine.rebuildEntityFromParametric).toBe(
+      rebuildEntityFromParametric,
+    );
   });
 
   it("still blocks prototype pollution on x-* params", () => {
@@ -194,7 +210,13 @@ describe("rebuildEntityFromParametric (Phase B)", () => {
 
   it("rebuilds all 5 built-in generators in world meters", () => {
     const rows = rebuildEntityFromParametric(
-      baseEntity("rows", { rows: 2, cols: 3, gap: 0.8, step: 1.1, letters: true }),
+      baseEntity("rows", {
+        rows: 2,
+        cols: 3,
+        gap: 0.8,
+        step: 1.1,
+        letters: true,
+      }),
     );
     expect(rows.seats).toHaveLength(6);
     expect(rows.added).toHaveLength(6);
@@ -209,7 +231,13 @@ describe("rebuildEntityFromParametric (Phase B)", () => {
     expect(table.seats).toHaveLength(6);
 
     const fan = rebuildEntityFromParametric(
-      baseEntity("fan", { rows: 2, cols: 4, gap: 0.7, step: 1.0, fanAngle: 60 }),
+      baseEntity("fan", {
+        rows: 2,
+        cols: 4,
+        gap: 0.7,
+        step: 1.0,
+        fanAngle: 60,
+      }),
     );
     expect(fan.seats).toHaveLength(8);
 

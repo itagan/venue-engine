@@ -1,7 +1,7 @@
 # RFC：`Plan` 与 `VenueDocument` 统一参数化文档演进（1.0 预研）
 
-- **状态**：Draft（仅供 1.0 架构评审，暂不改运行时代码）
-- **基线版本**：`venue-engine` `0.11.x` / `0.12.x`（`schemaVersion: 2`）
+- **状态**：Phase A（`0.14.0-alpha.0`）与 Phase B（`0.15.0-alpha.0`）已落地；Phase C 待 `1.0.0` 评审
+- **基线版本**：`venue-engine` `0.15.0-alpha.0`（`schemaVersion: 2`）
 - **相关任务**：`reviews/sdk-0.12-optimization-plan.md` Task 3.3
 
 ---
@@ -28,12 +28,16 @@
 不破坏现有 `schemaVersion: 2` 兼容性，在 `VenueEntity` 上增加可选字段：
 
 ```ts
-export type ParametricGenerator =
+export type BuiltinParametricGenerator =
   | "rows"
   | "table"
   | "fan"
   | "ellipse"
   | "stadium";
+export type CustomParametricGenerator = `x-${string}`;
+export type ParametricGenerator =
+  | BuiltinParametricGenerator
+  | CustomParametricGenerator;
 
 export interface ParametricSpec {
   /** 生成器标识，对应 `venue-placement` 的参数化布局类型 */
@@ -70,9 +74,9 @@ export interface VenueEntity {
 
 ## 4. 分阶段实施路线（建议在 1.0 前评审后启动）
 
-1. **Phase A（0.13.x）**：在 `venue-model` 中增加可选 `parametric` 类型与校验，在 `toVenueDocument` 中无损写入，补充往返一致性测试。
-2. **Phase B（0.14.x）**：提供纯函数 `rebuildEntityFromParametric(entity)`，允许仅根据 `entity.parametric` 重新生成 `seats[]`（独立于 `Plan`）。
-3. **Phase C（1.0.0）**：评估是否将 `Plan` 降级为兼容导入/导出适配器，统一以 `VenueDocument`（含可选 `parametric`）作为唯一核心文档契约。
+1. **Phase A（已落地 @ `0.14.0-alpha.0`）**：在 `venue-model` 中增加可选 `parametric` 类型与校验，在 `toVenueDocument` 中无损写入，补充往返一致性测试。
+2. **Phase B（已落地 @ `0.15.0-alpha.0`）**：放开 `x-*` 自定义生成器命名空间，新增 `VenueSeat.anchorId?: string` 与纯函数 `rebuildEntityFromParametric(entity, existingSeats?, options?)`（不依赖 `Plan`，内置支持 5 种生成器并支持宿主注入 `x-*` 生成器，按 `anchorId` / `(rowIndex, columnIndex)` 保留稳定 ID 与单座覆盖）。
+3. **Phase C（1.0.0 待评审）**：评估是否将 `Plan` 降级为兼容导入/导出适配器，统一以 `VenueDocument`（含可选 `parametric`）作为唯一核心文档契约。
 
 ---
 

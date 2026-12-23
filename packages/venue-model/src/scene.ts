@@ -49,17 +49,12 @@ export type ExtensionValue =
 
 /** Built-in parametric layout generators supported natively by the SDK. */
 export type BuiltinParametricGenerator =
-  | "rows"
-  | "table"
-  | "fan"
-  | "ellipse"
-  | "stadium";
+  "rows" | "table" | "fan" | "ellipse" | "stadium";
 /** Host-defined parametric generator names using the `x-` namespace. */
 export type CustomParametricGenerator = `x-${string}`;
 /** Parametric layout generators that may describe an entity's expanded seats. */
 export type ParametricGenerator =
-  | BuiltinParametricGenerator
-  | CustomParametricGenerator;
+  BuiltinParametricGenerator | CustomParametricGenerator;
 
 /**
  * Optional, read-only layout provenance for an entity. `params` use world

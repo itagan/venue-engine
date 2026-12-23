@@ -19,7 +19,9 @@ try {
   // Verify publish metadata and version alignment across all three publishable packages.
   const publishable = ["venue-engine", "venue-seating", "venue-three"].map(
     (dir) =>
-      JSON.parse(readFileSync(resolve("packages", dir, "package.json"), "utf8")),
+      JSON.parse(
+        readFileSync(resolve("packages", dir, "package.json"), "utf8"),
+      ),
   );
   const expectedVersion = publishable[0].version;
   for (const meta of publishable) {

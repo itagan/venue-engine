@@ -4,6 +4,26 @@
 
 ## [Unreleased]
 
+## [0.15.0-alpha.0]
+
+- **R1 — 三包版本与发布对齐**：
+  - `@itagan/venue-engine`、`@itagan/venue-seating`、`@itagan/venue-three` 三包统一升至 `0.15.0-alpha.0`，同步 `peerDependencies["@itagan/venue-engine"]`；
+  - 解除 `@itagan/venue-seating` 与 `@itagan/venue-three` 的 `"private": true`，补齐 `license`、`publishConfig`、`repository`、`homepage`、`bugs`；
+  - `.github/workflows/publish.yml` 校验 git tag 与三包版本全部一致，并按 `@itagan/venue-engine` → `@itagan/venue-seating` → `@itagan/venue-three` 顺序共享 `$DIST_TAG` 发布；
+  - `scripts/pack-all.mjs` 与 `tests/sdk-pack.mjs` 增加三包发布字段与版本一致性断言。
+- **C1 — `mountObjectEditor` 细粒度视口控制原语（`./objects`）**：
+  - 抽离 `packages/venue-renderer/src/objects-viewport.ts`，导出 `ObjectEditorViewportState`、`FocusEntityOptions`、`ViewerBounds`；
+  - 为 `mountObjectEditor` 返回句柄新增 `focusBounds(bounds, options?)`、`focusEntity(entityId, options?)`、`scale(factor)`、`getViewport()`、`setViewport(state)`（均校验活性、取消进行中交互、遵守 `[0.005, 10]` 缩放范围并触发重绘与 `onViewChange`）；
+  - 调整 `ResizeObserver`：仅在处于适屏态（误差 `< 5%`）时自动 `fit()`，避免容器尺寸变化冲掉宿主已恢复的视口。
+- **C2 — `VenueEntity.parametric` 扩展命名空间与 Phase B 重算契约**：
+  - 将 `ParametricGenerator` 拆分为 `BuiltinParametricGenerator | CustomParametricGenerator`（`` `x-${string}` ``），新增 `isCustomParametricGenerator` 并在 `isValidParametricSpec` 中放行合法 `x-*` 生成器；
+  - 在 `VenueSeat` 上新增可选稳定锚点 `anchorId?: string`；
+  - 新增纯函数 `rebuildEntityFromParametric(entity, existingSeats?, options?)`（从根入口 `.` 与 `./scene` 导出），内置支持 `rows` / `table` / `fan` / `ellipse` / `stadium` 并支持宿主注入 `x-*` 自定义生成器，按 `anchorId`（回退 `(rowIndex, columnIndex)`）保留既有 `seat.id` 与单座覆盖属性，返回 `added` / `retained` / `removed` 变更摘要。
+- **C3 — `createPixiViewer` / `createSceneViewer` 可选 `features` 只读点选**：
+  - `PixiViewerOptions` 新增 `pickableFeatures?: boolean`（默认 `false`），`createSceneViewer` 同步透传；
+  - 保持 `featuresLayer.eventMode = "none"`，仅在开启且 `features` 图层可见、且未命中座位与实体时，按逆序对当前楼层 `doc.features` 做轻量旋转矩形（OBB）点内测试；
+  - 扩展 `hitTest` 返回 `featureId` / `featureRole`，新增 `onPickFeature(fn)`（纳入 `onBeforePick` 拦截并在 `destroy()` 中清理）。
+
 ## [0.14.0-alpha.0]
 
 - **R1 — 版本对齐与打包治理**：

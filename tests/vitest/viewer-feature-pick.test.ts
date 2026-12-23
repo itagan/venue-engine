@@ -189,10 +189,12 @@ describe("hitSpatialFeature & viewer-space feature picking", () => {
     expect(space.hit("f1", { x: -5 / scale, y: -5 / scale }, {})).toEqual({});
 
     // Enabled: empty spot inside zone-base returns feature hit
-    expect(space.hit("f1", { x: -5 / scale, y: -5 / scale }, {}, true)).toEqual({
-      featureId: "zone-base",
-      featureRole: "zone",
-    });
+    expect(space.hit("f1", { x: -5 / scale, y: -5 / scale }, {}, true)).toEqual(
+      {
+        featureId: "zone-base",
+        featureRole: "zone",
+      },
+    );
 
     // Enabled on entity (stage-1): entity wins over zone-base
     expect(space.hit("f1", { x: 0, y: 0 }, {}, true)).toEqual({

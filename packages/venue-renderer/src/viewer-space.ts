@@ -49,10 +49,12 @@ export function hitSpatialFeature(
   floor: string,
   p: { x: number; y: number },
   metersPerUnit: number,
-):
-  | { featureId: string; featureRole: VenueSpatialFeature["role"] }
-  | undefined {
-  if (!features?.length || !Number.isFinite(metersPerUnit) || metersPerUnit <= 0)
+): { featureId: string; featureRole: VenueSpatialFeature["role"] } | undefined {
+  if (
+    !features?.length ||
+    !Number.isFinite(metersPerUnit) ||
+    metersPerUnit <= 0
+  )
     return undefined;
   const mx = p.x * metersPerUnit;
   const mz = p.y * metersPerUnit;
