@@ -214,4 +214,40 @@ describe("hitSpatialFeature & viewer-space feature picking", () => {
       space.hit("f1", { x: -5 / scale, y: -5 / scale }, {}, false),
     ).toEqual({});
   });
+
+  it("treats edgeOnly features as hollow borders so inner features remain pickable", () => {
+    const layered: VenueSpatialFeature[] = [
+      {
+        id: "inner-zone",
+        floorId: "f1",
+        role: "zone",
+        name: "Inner",
+        position: { x: 0, y: 0, z: 0 },
+        rotation: 0,
+        width: 8,
+        depth: 8,
+      },
+      {
+        id: "outer-border",
+        floorId: "f1",
+        role: "boundary",
+        name: "Border",
+        position: { x: 0, y: 0, z: 0 },
+        rotation: 0,
+        width: 20,
+        depth: 20,
+        edgeOnly: true,
+      },
+    ];
+    // Clicking inside the hollow border falls through to inner-zone
+    expect(hitSpatialFeature(layered, "f1", { x: 0, y: 0 }, m)).toEqual({
+      featureId: "inner-zone",
+      featureRole: "zone",
+    });
+    // Clicking on the border edge hits outer-border
+    expect(hitSpatialFeature(layered, "f1", { x: 9.8 / m, y: 0 }, m)).toEqual({
+      featureId: "outer-border",
+      featureRole: "boundary",
+    });
+  });
 });

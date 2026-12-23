@@ -68,7 +68,15 @@ export function hitSpatialFeature(
     const sin = Math.sin(rad);
     const lx = dx * cos - dz * sin;
     const lz = dx * sin + dz * cos;
-    if (Math.abs(lx) <= f.width / 2 && Math.abs(lz) <= f.depth / 2) {
+    const halfW = f.width / 2;
+    const halfD = f.depth / 2;
+    if (Math.abs(lx) <= halfW && Math.abs(lz) <= halfD) {
+      if (f.edgeOnly) {
+        const margin = Math.max(0.25, Math.min(halfW, halfD) * 0.1);
+        if (Math.abs(lx) < halfW - margin && Math.abs(lz) < halfD - margin) {
+          continue;
+        }
+      }
       return { featureId: f.id, featureRole: f.role };
     }
   }

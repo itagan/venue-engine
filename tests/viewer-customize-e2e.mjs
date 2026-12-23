@@ -72,7 +72,7 @@ viewer.focusSeat("s1", { minScale: 2 });
 const waitRaf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 await waitRaf();
 window.__custom = {
-  doc,createSceneViewer,resolveSceneConfig,
+  doc,createPixiViewer,createSceneViewer,resolveSceneConfig,
   viewer, picked, dblHits, ctxHits,
   getCustomSeatCalls: () => customSeatCalls,
   setBlockPick: (v) => { blockPick = v; },
@@ -667,6 +667,96 @@ try {
   assert.deepEqual(await read(), ["longPress/pin/touch"]);
   await client.detach();
   await page.evaluate(() => window.inputs.v.destroy());
+
+  // Verify pickableFeatures, onPickFeature, onBeforePick interception, and hidden features layer.
+  const featurePick = await page.evaluate(async () => {
+    const { doc, createPixiViewer, waitRaf } = window.__custom;
+    const fdoc = {
+      ...structuredClone(doc),
+      features: [
+        {
+          id: "f-zone",
+          floorId: "f1",
+          role: "zone",
+          name: "PickZone",
+          position: { x: 10, y: 0, z: 0 },
+          rotation: 0,
+          width: 6,
+          depth: 6,
+        },
+      ],
+    };
+    let block = true;
+    const hits = [];
+    const before = [];
+    const v = createPixiViewer(fdoc, {
+      pickableFeatures: true,
+      onBeforePick(hit) {
+        before.push(hit.featureId ?? null);
+        if (block) return false;
+      },
+    });
+    const off = v.onPickFeature((id, role) => hits.push({ id, role }));
+    await v.mount(document.getElementById("host"));
+    await waitRaf();
+    // Compute screen coordinates for (10, 0) in meters by centering it
+    v.focusBounds({ minX: 7, maxX: 13, minZ: -3, maxZ: 3 });
+    await waitRaf();
+    const canvas = document.querySelector("#host canvas");
+    const rect = canvas.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const tap = () => {
+      canvas.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          pointerId: 9,
+          button: 0,
+          pointerType: "mouse",
+          clientX: cx,
+          clientY: cy,
+          bubbles: true,
+        }),
+      );
+      canvas.dispatchEvent(
+        new PointerEvent("pointerup", {
+          pointerId: 9,
+          button: 0,
+          pointerType: "mouse",
+          clientX: cx,
+          clientY: cy,
+          bubbles: true,
+        }),
+      );
+      canvas.dispatchEvent(
+        new MouseEvent("click", {
+          button: 0,
+          clientX: cx,
+          clientY: cy,
+          bubbles: true,
+        }),
+      );
+    };
+    tap();
+    const blockedCount = hits.length;
+    block = false;
+    tap();
+    const visibleHit = v.hitTest({ clientX: cx, clientY: cy });
+    v.setLayerVisible("features", false);
+    await waitRaf();
+    const hiddenHit = v.hitTest({ clientX: cx, clientY: cy });
+    off();
+    v.destroy();
+    return { before, blockedCount, hits, visibleHit, hiddenHit };
+  });
+  assert.equal(featurePick.blockedCount, 0);
+  assert.deepEqual(featurePick.before, ["f-zone", "f-zone"]);
+  assert.deepEqual(featurePick.hits, [{ id: "f-zone", role: "zone" }]);
+  assert.deepEqual(featurePick.visibleHit, {
+    featureId: "f-zone",
+    featureRole: "zone",
+  });
+  assert.deepEqual(featurePick.hiddenHit, {});
+
   assert.deepEqual(errors, []);
 
   console.log("viewer-customize-e2e tests passed", {
