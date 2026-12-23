@@ -4,10 +4,10 @@
 
 ## [Unreleased]
 
-## [0.16.0]
+## [0.16.0-alpha.0]
 
-- **R1 — 三包正式版 `0.16.0` 对齐与 CI 发布幂等加固**：
-  - `@itagan/venue-engine`、`@itagan/venue-seating`、`@itagan/venue-three` 三包统一升至正式版 `0.16.0`（同步 `peerDependencies["@itagan/venue-engine"]`），触发 `v0.16.0` tag 时将三包 `latest` dist-tag 一次推齐；
+- **R1 — 三包 `0.16.0-alpha.0` 对齐与 CI 幂等加固**：
+  - `@itagan/venue-engine`、`@itagan/venue-seating`、`@itagan/venue-three` 三包统一升至 `0.16.0-alpha.0`（同步 `peerDependencies["@itagan/venue-engine"]`），触发 `v0.16.0-alpha.0` tag 时按 `alpha` dist-tag 发布；
   - `.github/workflows/publish.yml` 在逐包发布前增加 `npm view "$pkg@$PKG_VERSION" version` 幂等判断，已发布版本自动跳过，避免单包失败重跑冲突。
 - **C1 — `viewer.projectLabels(opts?)` 避让、缩放分级与类别筛选（`./viewer` & `./profiles`）**：
   - 新增并透传导出 `ProjectLabelsOptions`（`limit`、`avoidOverlap`、`gap`、`minSeatLabelScale`、`kinds`、`measure`），不传新参数时行为与 `0.15` 100% 兼容；
