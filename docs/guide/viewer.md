@@ -240,6 +240,27 @@ const off = viewer.onPickTarget(hit => {
 
 `viewer.pickTarget(event)` 只查询，不派发，传入 clientX 和 clientY。仅查标记时使用 `viewer.pickMarker(x, y)`，传入相对视口左上角的 CSS 像素，返回标记 ID 或 undefined。命中使用最近投影帧，按标记矩形边界和展示优先级判断。补丁影响当前画面时，需等待下一帧再查询。
 
+### 可选 `doc.features` 只读点选（`0.15`）
+
+默认情况下 `features` 图层不可拾取（零性能开销）。需要点击 `zone` / `obstacle` / `corridor` / `entrance` / `exit` / `boundary` 等空间要素时，可在 `createPixiViewer` / `createSceneViewer` 中开启：
+
+```ts
+const viewer = createSceneViewer(doc, {
+  pickableFeatures: true,
+  onBeforePick(hit) {
+    // 返回 false 可同时拦截 onPick / onPickEntity / onPickFeature
+    if (hit.featureRole === "obstacle") return false;
+  },
+});
+const off = viewer.onPickFeature((featureId, role) => {
+  console.log("picked feature:", featureId, role);
+});
+```
+
+- 仅在 `pickableFeatures: true`、且 `features` 图层可见（未通过 `setLayerVisible("features", false)` 隐藏）、且未命中任何座位与实体时，按绘制逆序做轻量旋转矩形（OBB）点内测试；不抢占座位/实体命中。
+- 对 `edgeOnly: true` 的边界框要素仅命中边缘容差带，内部镂空区域可穿透至下层要素。
+- `hitTest()` 返回结构同步扩展可选 `featureId` 与 `featureRole`；`destroy()` 会自动清理监听集合。
+
 ### 统一输入
 
 `createSceneViewer` 挂载时自动绑定画布。用 `viewer.onInteraction(type, listener)` 订阅，每次订阅返回取消函数。事件提供 type、source、画布内 CSS 像素 x/y 与可选 target。hover 每帧最多查询一次，目标变化时通知。离开或失焦时清除提示。contextMenu 仅在订阅时接管菜单。longPress 默认 500 ms，可用 input.longPressMs 修改，触发后抬起不再点选。拖动阈值沿用 gesture。

@@ -62,6 +62,17 @@ const editor = await mountObjectEditor(host, {
 - **`onViewChange`**：初始化挂载完成后，仅在 `(floorId, scale, x, y)` 实际变化时触发（平移、缩放、`fit`、切楼层），适合直接调用 `editor.projectMarkers()` 同步外部 DOM 浮标，无需再借用 `onRender`。
 - **`ProjectedMarker` 坐标与字体**：`x` / `y` 为标签盒**中心点**坐标（CSS 像素，DOM 定位需配合 `transform: translate(-50%, -50%)`）；可通过 `options.markers.font` 指定与宿主 CSS 一致的测量字体（默认 `"600 12px system-ui, sans-serif"`）。
 
+### 细粒度视口控制原语（`0.15`）
+
+`mountObjectEditor` 返回句柄现提供与 `createPixiViewer` 对称的底层视口原语（导出类型 `ObjectEditorViewportState`、`FocusEntityOptions`、`ViewerBounds`）：
+
+- `focusBounds(bounds, options?)`：复用 `computeFocusFrame` 将世界米制包围盒居中缩放至视口内。
+- `focusEntity(entityId, options?)`：按当前楼层实体包围盒聚焦；实体不存在或不在当前楼层时抛出 `VenueError("UNKNOWN_ENTITY", ...)`。
+- `scale(factor)`：绕视口中心缩放，遵循 `[0.005, 10]` 上下限；非法值（`<= 0` 或非有限数）静默忽略。
+- `getViewport()` / `setViewport(state)`：读写当前相机 `{ scale, center: { x, z } }`（世界米制，返回独立副本），供宿主自行实现视口快照保存/恢复。
+
+上述写操作均会先校验实例活性（已销毁抛 `DISPOSED`）、取消进行中的拖拽/键盘微调，并触发重绘与 `onViewChange`（`projectMarkers()` 同步读取最新相机）。容器 `ResizeObserver` 仅在当前处于适屏态（相对 `baseScale` 误差 `< 5%`）时自动 `fit()`，避免窗口细微抖动冲掉宿主刚恢复的视口。
+
 ## 方案 C：无画布编辑核心（`createEditor`）
 
 ```ts
