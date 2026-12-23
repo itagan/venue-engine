@@ -63,6 +63,19 @@ import type {
 } from "@itagan/venue-model/markers";
 export type { MarkerOptions, ProjectedMarker, VenueMarker };
 import { createObjectMarkers } from "./object-markers";
+import {
+  createObjectEditorViewport,
+  OBJECT_EDITOR_MAX_ZOOM,
+  OBJECT_EDITOR_MIN_ZOOM,
+  shouldRefitOnResize,
+  type ObjectEditorViewportState,
+} from "./objects-viewport";
+import type { FocusEntityOptions, ViewerBounds } from "./viewer-types";
+export type {
+  FocusEntityOptions,
+  ObjectEditorViewportState,
+  ViewerBounds,
+};
 
 export type ObjectSnapshot = {
   document: VenueDocument;
@@ -198,6 +211,7 @@ export async function mountObjectEditor(
   let snapshot: ObjectSnapshot, shapes: DrawShape[];
   let objects: EditObject[] = [],
     scale = 1,
+    baseScale = 1,
     selection: string[] = [];
   const byId = new Map<string, EditObject>();
   let session: { pointer: number; gesture: Gesture } | undefined;
@@ -364,7 +378,7 @@ export async function mountObjectEditor(
     if (app.screen.width !== width || app.screen.height !== height)
       app.renderer.resize(width, height);
     view.resize(app.screen.width, app.screen.height);
-    fitScene(app, view, shapes);
+    baseScale = fitScene(app, view, shapes);
   }
   function select(ids: readonly string[]) {
     if (hold || session || space) cancel();
@@ -462,12 +476,25 @@ export async function mountObjectEditor(
   }
   // The initial observer notification must not cancel a gesture or refit a zoomed view.
   const observer = new ResizeObserver(() => {
+    const w = Math.max(1, host.clientWidth);
+    const h = Math.max(1, host.clientHeight);
     if (
-      !events.signal.aborted &&
-      (app.screen.width !== Math.max(1, host.clientWidth) ||
-        app.screen.height !== Math.max(1, host.clientHeight))
+      events.signal.aborted ||
+      (app.screen.width === w && app.screen.height === h)
     )
+      return;
+    const prevScale = view.scale.x;
+    const prevCenter = view.center;
+    if (!ready || shouldRefitOnResize(prevScale, baseScale)) {
       fit();
+      return;
+    }
+    cancel();
+    app.renderer.resize(w, h);
+    view.resize(w, h);
+    view.setZoom(prevScale, false);
+    view.moveCenter(prevCenter.x, prevCenter.y);
+    draw();
   });
   const markers = createObjectMarkers(options.markers);
   function activeFloorId() {
@@ -790,8 +817,8 @@ export async function mountObjectEditor(
       const anchor = point(e),
         old = view.scale.x;
       const next = Math.max(
-        0.005,
-        Math.min(10, old * Math.exp(-e.deltaY * 0.0015)),
+        OBJECT_EDITOR_MIN_ZOOM,
+        Math.min(OBJECT_EDITOR_MAX_ZOOM, old * Math.exp(-e.deltaY * 0.0015)),
       );
       view.setZoom(next, false);
       view.position.set(
@@ -802,10 +829,42 @@ export async function mountObjectEditor(
     },
     { ...config, passive: false },
   );
+  const viewport = createObjectEditorViewport({
+    view,
+    getScreenSize: () => ({ width: app.screen.width, height: app.screen.height }),
+    getMetersPerUnit: () => scale,
+    getEntityBounds(entityId) {
+      const shape = shapes.find((s) => s.b.id === entityId);
+      if (!shape) return undefined;
+      const b = bounds([shape]);
+      if (
+        !Number.isFinite(b.x[0]) ||
+        !Number.isFinite(b.x[1]) ||
+        !Number.isFinite(b.y[0]) ||
+        !Number.isFinite(b.y[1])
+      ) {
+        return undefined;
+      }
+      return {
+        minX: b.x[0] * scale,
+        maxX: b.x[1] * scale,
+        minZ: b.y[0] * scale,
+        maxZ: b.y[1] * scale,
+      };
+    },
+    requireActive,
+    cancel,
+    draw,
+  });
   return {
     update,
     select,
     fit,
+    focusBounds: viewport.focusBounds,
+    focusEntity: viewport.focusEntity,
+    scale: viewport.scale,
+    getViewport: viewport.getViewport,
+    setViewport: viewport.setViewport,
     cancel,
     destroy,
     toolkit: toolsPort.api,
