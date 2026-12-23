@@ -22,58 +22,15 @@ jobs:
           registry-url: https://registry.npmjs.org
 
       - name: Install dependencies
-        run: npm ci
-
-      - name: Verify package versions match git tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: |
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
-          echo "Tag version: $TAG_VERSION"
-          for pkg in venue-engine venue-seating venue-three; do
-            PKG_VERSION="$(node -p "require('./packages/$pkg/package.json').version")"
-            echo "$pkg version: $PKG_VERSION"
-            if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
-              echo "::error::Tag version ($TAG_VERSION) does not match $pkg package.json version ($PKG_VERSION)"
-              exit 1
-            fi
-          done
-
-      - name: Typecheck and build SDK
-        run: npm run typecheck
-
-      - name: Run unit tests
-        run: npm run test:unit
+        run: npm ci && npm ci --prefix examples/docs
 
       - name: Install Playwright Chromium
         run: npx playwright install chromium
 
-      - name: Verify packed SDK tarball
-        run: npm run test:pack
+      - name: Check release
+        run: npm run verify:release
 
-      - name: Check size and perf budgets
-        run: npm run test:budgets
-
-      - name: Run viewer WebGL E2E
-        run: npm run test:viewer-e2e
-
-      - name: Publish to npm
+      - name: Publish and verify npm tarballs
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          PKG_VERSION="$(node -p "require('./packages/venue-engine/package.json').version")"
-          DIST_TAG="latest"
-          if echo "$PKG_VERSION" | grep -qE -- "-alpha(\.|$)"; then
-            DIST_TAG="alpha"
-          elif echo "$PKG_VERSION" | grep -qE -- "-beta(\.|$)"; then
-            DIST_TAG="beta"
-          elif echo "$PKG_VERSION" | grep -qE -- "-rc(\.|$)"; then
-            DIST_TAG="rc"
-          fi
-          for pkg in @itagan/venue-engine @itagan/venue-seating @itagan/venue-three; do
-            if npm view "$pkg@$PKG_VERSION" version >/dev/null 2>&1; then
-              echo "Skipping $pkg@$PKG_VERSION (already published on npm)"
-              continue
-            fi
-            echo "Publishing $pkg@$PKG_VERSION with dist-tag: $DIST_TAG"
-            npm publish -w "$pkg" --access public --provenance --tag "$DIST_TAG"
-          done
+        run: node scripts/publish.mjs

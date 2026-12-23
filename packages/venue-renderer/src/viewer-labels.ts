@@ -28,12 +28,8 @@ interface PlacedBox {
   height: number;
 }
 
-export interface LabelProjectionContext extends Omit<
-  ProjectLabelsOptions,
-  "limit"
-> {
+export interface LabelProjectionContext extends ProjectLabelsOptions {
   floor: string;
-  limit: number;
   scale?: number;
   screenWidth: number;
   screenHeight: number;
@@ -51,7 +47,11 @@ export interface LabelProjectionContext extends Omit<
 export function projectViewerLabels(
   ctx: LabelProjectionContext,
 ): ProjectedLabel2D[] {
-  const limit = Math.max(1, ctx.limit);
+  const limit =
+    ctx.limit !== undefined && Number.isFinite(ctx.limit)
+      ? Math.max(0, Math.floor(ctx.limit))
+      : 120;
+  if (!limit) return [];
   const out: ProjectedLabel2D[] = [];
   const { screenWidth: w, screenHeight: h, metersPerUnit, floor } = ctx;
   const allowKind = ctx.kinds ? new Set(ctx.kinds) : undefined;
@@ -77,7 +77,33 @@ export function projectViewerLabels(
   const measure =
     ctx.measure ?? ((l: ProjectedLabel2D) => estimateLabelSize(l.text));
   const bandSize = Math.max(1, DEFAULT_LABEL_HEIGHT + gap);
-  const bands = avoidOverlap ? new Map<number, PlacedBox[]>() : undefined;
+  // Only bucket indices are clipped. AABB tests still use the measured size.
+  // Merge offscreen rows and bound work even for extreme finite measurements.
+  const lastBand = Math.min(1023, Math.ceil((h + 30) / bandSize));
+  const band = (y: number) =>
+    Math.max(0, Math.min(lastBand, Math.floor(y / bandSize)));
+  const bands =
+    avoidOverlap || ctx.reservedAreas?.length
+      ? new Map<number, PlacedBox[]>()
+      : undefined;
+  function indexBox(box: PlacedBox) {
+    if (!bands) return;
+    const start = band(box.y - box.height / 2);
+    const end = band(box.y + box.height / 2);
+    for (let b = start; b <= end; b++) {
+      let row = bands.get(b);
+      if (!row) bands.set(b, (row = []));
+      row.push(box);
+    }
+  }
+  for (const box of ctx.reservedAreas ?? []) {
+    if (
+      [box.x, box.y, box.width, box.height].every(Number.isFinite) &&
+      box.width > 0 &&
+      box.height > 0
+    )
+      indexBox(box);
+  }
 
   function tryPush(label: ProjectedLabel2D): boolean {
     if (!bands) {
@@ -87,30 +113,47 @@ export function projectViewerLabels(
     const size = measure(label);
     const width = Number.isFinite(size.width) ? Math.max(0, size.width) : 0;
     const height = Number.isFinite(size.height) ? Math.max(0, size.height) : 0;
-    const minBand = Math.floor((label.y - height / 2 - gap) / bandSize);
-    const maxBand = Math.floor((label.y + height / 2 + gap) / bandSize);
+    const minBand = band(label.y - height / 2 - gap);
+    const maxBand = band(label.y + height / 2 + gap);
     for (let b = minBand; b <= maxBand; b++) {
       const row = bands.get(b);
       if (
         row?.some(
           (p) =>
-            Math.abs(p.x - label.x) < (p.width + width) / 2 + gap &&
-            Math.abs(p.y - label.y) < (p.height + height) / 2 + gap,
+            Math.abs(p.x - label.x) < p.width / 2 + width / 2 + gap &&
+            Math.abs(p.y - label.y) < p.height / 2 + height / 2 + gap,
         )
       ) {
         return false;
       }
     }
-    const placed: PlacedBox = { x: label.x, y: label.y, width, height };
-    const placeMin = Math.floor((label.y - height / 2) / bandSize);
-    const placeMax = Math.floor((label.y + height / 2) / bandSize);
-    for (let b = placeMin; b <= placeMax; b++) {
-      let row = bands.get(b);
-      if (!row) bands.set(b, (row = []));
-      row.push(placed);
-    }
+    if (avoidOverlap) indexBox({ x: label.x, y: label.y, width, height });
     out.push(label);
     return out.length >= limit;
+  }
+
+  // Preserve streaming and early termination on the default path. Ranking
+  // requires visiting every eligible candidate before applying the output cap.
+  const preferred = ctx.priorityIds?.length
+    ? new Set(ctx.priorityIds)
+    : undefined;
+  const ranked: { label: ProjectedLabel2D; score: number }[] | undefined =
+    preferred || ctx.priority ? [] : undefined;
+  function offer(label: ProjectedLabel2D) {
+    // NaN passes viewport comparisons. Reject it before ranking or consuming a slot.
+    if (!Number.isFinite(label.x) || !Number.isFinite(label.y)) return false;
+    if (!ranked) return tryPush(label);
+    const score = ctx.priority?.(label) ?? 0;
+    if (score !== false)
+      ranked.push({
+        label,
+        score: preferred?.has(label.id)
+          ? Infinity
+          : Number.isFinite(score)
+            ? score
+            : 0,
+      });
+    return false;
   }
 
   if (seatAllowedAtScale) {
@@ -124,7 +167,7 @@ export function projectViewerLabels(
         y: seat.position.z / metersPerUnit,
       });
       if (p.x < -40 || p.x > w + 40 || p.y < -24 || p.y > h + 24) continue;
-      if (tryPush({ id, text: ov.label, kind: "seat", x: p.x, y: p.y })) break;
+      if (offer({ id, text: ov.label, kind: "seat", x: p.x, y: p.y })) break;
     }
   }
   if (allowFeature && out.length < limit) {
@@ -140,7 +183,7 @@ export function projectViewerLabels(
       const py = p.y + (isZone ? 14 : -14);
       if (p.x < -60 || p.x > w + 60 || py < -30 || py > h + 30) continue;
       if (
-        tryPush({
+        offer({
           id: f.id,
           text: f.name,
           kind: "feature",
@@ -167,9 +210,13 @@ export function projectViewerLabels(
         y: e.position.z / metersPerUnit,
       });
       if (p.x < -40 || p.x > w + 40 || p.y < -24 || p.y > h + 24) continue;
-      if (tryPush({ id: e.id, text: e.name, kind: "entity", x: p.x, y: p.y }))
+      if (offer({ id: e.id, text: e.name, kind: "entity", x: p.x, y: p.y }))
         break;
     }
+  }
+  if (ranked) {
+    ranked.sort((a, b) => (a.score === b.score ? 0 : b.score - a.score));
+    for (const { label } of ranked) if (tryPush(label)) break;
   }
   return out;
 }

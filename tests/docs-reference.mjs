@@ -18,11 +18,12 @@ const pages = {
   editor: ["离线设计器", "editing"],
   scene: ["场景与扩展", "scene"],
   seating: ["排座与查座", "seating"],
+  presets: ["排座预设工厂", "seating"],
   three: ["三维适配器", "three"],
 };
 export function entries() {
   const list = [];
-  for (const dir of ["venue-engine", "venue-three"]) {
+  for (const dir of ["venue-engine", "venue-seating", "venue-three"]) {
     const root = "packages/" + dir;
     const pkg = JSON.parse(readFileSync(root + "/package.json", "utf8"));
     for (const [key, entry] of Object.entries(pkg.exports)) {
@@ -30,7 +31,9 @@ export function entries() {
         key === "."
           ? dir === "venue-engine"
             ? "root"
-            : "three"
+            : dir === "venue-seating"
+              ? "presets"
+              : "three"
           : key.slice(2);
       const name = pkg.name + (key === "." ? "" : key.slice(1));
       const path = resolve(root, entry.types);
@@ -104,6 +107,14 @@ if (
       "",
       "<<< ../../" + source,
       "",
+      ...(id === "presets"
+        ? [
+            "## 工厂声明",
+            "",
+            "<<< ../../packages/venue-seating/dist/presets.d.ts",
+            "",
+          ]
+        : []),
       ...(id === "three"
         ? [
             "## 手柄声明",

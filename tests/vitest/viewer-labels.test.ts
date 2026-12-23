@@ -162,6 +162,200 @@ describe("projectViewerLabels", () => {
     };
   }
 
+  it.each([
+    [0, 0],
+    [-3, 0],
+    [0.99, 0],
+    [1.5, 1],
+    [2, 2],
+  ])("normalizes limit %s to %s before measuring", (limit, expected) => {
+    let calls = 0;
+    const labels = projectViewerLabels(
+      makeBaseCtx({
+        limit,
+        avoidOverlap: true,
+        gap: 0,
+        measure: () => {
+          calls++;
+          return { width: 1, height: 1 };
+        },
+      }),
+    );
+    expect(labels).toHaveLength(expected);
+    expect(calls).toBe(expected);
+  });
+  it.each([undefined, NaN, Infinity, -Infinity])(
+    "defaults limit %s to 120",
+    (limit) => {
+      const labels = projectViewerLabels(
+        makeBaseCtx({
+          limit,
+          visibleSeatOverlays: Array.from({ length: 130 }, () => [
+            "s1",
+            { label: "A" },
+          ]),
+        }),
+      );
+      expect(labels).toHaveLength(120);
+    },
+  );
+  it("bounds the band scan without losing collisions for very tall labels", () => {
+    const labels = projectViewerLabels(
+      makeBaseCtx({
+        avoidOverlap: true,
+        measure: () => ({ width: 60, height: Number.MAX_VALUE }),
+      }),
+    );
+    expect(labels.map((l) => l.id)).toEqual(["s1", "s3"]);
+  });
+
+  it("keeps the last of 81 seats and the entrance before a cap of 80", () => {
+    const seats = new Map(
+      Array.from({ length: 81 }, (_, i) => {
+        const id = "s" + (i + 1);
+        return [
+          id,
+          makeSeat(id, 40 + (i % 10) * 80, 40 + Math.floor(i / 10) * 40),
+        ] as const;
+      }),
+    );
+    const base = makeBaseCtx({
+      screenWidth: 900,
+      screenHeight: 600,
+      limit: 80,
+      avoidOverlap: true,
+      visibleSeatOverlays: [...seats.keys()].map((id) => [id, { label: id }]),
+      getSeat: (id: string) => seats.get(id),
+      placeOwner: new Set(seats.keys()),
+      features: [
+        {
+          id: "gate",
+          floorId: "f1",
+          name: "入口",
+          role: "entrance",
+          position: { x: 500, y: 0, z: 550 },
+        },
+      ],
+      entities: [],
+    });
+    const old = projectViewerLabels(base);
+    expect(old.map((l) => l.id)).toEqual([...seats.keys()].slice(0, 80));
+    const labels = projectViewerLabels({
+      ...base,
+      priorityIds: ["gate", "s81", "s81"],
+      reservedAreas: [{ x: 40, y: 40, width: 30, height: 20 }],
+    });
+    expect(labels.map((l) => l.id)).toEqual([
+      "s81",
+      "gate",
+      ...[...seats.keys()].slice(1, 79),
+    ]);
+    for (const [i, a] of labels.entries())
+      for (const b of labels.slice(i + 1)) {
+        expect(Math.abs(a.x - b.x) >= 44 || Math.abs(a.y - b.y) >= 26).toBe(
+          true,
+        );
+      }
+  });
+
+  it("skips invalid screen points before callbacks and fills the available slots", () => {
+    const seen: string[] = [];
+    const base = {
+      ...makeBaseCtx(),
+      limit: 2,
+      toGlobal: (p: { x: number; y: number }) =>
+        p.x === 100 || p.y === 220 ? { x: NaN, y: p.y } : p,
+    };
+    const ids = ["s2", "s3"];
+    expect(projectViewerLabels(base).map((l) => l.id)).toEqual(ids);
+    const labels = projectViewerLabels({
+      ...base,
+      priorityIds: ["s1", "feat1", "e1"],
+      priority: (l) => {
+        seen.push(l.id);
+        return 0;
+      },
+      avoidOverlap: true,
+    });
+    expect(seen).toEqual(ids);
+    expect(labels.map((l) => l.id)).toEqual(ids);
+  });
+
+  it("filters before ranking, preserves equal scores and fills rejected slots", () => {
+    const labels = projectViewerLabels({
+      ...makeBaseCtx(),
+      limit: 3,
+      avoidOverlap: true,
+      priorityIds: ["s1", "s2", "e1"],
+      priority: (l) => (l.id === "e1" ? false : l.kind === "feature" ? 4 : NaN),
+    });
+    expect(labels.map((l) => l.id)).toEqual(["s1", "feat1", "s3"]);
+  });
+
+  it("keeps the first colliding priority and rejects off-floor, hidden and zoom-filtered IDs", () => {
+    const ctx = {
+      ...makeBaseCtx(),
+      priorityIds: ["s2", "s1", "s3"],
+      avoidOverlap: true,
+    };
+    expect(projectViewerLabels(ctx).map((l) => l.id)).toEqual([
+      "s1",
+      "s3",
+      "feat1",
+      "e1",
+    ]);
+    expect(projectViewerLabels({ ...ctx, floor: "f2" })).toEqual([]);
+    expect(
+      projectViewerLabels({ ...ctx, placeOwner: new Set(), kinds: ["seat"] }),
+    ).toEqual([]);
+    expect(
+      projectViewerLabels({ ...ctx, minSeatLabelScale: 2, kinds: ["seat"] }),
+    ).toEqual([]);
+    expect(
+      projectViewerLabels({ ...ctx, kinds: ["feature"] }).map((l) => l.id),
+    ).toEqual(["feat1"]);
+  });
+
+  it("reserves marker boxes independently of label-to-label avoidance", () => {
+    const area = Object.freeze({ x: 250, y: 100, width: 10, height: 10 });
+    const ctx = {
+      ...makeBaseCtx(),
+      limit: 2,
+      priorityIds: ["s3"],
+      reservedAreas: [area],
+    };
+    expect(projectViewerLabels(ctx).map((l) => l.id)).toEqual(["s1", "s2"]);
+    expect(
+      projectViewerLabels({ ...ctx, avoidOverlap: true }).map((l) => l.id),
+    ).toEqual(["s1", "feat1"]);
+    expect(
+      projectViewerLabels({
+        ...ctx,
+        reservedAreas: [
+          { ...area, x: NaN },
+          { ...area, height: 0 },
+        ],
+      }).map((l) => l.id),
+    ).toEqual(["s3", "s1"]);
+  });
+
+  it("uses CSS center coordinates, custom dimensions and a single gap at touching edges", () => {
+    const base = {
+      ...makeBaseCtx(),
+      limit: 1,
+      measure: () => ({ width: 20, height: 20 }),
+      gap: 4,
+    };
+    const area = { x: 76, y: 100, width: 20, height: 20 };
+    expect(projectViewerLabels({ ...base, reservedAreas: [area] })[0].id).toBe(
+      "s1",
+    );
+    expect(
+      projectViewerLabels({ ...base, reservedAreas: [{ ...area, x: 77 }] })[0]
+        .id,
+    ).toBe("s2");
+  });
+
   it("keeps overlapping labels by default for 0.15 backward compatibility", () => {
     const labels = projectViewerLabels(makeBaseCtx());
     expect(labels.map((l) => l.id)).toEqual(["s1", "s2", "s3", "feat1", "e1"]);

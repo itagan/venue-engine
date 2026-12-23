@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { availableParallelism } from "node:os";
 
 const TESTS = [
+  { cmd: "node", file: "tests/publish.mjs" },
   { cmd: "tsx", file: "tests/object-gestures.mjs" },
   { cmd: "tsx", file: "tests/viewer-pipeline.mjs" },
   { cmd: "tsx", file: "tests/editor-tools.mjs" },

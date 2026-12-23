@@ -1,5 +1,5 @@
 {
-  "version": "0.16.0-alpha.0",
+  "version": "0.17.0-alpha.1",
   "sizes": {
     ".": 19877,
     "./core": 40121,
@@ -14,7 +14,8 @@
     "./seating": 9023,
     "./space": 4767,
     "./routing": 12648,
-    "@itagan/venue-three": 4950
+    "@itagan/venue-three": 15953,
+    "@itagan/venue-seating": 1131
   },
   "perf": {
     "createViewer50k": 0.2224,

@@ -1,6 +1,6 @@
 # 完整公共 API 参考手册
 
-本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.16.0-alpha.0`）与独立包 `@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
+本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.17.0-alpha.1`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
 
 每个入口的完整自动同步导出列表与原始 TypeScript `.d.ts` 声明，请点击下表对应链接。
 
@@ -18,6 +18,7 @@
 | `@itagan/venue-engine/editor` | [./editor](/reference/editor) | 自带撤销栈的离线场馆设计器 |
 | `@itagan/venue-engine/space` | [./space](/reference/space) | 纯几何实体、碰撞原语、净距与视线遮挡检查 |
 | `@itagan/venue-engine/routing` | [./routing](/reference/routing) | 无渲染依赖的多楼层 A* 与走廊加权寻路 |
+| `@itagan/venue-seating` | [@itagan/venue-seating](/reference/presets) | 布局预设、米制实体工厂与排座求解重导出 |
 | `@itagan/venue-three` | [@itagan/venue-three](/reference/three) | 三维只读查看、编辑、变换手柄 |
 
 ---

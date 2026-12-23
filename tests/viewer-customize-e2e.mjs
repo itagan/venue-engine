@@ -329,6 +329,60 @@ try {
     "contextmenu calls preventDefault when subscribed",
   );
 
+  for (const mode of ["canvas", "external", "none"]) {
+    const frames = await page.evaluate(async (mode) => {
+      const { doc, createPixiViewer, waitRaf } = window.__custom;
+      const v = createPixiViewer(doc, { overlayLabelMode: mode });
+      await v.mount(document.getElementById("host"));
+      try {
+        v.setSeatOverlays({
+          s1: { label: "first" },
+          "other-seat": { label: "second" },
+        });
+        const frames = [];
+        for (const id of ["s1", "other-seat", "s1"]) {
+          v.focusSeat(id, { minScale: 2 });
+          await waitRaf();
+          const texts = [];
+          function visit(node) {
+            if (node.text === "first" || node.text === "second")
+              texts.push(node.text);
+            node.children?.forEach(visit);
+          }
+          visit(v.getCustomLayer().parent);
+          const seats = (opts) =>
+            v
+              .projectLabels({
+                kinds: ["seat"],
+                priorityIds: ["secret", "s1", "other-seat"],
+                avoidOverlap: true,
+                ...opts,
+              })
+              .map((l) => l.text);
+          frames.push({
+            texts,
+            projected: seats({}),
+            zero: seats({ limit: 0 }),
+            hidden: seats({ minSeatLabelScale: 1000 }),
+          });
+        }
+        return frames;
+      } finally {
+        v.destroy();
+      }
+    }, mode);
+    assert.deepEqual(
+      frames,
+      ["first", "second", "first"].map((text) => ({
+        texts: mode === "canvas" ? [text] : [],
+        projected: mode === "none" ? [] : [text],
+        zero: [],
+        hidden: [],
+      })),
+      mode,
+    );
+  }
+
   const projection = await page.evaluate(async () => {
     const { doc, createSceneViewer, resolveSceneConfig, waitRaf } =
       window.__custom;
@@ -741,7 +795,16 @@ try {
     block = false;
     tap();
     const visibleHit = v.hitTest({ clientX: cx, clientY: cy });
+    const labelIds = () =>
+      v.projectLabels({ priorityIds: ["f-zone"], limit: 1 }).map((l) => l.id);
+    if (labelIds()[0] !== "f-zone") throw Error("Missing priority feature");
+    const reserved = v
+      .projectLabels({ kinds: ["feature"] })
+      .map((l) => ({ ...l, width: 40, height: 30 }));
+    if (v.projectLabels({ kinds: ["feature"], reservedAreas: reserved }).length)
+      throw Error("Reserved region ignored");
     v.setLayerVisible("features", false);
+    if (labelIds().includes("f-zone")) throw Error("Hidden priority feature");
     await waitRaf();
     const hiddenHit = v.hitTest({ clientX: cx, clientY: cy });
     off();

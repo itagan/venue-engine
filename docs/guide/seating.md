@@ -8,6 +8,15 @@
 - **多线程与远程求解**：`createWorkerSolver`、`solveWorkerJob`、`createRemoteSolver`（详见 [Worker 与异步计算指南](./worker)）
 - **查座索引**：`createLookup`（详见 [查座、搜索与空间定位指南](./lookup)）
 
+[排座预设工厂](/reference/presets) 由同版本的 `@itagan/venue-seating` 提供。生成编辑块时使用 Plan 绘图单位，直接生成空间实体时使用米。下例在每绘图单位 0.03 米时生成等直径的圆桌。
+
+```ts
+import { createRoundTable, createRoundTableEntity } from "@itagan/venue-seating"
+
+const preset = createRoundTable({ name: "A", diameter: 60, seats: 8 })
+const entity = createRoundTableEntity({ id: "a", floorId: "f", name: "A", diameter: 1.8 })
+```
+
 ## 一、演出连座推荐（`contiguousRun`）
 
 ```ts

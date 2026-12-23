@@ -95,6 +95,94 @@ try {
   };
   const isRed = ([r, g, b]) => r > 200 && g < 60 && b < 60;
 
+  // A new draft starts empty. The initial frame and later fits must include
+  // the visible room even before the first piece of furniture is placed.
+  const rooms = await page.evaluate(async () => {
+    const { mountObjectEditor, doc, frame } = window.__e;
+    const results = [];
+    for (const origin of ["northwest-floor", "center"]) {
+      const room = { width: 36, depth: 24, height: 4, origin };
+      const snapshot = {
+        document: { ...doc, room, entities: [], seats: [] },
+        draftId: "empty",
+        revision: 1,
+        selection: [],
+        locked: [],
+      };
+      const editor = await mountObjectEditor(
+        document.getElementById("host"),
+        snapshot,
+        {
+          select() {},
+          commit() {},
+          enabled: () => true,
+          snap: () => true,
+          tools: () => ({
+            room,
+            features: [],
+            locked: true,
+            draw: false,
+            measure: false,
+            grid: false,
+            rulers: false,
+            names: "hidden",
+            seats: "hidden",
+          }),
+        },
+      );
+      const x = origin === "northwest-floor" ? 18 : 0;
+      const z = origin === "northwest-floor" ? 12 : 0;
+      await frame();
+      results.push(editor.screenPoint(x, z));
+      editor.update({
+        ...snapshot,
+        revision: 2,
+        document: {
+          ...snapshot.document,
+          entities: [{ ...doc.entities[0], position: { x: x + 10, y: 0, z } }],
+        },
+      });
+      editor.fit();
+      results.push(editor.screenPoint(x, z));
+      results.push(editor.screenPoint(x + 18, z + 12));
+      const canvas = document.querySelector("#host canvas");
+      const start = editor.screenPoint(x + 10, z);
+      function pointer(type, dx, altKey = false) {
+        canvas.dispatchEvent(
+          new PointerEvent(type, {
+            pointerId: 1,
+            isPrimary: true,
+            button: 0,
+            clientX: start.x + dx,
+            clientY: start.y + 2,
+            altKey,
+          }),
+        );
+      }
+      pointer("pointerdown", 0);
+      pointer("pointermove", 25);
+      await frame();
+      if (!(Number(canvas.dataset.guides) > 0))
+        throw new Error("missing room guide");
+      pointer("pointermove", 26, true);
+      await frame();
+      if (canvas.dataset.guides !== "0")
+        throw new Error("Alt must bypass snapping");
+      pointer("pointercancel", 26);
+      editor.destroy();
+    }
+    return results;
+  });
+  for (const [i, p] of rooms.entries()) {
+    if (i % 3 === 2)
+      assert.ok(p.x > 200 && p.x < 400 && p.y > 150 && p.y < 300);
+    else
+      assert.ok(
+        Math.abs(p.x - 200) < 1 && Math.abs(p.y - 150) < 1,
+        JSON.stringify(p),
+      );
+  }
+
   // Mount and expose the editor handle plus recorded callbacks.
   await page.evaluate(async () => {
     const { mountObjectEditor, doc } = window.__e;

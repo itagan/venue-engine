@@ -23,8 +23,16 @@ try {
         readFileSync(resolve("packages", dir, "package.json"), "utf8"),
       ),
   );
+  const lock = JSON.parse(readFileSync("package-lock.json", "utf8")).packages;
   const expectedVersion = publishable[0].version;
   for (const meta of publishable) {
+    const locked = lock["packages/" + meta.name.split("/")[1]];
+    assert.equal(locked.version, meta.version, meta.name + " lock version");
+    assert.deepEqual(
+      locked.peerDependencies,
+      meta.peerDependencies,
+      meta.name + " lock peers",
+    );
     assert.equal(meta.version, expectedVersion, `${meta.name} version drift`);
     assert.equal(meta.private, false, `${meta.name} must not be private`);
     assert.equal(meta.license, "MIT", `${meta.name} missing license`);
@@ -38,9 +46,9 @@ try {
     assert.ok(meta.bugs?.url, `${meta.name} missing bugs`);
     assert.ok(Array.isArray(meta.files) && meta.files.includes("dist"));
     assert.ok(meta.exports && typeof meta.exports === "object");
-    if (meta.peerDependencies?.["@itagan/venue-engine"]) {
+    if (meta !== publishable[0]) {
       assert.equal(
-        meta.peerDependencies["@itagan/venue-engine"],
+        meta.peerDependencies?.["@itagan/venue-engine"],
         expectedVersion,
         `${meta.name} peerDependency version drift`,
       );
@@ -159,24 +167,56 @@ try {
     "-e",
     `import {toVenueDocument,createViewer} from "@itagan/venue-engine";import {createGestures} from "@itagan/venue-engine/interaction";createGestures({camera(){}}).cancel();import {local,world} from "@itagan/venue-engine/geometry";import {block,seats,splitRows} from "@itagan/venue-engine/layout";const b=block("rows","T",2,3,"a");const pt=seats(b)[0];if(local(b,world(b,pt)).x!==pt.x||splitRows(b,4).length!==2)throw Error("layout");createViewer(toVenueDocument(${plan})).destroy()`,
   ]);
-  const [threePack] = JSON.parse(
-    execFileSync(
-      "npm",
-      ["pack", "--json", "--offline", "--pack-destination", cwd],
-      { cwd: resolve("packages/venue-three"), encoding: "utf8" },
-    ),
-  );
+  // Reinstall the three tarballs together in a fresh consumer with strict peers.
+  rmSync(join(cwd, "node_modules"), { recursive: true });
+  rmSync(join(cwd, "package-lock.json"), { force: true });
+  const extensions = [
+    "packages/venue-seating",
+    "packages/venue-three",
+    "node_modules/three",
+  ].map((dir) => {
+    const [info] = JSON.parse(
+      execFileSync(
+        "npm",
+        [
+          "pack",
+          "--json",
+          "--offline",
+          "--ignore-scripts",
+          "--pack-destination",
+          cwd,
+        ],
+        { cwd: resolve(dir), encoding: "utf8" },
+      ),
+    );
+    return "./" + info.filename;
+  });
   run("npm", [
     "install",
     "--offline",
     "--ignore-scripts",
     "--no-fund",
     "--no-audit",
-    "--legacy-peer-deps",
-    "./" + threePack.filename,
+    "--strict-peer-deps",
+    "--no-legacy-peer-deps",
+    "./" + pack.filename,
+    ...extensions,
   ]);
-  for (const name of ["three", "@types"])
-    symlinkSync(resolve("node_modules", name), join(cwd, "node_modules", name));
+  run("npm", ["ls", "--all"]);
+  run(process.execPath, [
+    "--input-type=module",
+    "-e",
+    `
+    import assert from "node:assert/strict";
+    import { createRoundTable, solveAllocation } from "@itagan/venue-seating";
+    import { solveAllocation as engineSolver } from "@itagan/venue-engine/seating";
+    import { createThreeVenue } from "@itagan/venue-three";
+    assert.equal(createRoundTable({name:"A"}).block.kind, "table");
+    assert.equal(solveAllocation, engineSolver);
+    assert.equal(typeof createThreeVenue, "function");
+  `,
+  ]);
+  symlinkSync(resolve("node_modules/@types"), join(cwd, "node_modules/@types"));
   // Simulate a browser host providing the single optional peerDependency (pixi.js).
   symlinkSync(
     resolve("node_modules", "pixi.js"),
@@ -200,6 +240,9 @@ try {
  import {createSceneViewer} from "@itagan/venue-engine/profiles";
  import {mountObjectEditor} from "@itagan/venue-engine/objects";
  import {createWorkerSolver} from "@itagan/venue-engine/seating";
+ import {createRoundTable, type RoundTableOptions} from "@itagan/venue-seating";
+ const tableOptions: RoundTableOptions = {name:"A", seats:8};
+ if(createRoundTable(tableOptions).block.capacity!==8) throw Error("packed presets");
  import {createThreeVenue} from "@itagan/venue-three";
  import {WebGLRenderer,Scene,PerspectiveCamera} from "three";
  import {createExtensions,openSceneCheckpoints,sceneSnapshot} from "@itagan/venue-engine/scene";
