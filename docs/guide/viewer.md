@@ -32,6 +32,7 @@ await viewer.mount(container); // container 必须已挂载且具备非零宽高
 | `onTexturePressure` | `(bytes: number) => void` | — | 跨过阈值时通知一次；在 `createSceneViewer` 的 `performance` / `meeting` 预设下默认先执行 `trimCaches()` 再调用此回调 |
 | `autoTrimOnPressure` | `boolean` | `performance` / `meeting`: `true`；`default`: `false` | 是否在 `onTexturePressure` 前自动调用 `viewer.trimCaches()`；设为 `false` 可完全手动接管裁剪策略 |
 | `showRoom` / `showFeatures` | `boolean` | `true` | 是否原生绘制不可拾取的 `doc.room` 边界层与 `doc.features` 空间要素层（位于 `grid` 之上、`venue` 之下） |
+| `overlayLabelMode` | `"canvas" \| "external" \| "none"` | `"canvas"` | 控制 `SeatOverlay.label` 渲染方式：`"canvas"` 在画布内按 `lod.overlayLabelMinScale` 绘制 Pixi 文本并支持 `projectLabels()` 投影；`"external"` 跳过 Pixi `Text` 节点创建（仅画圆环/角标），由 `projectLabels()` 输出给宿主 HTML 胶囊，避免重影；`"none"` 同时禁用画布与 `projectLabels()` 的座位覆盖层文本 |
 | `marquee` | `ViewerMarqueeOptions` | 默认关闭 | 可选矩形框选模式（`enabled`、`modifier: "shift" \| "none"`、`minDistance`、选框颜色/描边），也可通过 `viewer.setMarquee()` 动态切换 |
 | `onMarqueeSelect` | `(seatIds: string[], event: PointerEvent) => void` | — | 有效框选松手后回调当前楼层选框内可拾取的座位 ID 列表，且自动抑制尾随 `click` 误触单点拾取 |
 | `onPaint` | `(entityId: string, seatCount: number) => void` | — | 详情分块重绘回调，用于性能诊断 |
@@ -65,6 +66,26 @@ viewer.setSeatOverlays({
 });
 viewer.patchSeatOverlays([["seat-1", null]]);
 ```
+
+若宿主使用外部 HTML 胶囊渲染座位姓名/标签，推荐启用 `overlayLabelMode: "external"`（彻底跳过画布内 Pixi `Text` 创建，避免重影）并搭配 `projectLabels()` 的避让与缩放分级原语：
+
+```ts
+const viewer = createSceneViewer(doc, {
+  overlayLabelMode: "external",
+});
+
+// 配合 onViewportChange 使用：低缩放保留 feature/entity 标签不被座位挤占 limit
+const labels = viewer.projectLabels({
+  limit: 60,
+  avoidOverlap: true,
+  gap: 4,
+  minSeatLabelScale: 0.85,
+  // 可选：精确匹配宿主 HTML 胶囊尺寸
+  // measure: (item) => ({ width: item.text.length * 12 + 16, height: 22 }),
+});
+```
+
+> 当 `overlayLabelMode` 为 `"canvas"`（默认）时，`lod.overlayLabelMinScale`（默认 `0.85`）控制画布内 Pixi 文本出现的最小缩放比例；切换为 `"external"` 或 `"none"` 后，`lod.overlayLabelMinScale` 不再生效。
 
 若宿主维护不可变状态 Map，可先调用 `diffSeatStates(prev, next)`（来自根入口或 `./scene`）得到最小变更集再传入 `patchSeatStates`。若对接实时场次事件流，推荐配合 [VisualFeed](./show) 处理乱序与断档重拉。
 

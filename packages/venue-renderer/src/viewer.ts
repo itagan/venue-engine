@@ -49,8 +49,10 @@ export type {
 };
 import type {
   FocusEntityOptions,
+  OverlayLabelMode,
   PixiViewerOptions,
   ProjectedLabel2D,
+  ProjectLabelsOptions,
   RouteOverlay,
   SeatOverlay,
   ViewerBounds,
@@ -59,7 +61,9 @@ import type {
 } from "./viewer-types";
 export type {
   FocusEntityOptions,
+  OverlayLabelMode,
   ProjectedLabel2D,
+  ProjectLabelsOptions,
   RouteOverlay,
   SeatOverlay,
   ViewerBounds,
@@ -127,6 +131,8 @@ export function createPixiViewer(
   const lodDetailLabelMinScale = options.lod?.detailLabelMinScale ?? 1.65;
   const lodOverlayLabelMinScale = options.lod?.overlayLabelMinScale ?? 0.85;
   const lodRasterMaxScale = options.lod?.rasterMaxScale ?? 4;
+  const overlayLabelMode: OverlayLabelMode =
+    options.overlayLabelMode ?? "canvas";
   const customLayer = new Container();
   let showGrid = !!options.grid;
   const routes = new Map<string, RouteOverlay[]>();
@@ -341,6 +347,7 @@ export function createPixiViewer(
           lodDetailLabelMinScale,
           lodOverlayLabelMinScale,
           lodRasterMaxScale,
+          overlayLabelMode,
           floorSeatCount,
           placeOwner,
           getSeat: model.getSeat,
@@ -714,19 +721,26 @@ export function createPixiViewer(
       renderedRouteKey = "";
       redraw();
     },
-    projectLabels(opts?: { limit?: number }): ProjectedLabel2D[] {
+    projectLabels(opts?: ProjectLabelsOptions): ProjectedLabel2D[] {
       if (!view) return [];
       const w = app.screen.width;
       const h = app.screen.height;
       return projectViewerLabels({
         floor,
         limit: opts?.limit ?? 120,
+        scale: view.scale.x,
+        avoidOverlap: opts?.avoidOverlap,
+        gap: opts?.gap,
+        minSeatLabelScale: opts?.minSeatLabelScale,
+        kinds: opts?.kinds,
+        measure: opts?.measure,
         screenWidth: w,
         screenHeight: h,
         metersPerUnit,
-        visibleSeatOverlays: overlayLayer.renderable
-          ? overlays.visibleLabels(floor, view, w, h)
-          : [],
+        visibleSeatOverlays:
+          overlayLayer.renderable && overlayLabelMode !== "none"
+            ? overlays.visibleLabels(floor, view, w, h)
+            : [],
         getSeat: (id) => model.getSeat(id),
         placeOwner,
         features: data.features,

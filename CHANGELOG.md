@@ -4,6 +4,20 @@
 
 ## [Unreleased]
 
+## [0.16.0]
+
+- **R1 — 三包正式版 `0.16.0` 对齐与 CI 发布幂等加固**：
+  - `@itagan/venue-engine`、`@itagan/venue-seating`、`@itagan/venue-three` 三包统一升至正式版 `0.16.0`（同步 `peerDependencies["@itagan/venue-engine"]`），触发 `v0.16.0` tag 时将三包 `latest` dist-tag 一次推齐；
+  - `.github/workflows/publish.yml` 在逐包发布前增加 `npm view "$pkg@$PKG_VERSION" version` 幂等判断，已发布版本自动跳过，避免单包失败重跑冲突。
+- **C1 — `viewer.projectLabels(opts?)` 避让、缩放分级与类别筛选（`./viewer` & `./profiles`）**：
+  - 新增并透传导出 `ProjectLabelsOptions`（`limit`、`avoidOverlap`、`gap`、`minSeatLabelScale`、`kinds`、`measure`），不传新参数时行为与 `0.15` 100% 兼容；
+  - `avoidOverlap: true` 启用纯数学零 DOM 依赖的行分桶（band-indexed）AABB 碰撞避让，缺省尺寸估算区分 CJK/ASCII 字符宽度（高度 22px），跳过碰撞项后继续填充直至 `limit`；
+  - `minSeatLabelScale` 在低缩放下跳过座位标签，保留 `feature` / `entity` 标签不被密集座位挤占 `limit`。
+- **C2 — `overlayLabelMode` 解耦画布覆盖层文本与 `projectLabels()` 双渲染**：
+  - 新增并透传导出 `OverlayLabelMode`（`"canvas" | "external" | "none"`，默认 `"canvas"`），同步打通 `PixiViewerOptions`、`SceneConfig`、`resolveSceneConfig` 白名单/校验与 `createSceneViewer`；
+  - `"external"` 模式下 `overlays.draw` 跳过 Pixi `Text` 节点创建（避免与宿主 HTML 胶囊重影并节省文本纹理内存），仍正常绘制 `ringColor` / `badgeColor` 并由 `projectLabels()` 输出座位标签；
+  - `"none"` 模式下画布与 `projectLabels()` 均不渲染/投影座位覆盖层文本，仅保留 `ringColor` / `badgeColor`。
+
 ## [0.15.0-alpha.0]
 
 - **R1 — 三包版本与发布对齐**：
