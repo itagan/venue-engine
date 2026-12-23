@@ -9,7 +9,11 @@ import {
   world,
   type SpatialIndex,
 } from "@itagan/venue-geometry";
-import type { VenueDocument, VenueSeat } from "@itagan/venue-model";
+import type {
+  VenueDocument,
+  VenueSeat,
+  VenueSpatialFeature,
+} from "@itagan/venue-model";
 import type { DrawShape } from "./shape";
 import type { ViewerTheme } from "./theme";
 
@@ -36,6 +40,39 @@ export function shapeWorldBounds(shape: DrawShape) {
   return { minX, minY, maxX, maxY };
 }
 
+/**
+ * Lightweight reverse-draw-order OBB hit test for `doc.features` on a floor.
+ * World-unit point `p` is converted to meters via `metersPerUnit`.
+ */
+export function hitSpatialFeature(
+  features: readonly VenueSpatialFeature[] | undefined,
+  floor: string,
+  p: { x: number; y: number },
+  metersPerUnit: number,
+):
+  | { featureId: string; featureRole: VenueSpatialFeature["role"] }
+  | undefined {
+  if (!features?.length || !Number.isFinite(metersPerUnit) || metersPerUnit <= 0)
+    return undefined;
+  const mx = p.x * metersPerUnit;
+  const mz = p.y * metersPerUnit;
+  for (let i = features.length - 1; i >= 0; i--) {
+    const f = features[i];
+    if (f.floorId !== floor) continue;
+    const dx = mx - f.position.x;
+    const dz = mz - f.position.z;
+    const rad = -(f.rotation * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const lx = dx * cos - dz * sin;
+    const lz = dx * sin + dz * cos;
+    if (Math.abs(lx) <= f.width / 2 && Math.abs(lz) <= f.depth / 2) {
+      return { featureId: f.id, featureRole: f.role };
+    }
+  }
+  return undefined;
+}
+
 /** Immutable spatial membership is shared by painting, pointer queries and keyboard navigation. */
 export function createViewerSpace(
   data: VenueDocument,
@@ -48,6 +85,7 @@ export function createViewerSpace(
     ) => boolean;
     label?: (seat: Readonly<VenueSeat>) => string | undefined;
   },
+  metersPerUnit = data.presentation?.metersPerUnit ?? 0.03,
 ) {
   const drawFloors = new Map<string, DrawShape[]>();
   const drawIndices = new Map<string, SpatialIndex<DrawShape>>();
@@ -121,7 +159,18 @@ export function createViewerSpace(
   }
 
   const seatAt = createSeatLookup();
-  function hit(floor: string, p: { x: number; y: number }, theme: ViewerTheme) {
+  function hit(
+    floor: string,
+    p: { x: number; y: number },
+    theme: ViewerTheme,
+    featuresEnabled = false,
+  ): {
+    placeId?: string;
+    entityId?: string;
+    kind?: string;
+    featureId?: string;
+    featureRole?: VenueSpatialFeature["role"];
+  } {
     const shapes = floors.get(floor)!;
     const spatial = floorSpatial.get(floor);
     const half = Math.max(9, (theme.seat?.size ?? 0) / 2);
@@ -176,7 +225,11 @@ export function createViewerSpace(
         fallbackEntity = { entityId: b.id, kind: b.kind };
       }
     }
-    return fallbackEntity ?? {};
+    if (fallbackEntity) return fallbackEntity;
+    if (featuresEnabled) {
+      return hitSpatialFeature(data.features, floor, p, metersPerUnit) ?? {};
+    }
+    return {};
   }
 
   return {
