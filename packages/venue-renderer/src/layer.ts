@@ -196,11 +196,13 @@ export function fitScene(
   app: Application,
   view: CameraContainer,
   blocks: DrawShape[],
+  room?: { x: number; y: number; w: number; h: number },
 ) {
-  let minX = Infinity,
-    maxX = -Infinity,
-    minY = Infinity,
-    maxY = -Infinity;
+  // Include the visible room and any objects beyond its walls.
+  let minX = room?.x ?? Infinity,
+    maxX = room ? room.x + room.w : -Infinity,
+    minY = room?.y ?? Infinity,
+    maxY = room ? room.y + room.h : -Infinity;
   for (const { b, w, h, cy } of blocks) {
     for (const x of [-w / 2, w / 2])
       for (const y of [cy - h / 2, cy + h / 2]) {

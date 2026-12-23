@@ -1,6 +1,6 @@
 # venue-engine
 
-独立维护的场馆空间模型、几何、布局、交互与 PixiJS / Three.js 渲染引擎仓库（当前版本 **`0.15.0-alpha.0`**）。包含 3 个对外发布包：`@itagan/venue-engine`、`@itagan/venue-seating` 与 `@itagan/venue-three`。历史评审记录见 `reviews/` 目录。
+独立维护的场馆空间模型、几何、布局、交互与 PixiJS / Three.js 渲染引擎仓库（当前版本 **`0.17.0-alpha.1`**）。包含 3 个对外发布包：`@itagan/venue-engine`、`@itagan/venue-seating` 与 `@itagan/venue-three`。历史评审记录见 `reviews/` 目录。
 
 - **文档站点**：https://itagan.github.io/venue-engine/
 - **在线 Playground**：https://itagan.github.io/venue-engine/playground/
@@ -30,7 +30,8 @@
 ## 本地开发与验证
 
 ```bash
-npm install
+npm ci
+npm ci --prefix examples/docs
 npm run verify      # 构建 SDK + tsc 类型检查 + 单元测试 + npm pack 离线安装与浏览器验证
 ```
 
@@ -61,24 +62,13 @@ npm run pack:all          # 校验三包版本与发布元数据并打包至临�
 
 三包（`@itagan/venue-engine`、`@itagan/venue-seating`、`@itagan/venue-three`）均已设置为 `"private": false` 并统一版本与 `peerDependencies`。
 
-1. 发版前确认三包 `package.json` 版本完全一致，且 `scripts/pack-all.mjs` / `tests/sdk-pack.mjs` 校验通过：
-   ```bash
-   npm run verify
-   npm run test:viewer-e2e
-   npm run docs:sync && npm run docs:check
-   npm run pack:all
-   ```
-2. 本机演练或手动发布（预发布版本必须带 `--tag`，否则会占用 `latest`）：
-   ```bash
-   npm publish -w @itagan/venue-engine --access public --tag alpha --dry-run
-   npm publish -w @itagan/venue-seating --access public --tag alpha --dry-run
-   npm publish -w @itagan/venue-three --access public --tag alpha --dry-run
-   ```
-   本机发布不能使用 `--provenance`。若已在本机发布某版本，不要再推送同名 `v*` 标签，否则 CI 会因版本已存在而失败。
+变更版本后运行 `npm install --package-lock-only`、`npm run docs:sync`，核对版本说明与 `reviews/budgets.json`。体积按每个入口及其本地静态依赖逐文件 gzip 求和，不含外部 peer。Three 基线由单文件 4,950 B 更新为五文件 15,953 B，预设包两文件 1,131 B。
+
+执行 `npm run verify:release` 可复现 CI 和发布前检查。它运行静态检查、构建与类型检查、Node 单测、Vitest、严格 peer 联装、体积与性能预算、覆盖率、浏览器验证、文档和三包打包。发布重试测试使用内存模拟仓库，验收命令不会发布。浏览器用例需可用的 Chrome 和 Playwright Chromium。
 
 ## 自动发包（GitHub Actions）
 
-已配置 [.github/workflows/publish.yml](.github/workflows/publish.yml)：推送 `v*` 标签时会自动校验 tag 与三包版本全部一致，跑完 `typecheck`、`test:unit`、`test:pack`、`test:budgets`、`test:viewer-e2e` 后，按 `@itagan/venue-engine` → `@itagan/venue-seating` → `@itagan/venue-three` 顺序共享 `$DIST_TAG` 并附带 `--provenance` 发布。
+推送与三包版本相符的 `v*` 标签或手动触发 [发布工作流](.github/workflows/publish.yml) 后，先执行上述验收。发布脚本只对明确返回 E404 的版本执行发布，依次处理主包、预设包和 Three 包。已存在的版本必须与本地 tgz 的完整性和对应 dist-tag 一致，发布后再复核三包。查询失败或元数据不符会中止，排查后可重跑同一标签。不要用旧标签覆盖新渠道。
 
 > **首次发布提示（npm Trusted Publishing / OIDC）**：新包（如尚未在 npmjs.com 存在的 `@itagan/venue-seating` / `@itagan/venue-three`）首次创建时，需先由具备发布权限的账号本机手动发布一次并在 npmjs.com 绑定 Trusted Publisher（仓库 `itagan/venue-engine`、workflow `publish.yml`），或在 GitHub Secrets 中配置带 `@itagan` 作用域发布权限的 `NPM_TOKEN`。
 
@@ -86,9 +76,9 @@ npm run pack:all          # 校验三包版本与发布元数据并打包至临�
 
 ```bash
 # 1. 同步更新 packages/{venue-engine,venue-seating,venue-three}/package.json 的 version 与 peerDependencies
-#    例如 0.15.0-alpha.0 或 0.15.0
+#    例如 0.17.0-alpha.1 或 0.17.0
 # 2. 提交并打 tag 推送（tag 必须与三包 version 完全一致）
-git tag v0.15.0-alpha.0
+git tag v0.17.0-alpha.1
 git push origin main --tags
 ```
 

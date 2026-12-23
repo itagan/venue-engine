@@ -35,7 +35,7 @@ import {
   type Point,
   type Override,
 } from "@itagan/venue-model";
-import { type StateFactory, plainState } from "./state";
+import { type Cell, type StateFactory, plainState } from "./state";
 type EditorEvent = "change" | "selectionChange" | "toolChange" | "areaChange";
 export interface FanSection {
   rows: number;
@@ -64,6 +64,8 @@ export const tools = [
   "boundary",
 ] as const;
 export type Tool = (typeof tools)[number];
+// Preserve the named type in emitted declarations across clean and warm builds.
+type ToolCell = Cell<Tool>;
 export const names = {
   rows: "座位排",
   table: "桌位",
@@ -146,7 +148,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
   const plan = ref(clone(data));
   const index = ref(0),
     area = computed(() => plan.value.areas[index.value]);
-  const tool = ref<Tool>("select"),
+  const tool: ToolCell = ref<Tool>("select"),
     ids = ref<string[]>([]),
     band = ref(plan.value.bands[1]?.id || plan.value.bands[0].id);
   const preview = ref(false);

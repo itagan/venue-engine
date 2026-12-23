@@ -38,7 +38,7 @@ export type { DraftTools, DraftEvent, DraftingTheme } from "./drafting";
 import { drawBlockSelection, type EditorHandleTheme } from "./editor-handles";
 export type { EditorHandleTheme } from "./editor-handles";
 import { drawObjectSelectionOverlay } from "./object-overlay";
-import { drawDocumentSpatialLayers } from "./spatial-layer";
+import { drawDocumentSpatialLayers, roomRectPx } from "./spatial-layer";
 import type {
   EntityRenderContext,
   ViewerRenderHooks,
@@ -367,6 +367,12 @@ export async function mountObjectEditor(
       canvas.releasePointerCapture(id);
     draw();
   }
+  function visibleRoom() {
+    const room = snapshot.document.room;
+    return room && options.showRoom !== false
+      ? roomRectPx(room, scale)
+      : undefined;
+  }
   function fit() {
     cancel();
     const width = Math.max(1, host.clientWidth);
@@ -374,7 +380,7 @@ export async function mountObjectEditor(
     if (app.screen.width !== width || app.screen.height !== height)
       app.renderer.resize(width, height);
     view.resize(app.screen.width, app.screen.height);
-    baseScale = fitScene(app, view, shapes);
+    baseScale = fitScene(app, view, shapes, visibleRoom());
   }
   function select(ids: readonly string[]) {
     if (hold || session || space) cancel();
@@ -457,6 +463,20 @@ export async function mountObjectEditor(
             cy,
           }))
       : [];
+    // The native room is not a selectable entity. Use the same rectangle as
+    // fit and rendering for drafting guides, without adding a document ID.
+    const room = visibleRoom();
+    if (hud && room) {
+      references.push({
+        id: "",
+        x: room.x + room.w / 2,
+        y: room.y + room.h / 2,
+        w: room.w,
+        h: room.h,
+        cy: 0,
+        rotation: 0,
+      });
+    }
     markers.rebuild(snapshot.document);
     select(next.selection);
     if (reset) fit();

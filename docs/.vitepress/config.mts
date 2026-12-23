@@ -1,3 +1,4 @@
+import sdk from "../../packages/venue-engine/package.json";
 import { defineConfig } from "vitepress";
 
 export default defineConfig({
@@ -5,7 +6,7 @@ export default defineConfig({
   outDir: "../_site",
   lang: "zh-CN",
   title: "@itagan/venue-engine",
-  description: "通用场馆空间引擎开发文档 · 0.14.0-alpha.0",
+  description: `通用场馆空间引擎开发文档 · ${sdk.version}`,
   cleanUrls: true,
   themeConfig: {
     nav: [
@@ -98,6 +99,7 @@ export default defineConfig({
           "seating",
           "space",
           "routing",
+          "presets",
           "three",
         ].map((id) => ({
           text:
@@ -105,7 +107,9 @@ export default defineConfig({
               ? "主包根入口"
               : id === "three"
                 ? "@itagan/venue-three"
-                : "./" + id,
+                : id === "presets"
+                  ? "@itagan/venue-seating"
+                  : "./" + id,
           link: "/reference/" + id,
         })),
       },

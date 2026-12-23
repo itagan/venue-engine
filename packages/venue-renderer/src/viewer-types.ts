@@ -73,11 +73,22 @@ export interface ProjectedLabel2D {
 }
 
 export interface ProjectLabelsOptions {
-  /** 最多返回的标签数量，默认 120 */
+  /** 最多返回的标签数量。有限值向下取整，非正值返回空数组，省略或非有限值使用 120。 */
   limit?: number;
+  /** 当前帧优先展示的 ID 集合。先受楼层、图层、类别、缩放与 priority 过滤，再按原顺序优先排布。 */
+  priorityIds?: readonly string[];
+  /** 可见候选的优先级，数值越大越靠前，同级保持原顺序。非有限值按 0，false 排除。 */
+  priority?: (label: Readonly<ProjectedLabel2D>) => number | false;
+  /** 屏幕 CSS 像素保留区，x/y 为中心。即使关闭标签间避让，也跳过与保留区碰撞的标签。 */
+  reservedAreas?: readonly {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }[];
   /** 是否启用屏幕空间 AABB 避让（默认 false，保持与 0.15 行为完全兼容） */
   avoidOverlap?: boolean;
-  /** 避让外扩间距（CSS 像素，默认 4；仅 avoidOverlap: true 时生效） */
+  /** 避让外扩间距（CSS 像素，默认 4；对标签间避让和保留区均生效） */
   gap?: number;
   /**
    * 仅当当前相机 scale >= minSeatLabelScale 时才输出 kind === "seat" 的标签。

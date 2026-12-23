@@ -727,7 +727,10 @@ export function createPixiViewer(
       const h = app.screen.height;
       return projectViewerLabels({
         floor,
-        limit: opts?.limit ?? 120,
+        limit: opts?.limit,
+        priorityIds: opts?.priorityIds,
+        priority: opts?.priority,
+        reservedAreas: opts?.reservedAreas,
         scale: view.scale.x,
         avoidOverlap: opts?.avoidOverlap,
         gap: opts?.gap,
@@ -743,7 +746,7 @@ export function createPixiViewer(
             : [],
         getSeat: (id) => model.getSeat(id),
         placeOwner,
-        features: data.features,
+        features: featuresLayer.renderable ? data.features : undefined,
         entities: data.entities,
         entityIndex,
         toGlobal: (p) => view!.toGlobal(p),

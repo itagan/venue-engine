@@ -85,6 +85,32 @@ const labels = viewer.projectLabels({
 });
 ```
 
+`limit` 默认 120。自 0.16.0-alpha.1 起，有限值向下取整，结果小于等于 0 时返回空数组。NaN 和正负无穷使用默认值。避让只对分桶索引设上限，碰撞检测仍使用实测尺寸。默认按座位、要素、实体顺序处理，达到上限后停止。
+
+### 优先标签与保留区域（0.17）
+
+在同一帧传入选中席位、入口和已绘制的标记，避免先截断再排序丢失重要标签。以下示例适用于提供 `projectMarkers()` 的场景查看器。外部 HTML 标签可搭配 `overlayLabelMode: "external"`。
+
+```ts
+const labels = viewer.projectLabels({
+  limit: 80,
+  avoidOverlap: true,
+  priorityIds: [selectedSeatId, entranceId],
+  priority: label => {
+    if (label.role === "zone" && !showZones) return false
+    return label.kind === "entity" ? 2 : label.kind === "feature" ? 1 : 0
+  },
+  reservedAreas: viewer.projectMarkers(),
+  gap: 4,
+  measure: label => ({ width: label.text.length * 12 + 16, height: 22 }),
+})
+```
+
+1. 楼层、可见性、`kinds`、`minSeatLabelScale` 及文本模式先过滤候选。`priority` 返回 false 时排除该候选，包含优先 ID。需要低缩放保留选中席位时，通过回调隐藏普通座位，避免使用统一的座位缩放下限。
+2. `priorityIds` 按 ID 匹配所有类别，命中者同属最高级，列表顺序不参与排序。其他候选按回调分值降序排列，非有限值按 0。同级保留原遍历顺序。不同类别共享 ID 时可只用回调按 kind 和 id 评分。
+3. `reservedAreas` 的 x、y 表示相对画布左上角的中心位置，宽高均为 CSS 像素。忽略非有限坐标或尺寸及非正宽高。保留区始终优先，`avoidOverlap` 另外控制标签间避让。距离恰好达到 gap 时允许放置。跳过冲突后继续补位，结果不超过 limit。
+4. 排序需要访问所有可见候选，回调应避免读取 DOM。未提供优先级选项时保留提前停止路径。每次投影只处理当前帧，标记位置变化后应重新传入保留区。
+
 > 当 `overlayLabelMode` 为 `"canvas"`（默认）时，`lod.overlayLabelMinScale`（默认 `0.85`）控制画布内 Pixi 文本出现的最小缩放比例；切换为 `"external"` 或 `"none"` 后，`lod.overlayLabelMinScale` 不再生效。
 
 若宿主维护不可变状态 Map，可先调用 `diffSeatStates(prev, next)`（来自根入口或 `./scene`）得到最小变更集再传入 `patchSeatStates`。若对接实时场次事件流，推荐配合 [VisualFeed](./show) 处理乱序与断档重拉。

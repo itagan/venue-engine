@@ -4,42 +4,42 @@
 // Sizes: transitive gzip bytes per entry, +10% tolerance. Perf: median ms divided by a CPU
 // calibration loop (machine-independent ratio), 3x tolerance, so it only catches real regressions.
 import assert from "node:assert/strict";
+import { dirname, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import {
   createViewer,
   createSeatStateStore,
 } from "../packages/venue-engine/dist/index.js";
 import { solveAllocation } from "../packages/venue-engine/dist/seating.js";
 
-const dist = "packages/venue-engine/dist/";
 const pkg = JSON.parse(
   readFileSync("packages/venue-engine/package.json", "utf8"),
 );
 const sizes = {};
-for (const [key, v] of Object.entries(pkg.exports)) {
+function entryBytes(entry) {
   const seen = new Set();
   const walk = (f) => {
     if (seen.has(f)) return;
     seen.add(f);
-    const code = readFileSync(dist + f, "utf8");
+    const code = readFileSync(f, "utf8");
     for (const m of code.matchAll(
       /(?:from|import)\s*["']\.\/([^"']+\.js)["']/g,
     ))
-      walk(m[1]);
+      walk(resolve(dirname(f), m[1]));
   };
-  walk(v.import.replace("./dist/", ""));
-  sizes[key] = [...seen].reduce(
-    (n, f) => n + gzipSync(readFileSync(dist + f)).length,
-    0,
+  walk(entry);
+  return [...seen].reduce((n, f) => n + gzipSync(readFileSync(f)).length, 0);
+}
+for (const dir of ["venue-engine", "venue-three", "venue-seating"]) {
+  const meta = JSON.parse(
+    readFileSync("packages/" + dir + "/package.json", "utf8"),
   );
+  for (const [key, entry] of Object.entries(meta.exports)) {
+    const id = dir === "venue-engine" ? key : meta.name + key.slice(1);
+    sizes[id] = entryBytes(resolve("packages", dir, entry.import));
+  }
 }
-if (existsSync("packages/venue-three/dist/index.js")) {
-  sizes["@itagan/venue-three"] = gzipSync(
-    readFileSync("packages/venue-three/dist/index.js"),
-  ).length;
-}
-
 const median = (fn, n = 7) => {
   fn();
   return Array.from({ length: n }, () => {
@@ -128,20 +128,26 @@ perf.solve2000x3 = +(times.sort((a, b) => a - b)[2] / calibration).toFixed(4);
 
 const file = "reviews/budgets.json";
 const current = { version: pkg.version, sizes, perf };
-if (process.argv.includes("--write") || !existsSync(file)) {
+if (process.argv.includes("--write")) {
   writeFileSync(file, JSON.stringify(current, null, 2) + "\n");
   console.log("budgets baseline written", current);
 } else {
   const base = JSON.parse(readFileSync(file, "utf8"));
+  assert.equal(base.version, pkg.version, "budget baseline version drift");
+  for (const field of ["sizes", "perf"]) {
+    assert.deepEqual(
+      Object.keys(base[field]).sort(),
+      Object.keys(current[field]).sort(),
+      field + " baseline keys changed",
+    );
+  }
   const errors = [];
   for (const [k, v] of Object.entries(sizes)) {
-    if (base.sizes[k] === undefined)
-      errors.push(`new entry ${k} missing from baseline (run --write)`);
-    else if (v > base.sizes[k] * 1.1)
+    if (v > base.sizes[k] * 1.1)
       errors.push(`size ${k}: ${v} > ${base.sizes[k]} +10%`);
   }
   for (const [k, v] of Object.entries(perf))
-    if (base.perf[k] !== undefined && v > base.perf[k] * 3)
+    if (v > base.perf[k] * 3)
       errors.push(`perf ${k}: ${v} > ${base.perf[k]} x3`);
   assert.deepEqual(errors, [], "budget regressions:\n" + errors.join("\n"));
   console.log("budgets ok", current);

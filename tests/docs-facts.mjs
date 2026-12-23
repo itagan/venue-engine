@@ -7,6 +7,9 @@ const pkg = JSON.parse(
 const v = pkg.version;
 const stale = [];
 for (const f of [
+  "README.md",
+  "docs/guide/roadmap.md",
+  "docs/changelog.md",
   "docs/guide/architecture.md",
   "docs/guide/api.md",
   "docs/guide/getting-started.md",

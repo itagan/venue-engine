@@ -1,6 +1,6 @@
 # 快速入门与安装指南
 
-本指南帮助你用最短路径跑通 `@itagan/venue-engine` 的数据生成、二维查看、排座求解与三维协同示例。历史验证基线为 **0.8.0-local.0**，当前 `package.json` 版本号为 **0.16.0-alpha.0**（alpha 预发布版）。
+本指南帮助你用最短路径跑通 `@itagan/venue-engine` 的数据生成、二维查看、排座求解与三维协同示例。历史验证基线为 **0.8.0-local.0**，当前 `package.json` 版本号为 **0.17.0-alpha.1**（alpha 预发布版）。
 
 ## 环境要求
 
@@ -20,7 +20,7 @@ npm run docs:check
 npm run docs:dev
 ```
 
-`docs:check` 会依次执行：构建两个包、核对入口导出一致性、构建 VitePress 文档、对 `examples/docs` 进行 TypeScript 类型检查，并在 Chrome 中运行全部文档示例。看到页面输出“通过”即表示当前示例与运行时导出一致。
+`docs:check` 会构建三个包、核对 15 个入口、构建 VitePress 文档，并对 `examples/docs` 进行 TypeScript 类型检查，并在 Chrome 中运行全部文档示例。看到页面输出“通过”即表示当前示例与运行时导出一致。
 
 若只需打开文档示例页面，构建 SDK 后执行：
 
@@ -35,6 +35,7 @@ npx --no-install vite examples/docs
 ```bash
 npm run build
 npm pack --offline --ignore-scripts -w @itagan/venue-engine
+npm pack --offline --ignore-scripts -w @itagan/venue-seating
 npm pack --offline --ignore-scripts -w @itagan/venue-three
 ```
 
@@ -44,16 +45,19 @@ npm pack --offline --ignore-scripts -w @itagan/venue-three
 npm install @itagan/venue-engine@alpha
 ```
 
-未发布或需联调本地改动时，按实际版本安装 tgz（下方假设两个仓库位于同一父目录，请将文件名替换为实际生成的版本号，当前为 `0.16.0-alpha.0`）：
+未发布或需联调本地改动时，按实际版本安装 tgz（下方假设两个仓库位于同一父目录，请将文件名替换为实际生成的版本号，当前为 `0.17.0-alpha.1`）：
 
 ```bash
-npm install ../venue-engine/itagan-venue-engine-0.16.0-alpha.0.tgz
+npm install ../venue-engine/itagan-venue-engine-0.17.0-alpha.1.tgz
+
+# 需要排座预设时追加同版本预设包
+npm install ../venue-engine/itagan-venue-seating-0.17.0-alpha.1.tgz
 
 # 需要二维画布时追加
 npm install 'pixi.js@>=8.14.0 <9'
 
 # 需要三维画布时追加（保持主包与三维包版本完全一致）
-npm install ../venue-engine/itagan-venue-three-0.16.0-alpha.0.tgz 'three@^0.186.1'
+npm install ../venue-engine/itagan-venue-three-0.17.0-alpha.1.tgz 'three@^0.186.1'
 ```
 
 ::: tip 临时本地联调缓存提醒
