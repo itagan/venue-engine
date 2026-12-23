@@ -25,10 +25,20 @@ export {
   type CustomEntityKind,
   type ExtensionPrimitive,
   type ExtensionValue,
+  type BuiltinParametricGenerator,
+  type CustomParametricGenerator,
   type ParametricGenerator,
   type ParametricSpec,
 } from "@itagan/venue-model";
 export {
+  rebuildEntityFromParametric,
+  type ParametricSeatBuilder,
+  type ParametricSeatDraft,
+  type RebuildParametricOptions,
+  type RebuildParametricResult,
+} from "@itagan/venue-model/parametric";
+export {
   createViewer,
+  isCustomParametricGenerator,
   validateVenueDocument,
 } from "@itagan/venue-model/viewer";

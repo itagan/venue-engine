@@ -23,6 +23,8 @@ export interface VenueSeat {
   rowIndex?: number;
   /** Horizontal offset in the entity coordinate system, in metres. */
   localX?: number;
+  /** Optional stable anchor key used across parametric rebuilds. */
+  anchorId?: string;
   hasNote?: boolean;
 }
 export interface SpatialPolicy {
@@ -45,9 +47,19 @@ export type ExtensionValue =
   | readonly ExtensionValue[]
   | { readonly [key: string]: ExtensionValue };
 
+/** Built-in parametric layout generators supported natively by the SDK. */
+export type BuiltinParametricGenerator =
+  | "rows"
+  | "table"
+  | "fan"
+  | "ellipse"
+  | "stadium";
+/** Host-defined parametric generator names using the `x-` namespace. */
+export type CustomParametricGenerator = `x-${string}`;
 /** Parametric layout generators that may describe an entity's expanded seats. */
 export type ParametricGenerator =
-  "rows" | "table" | "fan" | "ellipse" | "stadium";
+  | BuiltinParametricGenerator
+  | CustomParametricGenerator;
 
 /**
  * Optional, read-only layout provenance for an entity. `params` use world

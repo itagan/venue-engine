@@ -77,6 +77,15 @@ export function isValidExtensionFields(fields: unknown): boolean {
 
 const PARAMETRIC_GENERATORS = ["rows", "table", "fan", "ellipse", "stadium"];
 
+/** Validate a custom `x-*` parametric generator identifier (symmetric with `isCustomEntityKind`). */
+export function isCustomParametricGenerator(
+  generator: unknown,
+): generator is `x-${string}` {
+  return (
+    typeof generator === "string" && /^x-[a-z0-9][a-z0-9-]*$/.test(generator)
+  );
+}
+
 /** Validate an optional `VenueEntity.parametric` payload. */
 export function isValidParametricSpec(spec: unknown): boolean {
   if (!spec || typeof spec !== "object" || Array.isArray(spec)) return false;
@@ -84,7 +93,8 @@ export function isValidParametricSpec(spec: unknown): boolean {
   return (
     Object.getPrototypeOf(s) === Object.prototype &&
     typeof s.generator === "string" &&
-    PARAMETRIC_GENERATORS.includes(s.generator) &&
+    (PARAMETRIC_GENERATORS.includes(s.generator) ||
+      isCustomParametricGenerator(s.generator)) &&
     Number.isSafeInteger(s.version) &&
     (s.version as number) >= 1 &&
     isValidExtensionFields(s.params)
