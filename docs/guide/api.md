@@ -307,8 +307,8 @@
 - **根入口 `.`**：`readPlan`、`toVenueDocument`、`validateVenueDocument`、`createViewer`、`querySeats`、`querySeatIds`、`diffVenueDocuments`、`rebuildEntityFromParametric`、`MAX_PARAMETRIC_SEATS`、`createSeatStateStore`、`diffSeatStates`、`findStandingOverlaps`、`summarizeVenueEntities`、`identityError`、`seatId`。
 - **`./geometry`**：`clockwiseDegToYawRad`、`yawRadToClockwiseDeg`、`createSpatialIndex`、`viewportCull`、`gridStep`、`entityBounds`、`documentBounds`、`createMinimapProjection`、`local`、`world`、`rulerTicks`、`pointDistance`。
 - **`./layout`**：`block`、`seats`、`splitRows`、`mergeGrids`、`mergeCurved`、`placeFan`、`buildStands`。
-- **`./core`**：`createEditor`、`createInteraction`、`validate`、`numberConflict`、`clone`、`tools`、`names`、`TOOL_DESCRIPTORS`、`resolveToolDescriptors`。
-- **`./editor`**：`VenueEditor`、`createScene`（同时转导出 `./core` 全部函数与工具元数据 `TOOL_DESCRIPTORS` / `resolveToolDescriptors`）。
+- **`./core`**：`createEditor`（含 `beginTransaction` / `lastChange`）、`createInteraction`、`validate`、`numberConflict`、`clone`、`tools`、`names`、`TOOL_DESCRIPTORS`、`resolveToolDescriptors`、`diffPlanChanges`、`reconcilePlanBlocks`（及类型 `EditorChangeKind`、`EditorChangeSource`、`EditorChangeSet`、`EditorTransaction`）。
+- **`./editor`**：`VenueEditor`（含 `beginTransaction` / `lastChange` / `on("change", change)`）、`createScene`（同时转导出 `./core` 全部函数、工具元数据与变更集/事务辅助函数）。
 
 > **单位差异提示（`Plan` 绘图单位 vs `VenueDocument` 米制）**：`Plan`（及 `./layout` 下的 `seats()` / `block()`）使用编辑器绘图单位，经 `toVenueDocument(plan)` 按 `plan.metersPerUnit` 单向换算为 `VenueDocument` 的世界米制坐标；`rebuildEntityFromParametric`（含 `buildRows` 的 `extra`、间距 `gap`/`step` 与尺寸参数）直接在世界米制下重算，不做反向 `Plan` 写回。
 

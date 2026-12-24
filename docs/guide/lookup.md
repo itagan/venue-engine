@@ -78,8 +78,42 @@ const atPoint = spatial.queryPoint(3.5, 4.2);
 - 超大查询矩形自动切换为顺序扫描，防止遍历海量空桶。
 - 查询结果保留原始插入顺序（`order`），保证绘制与命中层序一致。
 
+## 四、结构化座位筛选与文档变更影响报告（`0.18`）
+
+根入口 `@itagan/venue-engine` 与 `./scene` 提供两类无界面纯函数，便于在改图、筛选和发布前核对受影响座位：
+
+### 1. `querySeats` / `querySeatIds`
+
+```ts
+import { querySeats, querySeatIds } from "@itagan/venue-engine/scene";
+
+const accessibleIds = querySeatIds(doc, {
+  floorId: "floor-1",
+  visibleOnly: true, // 自动跳过隐藏图层（layers[].visible === false）上的实体座位
+  accessible: true,
+});
+```
+
+`SeatQueryFilter` 支持按 `floorId`、`entityIds`、`layerIds`、`bandIds`、`rowLabels`、`accessible`、`companion`、`visibleOnly` 与自定义 `predicate` 组合筛选，保持文档原始席位顺序。
+
+### 2. `diffVenueDocuments`
+
+```ts
+import { diffVenueDocuments } from "@itagan/venue-engine/scene";
+
+const impact = diffVenueDocuments(beforeDoc, afterDoc, {
+  protectedSeatIds: soldSeatIds,
+  protectedEntityIds: lockedEntityIds,
+});
+if (impact.conflicts.length > 0) {
+  // 精准定位被删除或被破坏的受保护座位/实体，供宿主拦截或二次确认
+}
+```
+
+相比仅做 ID 集合比对的 `compareSeats`，`diffVenueDocuments` 进一步区分座位 `added` / `removed` / `moved` / `relabeled` / `propertyChanged` 与实体增删改，支持位置/旋转容差配置；原有 `compareSeats` 保持 100% 兼容。
+
 ## 交叉引用
 
 - [智能排座算法与规则配置指南](./seating)
 - [二维选座查看器开发指南](./viewer)
-- [逐入口 API 声明：./geometry](/reference/geometry)、[./seating](/reference/seating)
+- [逐入口 API 声明：./geometry](/reference/geometry)、[./scene](/reference/scene)、[./seating](/reference/seating)
