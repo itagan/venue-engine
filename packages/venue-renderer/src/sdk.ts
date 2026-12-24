@@ -31,9 +31,14 @@ export {
   clone,
   tools,
   names,
+  TOOL_DESCRIPTORS,
+  resolveToolDescriptors,
   type Cell,
   type Editor,
   type StateFactory,
+  type ToolGroup,
+  type ToolDescriptor,
+  type ResolveToolDescriptorsOptions,
 } from "@itagan/venue-core";
 export type { Plan, Layout, Tool };
 

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./diff": "./src/diff.ts",
     "./markers": "./src/markers.ts",
     "./parametric": "./src/parametric.ts",
     "./viewer": "./src/viewer.ts",

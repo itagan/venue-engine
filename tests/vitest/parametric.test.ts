@@ -6,12 +6,22 @@ import {
   validateVenueDocument,
   createViewer,
 } from "../../packages/venue-model/src/viewer";
-import { rebuildEntityFromParametric } from "../../packages/venue-model/src/parametric";
+import {
+  MAX_PARAMETRIC_SEATS,
+  rebuildEntityFromParametric,
+} from "../../packages/venue-model/src/parametric";
 import { toVenueDocument } from "../../packages/venue-model/src/document";
-import { block, type Plan } from "../../packages/venue-model/src";
+import {
+  block,
+  seats as legacySeats,
+  type Plan,
+} from "../../packages/venue-model/src";
 import type { VenueDocument } from "../../packages/venue-model/src";
 import * as engine from "../../packages/venue-engine/src/scene";
-import { VenueError } from "../../packages/venue-geometry/src/errors";
+import {
+  isVenueError,
+  VenueError,
+} from "../../packages/venue-geometry/src/errors";
 
 function plan(blocks = [] as ReturnType<typeof block>[]): Plan {
   return {
@@ -358,9 +368,394 @@ describe("rebuildEntityFromParametric (Phase B)", () => {
     expect(result.seats[0].position).toEqual({ x: 1, y: 0, z: 2 });
   });
 
-  it("throws VenueError when custom x-* generator is not registered", () => {
+  it("throws VenueError with context when custom x-* generator is not registered", () => {
+    try {
+      rebuildEntityFromParametric(baseEntity("x-missing", {}));
+      expect.unreachable("should throw INVALID_ARGUMENT");
+    } catch (err) {
+      expect(isVenueError(err, "INVALID_ARGUMENT")).toBe(true);
+      if (isVenueError(err)) {
+        expect(err.context?.entityId).toBe("ent-1");
+        expect(err.context?.generator).toBe("x-missing");
+      }
+    }
+  });
+
+  it("I1: two-phase anchorId matching prevents grid fallback from stealing anchored seat IDs", () => {
+    const existing = [
+      {
+        id: "seat-S",
+        entityId: "ent-1",
+        floorId: "f1",
+        position: { x: 0, y: 0, z: 0 },
+        rotation: 0,
+        rowIndex: 0,
+        columnIndex: 0,
+        anchorId: "keep",
+        rowLabel: "VIP1",
+        autoRow: "1",
+        customRowLabel: true,
+        seatLabel: "1",
+        accessible: true,
+        companion: false,
+        aisleBefore: false,
+        styleId: "vip",
+        hasNote: true,
+      },
+    ];
+
+    const result = rebuildEntityFromParametric(
+      baseEntity("x-reorder", {}),
+      existing,
+      {
+        generators: {
+          "x-reorder": () => [
+            // First draft occupies old (0,0) with a different anchorId
+            {
+              position: { x: 1, y: 0, z: 0 },
+              rotation: 0,
+              rowIndex: 0,
+              columnIndex: 0,
+              anchorId: "other",
+              rowLabel: "1",
+              seatLabel: "1",
+              accessible: false,
+              companion: false,
+              aisleBefore: false,
+              styleId: "std",
+            },
+            // Second draft has anchorId "keep" moved to (0,1)
+            {
+              position: { x: 2, y: 0, z: 0 },
+              rotation: 0,
+              rowIndex: 0,
+              columnIndex: 1,
+              anchorId: "keep",
+              rowLabel: "1",
+              seatLabel: "2",
+              accessible: false,
+              companion: false,
+              aisleBefore: false,
+              styleId: "std",
+            },
+          ],
+        },
+      },
+    );
+
+    const otherSeat = result.seats.find((s) => s.anchorId === "other")!;
+    const keepSeat = result.seats.find((s) => s.anchorId === "keep")!;
+
+    expect(keepSeat.id).toBe("seat-S");
+    expect(keepSeat.accessible).toBe(true);
+    expect(keepSeat.styleId).toBe("vip");
+    expect(keepSeat.customRowLabel).toBe(true);
+    expect(keepSeat.rowLabel).toBe("VIP1");
+    expect(keepSeat.hasNote).toBe(true);
+
+    expect(otherSeat.id).not.toBe("seat-S");
+    expect(otherSeat.accessible).toBe(false);
+    expect(otherSeat.styleId).toBe("std");
+    expect(otherSeat.customRowLabel).toBeUndefined();
+    expect(otherSeat.hasNote).toBeUndefined();
+
+    expect(result.retained).toEqual(["seat-S"]);
+    expect(result.added).toEqual([otherSeat.id]);
+    expect(result.removed).toEqual([]);
+  });
+
+  it("I1: preserves anchorless legacy seats via grid fallback while retiring unmatched anchored seats", () => {
+    const existing = [
+      {
+        id: "legacy-0-0",
+        entityId: "ent-1",
+        floorId: "f1",
+        position: { x: 0, y: 0, z: 0 },
+        rotation: 0,
+        rowIndex: 0,
+        columnIndex: 0,
+        rowLabel: "1",
+        seatLabel: "1",
+        accessible: true,
+        companion: false,
+        aisleBefore: false,
+        styleId: "vip",
+      },
+      {
+        id: "anchored-old",
+        entityId: "ent-1",
+        floorId: "f1",
+        position: { x: 1, y: 0, z: 0 },
+        rotation: 0,
+        rowIndex: 0,
+        columnIndex: 1,
+        anchorId: "gone-anchor",
+        rowLabel: "1",
+        seatLabel: "2",
+        accessible: true,
+        companion: false,
+        aisleBefore: false,
+        styleId: "vip",
+      },
+    ];
+
+    const result = rebuildEntityFromParametric(
+      baseEntity("rows", { rows: 1, cols: 2 }),
+      existing,
+    );
+
+    expect(result.seats[0].id).toBe("legacy-0-0");
+    expect(result.seats[0].accessible).toBe(true);
+    expect(result.seats[1].id).not.toBe("anchored-old");
+    expect(result.seats[1].accessible).toBe(false);
+    expect(result.retained).toEqual(["legacy-0-0"]);
+    expect(result.removed).toEqual(["anchored-old"]);
+  });
+
+  it("I1: prevents silent reuse of retired seat IDs in throw and reassign modes", () => {
+    const retired = {
+      id: "retired-S",
+      entityId: "ent-1",
+      floorId: "f1",
+      position: { x: 0, y: 0, z: 0 },
+      rotation: 0,
+      rowIndex: 0,
+      columnIndex: 0,
+      anchorId: "old-anchor",
+      rowLabel: "1",
+      seatLabel: "1",
+      accessible: false,
+      companion: false,
+      aisleBefore: false,
+    };
+
+    const customGen = {
+      "x-single": () => [
+        {
+          position: { x: 1, y: 0, z: 0 },
+          rotation: 0,
+          rowIndex: 0,
+          columnIndex: 0,
+          anchorId: "new-anchor",
+          rowLabel: "1",
+          seatLabel: "1",
+          accessible: false,
+          companion: false,
+          aisleBefore: false,
+        },
+      ],
+    };
+
+    // Default retiredIdPolicy: "throw"
+    try {
+      rebuildEntityFromParametric(baseEntity("x-single", {}), [retired], {
+        generators: customGen,
+        createSeatId: () => "retired-S",
+      });
+      expect.unreachable("should throw CONFLICT");
+    } catch (err) {
+      expect(isVenueError(err, "CONFLICT")).toBe(true);
+      if (isVenueError(err)) {
+        expect(err.context?.entityId).toBe("ent-1");
+        expect(err.context?.seatId).toBe("retired-S");
+      }
+    }
+
+    // retiredIdPolicy: "reassign"
+    const reassigned = rebuildEntityFromParametric(
+      baseEntity("x-single", {}),
+      [retired],
+      {
+        generators: customGen,
+        createSeatId: () => "retired-S",
+        retiredIdPolicy: "reassign",
+      },
+    );
+    expect(reassigned.added).toHaveLength(1);
+    expect(reassigned.added[0]).not.toBe("retired-S");
+    expect(reassigned.removed).toEqual(["retired-S"]);
+
+    // draft.id directly colliding with a retired seat ID throws CONFLICT by default
+    try {
+      rebuildEntityFromParametric(baseEntity("x-draft-id", {}), [retired], {
+        generators: {
+          "x-draft-id": () => [
+            {
+              id: "retired-S",
+              position: { x: 1, y: 0, z: 0 },
+              rotation: 0,
+              rowIndex: 0,
+              columnIndex: 0,
+              anchorId: "new-anchor",
+              rowLabel: "1",
+              seatLabel: "1",
+              accessible: false,
+              companion: false,
+              aisleBefore: false,
+            },
+          ],
+        },
+      });
+      expect.unreachable("should throw CONFLICT for colliding draft.id");
+    } catch (err) {
+      expect(isVenueError(err, "CONFLICT")).toBe(true);
+      if (isVenueError(err)) {
+        expect(err.context?.seatId).toBe("retired-S");
+      }
+    }
+
+    // Default fallbackId colliding with a retired seat ID
+    const retiredFallback = {
+      ...retired,
+      id: "ent-1:new-anchor",
+    };
+    const suffixed = rebuildEntityFromParametric(
+      baseEntity("x-single", {}),
+      [retiredFallback],
+      { generators: customGen },
+    );
+    expect(suffixed.added).toEqual(["ent-1:new-anchor-1"]);
+    expect(suffixed.removed).toEqual(["ent-1:new-anchor"]);
+  });
+
+  it("I2: enforces MAX_PARAMETRIC_SEATS (15,000) before allocation and validates params", () => {
+    expect(MAX_PARAMETRIC_SEATS).toBe(15_000);
+    expect(engine.MAX_PARAMETRIC_SEATS).toBe(15_000);
+
+    try {
+      rebuildEntityFromParametric(baseEntity("rows", { rows: 200, cols: 200 }));
+      expect.unreachable("should throw INVALID_ARGUMENT");
+    } catch (err) {
+      expect(isVenueError(err, "INVALID_ARGUMENT")).toBe(true);
+      if (isVenueError(err)) {
+        expect(err.context?.entityId).toBe("ent-1");
+        expect(err.context?.generator).toBe("rows");
+        expect(err.context?.count).toBe(40_000);
+        expect(err.context?.limit).toBe(15_000);
+      }
+    }
+
+    // Overflow via extra
     expect(() =>
-      rebuildEntityFromParametric(baseEntity("x-missing", {})),
+      rebuildEntityFromParametric(
+        baseEntity("rows", { rows: 200, cols: 1, extra: 1 }),
+      ),
     ).toThrow(VenueError);
+
+    // Overflow via table / fan / ellipse
+    expect(() =>
+      rebuildEntityFromParametric(baseEntity("table", { cols: 15_001 })),
+    ).toThrow(VenueError);
+    expect(() =>
+      rebuildEntityFromParametric(baseEntity("fan", { rows: 100, cols: 151 })),
+    ).toThrow(VenueError);
+    expect(() =>
+      rebuildEntityFromParametric(
+        baseEntity("ellipse", { rows: 100, cols: 151 }),
+      ),
+    ).toThrow(VenueError);
+
+    // Overflow via custom x-* generator
+    try {
+      rebuildEntityFromParametric(baseEntity("x-huge", {}), [], {
+        generators: {
+          "x-huge": () =>
+            Array.from({ length: MAX_PARAMETRIC_SEATS + 1 }, (_, i) => ({
+              position: { x: i, y: 0, z: 0 },
+              rotation: 0,
+              rowLabel: "1",
+              seatLabel: String(i + 1),
+              accessible: false,
+              companion: false,
+              aisleBefore: false,
+            })),
+        },
+      });
+      expect.unreachable("should throw INVALID_ARGUMENT for x-* overflow");
+    } catch (err) {
+      expect(isVenueError(err, "INVALID_ARGUMENT")).toBe(true);
+      if (isVenueError(err)) {
+        expect(err.context?.generator).toBe("x-huge");
+        expect(err.context?.count).toBe(MAX_PARAMETRIC_SEATS + 1);
+        expect(err.context?.limit).toBe(MAX_PARAMETRIC_SEATS);
+      }
+    }
+
+    // Negative / non-integer params
+    expect(() =>
+      rebuildEntityFromParametric(baseEntity("rows", { rows: -1, cols: 2 })),
+    ).toThrow(VenueError);
+    expect(() =>
+      rebuildEntityFromParametric(baseEntity("rows", { rows: 1.5, cols: 2 })),
+    ).toThrow(VenueError);
+    expect(() =>
+      rebuildEntityFromParametric(
+        baseEntity("rows", { rows: 2, cols: 2, gap: -0.5 }),
+      ),
+    ).toThrow(VenueError);
+  });
+
+  it("I2: aligns buildRows extra semantics with legacy rows (3x4 extra=1 -> 15 seats)", () => {
+    const noExtra = rebuildEntityFromParametric(
+      baseEntity("rows", { rows: 3, cols: 4 }),
+    );
+    expect(noExtra.seats).toHaveLength(12);
+
+    const withExtra = rebuildEntityFromParametric(
+      baseEntity("rows", {
+        rows: 3,
+        cols: 4,
+        extra: 1,
+        letters: true,
+        start: 1,
+        first: 1,
+        reverse: true,
+        mirrored: true,
+        aisles: [2],
+      }),
+    );
+    expect(withExtra.seats).toHaveLength(15);
+    expect(withExtra.seats.map((s) => s.anchorId)).toEqual([
+      "0-0",
+      "0-1",
+      "0-2",
+      "0-3",
+      "1-0",
+      "1-1",
+      "1-2",
+      "1-3",
+      "1-4",
+      "2-0",
+      "2-1",
+      "2-2",
+      "2-3",
+      "2-4",
+      "2-5",
+    ]);
+
+    // Compare against legacy rows (drawing units vs meters: seat count, labels, reverse, mirrored sign, aisles align)
+    const legacy = legacySeats(
+      block("rows", "Legacy", 0, 0, "b", {
+        rows: 3,
+        cols: 4,
+        extra: 1,
+        letters: true,
+        start: 1,
+        first: 1,
+        reverse: true,
+        mirrored: true,
+        aisles: "2",
+      }),
+    );
+    expect(legacy).toHaveLength(15);
+    expect(withExtra.seats.map((s) => s.rowLabel)).toEqual(
+      legacy.map((s) => s.row),
+    );
+    expect(withExtra.seats.map((s) => s.seatLabel)).toEqual(
+      legacy.map((s) => String(s.num)),
+    );
+    expect(withExtra.seats.map((s) => s.aisleBefore)).toEqual(
+      legacy.map((s) => s.aisleBefore),
+    );
   });
 });

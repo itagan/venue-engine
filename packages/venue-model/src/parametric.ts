@@ -7,6 +7,9 @@ import type {
 import { VenueError } from "./errors";
 import { isCustomParametricGenerator, isValidParametricSpec } from "./viewer";
 
+/** Maximum number of seats allowed for a single parametric entity rebuild. */
+export const MAX_PARAMETRIC_SEATS = 15_000;
+
 export type ParametricSeatDraft = Omit<
   VenueSeat,
   "id" | "entityId" | "floorId"
@@ -30,6 +33,12 @@ export interface RebuildParametricOptions {
     draft: Readonly<ParametricSeatDraft>,
     index: number,
   ) => string;
+  /**
+   * Policy when an explicit `createSeatId` or `draft.id` collides with an
+   * existing (including retired) or already-allocated seat ID.
+   * Defaults to `"throw"`.
+   */
+  retiredIdPolicy?: "throw" | "reassign";
 }
 
 export interface RebuildParametricResult {
@@ -41,6 +50,67 @@ export interface RebuildParametricResult {
 
 function num(v: unknown, fallback: number): number {
   return typeof v === "number" && Number.isFinite(v) ? v : fallback;
+}
+
+function nonNegInt(
+  v: unknown,
+  fallback: number,
+  entityId: string,
+  generator: string,
+  param: string,
+): number {
+  if (v === undefined) return fallback;
+  if (typeof v !== "number" || !Number.isSafeInteger(v) || v < 0) {
+    throw new VenueError(
+      "INVALID_ARGUMENT",
+      `参数化参数 ${param} 必须为非负整数`,
+      {
+        entityId,
+        generator,
+        param,
+        value: v,
+      },
+    );
+  }
+  return v;
+}
+
+function nonNegFinite(
+  v: unknown,
+  fallback: number,
+  entityId: string,
+  generator: string,
+  param: string,
+): number {
+  if (v === undefined) return fallback;
+  if (typeof v !== "number" || !Number.isFinite(v) || v < 0) {
+    throw new VenueError(
+      "INVALID_ARGUMENT",
+      `参数化参数 ${param} 必须为有限非负数`,
+      {
+        entityId,
+        generator,
+        param,
+        value: v,
+      },
+    );
+  }
+  return v;
+}
+
+function assertSeatLimit(
+  entityId: string,
+  generator: string,
+  count: number,
+): void {
+  if (!Number.isSafeInteger(count) || count > MAX_PARAMETRIC_SEATS) {
+    throw new VenueError("INVALID_ARGUMENT", "参数化生成座位数超出上限", {
+      entityId,
+      generator,
+      count,
+      limit: MAX_PARAMETRIC_SEATS,
+    });
+  }
 }
 
 function numArray(v: unknown): number[] {
@@ -123,10 +193,15 @@ function buildRows(
   p: Record<string, unknown>,
   stadium: boolean,
 ): ParametricSeatDraft[] {
-  const rows = Math.max(0, Math.trunc(num(p.rows, 1)));
-  const cols = Math.max(0, Math.trunc(num(p.cols, 1)));
-  const gap = num(p.gap, 0.9);
-  const step = num(p.step, 1.0);
+  const generator = stadium ? "stadium" : "rows";
+  const rows = nonNegInt(p.rows, 1, entity.id, generator, "rows");
+  const cols = nonNegInt(p.cols, 1, entity.id, generator, "cols");
+  const extra = nonNegInt(p.extra, 0, entity.id, generator, "extra");
+  const gap = nonNegFinite(p.gap, 0.9, entity.id, generator, "gap");
+  const step = nonNegFinite(p.step, 1.0, entity.id, generator, "step");
+  const totalSeats = rows * cols + ((rows * (rows - 1)) / 2) * extra;
+  assertSeatLimit(entity.id, generator, totalSeats);
+
   const curve = num(p.curve, 0);
   const rise = num(p.rise, 0);
   const start = num(p.start, 1);
@@ -140,16 +215,17 @@ function buildRows(
 
   const out: ParametricSeatDraft[] = [];
   for (let r = 0; r < rows; r++) {
+    const rowCols = cols + r * extra;
     const rowLabel = formatRowLabel(r, letters, start);
     const offsetX = rowOffsets[r] ?? 0;
     const rowW =
       stadium && rowWidths[r] !== undefined
         ? rowWidths[r]
-        : Math.max(0, cols - 1) * gap;
-    const rowGap = cols > 1 ? rowW / (cols - 1) : 0;
+        : Math.max(0, rowCols - 1) * gap;
+    const rowGap = rowCols > 1 ? rowW / (rowCols - 1) : 0;
     const halfW = rowW / 2;
     const ly = r * rise;
-    for (let c = 0; c < cols; c++) {
+    for (let c = 0; c < rowCols; c++) {
       const baseX = c * rowGap - halfW;
       const lx = (mirrored ? -baseX : baseX) + offsetX;
       const norm = halfW > 0 ? baseX / halfW : 0;
@@ -158,7 +234,7 @@ function buildRows(
         halfW > 0 && curve !== 0
           ? (Math.atan((2 * curve * norm) / halfW) * 180) / Math.PI
           : 0;
-      const seatLabel = String(reverse ? first + (cols - 1 - c) : first + c);
+      const seatLabel = String(reverse ? first + (rowCols - 1 - c) : first + c);
       out.push(
         makeDraft(
           entity,
@@ -182,9 +258,11 @@ function buildTable(
   entity: Readonly<VenueEntity>,
   p: Record<string, unknown>,
 ): ParametricSeatDraft[] {
-  const cols = Math.max(0, Math.trunc(num(p.cols, 6)));
-  const w = num(p.w, entity.width) || 1.2;
-  const h = num(p.h, entity.depth) || 1.2;
+  const cols = nonNegInt(p.cols, 6, entity.id, "table", "cols");
+  const w = nonNegFinite(p.w, entity.width, entity.id, "table", "w") || 1.2;
+  const h = nonNegFinite(p.h, entity.depth, entity.id, "table", "h") || 1.2;
+  assertSeatLimit(entity.id, "table", cols);
+
   const rx = w / 2 + 0.35;
   const rz = h / 2 + 0.35;
   const first = num(p.first, 1);
@@ -207,10 +285,12 @@ function buildFan(
   entity: Readonly<VenueEntity>,
   p: Record<string, unknown>,
 ): ParametricSeatDraft[] {
-  const rows = Math.max(0, Math.trunc(num(p.rows, 1)));
-  const cols = Math.max(0, Math.trunc(num(p.cols, 1)));
-  const gap = num(p.gap, 0.9);
-  const step = num(p.step, 1.0);
+  const rows = nonNegInt(p.rows, 1, entity.id, "fan", "rows");
+  const cols = nonNegInt(p.cols, 1, entity.id, "fan", "cols");
+  const gap = nonNegFinite(p.gap, 0.9, entity.id, "fan", "gap");
+  const step = nonNegFinite(p.step, 1.0, entity.id, "fan", "step");
+  assertSeatLimit(entity.id, "fan", rows * cols);
+
   const rise = num(p.rise, 0);
   const fanAngle = num(p.fanAngle, 90);
   const spanRad = (fanAngle * Math.PI) / 180;
@@ -259,16 +339,30 @@ function buildEllipse(
   entity: Readonly<VenueEntity>,
   p: Record<string, unknown>,
 ): ParametricSeatDraft[] {
-  const rows = Math.max(0, Math.trunc(num(p.rows, 1)));
-  const cols = Math.max(0, Math.trunc(num(p.cols, 1)));
-  const step = num(p.step, 1.0);
+  const rows = nonNegInt(p.rows, 1, entity.id, "ellipse", "rows");
+  const cols = nonNegInt(p.cols, 1, entity.id, "ellipse", "cols");
+  const step = nonNegFinite(p.step, 1.0, entity.id, "ellipse", "step");
+  assertSeatLimit(entity.id, "ellipse", rows * cols);
+
   const rise = num(p.rise, 0);
   const el =
     p.ellipse && typeof p.ellipse === "object" && !Array.isArray(p.ellipse)
       ? (p.ellipse as Record<string, unknown>)
       : {};
-  const a = num(el.a, Math.max(entity.width, 2) / 2);
-  const b = num(el.b, Math.max(entity.depth, 2) / 2);
+  const a = nonNegFinite(
+    el.a,
+    Math.max(entity.width, 2) / 2,
+    entity.id,
+    "ellipse",
+    "ellipse.a",
+  );
+  const b = nonNegFinite(
+    el.b,
+    Math.max(entity.depth, 2) / 2,
+    entity.id,
+    "ellipse",
+    "ellipse.b",
+  );
   const startAngle = num(el.start, -Math.PI / 3);
   const endAngle = num(el.end, Math.PI / 3);
   const start = num(p.start, 1);
@@ -314,8 +408,9 @@ function buildEllipse(
 
 /**
  * Pure, Plan-free Phase B rebuild contract: expands `entity.parametric` directly
- * in world meters, matching `existingSeats` by `anchorId` (falling back to
- * `(rowIndex, columnIndex)`) to preserve seat IDs and per-seat overrides.
+ * in world meters, performing two-phase identity matching (exact `anchorId` first,
+ * then `(rowIndex, columnIndex)` fallback strictly for anchorless legacy seats)
+ * while preventing silent reuse of retired seat IDs.
  */
 export function rebuildEntityFromParametric(
   entity: Readonly<VenueEntity>,
@@ -324,7 +419,9 @@ export function rebuildEntityFromParametric(
 ): RebuildParametricResult {
   const spec = entity.parametric;
   if (!spec || !isValidParametricSpec(spec)) {
-    throw new VenueError("INVALID_ARGUMENT", "实体 parametric 定义无效或缺失");
+    throw new VenueError("INVALID_ARGUMENT", "实体 parametric 定义无效或缺失", {
+      entityId: entity.id,
+    });
   }
   let drafts: ParametricSeatDraft[];
   switch (spec.generator) {
@@ -348,6 +445,7 @@ export function rebuildEntityFromParametric(
         throw new VenueError(
           "INVALID_ARGUMENT",
           `不支持的参数化生成器: ${String(spec.generator)}`,
+          { entityId: entity.id, generator: spec.generator },
         );
       }
       const builder = options?.generators?.[spec.generator];
@@ -355,51 +453,76 @@ export function rebuildEntityFromParametric(
         throw new VenueError(
           "INVALID_ARGUMENT",
           `未注册自定义参数化生成器: ${spec.generator}`,
+          { entityId: entity.id, generator: spec.generator },
         );
       }
       drafts = builder(entity, spec);
+      assertSeatLimit(entity.id, spec.generator, drafts.length);
       break;
     }
   }
 
+  const existingIds = new Set<string>();
   const byAnchor = new Map<string, VenueSeat>();
-  const byGrid = new Map<string, VenueSeat>();
+  const byGridNoAnchor = new Map<string, VenueSeat>();
   for (const s of existingSeats) {
-    if (s.anchorId && !byAnchor.has(s.anchorId)) byAnchor.set(s.anchorId, s);
-    if (
+    existingIds.add(s.id);
+    if (s.anchorId) {
+      if (!byAnchor.has(s.anchorId)) byAnchor.set(s.anchorId, s);
+    } else if (
       typeof s.rowIndex === "number" &&
       typeof s.columnIndex === "number" &&
       Number.isFinite(s.rowIndex) &&
       Number.isFinite(s.columnIndex)
     ) {
       const k = `${s.rowIndex}:${s.columnIndex}`;
-      if (!byGrid.has(k)) byGrid.set(k, s);
+      if (!byGridNoAnchor.has(k)) byGridNoAnchor.set(k, s);
     }
   }
 
-  const usedIds = new Set<string>();
+  const matchedByDraft = new Array<VenueSeat | undefined>(drafts.length);
+  const retainedIds = new Set<string>();
+
+  // Phase 1: exact anchorId matching across all drafts first.
+  for (let i = 0; i < drafts.length; i++) {
+    const draft = drafts[i];
+    if (!draft.anchorId) continue;
+    const candidate = byAnchor.get(draft.anchorId);
+    if (candidate && !retainedIds.has(candidate.id)) {
+      matchedByDraft[i] = candidate;
+      retainedIds.add(candidate.id);
+    }
+  }
+
+  // Phase 2: (rowIndex, columnIndex) fallback strictly for anchorless existing seats.
+  for (let i = 0; i < drafts.length; i++) {
+    if (matchedByDraft[i]) continue;
+    const draft = drafts[i];
+    if (
+      typeof draft.rowIndex === "number" &&
+      typeof draft.columnIndex === "number"
+    ) {
+      const candidate = byGridNoAnchor.get(
+        `${draft.rowIndex}:${draft.columnIndex}`,
+      );
+      if (candidate && !retainedIds.has(candidate.id)) {
+        matchedByDraft[i] = candidate;
+        retainedIds.add(candidate.id);
+      }
+    }
+  }
+
+  const allocatedIds = new Set<string>(retainedIds);
+  const retiredIdPolicy = options?.retiredIdPolicy ?? "throw";
   const seats: VenueSeat[] = [];
   const added: string[] = [];
   const retained: string[] = [];
 
   for (let i = 0; i < drafts.length; i++) {
     const draft = drafts[i];
-    let matched: VenueSeat | undefined;
-    if (draft.anchorId) {
-      const candidate = byAnchor.get(draft.anchorId);
-      if (candidate && !usedIds.has(candidate.id)) matched = candidate;
-    }
-    if (
-      !matched &&
-      typeof draft.rowIndex === "number" &&
-      typeof draft.columnIndex === "number"
-    ) {
-      const candidate = byGrid.get(`${draft.rowIndex}:${draft.columnIndex}`);
-      if (candidate && !usedIds.has(candidate.id)) matched = candidate;
-    }
+    const matched = matchedByDraft[i];
 
     if (matched) {
-      usedIds.add(matched.id);
       retained.push(matched.id);
       const keepRowLabel = Boolean(matched.customRowLabel);
       seats.push({
@@ -424,13 +547,32 @@ export function rebuildEntityFromParametric(
       });
     } else {
       const fallbackId = `${entity.id}:${draft.anchorId ?? `${draft.rowIndex ?? 0}-${draft.columnIndex ?? i}`}`;
-      let id =
-        options?.createSeatId?.(entity, draft, i) ?? draft.id ?? fallbackId;
-      let suffix = 1;
-      while (usedIds.has(id)) {
-        id = `${fallbackId}-${suffix++}`;
+      const explicitId = options?.createSeatId?.(entity, draft, i) ?? draft.id;
+      let id: string;
+      if (explicitId !== undefined) {
+        if (existingIds.has(explicitId) || allocatedIds.has(explicitId)) {
+          if (retiredIdPolicy !== "reassign") {
+            throw new VenueError("CONFLICT", "座位 ID 与已有或退休座位冲突", {
+              entityId: entity.id,
+              seatId: explicitId,
+            });
+          }
+          id = fallbackId;
+          let suffix = 1;
+          while (existingIds.has(id) || allocatedIds.has(id)) {
+            id = `${fallbackId}-${suffix++}`;
+          }
+        } else {
+          id = explicitId;
+        }
+      } else {
+        id = fallbackId;
+        let suffix = 1;
+        while (existingIds.has(id) || allocatedIds.has(id)) {
+          id = `${fallbackId}-${suffix++}`;
+        }
       }
-      usedIds.add(id);
+      allocatedIds.add(id);
       added.push(id);
       seats.push({
         ...draft,
@@ -441,10 +583,9 @@ export function rebuildEntityFromParametric(
     }
   }
 
-  const removed: string[] = [];
-  for (const s of existingSeats) {
-    if (!usedIds.has(s.id)) removed.push(s.id);
-  }
+  const removed = existingSeats
+    .filter((s) => !retainedIds.has(s.id))
+    .map((s) => s.id);
 
   return { seats, added, retained, removed };
 }

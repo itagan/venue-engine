@@ -1,6 +1,6 @@
 # 完整公共 API 参考手册
 
-本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.17.0-alpha.1`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
+本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.18.0-alpha.0`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
 
 每个入口的完整自动同步导出列表与原始 TypeScript `.d.ts` 声明，请点击下表对应链接。
 
@@ -304,11 +304,13 @@
 
 ### 12. 根入口、`./geometry`、`./layout`、`./core`、`./editor` 其他常用导出
 
-- **根入口 `.`**：`readPlan`、`toVenueDocument`、`validateVenueDocument`、`createViewer`、`createSeatStateStore`、`diffSeatStates`、`findStandingOverlaps`、`summarizeVenueEntities`、`identityError`、`seatId`。
+- **根入口 `.`**：`readPlan`、`toVenueDocument`、`validateVenueDocument`、`createViewer`、`querySeats`、`querySeatIds`、`diffVenueDocuments`、`rebuildEntityFromParametric`、`MAX_PARAMETRIC_SEATS`、`createSeatStateStore`、`diffSeatStates`、`findStandingOverlaps`、`summarizeVenueEntities`、`identityError`、`seatId`。
 - **`./geometry`**：`clockwiseDegToYawRad`、`yawRadToClockwiseDeg`、`createSpatialIndex`、`viewportCull`、`gridStep`、`entityBounds`、`documentBounds`、`createMinimapProjection`、`local`、`world`、`rulerTicks`、`pointDistance`。
 - **`./layout`**：`block`、`seats`、`splitRows`、`mergeGrids`、`mergeCurved`、`placeFan`、`buildStands`。
-- **`./core`**：`createEditor`、`createInteraction`、`validate`、`numberConflict`、`clone`、`tools`、`names`。
-- **`./editor`**：`VenueEditor`、`createScene`（同时转导出 `./core` 全部函数）。
+- **`./core`**：`createEditor`、`createInteraction`、`validate`、`numberConflict`、`clone`、`tools`、`names`、`TOOL_DESCRIPTORS`、`resolveToolDescriptors`。
+- **`./editor`**：`VenueEditor`、`createScene`（同时转导出 `./core` 全部函数与工具元数据 `TOOL_DESCRIPTORS` / `resolveToolDescriptors`）。
+
+> **单位差异提示（`Plan` 绘图单位 vs `VenueDocument` 米制）**：`Plan`（及 `./layout` 下的 `seats()` / `block()`）使用编辑器绘图单位，经 `toVenueDocument(plan)` 按 `plan.metersPerUnit` 单向换算为 `VenueDocument` 的世界米制坐标；`rebuildEntityFromParametric`（含 `buildRows` 的 `extra`、间距 `gap`/`step` 与尺寸参数）直接在世界米制下重算，不做反向 `Plan` 写回。
 
 完整导出列表与签名请直接查阅侧边栏“逐入口 API 声明”下的各自动生成页面。
 

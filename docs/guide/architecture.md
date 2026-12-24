@@ -3,7 +3,7 @@
 `@itagan/venue-engine` 是面向演出选座与会议会场编排的通用空间引擎。核心设计目标是在不绑定任何 UI 框架（Vue / React）和后端业务域的前提下，为二维设计器、二维选座查看器、智能排座求解器和三维适配器提供一致的空间快照与交互契约。
 
 ::: info 当前版本与核验说明
-历史评审报告（`reviews/sdk-0.3.md` 至 `reviews/sdk-0.8.md`）记录了 **0.2.0-local.0 至 0.8.0-local.0** 七轮本地重构与验收结果。当前工作区 `packages/venue-engine/package.json`、`packages/venue-seating/package.json` 与 `packages/venue-three/package.json` 版本为 **0.17.0-alpha.1**（alpha 预发布版），`./space` 入口已由 `src/space.ts` 与 `src/solid.ts` 实现，独立寻路子入口 `./routing` 由 `src/routing.ts` 实现。本文档以当前仓库真实源码和类型声明为准。
+历史评审报告（`reviews/sdk-0.3.md` 至 `reviews/sdk-0.8.md`）记录了 **0.2.0-local.0 至 0.8.0-local.0** 七轮本地重构与验收结果。当前工作区 `packages/venue-engine/package.json`、`packages/venue-seating/package.json` 与 `packages/venue-three/package.json` 版本为 **0.18.0-alpha.0**（alpha 预发布版），`./space` 入口已由 `src/space.ts` 与 `src/solid.ts` 实现，独立寻路子入口 `./routing` 由 `src/routing.ts` 实现。本文档以当前仓库真实源码和类型声明为准。
 :::
 
 ## 分层与职责边界
@@ -39,7 +39,7 @@
 
 ## 核心架构决策
 
-1. **单向投影而非双向反推**：`toVenueDocument(plan)` 是单向投影，不能从扁平座位数组反推扇区参数、桌位模板或编辑历史。编辑源仍由各宿主保存。
+1. **单向投影而非双向反推**：`toVenueDocument(plan)` 是单向投影，不能从扁平座位数组反推扇区参数、桌位模板或编辑历史。编辑源仍由各宿主保存。`Plan` 内部使用绘图单位（由 `metersPerUnit` 控制换算比例），而 `VenueDocument` 及 `rebuildEntityFromParametric`（含 `rows` 的 `extra` 与各参数化生成器）统一在世界米制坐标系下工作。
 2. **静态几何与动态状态分离**：售出、锁定、已分配等高频变更通过 `SeatStateStore` 与 `patchSeatStates` 增量下发，不改写 `VenueDocument` 或触发几何重投影。
 3. **修订与身份解耦**：显示名称、座号和实例下标不参与身份判断；跨视图、跨端协作一律以 `documentId`、`geometryRevision` 和稳定 `seatId` / `entityId` 为准。
 4. **可组合插件与零硬编码 UI**：通过 `createExtensions()` 按实例注入校验、样式、标签和多边形绘制工具，宿主负责逆序释放。

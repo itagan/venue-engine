@@ -25,6 +25,7 @@ export default Object.entries({
           "@itagan/venue-interaction/editor": [
             "../venue-interaction/src/editor.ts",
           ],
+          "@itagan/venue-model/diff": ["../venue-model/src/diff.ts"],
           "@itagan/venue-model/markers": ["../venue-model/src/markers.ts"],
           "@itagan/venue-model/parametric": ["../venue-model/src/parametric.ts"],
           "@itagan/venue-model/viewer": ["../venue-model/src/viewer.ts"],
