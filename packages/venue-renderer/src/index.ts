@@ -142,11 +142,6 @@ export function createScene(
     ed.on("toolChange", toolsPort.api.sync),
     ed.on("change", (change) => {
       overviewDirty = true;
-      if (overview.sprite.visible) {
-        overviewVersion++;
-        overview.invalidate();
-        overviewDirty = false;
-      }
       if (change?.source !== "preview") {
         input.clearMeasure();
         clearHover();
@@ -156,11 +151,6 @@ export function createScene(
     ed.on("selectionChange", redraw),
     ed.on("areaChange", () => {
       overviewDirty = true;
-      if (overview.sprite.visible) {
-        overviewVersion++;
-        overview.invalidate();
-        overviewDirty = false;
-      }
       cancel();
       fit();
     }),

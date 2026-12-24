@@ -84,6 +84,32 @@ const issues = validate(core.snapshot());
 
 `createEditor` 不依赖 DOM 或 PixiJS，适合在 Node 单元测试中验证拆排、合排、编号冲突和历史栈恢复。搭配 `./editor` 导出的 `createScene(core)`（含 `moveCenter(x, y)`）可构建自定义外壳与鸟瞰小地图。
 
+### 编辑事务与结构化变更集（`0.19`）
+
+`createEditor`（`./core`）与 `VenueEditor`（`./editor`）支持显式编辑事务与结构化变更集，适合高频拖动预览、属性滑块联动与局部增量响应：
+
+```ts
+import { createEditor } from "@itagan/venue-engine/core";
+
+const core = createEditor(plan);
+core.on("change", (change) => {
+  // change?: EditorChangeSet -> { kind, source, areaIds, blockIds, label? }
+  // kind: "pose" | "style" | "geometry" | "structure" | "area" | "meta" | "reset"
+  // source: "commit" | "preview" | "cancel" | "undo" | "redo" | "open"
+  console.log(change?.kind, change?.source, change?.blockIds);
+});
+
+const tx = core.beginTransaction("adjust-position");
+tx.preview(() => {
+  core.area.value.blocks[0].x += 12;
+});
+// 提交后折叠为单条历史记录；若无改动则返回 undefined；调用 tx.cancel() 无损回滚
+const committed = tx.commit();
+```
+
+- **事务互斥约束**：同一时刻只允许存在一笔活跃事务；活跃期间重复调用 `beginTransaction`、`edit`、`commit`、`undo` 或 `redo` 会抛出 `VenueError("CONFLICT")`；调用 `open(nextPlan)` 会立即使旧事务失效（`tx.active === false`）。
+- **引用复用与零序列化缓存**：`undo` / `redo` / `cancel` 通过 `reconcilePlanBlocks` 对未改动分块复用原 `Block` 引用，配合 `createGeometryCache` O(1) 标量/引用比对避免 5k/10k 场馆撤销重建雪崩；纯函数 `diffPlanChanges` 与 `reconcilePlanBlocks` 均从 `./core` 与 `./editor` 导出。
+
 ## 席位布局与拆合排（`./layout`）
 
 常用排块生成与改排函数（来自 `@itagan/venue-engine/layout`）：
