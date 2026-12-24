@@ -76,12 +76,15 @@
 | `code` | 含义 |
 |---|---|
 | `INVALID_DOCUMENT` | `VenueDocument` 校验失败（坐标系、楼层、图层、底图、实体、席位或组森林非法） |
-| `INVALID_ARGUMENT` | 传入参数越界或格式非法 |
+| `INVALID_ARGUMENT` | 传入参数越界或格式非法（含参数化席位超 `MAX_PARAMETRIC_SEATS`、已结束事务调用 `preview`/`commit` 等） |
+| `CONFLICT` | 状态冲突（如退休座位 ID 冲突、`beginTransaction` 活跃期间并发 `edit`/`undo`/`redo`、删除含席位实体） |
 | `UNKNOWN_FLOOR` | 指定的 `floorId` 不存在 |
 | `UNKNOWN_ENTITY` | 指定的实体或对象 ID 不存在 |
 | `UNKNOWN_SEAT` | 指定的 `seatId` 不存在 |
-| `ENTITY_LOCKED` / `PART_LOCKED` / `SEAT_LOCKED` | 目标实体、子件或席位处于锁定状态，整笔命令拒绝 |
+| `ENTITY_LOCKED` / `PART_LOCKED` / `SEAT_LOCKED` | 目标实体、子件、席位或目标写入图层处于锁定状态，整笔命令拒绝 |
 | `REVISION_MISMATCH` | `documentId` 或 `geometryRevision` 不匹配 |
 | `SNAPSHOT_INVALID` | 快照 JSON 格式或版本非法 |
 | `EXTENSION_INVALID` | 扩展键或绘制工具定义重复/非法 |
-| `DISPOSED` | 实例已释放（`dispose()` 后再次调用） |
+| `DISPOSED` | 实例已释放（`dispose()` / `destroy()` 后再次调用） |
+
+> `0.18` 起，关键路径的 `VenueError.context` 携带机器可读的结构化上下文（如 `entityId`、`seatId`、`partId`、`layerId`、`generator`、`limit`、`baseRevision`、`currentRevision`、`floorId`），宿主可直接用于精准提示与监控聚合；配合 `setVenueErrorMessages` / `formatVenueError` 可按错误码本地化文案。

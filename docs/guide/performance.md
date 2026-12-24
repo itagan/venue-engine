@@ -112,6 +112,25 @@ const offErr = viewer.onRenderError((err) => {
 - 纹理估算峰值：**22.25 MiB**；每分钟 JS 堆采样：79.8–149.7 MB。
 - 随后 12 轮挂载/销毁：纹理创建 1,500 次、删除 1,500 次，强制 GC 后 JS 堆稳定在 38.1–38.6 MB。
 
+### 4. 5k / 10k 真实场馆编辑与撤销重建优化（`0.19`）
+
+针对含全量 `seatIds` 与 25% `overrides` 的 5,000 / 10,000 席场馆（Node 22.22.1），`0.19` 通过三项优化消除编辑热路径瓶颈：
+
+1. **O(1) 几何缓存（`createGeometryCache`）**：以标量/引用比对与短数组快照替代每帧 `JSON.stringify`；
+2. **历史块级引用对账（`reconcilePlanBlocks`）**：`undo` / `redo` / `cancel` 对未改动分块复用原 `Block` 引用，保住 `WeakMap` 几何缓存与渲染图层节点；
+3. **总览延迟按帧失效（`createScene`）**：详情编辑态仅置 `overviewDirty = true`，切回总览态时在 `draw()` 中按帧合并失效一次，且 `beginTransaction().preview()` 跳过快照序列化。
+
+| 场景 / 指标 | `0.18.0-alpha.0` | `0.19.0-alpha.0` | 变化 |
+|---|---:|---:|---:|
+| **5,000 席** `shapesPerFrameMs` | 0.38 ms | **0.007 ms** | **-98.2%** |
+| **5,000 席** `nudgeAndReadMs` | 2.09 ms | **1.15 ms** | **-45.0%** |
+| **5,000 席** `undoAndRebuildMs` | 3.89 ms | **2.01 ms** | **-48.3%** |
+| **5,000 席** `tx.preview`（60 帧/次） | — | **0.021 ms** | 零快照预览 |
+| **10,000 席** `shapesPerFrameMs` | 0.75 ms | **0.002 ms** | **-99.7%** |
+| **10,000 席** `nudgeAndReadMs` | 4.17 ms | **2.26 ms** | **-45.8%** |
+| **10,000 席** `undoAndRebuildMs` | 6.51 ms | **3.45 ms** | **-47.0%** |
+| **10,000 席** `tx.preview`（60 帧/次） | — | **0.030 ms** | 零快照预览 |
+
 ## 复现命令
 
 ```bash

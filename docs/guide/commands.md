@@ -53,27 +53,26 @@ const redone = session.redo(undone.geometryRevision);   // 新的 commit 会清�
 关键约束：
 
 1. **所有操作均生成新修订号**：`undo` 与 `redo` 不会把 `geometryRevision` 倒退回旧数值，而是递增生成新的单调修订，避免前端缓存或并发端误判为旧包。
-2. **撤销/重做同样受策略约束**：若实体在提交后被他人锁定，或宿主校验失败，`undo` / `redo` 会拒绝执行。
+2. **撤销/重做与目标图层锁定校验（`0.18`）**：若实体在提交后被锁定，或结构编辑（`add` / `replace` 及 `undo` / `redo` 还原）试图写入/移入 `locked: true` 的图层，整笔命令将抛出 `VenueError("ENTITY_LOCKED", ..., { entityId, layerId })` 并拒绝执行。
 3. **内存隔离**：历史栈只保留被修改对象的引用，未改变的实体与座位数组共享引用；但历史仅存于会话内存，页面刷新后需依靠 [持久化检查点](./persistence) 恢复确认态。
 
-## `Plan` 历史栈的差量策略（`history.ts`）
+## `Plan` 历史栈、事务与结构共享（`0.19`）
 
-在 `VenueEditor` / `createEditor` 中，编辑源 `Plan` 历史采用**完整栈顶 + 前后缀差量**保存：
+在 `VenueEditor` / `createEditor` 中，编辑源 `Plan` 历史采用**完整栈顶 + 前后缀差量**保存，并在 `0.19` 引入显式事务与块级引用对账：
 
-- **步数上限**：默认最多 **80 步**。
-- **内存上限**：字符串总载荷约 **32 MiB（UTF-16）**，至少保留最新一步。
-- **安全淘汰**：淘汰最旧记录时不会破坏其余恢复链。
-- **已知开销**：每次编辑前后仍存在 JSON 序列化开销，超大场馆高频拖动应确保拖动合并为单次提交。
+- **步数与内存上限**：默认最多 **80 步**、字符串总载荷约 **32 MiB（UTF-16）**，至少保留最新一步，淘汰最旧记录时不破坏恢复链。
+- **显式事务 `beginTransaction(label?)`**：支持多次 `preview(fn)` 零快照实时预览、单步 `commit()` 折叠入栈（返回冻结的 `EditorChangeSet`，无改动返回 `undefined`）以及无损 `cancel()`；活跃事务期间禁止并发调用 `beginTransaction` / `edit` / `commit` / `undo` / `redo`（抛 `VenueError("CONFLICT")`），调用 `open()` 会立即使旧事务失效。
+- **撤销/重做引用复用（`reconcilePlanBlocks`）**：`undo` / `redo` / `cancel` 还原后对未改动分块复用既有 `Block` 引用，避免 5k/10k 场馆 `WeakMap` 几何缓存与渲染图层雪崩。
 
 ## 异常与错误处理
 
 | 场景 | 行为 |
 |---|---|
-| `documentId` 或 `baseRevision` 不匹配 | 抛出校验错误，不改变会话状态 |
-| 命中 `locked` 或 `lockedPart` | 整笔命令拒绝，不部分写入 |
-| `objects` 尝试删除含席位的实体 | 拒绝执行，保护引用完整性 |
-| `validate` 返回非空错误数组 | 抛出包含校验信息的错误 |
-| `components` 中 `part` 超出母桌范围 | 拒绝执行 |
+| `documentId` 或 `baseRevision` 不匹配 | 抛出 `VenueError("REVISION_MISMATCH")`（含 `baseRevision`/`currentRevision` 上下文），不改变会话状态 |
+| 命中 `locked`、`lockedPart` 或目标锁定图层 | 抛出 `VenueError("ENTITY_LOCKED" / "PART_LOCKED")`（含 `entityId`/`layerId`/`partId`），整笔命令拒绝 |
+| `objects` 尝试删除含席位的实体 | 抛出 `VenueError("CONFLICT")`，保护引用完整性 |
+| `validate` 返回非空错误数组 | 抛出 `VenueError("INVALID_DOCUMENT")` |
+| `components` 中 `part` 超出母桌范围 | 抛出 `VenueError("INVALID_ARGUMENT")`，拒绝执行 |
 
 ## 交叉引用
 
