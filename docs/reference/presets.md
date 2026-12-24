@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 排座预设工厂
 
-`@itagan/venue-seating` · `0.18.0-alpha.0` · [使用指南](/guide/seating) · [入口速查](/guide/api)
+`@itagan/venue-seating` · `0.19.0-alpha.0` · [使用指南](/guide/seating) · [入口速查](/guide/api)
 
 ## 运行时导出
 

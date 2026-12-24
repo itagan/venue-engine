@@ -1,6 +1,13 @@
 # CHANGELOG 版本变更记录
 
-所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.18.0-alpha.0` 为当前预发布版本（`0.11.0-alpha.2` 已发布至 npm dist-tag `alpha`）；此前的 `*-local.0` 均为本地验证版本，未发布。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
+所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.19.0-alpha.0` 为当前预发布版本（`0.11.0-alpha.2` 已发布至 npm dist-tag `alpha`）；此前的 `*-local.0` 均为本地验证版本，未发布。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
+
+## [0.19.0-alpha.0]
+
+- **T1 — 结构化变更集与编辑事务**：新增 `EditorChangeSet`、`EditorTransaction`、`diffPlanChanges`、`reconcilePlanBlocks` 与 `beginTransaction(label?)` / `lastChange`（`./core` & `./editor`）；`on("change", fn)` 向后兼容地透传变更分类与影响范围。
+- **T2 — O(1) 几何缓存与历史引用对账**：`createGeometryCache` 消除每帧 `JSON.stringify`；`undo` / `redo` / `cancel` 通过 `reconcilePlanBlocks` 复用未变更分块引用；5k/10k 真实场馆帧读取耗时降低 **98%–99.7%**，微调提交与撤销重建耗时降低 **39%–48%**，事务 `preview` 仅 `0.02–0.03 ms/帧`。
+- **T3 — 2D 编辑器场景延迟概览失效与透传**：`createScene` 引入 `overviewDirty` 延迟概览纹理失效并在 `"preview"` 期间保留测量/悬停态；`VenueEditor` 完整透传事务与变更集 API。
+- **T4 — 三包版本对齐与门禁**：`@itagan/venue-engine`、`@itagan/venue-seating`、`@itagan/venue-three` 统一升至 `0.19.0-alpha.0`，补充事务与缓存 Vitest 单测并同步 API 文档与体积预算。
 
 ## [0.18.0-alpha.0]
 
