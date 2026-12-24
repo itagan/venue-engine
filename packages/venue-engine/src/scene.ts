@@ -72,14 +72,27 @@ export {
   isValidExtensionFields,
   isValidExtensionValue,
   isValidParametricSpec,
+  querySeats,
+  querySeatIds,
+  type SeatQueryFilter,
 } from "@itagan/venue-model/viewer";
 export {
+  MAX_PARAMETRIC_SEATS,
   rebuildEntityFromParametric,
   type ParametricSeatBuilder,
   type ParametricSeatDraft,
   type RebuildParametricOptions,
   type RebuildParametricResult,
 } from "@itagan/venue-model/parametric";
+export {
+  diffVenueDocuments,
+  type DiffVenueOptions,
+  type SeatChangeField,
+  type SeatDiffEntry,
+  type EntityDiffEntry,
+  type VenueDiffConflict,
+  type VenueDocumentDiff,
+} from "@itagan/venue-model/diff";
 export type {
   EntityKind,
   BuiltinEntityKind,

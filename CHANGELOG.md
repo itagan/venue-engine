@@ -4,6 +4,25 @@
 
 ## [Unreleased]
 
+## [0.18.0-alpha.0]
+
+- **I1 — 参数化重建两阶段身份匹配与退休 ID 防护**：
+  - `rebuildEntityFromParametric` 改为两阶段匹配：Phase 1 全局优先精确匹配 `anchorId`，Phase 2 仅对无 `anchorId` 的存量旧座按 `(rowIndex, columnIndex)` 回退，彻底杜绝新座抢占既有锚点座位 ID 与覆盖属性；
+  - 禁止静默复用退休座位 ID：`RebuildParametricOptions` 新增 `retiredIdPolicy?: "throw" | "reassign"`（默认 `"throw"` 抛出 `VenueError("CONFLICT")` 并携带 `entityId` / `seatId`），内置 `fallbackId` 后缀去重同时避开 `existingIds` 与 `allocatedIds`，`removed` 严格按 `!retainedIds.has(s.id)` 计算不漏报。
+- **I2 — `SceneSession` 目标锁定图层校验与参数化生成器上限/语义对齐**：
+  - `createSceneSession` 在处理结构编辑（`add` / `replace` 及 `undo` / `redo` 还原）时同步校验目标实体的 `layerId` 是否处于锁定图层，命中抛出 `VenueError("ENTITY_LOCKED", ..., { entityId, layerId })`；
+  - 导出常量 `MAX_PARAMETRIC_SEATS = 15_000`（根入口 `.` 与 `./scene`），各内置生成器与自定义 `x-*` 生成器在分配草稿数组前先校验参数合法性与容量上限；
+  - `buildRows` 补齐 `extra` 语义对齐（每排 `cols + r * extra`，未传或 `0` 时与 0.17 100% 一致；`Plan` 绘图单位与 `VenueDocument` 米制单位保持既有单向投影边界不变）。
+- **I3 — 无头几何变更影响报告（`diffVenueDocuments`）**：
+  - 新增纯函数 `diffVenueDocuments(before, after, options?)`（从根入口 `.` 与 `./scene` 导出），支持位置/旋转容差、分类输出座位增删/移动/改标/属性变更与实体增删/更新，并针对宿主传入的 `protectedSeatIds` / `protectedEntityIds` 生成精确 `conflicts` 报告；既有 `compareSeats` 100% 保持兼容。
+- **E1 — 稳定座位查询原语与框架无关工具描述**：
+  - 新增 `querySeats` / `querySeatIds` 与 `SeatQueryFilter`（根入口 `.` 与 `./scene` 导出），支持按楼层、实体、图层、样式、排号、无障碍/陪同、隐藏图层过滤（`visibleOnly`）及自定义谓词纯函数检索；
+  - 新增 `TOOL_DESCRIPTORS`、`resolveToolDescriptors`、`ToolDescriptor` / `ToolGroup` / `ResolveToolDescriptorsOptions`（`./core` 与 `./editor` 导出），完整覆盖全部 11 个内置工具并支持筛选、排序、覆盖与自定义工具注册，100% 保留原有 `tools` 与 `names` 导出。
+- **E2 — 结构化错误 `context` 补齐**：
+  - 补齐 `parametric.ts`、`session.ts`、`viewer.ts` 关键错误路径的 `VenueError.context`（`entityId`、`seatId`、`partId`、`layerId`、`generator`、`limit`、`baseRevision`、`currentRevision`、`floorId`），保持 `code`、`message` 与 `RangeError` 继承 100% 兼容。
+- **R1 — 三包版本对齐与文档/预算同步**：
+  - `@itagan/venue-engine`、`@itagan/venue-seating`、`@itagan/venue-three` 三包及 `peerDependencies` 统一升至 `0.18.0-alpha.0`，同步自动 API 参考文档与 `reviews/budgets.json`。
+
 ## [0.17.0-alpha.1]
 
 - 对象编辑器初始取景和 `fit()` 同时纳入可见房间与物件范围，修复空房偏离中心、家具遮蔽全场范围的问题。启用制图工具时，可见房间提供边线与中心线吸附，Alt 临时关闭吸附。隐藏房间时仍按物件取景。

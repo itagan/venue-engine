@@ -31,6 +31,7 @@ export {
   type ParametricSpec,
 } from "@itagan/venue-model";
 export {
+  MAX_PARAMETRIC_SEATS,
   rebuildEntityFromParametric,
   type ParametricSeatBuilder,
   type ParametricSeatDraft,
@@ -38,7 +39,19 @@ export {
   type RebuildParametricResult,
 } from "@itagan/venue-model/parametric";
 export {
+  diffVenueDocuments,
+  type DiffVenueOptions,
+  type SeatChangeField,
+  type SeatDiffEntry,
+  type EntityDiffEntry,
+  type VenueDiffConflict,
+  type VenueDocumentDiff,
+} from "@itagan/venue-model/diff";
+export {
   createViewer,
   isCustomParametricGenerator,
+  querySeats,
+  querySeatIds,
   validateVenueDocument,
+  type SeatQueryFilter,
 } from "@itagan/venue-model/viewer";

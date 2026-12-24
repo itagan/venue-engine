@@ -230,6 +230,187 @@ describe("createSceneSession", () => {
     });
     expect(s3.document.entities.some((e) => e.id === "obj-1")).toBe(false);
   });
+
+  it("I2/E2: blocks add/replace targeting a locked layer and exposes structured error context", () => {
+    const doc = makeDoc();
+    doc.layers = [
+      { id: "layer-open", name: "Open", locked: false },
+      { id: "layer-locked", name: "Locked", locked: true },
+    ];
+    const makeObj = (id: string, layerId: string) => ({
+      id,
+      floorId: doc.floors[0].id,
+      layerId,
+      kind: "x-podium" as const,
+      name: id,
+      position: { x: 10, y: 0, z: 10 },
+      rotation: 0,
+      width: 2,
+      depth: 2,
+      height: 1,
+      outline: [
+        { x: 9, y: 0, z: 9 },
+        { x: 11, y: 0, z: 9 },
+        { x: 11, y: 0, z: 11 },
+        { x: 9, y: 0, z: 11 },
+      ],
+      extension: { type: "podium", version: 1, fields: {} },
+    });
+    doc.entities.push(
+      makeObj("obj-open", "layer-open"),
+      makeObj("obj-locked", "layer-locked"),
+    );
+
+    const session = createSceneSession(sceneSnapshot(doc, 0));
+
+    // 1. Adding an entity into a locked layer throws ENTITY_LOCKED with entityId & layerId
+    try {
+      session.commit({
+        documentId: doc.id,
+        baseRevision: 0,
+        objects: [{ op: "add", entity: makeObj("obj-new", "layer-locked") }],
+      });
+      expect.unreachable("should throw ENTITY_LOCKED on add");
+    } catch (err) {
+      expect(isVenueError(err, "ENTITY_LOCKED")).toBe(true);
+      if (isVenueError(err)) {
+        expect(err.context?.entityId).toBe("obj-new");
+        expect(err.context?.layerId).toBe("layer-locked");
+      }
+    }
+
+    // 2. Replacing an unlocked entity to move it into a locked layer throws ENTITY_LOCKED
+    try {
+      session.commit({
+        documentId: doc.id,
+        baseRevision: 0,
+        objects: [
+          { op: "replace", entity: makeObj("obj-open", "layer-locked") },
+        ],
+      });
+      expect.unreachable("should throw ENTITY_LOCKED on replace into locked");
+    } catch (err) {
+      expect(isVenueError(err, "ENTITY_LOCKED")).toBe(true);
+      if (isVenueError(err)) {
+        expect(err.context?.entityId).toBe("obj-open");
+        expect(err.context?.layerId).toBe("layer-locked");
+      }
+    }
+
+    // 3. Replacing a locked entity out to an unlocked layer or removing it still throws ENTITY_LOCKED
+    try {
+      session.commit({
+        documentId: doc.id,
+        baseRevision: 0,
+        objects: [
+          { op: "replace", entity: makeObj("obj-locked", "layer-open") },
+        ],
+      });
+      expect.unreachable("should throw ENTITY_LOCKED on replace out of locked");
+    } catch (err) {
+      expect(isVenueError(err, "ENTITY_LOCKED")).toBe(true);
+      if (isVenueError(err)) {
+        expect(err.context?.entityId).toBe("obj-locked");
+        expect(err.context?.layerId).toBe("layer-locked");
+      }
+    }
+
+    try {
+      session.commit({
+        documentId: doc.id,
+        baseRevision: 0,
+        objects: [{ op: "remove", entityId: "obj-locked" }],
+      });
+      expect.unreachable("should throw ENTITY_LOCKED on remove");
+    } catch (err) {
+      expect(isVenueError(err, "ENTITY_LOCKED")).toBe(true);
+      if (isVenueError(err)) {
+        expect(err.context?.entityId).toBe("obj-locked");
+        expect(err.context?.layerId).toBe("layer-locked");
+      }
+    }
+
+    // 4. Unlocking the layer allows add / replace / remove normally
+    const unlockedDoc = structuredClone(doc);
+    unlockedDoc.layers![1].locked = false;
+    const unlockedSession = createSceneSession(sceneSnapshot(unlockedDoc, 0));
+    const s1 = unlockedSession.commit({
+      documentId: unlockedDoc.id,
+      baseRevision: 0,
+      objects: [{ op: "add", entity: makeObj("obj-new", "layer-locked") }],
+    });
+    expect(s1.document.entities.some((e) => e.id === "obj-new")).toBe(true);
+
+    // 5. Structured error context on REVISION_MISMATCH and missing entity/seat
+    try {
+      unlockedSession.commit({
+        documentId: unlockedDoc.id,
+        baseRevision: 0,
+        objects: [{ op: "remove", entityId: "obj-new" }],
+      });
+      expect.unreachable("should throw REVISION_MISMATCH");
+    } catch (err) {
+      expect(isVenueError(err, "REVISION_MISMATCH")).toBe(true);
+      if (isVenueError(err)) {
+        expect(err.context?.baseRevision).toBe(0);
+        expect(err.context?.currentRevision).toBe(1);
+      }
+    }
+
+    try {
+      unlockedSession.commit({
+        documentId: unlockedDoc.id,
+        baseRevision: 1,
+        components: [
+          {
+            kind: "seat",
+            seatId: "missing-seat",
+            position: { x: 0, y: 0, z: 0 },
+            rotation: 0,
+          },
+        ],
+      });
+      expect.unreachable("should throw INVALID_ARGUMENT");
+    } catch (err) {
+      expect(isVenueError(err, "INVALID_ARGUMENT")).toBe(true);
+      if (isVenueError(err)) {
+        expect(err.context?.seatId).toBe("missing-seat");
+      }
+    }
+
+    // 6. undo/redo restoring structural changes are also blocked when target entity is locked
+    let dynamicLocked = false;
+    const dynSession = createSceneSession(sceneSnapshot(unlockedDoc, 0), {
+      locked: (id) => dynamicLocked && id === "obj-dyn",
+    });
+    const d1 = dynSession.commit({
+      documentId: unlockedDoc.id,
+      baseRevision: 0,
+      objects: [{ op: "add", entity: makeObj("obj-dyn", "layer-open") }],
+    });
+    dynamicLocked = true;
+    try {
+      dynSession.undo(d1.geometryRevision);
+      expect.unreachable("should throw ENTITY_LOCKED on undo");
+    } catch (err) {
+      expect(isVenueError(err, "ENTITY_LOCKED")).toBe(true);
+      if (isVenueError(err)) {
+        expect(err.context?.entityId).toBe("obj-dyn");
+      }
+    }
+    dynamicLocked = false;
+    const d2 = dynSession.undo(d1.geometryRevision);
+    dynamicLocked = true;
+    try {
+      dynSession.redo(d2.geometryRevision);
+      expect.unreachable("should throw ENTITY_LOCKED on redo");
+    } catch (err) {
+      expect(isVenueError(err, "ENTITY_LOCKED")).toBe(true);
+      if (isVenueError(err)) {
+        expect(err.context?.entityId).toBe("obj-dyn");
+      }
+    }
+  });
 });
 
 describe("createVisualFeed", () => {

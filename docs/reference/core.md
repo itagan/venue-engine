@@ -1,15 +1,15 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 离线编辑核心
 
-`@itagan/venue-engine/core` · `0.17.0-alpha.1` · [使用指南](/guide/editing) · [入口速查](/guide/api)
+`@itagan/venue-engine/core` · `0.18.0-alpha.0` · [使用指南](/guide/editing) · [入口速查](/guide/api)
 
 ## 运行时导出
 
-`aisleCuts`、`align`、`block`、`bounds`、`box`、`buildStands`、`canSplitGrid`、`canSplitRows`、`capacity`、`clearPosition`、`clone`、`constrainDrag`、`constrainFeature`、`createEditor`、`createGestures`、`createInteraction`、`createSceneInput`、`describeRow`、`drawFeature`、`editorCommand`、`fanCenter`、`fanControls`、`fanHandle`、`fanMetrics`、`fanTips`、`featureAt`、`fillBoundary`、`fitFanArc`、`geometry`、`joinTargets`、`joinWithAisle`、`layoutOf`、`mergeCurved`、`mergeGrids`、`names`、`nudgeDelta`、`numberConflict`、`numberingPreview`、`objectAt`、`objectGesture`、`objectHandle`、`obstacles`、`overlapsFan`、`placeCaptions`、`placeFan`、`plainState`、`resetSeatIds`、`reshapeFan`、`ringTemplate`、`rowCount`、`rowIndex`、`rowMode`、`rowSlots`、`rowText`、`sameRing`、`seatId`、`seatNumber`、`seats`、`splitGrid`、`splitRows`、`stadiumLayers`、`standEdge`、`synchronizeFills`、`tools`、`uid`、`uniformRing`、`validate`
+`TOOL_DESCRIPTORS`、`aisleCuts`、`align`、`block`、`bounds`、`box`、`buildStands`、`canSplitGrid`、`canSplitRows`、`capacity`、`clearPosition`、`clone`、`constrainDrag`、`constrainFeature`、`createEditor`、`createGestures`、`createInteraction`、`createSceneInput`、`describeRow`、`drawFeature`、`editorCommand`、`fanCenter`、`fanControls`、`fanHandle`、`fanMetrics`、`fanTips`、`featureAt`、`fillBoundary`、`fitFanArc`、`geometry`、`joinTargets`、`joinWithAisle`、`layoutOf`、`mergeCurved`、`mergeGrids`、`names`、`nudgeDelta`、`numberConflict`、`numberingPreview`、`objectAt`、`objectGesture`、`objectHandle`、`obstacles`、`overlapsFan`、`placeCaptions`、`placeFan`、`plainState`、`resetSeatIds`、`reshapeFan`、`resolveToolDescriptors`、`ringTemplate`、`rowCount`、`rowIndex`、`rowMode`、`rowSlots`、`rowText`、`sameRing`、`seatId`、`seatNumber`、`seats`、`splitGrid`、`splitRows`、`stadiumLayers`、`standEdge`、`synchronizeFills`、`tools`、`uid`、`uniformRing`、`validate`
 
 ## 类型导出
 
-`BatchOrder`、`BendGesture`、`Block`、`Caption`、`Cell`、`Contact`、`CreateGesture`、`EditObject`、`Editor`、`EditorOptions`、`FanGrip`、`FanSection`、`FeatureBox`、`Gesture`、`GestureBase`、`GesturePort`、`GesturePose`、`Guide`、`HitResult`、`InputPoint`、`InteractionHost`、`InteractionPort`、`KeyboardInput`、`Kind`、`Layout`、`MeasureGesture`、`Motion`、`MoveGesture`、`NumberingOptions`、`ObjectChange`、`Override`、`PointerInput`、`ResizeGesture`、`RingOptions`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`Seat`、`SeatMoveGesture`、`Shape`、`Size`、`SpaceItem`、`StadiumOptions`、`StateFactory`、`Tool`、`VertexGesture`
+`BatchOrder`、`BendGesture`、`Block`、`Caption`、`Cell`、`Contact`、`CreateGesture`、`EditObject`、`Editor`、`EditorOptions`、`FanGrip`、`FanSection`、`FeatureBox`、`Gesture`、`GestureBase`、`GesturePort`、`GesturePose`、`Guide`、`HitResult`、`InputPoint`、`InteractionHost`、`InteractionPort`、`KeyboardInput`、`Kind`、`Layout`、`MeasureGesture`、`Motion`、`MoveGesture`、`NumberingOptions`、`ObjectChange`、`Override`、`PointerInput`、`ResizeGesture`、`ResolveToolDescriptorsOptions`、`RingOptions`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`Seat`、`SeatMoveGesture`、`Shape`、`Size`、`SpaceItem`、`StadiumOptions`、`StateFactory`、`Tool`、`ToolDescriptor`、`ToolGroup`、`VertexGesture`
 
 ## 完整声明
 

@@ -1,6 +1,15 @@
 # CHANGELOG 版本变更记录
 
-所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.17.0-alpha.1` 为当前预发布版本（`0.11.0-alpha.2` 已发布至 npm dist-tag `alpha`）；此前的 `*-local.0` 均为本地验证版本，未发布。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
+所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.18.0-alpha.0` 为当前预发布版本（`0.11.0-alpha.2` 已发布至 npm dist-tag `alpha`）；此前的 `*-local.0` 均为本地验证版本，未发布。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
+
+## [0.18.0-alpha.0]
+
+- **I1 — 参数化重建两阶段身份匹配与退休 ID 防护**：`rebuildEntityFromParametric` 先全局精确匹配 `anchorId`，再对无 `anchorId` 存量旧座按网格回退；新增 `retiredIdPolicy?: "throw" | "reassign"`，杜绝退休座位 ID 被静默复用或从 `removed` 漏报。
+- **I2 — `SceneSession` 目标锁定图层检查与参数化上限/语义对齐**：拦截向锁定图层 `add` 或 `replace` 移入实体；导出 `MAX_PARAMETRIC_SEATS = 15_000` 并在分配前校验参数与上限；`buildRows` 对齐 `extra` 语义（与 `Plan` 绘图单位保持米制边界独立）。
+- **I3 — 无头几何变更影响报告（`diffVenueDocuments`）**：新增纯函数 `diffVenueDocuments` 分类输出座位/实体变更与受保护对象冲突，与 `compareSeats` 互补并保持 100% 兼容。
+- **E1 — 稳定座位查询与框架无关工具元数据**：新增 `querySeats` / `querySeatIds`（支持 `visibleOnly` 与组合筛选）及 `TOOL_DESCRIPTORS` / `resolveToolDescriptors`（覆盖全部 11 个内置工具，保留 `tools` 与 `names` 兼容）。
+- **E2 — 结构化错误 `context` 补齐**：补全 `parametric` / `session` / `viewer` 关键 `VenueError` 的对象 ID、图层 ID、修订与限额上下文。
+- **R1 — 三包版本对齐**：`@itagan/venue-engine`、`@itagan/venue-seating`、`@itagan/venue-three` 统一升至 `0.18.0-alpha.0` 并同步 API 文档与体积预算基线。
 
 ## [0.17.0-alpha.1]
 

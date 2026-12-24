@@ -4,6 +4,7 @@ export * from "@itagan/venue-placement";
 export * from "./document";
 export * from "./spatial";
 export * from "./seat-state";
+export * from "./diff";
 export interface Plan {
   id: string;
   name: string;

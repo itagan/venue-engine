@@ -1,15 +1,15 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 离线设计器
 
-`@itagan/venue-engine/editor` · `0.17.0-alpha.1` · [使用指南](/guide/editing) · [入口速查](/guide/api)
+`@itagan/venue-engine/editor` · `0.18.0-alpha.0` · [使用指南](/guide/editing) · [入口速查](/guide/api)
 
 ## 运行时导出
 
-`VenueEditor`、`clone`、`createEditor`、`createInteraction`、`createScene`、`names`、`numberConflict`、`readPlan`、`tools`、`validate`
+`TOOL_DESCRIPTORS`、`VenueEditor`、`clone`、`createEditor`、`createInteraction`、`createScene`、`names`、`numberConflict`、`readPlan`、`resolveToolDescriptors`、`tools`、`validate`
 
 ## 类型导出
 
-`CacheBudget`、`Cell`、`Editor`、`EditorTool`、`EntityRenderContext`、`FanSection`、`Layout`、`Plan`、`StateFactory`、`Tool`、`ToolPoint`、`ViewerLabels`、`ViewerRenderHooks`、`ViewerTheme`
+`CacheBudget`、`Cell`、`Editor`、`EditorTool`、`EntityRenderContext`、`FanSection`、`Layout`、`Plan`、`ResolveToolDescriptorsOptions`、`StateFactory`、`Tool`、`ToolDescriptor`、`ToolGroup`、`ToolPoint`、`ViewerLabels`、`ViewerRenderHooks`、`ViewerTheme`
 
 ## 完整声明
 

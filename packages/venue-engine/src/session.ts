@@ -20,7 +20,9 @@ export function sceneSnapshot(
   geometryRevision: number,
 ): SceneSnapshot {
   if (!Number.isSafeInteger(geometryRevision) || geometryRevision < 0)
-    throw new VenueError("INVALID_ARGUMENT", "场景修订无效");
+    throw new VenueError("INVALID_ARGUMENT", "场景修订无效", {
+      geometryRevision,
+    });
   const document = input as VenueDocument;
   const error = validateVenueDocument(document);
   if (error) throw new VenueError("INVALID_DOCUMENT", error);
@@ -94,7 +96,9 @@ export function createSceneSession(
   let current = sceneSnapshot(initial.document, initial.geometryRevision);
   const limit = policy.historyLimit ?? 80;
   if (!Number.isSafeInteger(limit) || limit < 0)
-    throw new VenueError("INVALID_ARGUMENT", "历史上限无效");
+    throw new VenueError("INVALID_ARGUMENT", "历史上限无效", {
+      historyLimit: limit,
+    });
   const indexEntities = () =>
     new Map(current.document.entities.map((e, i) => [e.id, i]));
   let entities = indexEntities();
@@ -113,7 +117,10 @@ export function createSceneSession(
       revision !== current.geometryRevision ||
       revision >= Number.MAX_SAFE_INTEGER
     )
-      throw new VenueError("REVISION_MISMATCH", "几何修订不匹配");
+      throw new VenueError("REVISION_MISMATCH", "几何修订不匹配", {
+        baseRevision: revision,
+        currentRevision: current.geometryRevision,
+      });
   }
   function prepare(command: SceneCommand) {
     check(command.baseRevision);
@@ -131,7 +138,9 @@ export function createSceneSession(
     for (const edit of command.edits ?? []) {
       const index = entities.get(edit.entityId);
       if (index === undefined || delta.entities.has(index))
-        throw new VenueError("INVALID_ARGUMENT", "实体不存在或重复");
+        throw new VenueError("INVALID_ARGUMENT", "实体不存在或重复", {
+          entityId: edit.entityId,
+        });
       const e = current.document.entities[index];
       for (const part of e.appearance?.parts ?? [])
         if (part.id)
@@ -139,7 +148,9 @@ export function createSceneSession(
       const { x, y, z } = edit.position;
       const angle = edit.rotation - e.rotation;
       if (![x, y, z, angle].every(Number.isFinite))
-        throw new VenueError("INVALID_ARGUMENT", "位姿无效");
+        throw new VenueError("INVALID_ARGUMENT", "位姿无效", {
+          entityId: edit.entityId,
+        });
       const cos = Math.cos((angle * Math.PI) / 180),
         sin = Math.sin((angle * Math.PI) / 180);
       const move = (p: Position3) => {
@@ -155,7 +166,9 @@ export function createSceneSession(
           !Number.isFinite(target.y) ||
           !Number.isFinite(target.z)
         )
-          throw new VenueError("INVALID_ARGUMENT", "坐标溢出");
+          throw new VenueError("INVALID_ARGUMENT", "坐标溢出", {
+            entityId: edit.entityId,
+          });
         return target;
       };
       delta.entities.set(index, {
@@ -169,7 +182,10 @@ export function createSceneSession(
         const seat = current.document.seats[i];
         const rotation = seat.rotation + angle;
         if (!Number.isFinite(rotation))
-          throw new VenueError("INVALID_ARGUMENT", "角度溢出");
+          throw new VenueError("INVALID_ARGUMENT", "角度溢出", {
+            entityId: edit.entityId,
+            seatId: seat.id,
+          });
         delta.seats.set(i, {
           ...seat,
           position: move(seat.position),
@@ -183,18 +199,26 @@ export function createSceneSession(
       if (edit.kind === "seat") {
         const i = seatIndex.get(edit.seatId);
         if (i === undefined || delta.seats.has(i))
-          throw new VenueError("INVALID_ARGUMENT", "座位不存在或重复");
+          throw new VenueError("INVALID_ARGUMENT", "座位不存在或重复", {
+            seatId: edit.seatId,
+          });
         const seat = current.document.seats[i];
         const { x, y, z } = edit.position;
         if (![x, y, z, edit.rotation].every(Number.isFinite))
-          throw new VenueError("INVALID_ARGUMENT", "座位位姿无效");
+          throw new VenueError("INVALID_ARGUMENT", "座位位姿无效", {
+            seatId: edit.seatId,
+            entityId: seat.entityId,
+          });
         const owner = current.document.entities[entities.get(seat.entityId)!];
         const a = (owner.rotation * Math.PI) / 180;
         const localX =
           Math.cos(a) * (x - owner.position.x) +
           Math.sin(a) * (z - owner.position.z);
         if (!Number.isFinite(localX))
-          throw new VenueError("INVALID_ARGUMENT", "坐标溢出");
+          throw new VenueError("INVALID_ARGUMENT", "坐标溢出", {
+            seatId: edit.seatId,
+            entityId: seat.entityId,
+          });
         delta.seats.set(i, {
           ...seat,
           position: { x, y, z },
@@ -210,12 +234,18 @@ export function createSceneSession(
           seenParts.has(key) ||
           !edit.partId
         )
-          throw new VenueError("INVALID_ARGUMENT", "组件不存在或重复");
+          throw new VenueError("INVALID_ARGUMENT", "组件不存在或重复", {
+            entityId: edit.entityId,
+            partId: edit.partId,
+          });
         const e = delta.entities.get(index) ?? current.document.entities[index];
         const parts = e.appearance?.parts?.slice();
         const i = parts?.findIndex((p) => p.id === edit.partId) ?? -1;
         if (!parts || i < 0)
-          throw new VenueError("INVALID_ARGUMENT", "桌面组件不存在");
+          throw new VenueError("INVALID_ARGUMENT", "桌面组件不存在", {
+            entityId: edit.entityId,
+            partId: edit.partId,
+          });
         const old = parts[i];
         const {
           x,
@@ -235,6 +265,7 @@ export function createSceneSession(
           throw new VenueError(
             "INVALID_ARGUMENT",
             "组件超出桌面范围或尺寸无效",
+            { entityId: edit.entityId, partId: edit.partId },
           );
         parts[i] = {
           ...old,
@@ -274,6 +305,7 @@ export function createSceneSession(
           throw new VenueError(
             "INVALID_ARGUMENT",
             "自定义对象不存在、重复或包含座位",
+            { entityId: id },
           );
         changed.add(id);
         if (edit.op === "remove") {
@@ -281,7 +313,9 @@ export function createSceneSession(
           continue;
         }
         if (edit.op !== "add" && edit.op !== "replace")
-          throw new VenueError("INVALID_ARGUMENT", "对象操作无效");
+          throw new VenueError("INVALID_ARGUMENT", "对象操作无效", {
+            entityId: id,
+          });
         const item = structuredClone(edit.entity);
         const outline = item.outline;
         if (
@@ -294,7 +328,9 @@ export function createSceneSession(
           new Set(outline.map((p) => JSON.stringify([p.x, p.z]))).size !==
             outline.length
         )
-          throw new VenueError("INVALID_ARGUMENT", "自定义对象轮廓无效");
+          throw new VenueError("INVALID_ARGUMENT", "自定义对象轮廓无效", {
+            entityId: id,
+          });
         if (item.holes?.length) {
           for (const hole of item.holes) {
             if (
@@ -306,7 +342,9 @@ export function createSceneSession(
               new Set(hole.map((p) => JSON.stringify([p.x, p.z]))).size !==
                 hole.length
             )
-              throw new VenueError("INVALID_ARGUMENT", "自定义对象孔洞无效");
+              throw new VenueError("INVALID_ARGUMENT", "自定义对象孔洞无效", {
+                entityId: id,
+              });
           }
         }
         if (edit.op === "add") additions.push(immutable(item));
@@ -356,6 +394,7 @@ export function createSceneSession(
       inverse.parts = delta.parts;
     }
     if (delta.structure) {
+      const affectedIds = new Set(delta.structure.ids);
       for (const id of delta.structure.ids) {
         const lid = isLayerLocked(id);
         if (lid || policy.locked?.(id))
@@ -363,6 +402,18 @@ export function createSceneSession(
             entityId: id,
             ...(lid ? { layerId: lid } : {}),
           });
+      }
+      for (const item of delta.structure.items) {
+        if (
+          affectedIds.has(item.id) &&
+          item.layerId &&
+          lockedLayers.has(item.layerId)
+        ) {
+          throw new VenueError("ENTITY_LOCKED", "实体已锁定", {
+            entityId: item.id,
+            layerId: item.layerId,
+          });
+        }
       }
       inverse.structure = {
         items: document.entities,

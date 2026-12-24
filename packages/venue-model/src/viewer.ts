@@ -472,8 +472,11 @@ export function createViewer(document: VenueDocument) {
       return index.get(id);
     },
     select(ids: readonly string[]) {
-      if (ids.some((id) => !index.has(id)))
-        throw new VenueError("UNKNOWN_SEAT", "座位不存在");
+      const missingSeatId = ids.find((id) => !index.has(id));
+      if (missingSeatId !== undefined)
+        throw new VenueError("UNKNOWN_SEAT", "座位不存在", {
+          seatId: missingSeatId,
+        });
       selection = new Set(ids);
       emit();
     },
@@ -519,4 +522,78 @@ export function visibleEntities(doc: VenueDocument) {
   return doc.entities.filter(
     (e) => !e.layerId || layers.get(e.layerId)?.visible !== false,
   );
+}
+
+export interface SeatQueryFilter {
+  floorId?: string;
+  entityId?: string;
+  entityIds?: readonly string[];
+  layerId?: string;
+  styleId?: string;
+  rowLabel?: string;
+  accessible?: boolean;
+  companion?: boolean;
+  /** Skip seats belonging to entities on hidden layers when true. Defaults to false. */
+  visibleOnly?: boolean;
+  predicate?: (seat: Readonly<VenueSeat>) => boolean;
+}
+
+/** Query seats from a VenueDocument using pure, framework-agnostic structural filters. */
+export function querySeats(
+  document: Readonly<VenueDocument>,
+  filter?: SeatQueryFilter,
+): VenueSeat[] {
+  if (!filter) return document.seats.slice();
+  const entityIdSet = filter.entityIds ? new Set(filter.entityIds) : undefined;
+  let entityLayers: Map<string, string | undefined> | undefined;
+  let hiddenLayers: Set<string> | undefined;
+  if (filter.layerId !== undefined || filter.visibleOnly) {
+    entityLayers = new Map(
+      document.entities.map((entity) => [entity.id, entity.layerId]),
+    );
+  }
+  if (filter.visibleOnly) {
+    hiddenLayers = new Set(
+      (document.layers ?? [])
+        .filter((layer) => layer.visible === false)
+        .map((layer) => layer.id),
+    );
+  }
+  const out: VenueSeat[] = [];
+  for (const seat of document.seats) {
+    if (filter.floorId !== undefined && seat.floorId !== filter.floorId)
+      continue;
+    if (filter.entityId !== undefined && seat.entityId !== filter.entityId)
+      continue;
+    if (entityIdSet && !entityIdSet.has(seat.entityId)) continue;
+    if (filter.styleId !== undefined && seat.styleId !== filter.styleId)
+      continue;
+    if (filter.rowLabel !== undefined && seat.rowLabel !== filter.rowLabel)
+      continue;
+    if (
+      filter.accessible !== undefined &&
+      seat.accessible !== filter.accessible
+    )
+      continue;
+    if (filter.companion !== undefined && seat.companion !== filter.companion)
+      continue;
+    if (filter.layerId !== undefined) {
+      if (entityLayers!.get(seat.entityId) !== filter.layerId) continue;
+    }
+    if (filter.visibleOnly) {
+      const layerId = entityLayers!.get(seat.entityId);
+      if (layerId !== undefined && hiddenLayers!.has(layerId)) continue;
+    }
+    if (filter.predicate && !filter.predicate(seat)) continue;
+    out.push(seat);
+  }
+  return out;
+}
+
+/** Return matching seat IDs for a VenueDocument query filter. */
+export function querySeatIds(
+  document: Readonly<VenueDocument>,
+  filter?: SeatQueryFilter,
+): string[] {
+  return querySeats(document, filter).map((seat) => seat.id);
 }
