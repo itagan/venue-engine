@@ -78,6 +78,7 @@ export function createScene(
   );
   const overview = createOverview(Math.sqrt(limits.overviewBytes / 4));
   let overviewVersion = 0;
+  let overviewDirty = true;
   let draftNode: Container | undefined;
 
   const input = createInteraction(ed, {
@@ -139,17 +140,27 @@ export function createScene(
   }
   const stop = [
     ed.on("toolChange", toolsPort.api.sync),
-    ed.on("change", () => {
-      overviewVersion++;
-      overview.invalidate();
-      input.clearMeasure();
-      clearHover();
+    ed.on("change", (change) => {
+      overviewDirty = true;
+      if (overview.sprite.visible) {
+        overviewVersion++;
+        overview.invalidate();
+        overviewDirty = false;
+      }
+      if (change?.source !== "preview") {
+        input.clearMeasure();
+        clearHover();
+      }
       redraw();
     }),
     ed.on("selectionChange", redraw),
     ed.on("areaChange", () => {
-      overviewVersion++;
-      overview.invalidate();
+      overviewDirty = true;
+      if (overview.sprite.visible) {
+        overviewVersion++;
+        overview.invalidate();
+        overviewDirty = false;
+      }
       cancel();
       fit();
     }),
@@ -280,6 +291,11 @@ export function createScene(
       !preview.value && !draft && totalSeats >= 2000 && view.scale.x < 0.42;
     if (useOverview) {
       if (limits.releaseInactive && !overview.sprite.visible) painted.release();
+      if (overviewDirty) {
+        overviewVersion++;
+        overview.invalidate();
+        overviewDirty = false;
+      }
       const vectorBlocks = selection.size
         ? shapes.value.filter(
             (s) =>

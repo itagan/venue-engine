@@ -4,6 +4,22 @@
 
 ## [Unreleased]
 
+## [0.19.0-alpha.0]
+
+- **T1 — 结构化编辑变更集与显式事务原语（`./core` & `./editor`）**：
+  - 新增 `EditorChangeKind`（`"pose" | "style" | "geometry" | "structure" | "area" | "meta" | "reset"`）、`EditorChangeSource`（`"commit" | "preview" | "cancel" | "undo" | "redo" | "open"`）、`EditorChangeSet`、`EditorTransaction` 与纯函数 `diffPlanChanges` / `reconcilePlanBlocks`；
+  - `createEditor` 与 `VenueEditor` 新增 `beginTransaction(label?)`（`preview` / `commit` / `cancel`，禁止嵌套并发事务，结束状态调用抛 `VenueError`）与 `lastChange`；`on("change", (change?) => void)` 向后兼容地透传冻结变更集，不破坏无参回调；
+  - `commit` / `edit` 采用浅壳对比快路径（原地修改嵌套字段时自动回退至快照对比），在 100% 保持分类精度的同时消除每次提交对完整 `Plan` 的 `JSON.parse` 开销。
+- **T2 — O(1) 几何缓存快路径与历史块引用对账**：
+  - 重构 `packages/venue-core/src/editor-geometry-cache.ts`，以 O(1) 标量/引用字段比对替代每帧对 `seatIds` / `overrides` 的 `JSON.stringify`；同步在 `editor.ts` 全部内置样式修改路径中采用不可变 `overrides` 替换；
+  - `undo` / `redo` / `cancel` 与填充回滚接入 `reconcilePlanBlocks`，对未修改分块复用原 `Block` 对象引用以保留 `WeakMap` 几何缓存；
+  - 5,000 / 10,000 席真实场馆（含全量 `seatIds` + 25% `overrides`）基准对比 `0.18.0-alpha.0`：帧几何读取耗时降低 **98.2%–99.7%**（`0.38 → 0.007 ms` / `0.75 → 0.002 ms`），微调提交+读取降低 **45.0%–45.8%**（`2.09 → 1.15 ms` / `4.17 → 2.26 ms`），撤销/重做+重建降低 **38.6%–48.3%**，事务 `preview` 单帧仅 **`0.021–0.030 ms`**。
+- **T3 — 2D 编辑器场景增量失效与 `VenueEditor` 透传**：
+  - `createScene` 接入 `EditorChangeSet`：`"preview"` 变更期间保留测量与悬停态；概览纹理改为 `overviewDirty` 延迟失效（在详情编辑态下不反复销毁/重建概览纹理，仅切回概览态时重建）；
+  - `VenueEditor` 透传 `beginTransaction`、`lastChange` 与带变更集载荷的 `on("change", fn)`。
+- **T4 — 回归测试、三包版本对齐与预算基线**：
+  - 新增 `tests/vitest/editor-transaction.test.ts` 与 `tests/vitest/geometry-cache.test.ts`；`@itagan/venue-engine`、`@itagan/venue-seating`、`@itagan/venue-three` 三包及 `peerDependencies` 统一升至 `0.19.0-alpha.0`，同步自动 API 参考文档与 `reviews/budgets.json`。
+
 ## [0.18.0-alpha.0]
 
 - **I1 — 参数化重建两阶段身份匹配与退休 ID 防护**：

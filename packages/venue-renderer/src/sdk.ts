@@ -33,12 +33,18 @@ export {
   names,
   TOOL_DESCRIPTORS,
   resolveToolDescriptors,
+  diffPlanChanges,
+  reconcilePlanBlocks,
   type Cell,
   type Editor,
   type StateFactory,
   type ToolGroup,
   type ToolDescriptor,
   type ResolveToolDescriptorsOptions,
+  type EditorChangeKind,
+  type EditorChangeSource,
+  type EditorChangeSet,
+  type EditorTransaction,
 } from "@itagan/venue-core";
 export type { Plan, Layout, Tool };
 
@@ -76,10 +82,27 @@ export class VenueEditor {
     });
   }
   on(
-    event: "change" | "selectionChange" | "toolChange" | "areaChange",
+    event: "change",
+    fn: (change?: import("@itagan/venue-core").EditorChangeSet) => void,
+  ): () => void;
+  on(
+    event: "selectionChange" | "toolChange" | "areaChange",
     fn: () => void,
+  ): () => void;
+  on(
+    event: "change" | "selectionChange" | "toolChange" | "areaChange",
+    fn: (change?: import("@itagan/venue-core").EditorChangeSet) => void,
   ) {
-    return this.core.on(event, fn);
+    return event === "change"
+      ? this.core.on("change", fn)
+      : this.core.on(event, fn as () => void);
+  }
+  get lastChange() {
+    return this.core.lastChange;
+  }
+  beginTransaction(label?: string) {
+    this.scene.cancel();
+    return this.core.beginTransaction(label);
   }
   exportDocument() {
     return toVenueDocument(this.core.plan.value);

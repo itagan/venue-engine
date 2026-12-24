@@ -1,6 +1,6 @@
 # SDK 迭代路线图与重构计划
 
-当前版本为 `0.18.0-alpha.0`。本轮聚焦参数化座位身份正确性、图层锁定安全校验、无头几何影响报告（`diffVenueDocuments`）、稳定座位查询（`querySeats`）、框架无关工具元数据（`TOOL_DESCRIPTORS`）与结构化错误上下文补齐。后续计划推进 `0.19` 增量编辑事务与局部失效优化，最后进入性能验证和公开 API 冻结。
+当前版本为 `0.19.0-alpha.0`。本轮落地结构化编辑变更集（`EditorChangeSet`）、显式编辑事务原语（`beginTransaction`）、O(1) 几何缓存快路径与历史块引用对账（`reconcilePlanBlocks`），以及 2D 编辑器场景概览延迟失效优化。后续进入性能验证和公开 API 冻结。
 
 > 以下为 0.9 阶段的历史评审和备选方案。当前架构与迁移方式见[架构指南](./architecture)和[迁移说明](./migration)。
 
