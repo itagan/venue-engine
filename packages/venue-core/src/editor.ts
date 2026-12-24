@@ -291,7 +291,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     dirty = computed(() => saved.value !== serialized.value);
   const past = ref<string[]>([]),
     future = ref<string[]>([]);
-  const snapshot = () =>
+  const serializeState = () =>
     '{"plan":' +
     serialized.value +
     ',"index":' +
@@ -309,7 +309,25 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
       })),
     };
   }
+  let lastSnapshotText = "";
+  let lastSnapshotShallow: Plan | undefined;
+  const snapshot = () => {
+    const text = serializeState();
+    lastSnapshotText = text;
+    lastSnapshotShallow = shallowPlan(plan.value);
+    return text;
+  };
   let activeTransaction = false;
+  let txToken = 0;
+  function assertNoActiveTransaction(label?: string) {
+    if (activeTransaction) {
+      throw new VenueError(
+        "CONFLICT",
+        "已有进行中的编辑事务",
+        label !== undefined ? { label } : undefined,
+      );
+    }
+  }
   function commitInternal(
     before: string,
     beforeShallow?: Plan,
@@ -336,7 +354,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
         return undefined;
       }
     }
-    if (before === snapshot()) return undefined;
+    if (before === serializeState()) return undefined;
     let change: EditorChangeSet;
     if (beforeShallow && !previous) {
       change = diffPlanChanges(beforeShallow, plan.value, "commit", label);
@@ -367,34 +385,34 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     return change;
   }
   function commit(before: string, label?: string): EditorChangeSet | undefined {
-    return commitInternal(before, undefined, label);
+    assertNoActiveTransaction(label);
+    const cached =
+      before === lastSnapshotText ? lastSnapshotShallow : undefined;
+    return commitInternal(before, cached, label);
   }
   function edit(fn: () => void) {
-    const before = snapshot();
+    assertNoActiveTransaction();
+    const before = serializeState();
     const beforeShallow = shallowPlan(plan.value);
     fn();
     commitInternal(before, beforeShallow);
   }
   function beginTransaction(label?: string): EditorTransaction {
-    if (activeTransaction) {
-      throw new VenueError(
-        "CONFLICT",
-        "已有进行中的编辑事务",
-        label !== undefined ? { label } : undefined,
-      );
-    }
+    assertNoActiveTransaction(label);
     activeTransaction = true;
+    const token = ++txToken;
     let active = true;
-    const beforeSnapshot = snapshot();
+    const isActive = () => active && activeTransaction && txToken === token;
+    const beforeSnapshot = serializeState();
     const baseShallow = shallowPlan(plan.value);
     let baseFull: Plan | undefined;
     return {
       get active() {
-        return active;
+        return isActive();
       },
       ...(label !== undefined ? { label } : {}),
       preview(fn: () => void) {
-        if (!active) {
+        if (!isActive()) {
           throw new VenueError("INVALID_ARGUMENT", "编辑事务已结束");
         }
         fn();
@@ -409,7 +427,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
           change.kind === "meta" &&
           change.areaIds.length === 0 &&
           change.blockIds.length === 0 &&
-          beforeSnapshot !== snapshot()
+          beforeSnapshot !== serializeState()
         ) {
           baseFull = (
             JSON.parse(beforeSnapshot) as {
@@ -424,7 +442,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
         emit("change", change);
       },
       commit() {
-        if (!active) {
+        if (!isActive()) {
           throw new VenueError("INVALID_ARGUMENT", "编辑事务已结束");
         }
         active = false;
@@ -432,7 +450,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
         return commitInternal(beforeSnapshot, baseFull ?? baseShallow, label);
       },
       cancel() {
-        if (!active) return;
+        if (!isActive()) return;
         active = false;
         activeTransaction = false;
         const previous = JSON.parse(beforeSnapshot) as {
@@ -457,11 +475,12 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     emit("toolChange");
   }
   function history(redo = false) {
+    assertNoActiveTransaction();
     const from = redo ? future : past,
       to = redo ? past : future;
     if (!from.value.length) return;
     const beforePlan = plan.value;
-    remember(to.value, snapshot());
+    remember(to.value, serializeState());
     const r = JSON.parse(restore(from.value)) as {
       plan: Plan;
       index: number;
@@ -484,6 +503,9 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
   }
   function open(p: Plan, fresh = false) {
     activeTransaction = false;
+    txToken++;
+    lastSnapshotText = "";
+    lastSnapshotShallow = undefined;
     const beforePlan = plan.value;
     const nextPlan = clone(p);
     const change = diffPlanChanges(beforePlan, nextPlan, "open");

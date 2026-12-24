@@ -213,4 +213,75 @@ describe("createEditor transactions & EditorChangeSet (T1)", () => {
     tx.cancel();
     expect(ed.area.value.blocks[0].overrides["0-0"].removed).toBeUndefined();
   });
+
+  it("blocks concurrent edit/commit/undo/redo during an active transaction and invalidates on open()", () => {
+    const ed = createEditor(makePlan());
+    ed.select([ed.area.value.blocks[0].id]);
+    ed.nudge(5, 0); // populate past stack
+
+    const tx = ed.beginTransaction("exclusive");
+    tx.preview(() => {
+      ed.area.value.blocks[0].x += 10;
+    });
+
+    for (const op of [
+      () => ed.edit(() => {}),
+      () => ed.nudge(1, 0),
+      () => ed.commit(ed.snapshot()),
+      () => ed.undo(),
+      () => ed.redo(),
+    ]) {
+      try {
+        op();
+        expect.unreachable("should throw CONFLICT");
+      } catch (err) {
+        expect(isVenueError(err, "CONFLICT")).toBe(true);
+      }
+    }
+
+    // open() immediately invalidates the active transaction
+    const nextPlan = makePlan();
+    nextPlan.id = "fresh-plan";
+    ed.open(nextPlan);
+    expect(tx.active).toBe(false);
+
+    // cancel() on an invalidated transaction is a safe no-op and does not overwrite the new plan
+    tx.cancel();
+    expect(ed.plan.value.id).toBe("fresh-plan");
+
+    // commit() on an invalidated transaction throws INVALID_ARGUMENT
+    try {
+      tx.commit();
+      expect.unreachable("should throw INVALID_ARGUMENT");
+    } catch (err) {
+      expect(isVenueError(err, "INVALID_ARGUMENT")).toBe(true);
+    }
+  });
+
+  it("fast-paths snapshot()+commit(before) used by interactive drags and classifies changes accurately", () => {
+    const ed = createEditor(makePlan());
+    const b0 = ed.area.value.blocks[0];
+    const before = ed.snapshot();
+    b0.x += 20;
+    const change = ed.commit(before, "interactive-drag");
+    expect(change).toEqual({
+      kind: "pose",
+      source: "commit",
+      areaIds: ["a1"],
+      blockIds: [b0.id],
+      label: "interactive-drag",
+    });
+
+    // Fallback still catches in-place nested override mutation via snapshot()+commit()
+    b0.overrides["0-0"] = { band: "std" };
+    const beforeNested = ed.snapshot();
+    b0.overrides["0-0"].band = "vip";
+    const nestedChange = ed.commit(beforeNested);
+    expect(nestedChange).toEqual({
+      kind: "style",
+      source: "commit",
+      areaIds: ["a1"],
+      blockIds: [b0.id],
+    });
+  });
 });

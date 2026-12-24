@@ -105,4 +105,22 @@ describe("createGeometryCache & structural sharing on undo/redo (T2)", () => {
       expect(ed.shapes.value[i + 1]).toBe(untouchedShapes[i]);
     }
   });
+
+  it("invalidates cache when rowOffsets or rowWidths are mutated in-place", () => {
+    const shapeFor = createGeometryCache();
+    const b = block("rows", "R2", 0, 0, "b1", { rows: 2, cols: 3 });
+    b.rowOffsets = [0, 0];
+    b.rowWidths = [3, 3];
+    const s1 = shapeFor(b);
+    expect(shapeFor(b)).toBe(s1);
+
+    b.rowOffsets[1] = 2;
+    const s2 = shapeFor(b);
+    expect(s2).not.toBe(s1);
+    expect(shapeFor(b)).toBe(s2);
+
+    b.rowWidths[0] = 4;
+    const s3 = shapeFor(b);
+    expect(s3).not.toBe(s2);
+  });
 });

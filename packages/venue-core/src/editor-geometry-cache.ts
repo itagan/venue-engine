@@ -8,6 +8,8 @@ interface CacheEntry {
   ellipseB: number | undefined;
   ellipseStart: number | undefined;
   ellipseEnd: number | undefined;
+  rowOffsets: readonly number[] | undefined;
+  rowWidths: readonly number[] | undefined;
   shape: CachedShape;
 }
 
@@ -50,8 +52,6 @@ function extractDeps(b: Block): readonly unknown[] {
     b.z,
     b.rise,
     b.seatNamespace,
-    b.rowOffsets,
-    b.rowWidths,
     b.path,
     b.polygon,
     b.seatIds,
@@ -70,24 +70,15 @@ function sameDeps(
     prev.ellipseA !== el?.a ||
     prev.ellipseB !== el?.b ||
     prev.ellipseStart !== el?.start ||
-    prev.ellipseEnd !== el?.end
+    prev.ellipseEnd !== el?.end ||
+    !sameNumbers(prev.rowOffsets, b.rowOffsets) ||
+    !sameNumbers(prev.rowWidths, b.rowWidths)
   ) {
     return false;
   }
   const pd = prev.deps;
   for (let i = 0; i < pd.length; i++) {
-    if (Object.is(pd[i], next[i])) continue;
-    // Allow small numeric arrays (rowOffsets/rowWidths) to match by value if cloned.
-    if (
-      (i === 25 || i === 26) &&
-      sameNumbers(
-        pd[i] as readonly number[] | undefined,
-        next[i] as readonly number[] | undefined,
-      )
-    ) {
-      continue;
-    }
-    return false;
+    if (!Object.is(pd[i], next[i])) return false;
   }
   return true;
 }
@@ -111,6 +102,8 @@ export function createGeometryCache() {
       ellipseB: b.ellipse?.b,
       ellipseStart: b.ellipse?.start,
       ellipseEnd: b.ellipse?.end,
+      rowOffsets: b.rowOffsets?.slice(),
+      rowWidths: b.rowWidths?.slice(),
       shape,
     });
     return shape;
