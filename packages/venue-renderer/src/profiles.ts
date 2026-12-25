@@ -44,7 +44,7 @@ import {
   type VenueMarker,
   type ProjectedMarker,
 } from "@itagan/venue-model/markers";
-export { diffMarkers } from "@itagan/venue-model/markers";
+export { createMarkerSync, diffMarkers } from "@itagan/venue-model/markers";
 export type {
   SceneTarget,
   MarkerAnchor,
