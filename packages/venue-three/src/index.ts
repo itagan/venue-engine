@@ -653,6 +653,7 @@ export {
 export { stepCameraTween3D, type Vec3 } from "./camera-tween.js";
 export {
   mountThreeVenueWith,
+  type LightingPalette,
   type LightingPreset,
   type MountThreeVenueOptions,
   type ProjectedThreeMarker,

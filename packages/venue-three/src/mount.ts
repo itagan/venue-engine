@@ -20,7 +20,7 @@ import type { Hit, ThreeOptions } from "./index.js";
 
 export type LightingPreset = "neutral" | "light" | "dark";
 
-interface LightingPalette {
+export interface LightingPalette {
   background: string;
   hemiSky: string;
   hemiGround: string;
@@ -57,8 +57,8 @@ const LIGHTING_PRESETS: Record<LightingPreset, LightingPalette> = {
 };
 
 export interface MountThreeVenueOptions extends ThreeOptions {
-  /** Neutral built-in lighting preset. Defaults to `"neutral"`. */
-  lighting?: LightingPreset;
+  /** Neutral built-in lighting preset or custom palette. Defaults to `"neutral"`. */
+  lighting?: LightingPreset | LightingPalette;
   /** Disable WebGL antialiasing for low-end devices. Defaults to `true`. */
   antialias?: boolean;
   /** Max pixel ratio clamp. Defaults to `2`. */
@@ -147,7 +147,7 @@ export interface ThreeVenueMount {
   readonly renderer: WebGLRenderer;
   readonly venue: ThreeVenueInstance;
   update(doc: VenueDocument): void;
-  setLighting(preset: LightingPreset): void;
+  setLighting(preset: LightingPreset | LightingPalette): void;
   setHideNearWall(enabled: boolean): void;
   patchMarkers(changes: Iterable<readonly [string, VenueMarker | null]>): void;
   resetInput(): void;
@@ -231,8 +231,11 @@ export function mountThreeVenueWith(
     }
   }
 
-  function applyLighting(preset: LightingPreset) {
-    const p = LIGHTING_PRESETS[preset] ?? LIGHTING_PRESETS.neutral;
+  function applyLighting(preset: LightingPreset | LightingPalette) {
+    const p =
+      typeof preset === "string"
+        ? (LIGHTING_PRESETS[preset] ?? LIGHTING_PRESETS.neutral)
+        : preset;
     scene.background = new Color(p.background);
     hemiLight.color.set(p.hemiSky);
     hemiLight.groundColor.set(p.hemiGround);
