@@ -17,6 +17,7 @@
 
 - `mount.update(doc)` 切换文档时会自动保留 `overlayGroup` 及其子节点；
 - `mount.dispose()` 会将 `overlayGroup` 从场景移除并执行 `overlayGroup.clear()`；
+- `mount.focusBounds(bounds, animate?)` 可按世界包围盒 `{ minX, maxX, minZ, maxZ, minY?, maxY? }` 平滑聚焦区域（与二维 `viewer.focusBounds` 对称）；
 - 宿主自建的几何体、材质与纹理仍需由宿主主动调用 `dispose()` 释放。
 
 ## 只读场景与外部资产（`createThreeVenue`）

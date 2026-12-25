@@ -141,6 +141,36 @@ export interface ThreeVenueInstance {
   dispose(): void;
 }
 
+export interface ThreeFocusBounds {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  minY?: number;
+  maxY?: number;
+}
+
+/**
+ * Computes a framed 3D camera position and target for a world-space bounding box.
+ */
+export function computeBoundsFocus(bounds: ThreeFocusBounds): {
+  pos: Vec3;
+  target: Vec3;
+} {
+  const cx = (bounds.minX + bounds.maxX) / 2;
+  const cy = ((bounds.minY ?? 0) + (bounds.maxY ?? 0)) / 2;
+  const cz = (bounds.minZ + bounds.maxZ) / 2;
+  const dx = bounds.maxX - bounds.minX;
+  const dy = (bounds.maxY ?? 0) - (bounds.minY ?? 0);
+  const dz = bounds.maxZ - bounds.minZ;
+  const radius = Math.hypot(dx, dy, dz) / 2;
+  const dist = Math.max(radius * 3.2, 4);
+  return {
+    pos: { x: cx, y: cy + dist * 0.65, z: cz + dist * 0.9 },
+    target: { x: cx, y: cy, z: cz },
+  };
+}
+
 export interface ThreeVenueMount {
   readonly scene: Scene;
   readonly camera: PerspectiveCamera;
@@ -163,6 +193,7 @@ export interface ThreeVenueMount {
   ): void;
   setCamera(pos: Vec3, target: Vec3, animate?: boolean): void;
   focus(id: string, animate?: boolean): boolean;
+  focusBounds(bounds: ThreeFocusBounds, animate?: boolean): boolean;
   fit(animate?: boolean): void;
   redraw(): void;
   dispose(): void;
@@ -507,6 +538,23 @@ export function mountThreeVenueWith(
         target.center,
         animate,
       );
+      return true;
+    },
+    focusBounds(bounds, animate = true) {
+      if (
+        disposed ||
+        ![
+          bounds.minX,
+          bounds.maxX,
+          bounds.minZ,
+          bounds.maxZ,
+          bounds.minY ?? 0,
+          bounds.maxY ?? 0,
+        ].every(Number.isFinite)
+      )
+        return false;
+      const pose = computeBoundsFocus(bounds);
+      setCamera(pose.pos, pose.target, animate);
       return true;
     },
     fit(animate = true) {
