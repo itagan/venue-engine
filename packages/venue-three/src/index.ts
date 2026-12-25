@@ -692,6 +692,9 @@ export function mountThreeVenue(
         },
         patchMarkers: (changes) => v.patchMarkers(changes),
         resetInput: () => v.resetInput(),
+        bindInput: (canvas, cam, opts) => v.bindInput(canvas, cam, opts),
+        onInteraction: (event, listener) => v.onInteraction(event, listener),
+        onPickTarget: (listener) => v.onPickTarget(listener),
         projectMarkers: (cam, w, h, opts) => v.projectMarkers(cam, w, h, opts),
         dispose: () => v.dispose(),
       };
