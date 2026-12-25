@@ -1,0 +1,102 @@
+# 10 分钟开箱接入配方（米制 2D + 3D + 查座 + 诊断）
+
+本页给出面向通用米制场馆（会务、宴会、展位、体育馆）的最小无框架接入配方。所有示例仅使用现有公开子入口，不依赖 Vue / React 或任何 UI 组件库。
+
+## 1. 声明规模档位与自定义实体注册表
+
+```ts
+import {
+  createEntityRegistry,
+  createSceneViewer,
+  defineSceneProfile,
+} from "@itagan/venue-engine/profiles";
+
+defineSceneProfile("hall-compact", {
+  budget: { overviewBytes: 8 * 1024 ** 2, rowBytes: 12 * 1024 ** 2, releaseInactive: true },
+  autoTrimOnPressure: true,
+});
+
+export const entityRegistry = createEntityRegistry({
+  "x-screen": {
+    defaultPickable: true,
+    draw2D({ width, height, graphics }) {
+      graphics
+        .rect(-width / 2, -height / 2, width, height)
+        .fill({ color: "#0f172a", alpha: 0.92 })
+        .stroke({ color: "#38bdf8", width: 2 });
+      return true;
+    },
+  },
+});
+
+const viewer = createSceneViewer(doc, {
+  profile: "hall-compact",
+  entityRegistry,
+});
+await viewer.mount(container);
+```
+
+同一份 `entityRegistry` 也可直接传入 `mountObjectEditor`（`./objects`）与 `VenueEditor`（`./editor`），实现只读查看器与编辑画布同构渲染。
+
+## 2. 2D 拖拽对齐磁吸与通道净距预警
+
+```ts
+import {
+  createAlignmentIndex,
+  snapBoxTranslation,
+} from "@itagan/venue-engine/geometry";
+import { evaluateBoxClearances } from "@itagan/venue-engine/space";
+
+const index = createAlignmentIndex(
+  entities.map((e) => ({ id: e.id, bounds: e.bounds, value: e })),
+);
+const snapped = snapBoxTranslation(movingBox, rawDx, rawDy, index, {
+  snap: true,
+  snapTolerance: 0.25,
+  gridStep: 0.5,
+  bounds: { minX: 0, maxX: room.width, minY: 0, maxY: room.depth },
+});
+
+const clearances = evaluateBoxClearances(
+  [movingBox],
+  exits.map((f) => ({ id: f.id, box: f.box, threshold: 1.5 })),
+  { minX: 0, maxX: room.width, minY: 0, maxY: room.depth },
+);
+```
+
+## 3. 开箱即用 3D 挂载
+
+```ts
+import { mountThreeVenue } from "@itagan/venue-three";
+
+const mount = mountThreeVenue(container, doc, {
+  lighting: "neutral",
+  ariaLabel: "3D venue view",
+  onContextLost: () => fallbackTo2D(),
+  onPick: (hit) => handlePick(hit),
+});
+
+mount.focus("table-1", true);
+const info = mount.getRendererInfo(); // { label, software }
+// 卸载时自动释放 renderer、controls、roomShell、venue 与 ResizeObserver
+mount.dispose();
+```
+
+如需自定义渲染循环、大屏动态贴图或键盘光标，请继续使用低层 `createThreeVenue`。
+
+## 4. 查座与结构化诊断原语
+
+```ts
+import {
+  countSeatBlocks,
+  createDiagnosticIssue,
+  createLookup,
+  findGroupAvoidanceConflicts,
+} from "@itagan/venue-seating";
+
+const lookup = createLookup(seats, (s) => [s.code, s.entityName]);
+const matches = lookup.search("01");
+const blocks = countSeatBlocks(scopeSeats);
+const conflicts = findGroupAvoidanceConflicts(subjectTags, tableCounts, rules);
+const issue = createDiagnosticIssue("p1", "SCOPE_FULL", { seatBlocks: blocks });
+```

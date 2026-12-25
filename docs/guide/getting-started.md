@@ -99,6 +99,7 @@ export default defineConfig({
 
 | 目标 | 推荐文档 | 数据起点 |
 |---|---|---|
+| 10 分钟开箱接入 2D + 3D + 查座 | [10 分钟开箱接入配方](./quick-integration) | `VenueDocument` |
 | 了解整体架构与边界 | [SDK 整体架构设计](./architecture)、[模块划分与依赖关系](./modules) | — |
 | 掌握坐标约定与字段结构 | [数据模型与坐标系](/model) | `Plan` / `VenueDocument` |
 | 构建二维设计器与受控编辑 | [二维场馆设计器开发指南](./editing)、[命令系统与历史记录](./commands) | `Plan` 或 `SceneSnapshot` |
