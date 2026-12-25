@@ -100,3 +100,33 @@ const blocks = countSeatBlocks(scopeSeats);
 const conflicts = findGroupAvoidanceConflicts(subjectTags, tableCounts, rules);
 const issue = createDiagnosticIssue("p1", "SCOPE_FULL", { seatBlocks: blocks });
 ```
+
+## 5. 标记增量同步与 2D/3D 坐标口径
+
+对于同时支持选座序号、高亮标记或可点击标签的 2D/3D 查看器，可使用 `createMarkerSync` 替代手写 `appliedMarkers` + `diffMarkers` 快照模板：
+
+```ts
+import { createMarkerSync, type VenueMarker } from "@itagan/venue-engine/scene";
+
+const markerSync = createMarkerSync(viewer); // 2D Pixi viewer 或 3D mountThreeVenue 均可
+const next = new Map<string, VenueMarker>();
+selectedIds.forEach((id, index) => {
+  const key = "selection:" + id;
+  next.set(key, {
+    id: key,
+    anchor: { kind: "seat", id },
+    label: String(index + 1),
+    style: "selection",
+    priority: -index,
+    interactive: true,
+  });
+});
+markerSync.update(next); // 仅提交增删改差异；无变化时返回 false
+// 卸载或清空时：
+markerSync.clear();
+```
+
+**2D `Plan/Block` ↔ 3D `VenueDocument` / `BoundsInput` 坐标口径**：
+- `Plan` / `Block`（屏幕平面单位）：`{ x, y, w, h, rotation }`（度，顺时针）。
+- `VenueDocument` / `BoundsInput`（米制地面平面）：`{ x, z, width, depth, rotation }`，其中 `y ↔ z` 对应平面纵轴。
+- 在使用 `documentBounds` / `entityBounds` / `createMinimapProjection` 时，可直接映射 `x: b.x, z: b.y, width: g.w, depth: g.h, rotation: b.rotation || 0`。

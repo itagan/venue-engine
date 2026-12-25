@@ -1,5 +1,6 @@
 export {
   createMarkerStore,
+  createMarkerSync,
   createSceneInteraction,
   diffMarkers,
   findSceneFocus,

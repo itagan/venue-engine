@@ -408,6 +408,38 @@ export function diffMarkers(
   return changes;
 }
 
+/**
+ * Stateful marker snapshot synchronizer for 2D and 3D viewers exposing `patchMarkers`.
+ * Computes minimal diffs via `diffMarkers` and avoids emitting empty patches.
+ */
+export function createMarkerSync(target: {
+  patchMarkers(changes: Iterable<readonly [string, VenueMarker | null]>): void;
+}) {
+  let applied = new Map<string, VenueMarker>();
+  return {
+    get size() {
+      return applied.size;
+    },
+    update(next: ReadonlyMap<string, VenueMarker>): boolean {
+      const changes = diffMarkers(applied, next);
+      if (!changes.length) return false;
+      target.patchMarkers(changes);
+      applied = new Map(next);
+      return true;
+    },
+    clear() {
+      if (!applied.size) return;
+      const removals: Array<[string, null]> = [];
+      for (const id of applied.keys()) removals.push([id, null]);
+      target.patchMarkers(removals);
+      applied.clear();
+    },
+    reset() {
+      applied.clear();
+    },
+  };
+}
+
 export interface SceneFocusPoint {
   x: number;
   y: number;
