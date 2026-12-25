@@ -82,7 +82,7 @@ const info = mount.getRendererInfo(); // { label, software }
 mount.dispose();
 ```
 
-如需自定义渲染循环、大屏动态贴图或键盘光标，请继续使用低层 `createThreeVenue`。
+如需自定义动态大屏 `CanvasTexture` 等额外三维节点，可将宿主自管的 `THREE.Group` 挂载到 `mount.scene`，并在卸载时自行释放其几何/材质/纹理后再调用 `mount.dispose()`。如需完全自定义渲染循环，请继续使用低层 `createThreeVenue`。
 
 ## 4. 查座与结构化诊断原语
 

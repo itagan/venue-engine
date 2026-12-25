@@ -3,6 +3,8 @@ import {
   createMarkerSync,
   type VenueMarker,
 } from "../../packages/venue-engine/src/scene";
+import { createSeatOverlaySync } from "../../packages/venue-renderer/src/viewer-events";
+import type { SeatOverlay } from "../../packages/venue-renderer/src/viewer-types";
 
 const marker = (id: string, label: string): VenueMarker => ({
   id,
@@ -55,5 +57,51 @@ describe("createMarkerSync", () => {
     sync.reset();
     expect(sync.size).toBe(0);
     expect(patchMarkers).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe("createSeatOverlaySync", () => {
+  it("patches only changed seat overlays and clears removed entries", () => {
+    const patchSeatOverlays = vi.fn();
+    const sync = createSeatOverlaySync({ patchSeatOverlays });
+
+    const initial = new Map<string, SeatOverlay>([
+      ["a", { label: "VIP", ringColor: "#2563eb" }],
+      ["b", { badgeColor: "#16a34a" }],
+    ]);
+    expect(sync.update(initial)).toBe(true);
+    expect(sync.size).toBe(2);
+
+    // Identical overlay fields produce no patch.
+    expect(
+      sync.update(
+        new Map([
+          ["a", { label: "VIP", ringColor: "#2563eb" }],
+          ["b", { badgeColor: "#16a34a" }],
+        ]),
+      ),
+    ).toBe(false);
+    expect(patchSeatOverlays).toHaveBeenCalledTimes(1);
+
+    // Modify a, remove b.
+    expect(
+      sync.update(new Map([["a", { label: "GUEST", ringColor: "#2563eb" }]])),
+    ).toBe(true);
+    const changes = patchSeatOverlays.mock.calls[1][0] as Map<
+      string,
+      SeatOverlay | null
+    >;
+    expect(changes.get("a")).toEqual({ label: "GUEST", ringColor: "#2563eb" });
+    expect(changes.get("b")).toBeNull();
+
+    sync.clear();
+    expect(sync.size).toBe(0);
+    sync.clear();
+    expect(patchSeatOverlays).toHaveBeenCalledTimes(3);
+
+    sync.update(new Map([["c", { label: "X" }]]));
+    sync.reset();
+    expect(sync.size).toBe(0);
+    expect(patchSeatOverlays).toHaveBeenCalledTimes(4);
   });
 });

@@ -45,6 +45,7 @@ import {
   type ProjectedMarker,
 } from "@itagan/venue-model/markers";
 export { createMarkerSync, diffMarkers } from "@itagan/venue-model/markers";
+export { createSeatOverlaySync } from "./viewer-events";
 export type {
   SceneTarget,
   MarkerAnchor,

@@ -5,7 +5,7 @@
 
 ## 运行时导出
 
-`createEntityRegistry`、`createPixiViewer`、`easeOutCubic`、`interpolateCamera2D`
+`createEntityRegistry`、`createPixiViewer`、`createSeatOverlaySync`、`easeOutCubic`、`interpolateCamera2D`
 
 ## 类型导出
 
