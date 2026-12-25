@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  createCameraTweenRunner,
   easeOutCubic,
   interpolateCamera2D,
 } from "../../packages/venue-renderer/src/camera-tween";
@@ -43,5 +44,41 @@ describe("camera tween helpers", () => {
     );
     expect(close.done).toBe(true);
     expect(close.pos).toEqual(goalPos);
+  });
+
+  it("supports custom easing and onComplete/onCancel callbacks in createCameraTweenRunner", () => {
+    const from = { x: 0, y: 0, scale: 1 };
+    const to = { x: 100, y: 0, scale: 1 };
+    const linear = interpolateCamera2D(from, to, 0.5, 800, 600, (t) => t);
+    expect(linear.x).toBeCloseTo(50);
+
+    let completed = 0;
+    let zoomed = 0;
+    let centered = { x: 0, y: 0 };
+    const runner = createCameraTweenRunner(
+      () => ({ width: 800, height: 600 }),
+      () => {},
+    );
+    runner.apply(
+      {
+        scale: { x: 1 },
+        center: { x: 400, y: 300 },
+        setZoom(s) {
+          zoomed = s;
+        },
+        moveCenter(x, y) {
+          centered = { x, y };
+        },
+      },
+      { scale: 2, cx: 100, cy: 200 },
+      {
+        durationMs: 0,
+        onComplete: () => completed++,
+      },
+    );
+    expect(zoomed).toBe(2);
+    expect(centered).toEqual({ x: 100, y: 200 });
+    expect(completed).toBe(1);
+    runner.cancel();
   });
 });

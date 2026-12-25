@@ -1,10 +1,15 @@
 import type { Application } from "pixi.js";
 import { VenueError } from "@itagan/venue-model/viewer";
 import type { CameraContainer } from "./camera";
+import { createCameraTweenRunner } from "./camera-tween";
 import { computeFocusFrame, resolveFocusSeatFrame } from "./viewer-labels";
 import { shapeWorldBounds } from "./viewer-space";
 import type { DrawShape } from "./shape";
-import type { FocusEntityOptions, ViewerBounds } from "./viewer-types";
+import type {
+  FocusEntityOptions,
+  FocusSeatOptions,
+  ViewerBounds,
+} from "./viewer-types";
 
 interface FocusContext {
   app: Application;
@@ -16,6 +21,7 @@ interface FocusContext {
   /** Visible, placeable seats keyed by ID. */
   placeOwner: ReadonlyMap<string, unknown>;
   entityIndex: ReadonlyMap<string, { floorId: string; shape: DrawShape }>;
+  tween?: ReturnType<typeof createCameraTweenRunner>;
   model: {
     readonly selection: readonly string[];
     getSeat(
@@ -38,13 +44,23 @@ export function createViewerFocus(ctx: FocusContext) {
       );
     return view;
   }
+  const tween =
+    ctx.tween ??
+    createCameraTweenRunner(
+      () => ({ width: app.screen.width, height: app.screen.height }),
+      (force) => ctx.redraw(force),
+    );
   function apply(
     view: CameraContainer,
     frame: { scale: number; cx: number; cy: number },
+    options?: {
+      durationMs?: number;
+      easing?: (t: number) => number;
+      onComplete?: () => void;
+      onCancel?: () => void;
+    },
   ) {
-    view.setZoom(frame.scale, false);
-    view.moveCenter(frame.cx, frame.cy);
-    ctx.redraw(true);
+    tween.apply(view, frame, options);
   }
   const fitBox = (
     box: { minX: number; maxX: number; minY: number; maxY: number },
@@ -83,6 +99,7 @@ export function createViewerFocus(ctx: FocusContext) {
         },
         options,
       ),
+      options,
     );
     return true;
   }
@@ -100,12 +117,10 @@ export function createViewerFocus(ctx: FocusContext) {
           },
           options,
         ),
+        options,
       );
     },
-    focusSeat(
-      id: string,
-      options?: { bottomInset?: number; minScale?: number },
-    ) {
+    focusSeat(id: string, options?: FocusSeatOptions) {
       const view = mounted();
       if (!ctx.placeOwner.has(id))
         throw new VenueError("UNKNOWN_SEAT", "座位不存在或不可见", {
@@ -120,6 +135,7 @@ export function createViewerFocus(ctx: FocusContext) {
           unit,
           options,
         ),
+        options,
       );
     },
     /** Frame the union of seats visible on the current floor. Returns `false` if none. */
@@ -133,11 +149,12 @@ export function createViewerFocus(ctx: FocusContext) {
       const ref = ctx.entityIndex.get(entityId);
       if (!ref) throw new VenueError("UNKNOWN_ENTITY", "空间对象不存在");
       if (ref.floorId !== ctx.floor()) ctx.model.switchFloor(ref.floorId);
-      apply(view, fitBox(shapeWorldBounds(ref.shape), options));
+      apply(view, fitBox(shapeWorldBounds(ref.shape), options), options);
     },
     moveCenter(x: number, z: number) {
       const view = ctx.view();
       if (!view || !Number.isFinite(x) || !Number.isFinite(z)) return;
+      tween.cancel();
       view.moveCenter(x / unit, z / unit);
       ctx.redraw(true);
     },

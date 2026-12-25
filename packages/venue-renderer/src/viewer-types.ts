@@ -42,6 +42,75 @@ export interface FocusEntityOptions {
   maxZoom?: number;
   /** 底部预留安全像素（如移动端底抽屉高度），居中时会向上避让 */
   bottomInset?: number;
+  /** 可选平滑相机补间动画时长（毫秒），默认 0（瞬时跳转） */
+  durationMs?: number;
+  /** 可选自定义缓动曲线函数 (t in [0, 1]) => [0, 1]，默认 easeOutCubic */
+  easing?: (t: number) => number;
+  /** 动画完成或瞬时跳转完成后的回调 */
+  onComplete?: () => void;
+  /** 动画被用户拖拽/滚轮或新聚焦打断时的回调 */
+  onCancel?: () => void;
+}
+
+export interface FocusSeatOptions {
+  /** 底部预留安全像素（如移动端底抽屉高度），居中时会向上避让 */
+  bottomInset?: number;
+  /** 聚焦单座时的最小缩放倍率，默认 2 */
+  minScale?: number;
+  /** 可选平滑相机补间动画时长（毫秒），默认 0（瞬时跳转） */
+  durationMs?: number;
+  /** 可选自定义缓动曲线函数 (t in [0, 1]) => [0, 1]，默认 easeOutCubic */
+  easing?: (t: number) => number;
+  /** 动画完成或瞬时跳转完成后的回调 */
+  onComplete?: () => void;
+  /** 动画被用户拖拽/滚轮或新聚焦打断时的回调 */
+  onCancel?: () => void;
+}
+
+export interface FitOptions {
+  /** 适屏四周留白像素（默认水平 16、垂直 37） */
+  padding?: number;
+  /** 底部预留安全像素（如移动端底抽屉高度） */
+  bottomInset?: number;
+  /** 最大初始适屏倍率上限，默认 1.5 */
+  maxZoom?: number;
+  /** 可选平滑相机补间动画时长（毫秒），默认 0（瞬时跳转） */
+  durationMs?: number;
+  /** 可选自定义缓动曲线函数 (t in [0, 1]) => [0, 1]，默认 easeOutCubic */
+  easing?: (t: number) => number;
+  /** 动画完成或瞬时跳转完成后的回调 */
+  onComplete?: () => void;
+  /** 动画被用户拖拽/滚轮或新聚焦打断时的回调 */
+  onCancel?: () => void;
+}
+
+export interface ProjectRowRailOptions {
+  /** 指定楼层 ID，默认使用当前激活楼层 */
+  floorId?: string;
+  /** 可选仅统计指定区块/看台（entityId）内的座位排 */
+  entityId?: string;
+  /** 可选过滤参与排号条投影的座位 */
+  filter?: (seat: Readonly<import("@itagan/venue-model").VenueSeat>) => boolean;
+  /** 可选自定义排号提取/格式化函数（返回空值则跳过），默认读取 seat.rowLabel */
+  formatRowLabel?: (
+    seat: Readonly<import("@itagan/venue-model").VenueSeat>,
+  ) => string | undefined;
+  /** 估算单排高度所用的排距基准（米），默认 0.55 */
+  seatPitchMeters?: number;
+  /** 单排胶囊最小/最大屏幕高度（CSS px），默认 16 / 44 */
+  minHeight?: number;
+  maxHeight?: number;
+}
+
+export interface ProjectedRowRailItem {
+  /** 排号文本（如 "1"、"A"） */
+  rowLabel: string;
+  /** 该排中心点在画布容器内的屏幕 Y 坐标（CSS px） */
+  screenY: number;
+  /** 建议的单排胶囊高度（CSS px） */
+  height: number;
+  /** 所属楼层 ID */
+  floorId: string;
 }
 
 export interface ViewerBounds {

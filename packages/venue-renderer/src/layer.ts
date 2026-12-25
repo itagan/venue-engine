@@ -197,12 +197,12 @@ export function createLayer(
     },
   };
 }
-export function fitScene(
+export function computeFitSceneFrame(
   app: Application,
-  view: CameraContainer,
   blocks: DrawShape[],
   room?: { x: number; y: number; w: number; h: number },
-) {
+  options?: { padding?: number; bottomInset?: number; maxZoom?: number },
+): { scale: number; cx: number; cy: number } {
   // Include the visible room and any objects beyond its walls.
   let minX = room?.x ?? Infinity,
     maxX = room ? room.x + room.w : -Infinity,
@@ -219,20 +219,34 @@ export function fitScene(
       }
   }
   const { width, height } = app.screen;
+  const inset = Math.max(0, Math.min(height * 0.7, options?.bottomInset ?? 0));
+  const padX = options?.padding !== undefined ? options.padding * 2 : 32;
+  const padY = options?.padding !== undefined ? options.padding * 2 : 74;
+  const maxZoom = options?.maxZoom ?? 1.5;
   const bounds = fitViewport(
     Math.max(400, maxX - minX),
     Math.max(300, maxY - minY),
   );
-  let base = Math.min(
-    1.5,
-    (width - 32) / bounds.width,
-    (height - 74) / bounds.depth,
+  const availW = Math.max(40, width - padX);
+  const availH = Math.max(40, height - padY - inset);
+  const scale = Math.max(
+    0.001,
+    Math.min(maxZoom, availW / bounds.width, availH / bounds.depth),
   );
-  base = Math.max(0.001, base);
-  view.setZoom(base, false);
-  view.moveCenter(
-    isFinite(minX) ? (minX + maxX) / 2 : 0,
-    isFinite(minY) ? (minY + maxY) / 2 : 0,
-  );
-  return base;
+  const cx = isFinite(minX) ? (minX + maxX) / 2 : 0;
+  const cy = (isFinite(minY) ? (minY + maxY) / 2 : 0) + inset / 2 / scale;
+  return { scale, cx, cy };
+}
+
+export function fitScene(
+  app: Application,
+  view: CameraContainer,
+  blocks: DrawShape[],
+  room?: { x: number; y: number; w: number; h: number },
+  options?: { padding?: number; bottomInset?: number; maxZoom?: number },
+) {
+  const frame = computeFitSceneFrame(app, blocks, room, options);
+  view.setZoom(frame.scale, false);
+  view.moveCenter(frame.cx, frame.cy);
+  return frame.scale;
 }

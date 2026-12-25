@@ -2,6 +2,7 @@ import type { VenueDocument, VenueSeat } from "@itagan/venue-model";
 import type {
   FocusEntityOptions,
   ProjectedLabel2D,
+  ProjectedRowRailItem,
   ProjectLabelsOptions,
   RouteOverlay,
   SeatOverlay,
@@ -287,4 +288,78 @@ export function groupRoutesByFloor(
     });
   }
   return grouped;
+}
+
+export interface RowRailProjectionContext {
+  floor: string;
+  entityId?: string;
+  filter?: (seat: Readonly<VenueSeat>) => boolean;
+  formatRowLabel?: (seat: Readonly<VenueSeat>) => string | undefined;
+  seatPitchMeters?: number;
+  minHeight?: number;
+  maxHeight?: number;
+  scale: number;
+  screenHeight: number;
+  metersPerUnit: number;
+  seats: readonly VenueSeat[];
+  placeOwner: ReadonlySet<string> | ReadonlyMap<string, unknown>;
+  toGlobal: (p: { x: number; y: number }) => { x: number; y: number };
+}
+
+/**
+ * Project per-row vertical screen coordinates for a sticky left row-number rail
+ * (e.g. cinema seat selection). Keeps rows aligned vertically with the zoomed/panned
+ * canvas while the host pins the rail horizontally to the left edge.
+ */
+export function projectViewerRowRail(
+  ctx: RowRailProjectionContext,
+): ProjectedRowRailItem[] {
+  const { floor, entityId, scale, screenHeight, metersPerUnit, seats } = ctx;
+  const groups = new Map<
+    string,
+    { sumX: number; sumZ: number; count: number }
+  >();
+  for (const s of seats) {
+    if (s.floorId !== floor) continue;
+    if (entityId !== undefined && s.entityId !== entityId) continue;
+    if (!ctx.placeOwner.has(s.id)) continue;
+    if (ctx.filter && !ctx.filter(s)) continue;
+    const rawLabel = ctx.formatRowLabel ? ctx.formatRowLabel(s) : s.rowLabel;
+    const label = rawLabel?.trim();
+    if (!label) continue;
+    let g = groups.get(label);
+    if (!g) groups.set(label, (g = { sumX: 0, sumZ: 0, count: 0 }));
+    g.sumX += s.position.x;
+    g.sumZ += s.position.z;
+    g.count++;
+  }
+  if (!groups.size) return [];
+  const pitch =
+    ctx.seatPitchMeters !== undefined &&
+    Number.isFinite(ctx.seatPitchMeters) &&
+    ctx.seatPitchMeters > 0
+      ? ctx.seatPitchMeters
+      : 0.55;
+  const minH = ctx.minHeight ?? 16;
+  const maxH = Math.max(minH, ctx.maxHeight ?? 44);
+  const height = Math.max(
+    minH,
+    Math.min(maxH, (pitch / Math.max(1e-6, metersPerUnit)) * scale),
+  );
+  const out: ProjectedRowRailItem[] = [];
+  for (const [rowLabel, g] of groups) {
+    const p = ctx.toGlobal({
+      x: g.sumX / g.count / metersPerUnit,
+      y: g.sumZ / g.count / metersPerUnit,
+    });
+    if (p.y < -height || p.y > screenHeight + height) continue;
+    out.push({
+      rowLabel,
+      screenY: p.y,
+      height,
+      floorId: floor,
+    });
+  }
+  out.sort((a, b) => a.screenY - b.screenY);
+  return out;
 }

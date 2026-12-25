@@ -1,8 +1,10 @@
 import type { Application } from "pixi.js";
 import type { CameraContainer } from "./camera";
+import { createCameraTweenRunner } from "./camera-tween";
 import type { ViewerCameraOptions } from "./theme";
 import type { DrawShape } from "./shape";
-import { fitScene } from "./layer";
+import type { FitOptions } from "./viewer-types";
+import { computeFitSceneFrame } from "./layer";
 
 /** Resize preserves the world centre in detail mode and refits an overview. */
 export function bindViewerCamera(
@@ -12,11 +14,15 @@ export function bindViewerCamera(
   options: ViewerCameraOptions | undefined,
   shapes: () => DrawShape[],
   invalidate: () => void,
-  redraw: () => void,
+  redraw: (force?: boolean) => void,
 ) {
   let width = 0,
     height = 0,
     base = 1;
+  const tween = createCameraTweenRunner(
+    () => ({ width: app.screen.width, height: app.screen.height }),
+    redraw,
+  );
   view.clampZoom({
     minScale: options?.minScale ?? 0.001,
     maxScale: options?.maxScale ?? 10,
@@ -25,9 +31,10 @@ export function bindViewerCamera(
     view.wheel(app.canvas, { trackpadPinch: options?.trackpadPinch ?? true });
   view.on("zoomed", redraw);
   view.on("moved", redraw);
-  function fit() {
-    base = fitScene(app, view, shapes());
-    redraw();
+  function fit(fitOptions?: FitOptions) {
+    const frame = computeFitSceneFrame(app, shapes(), undefined, fitOptions);
+    base = frame.scale;
+    tween.apply(view, frame, fitOptions);
   }
   function resize() {
     const { clientWidth: w, clientHeight: h } = host;
@@ -57,6 +64,7 @@ export function bindViewerCamera(
       return Math.round((view.scale.x / base) * 100);
     },
     destroy() {
+      tween.cancel();
       observer.disconnect();
       view.off("zoomed", redraw);
       view.off("moved", redraw);

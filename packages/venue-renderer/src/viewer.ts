@@ -26,7 +26,11 @@ import {
 import { createViewerPointerEvents } from "./viewer-hover";
 import { createViewerEvents } from "./viewer-events";
 export { createSeatOverlaySync } from "./viewer-events";
-import { groupRoutesByFloor, projectViewerLabels } from "./viewer-labels";
+import {
+  groupRoutesByFloor,
+  projectViewerLabels,
+  projectViewerRowRail,
+} from "./viewer-labels";
 import { renderViewerFrame } from "./viewer-draw";
 import type { DrawShape, Palette } from "./shape";
 import {
@@ -51,11 +55,15 @@ export type {
   ViewerTheme,
 };
 import type {
+  FitOptions,
   FocusEntityOptions,
+  FocusSeatOptions,
   OverlayLabelMode,
   PixiViewerOptions,
   ProjectedLabel2D,
+  ProjectedRowRailItem,
   ProjectLabelsOptions,
+  ProjectRowRailOptions,
   RouteOverlay,
   SeatOverlay,
   ViewerBounds,
@@ -63,10 +71,14 @@ import type {
   ViewerViewportState,
 } from "./viewer-types";
 export type {
+  FitOptions,
   FocusEntityOptions,
+  FocusSeatOptions,
   OverlayLabelMode,
   ProjectedLabel2D,
+  ProjectedRowRailItem,
   ProjectLabelsOptions,
+  ProjectRowRailOptions,
   RouteOverlay,
   SeatOverlay,
   ViewerBounds,
@@ -78,6 +90,7 @@ import type { bindViewerCamera } from "./viewer-camera";
 import { createViewerPipeline } from "./viewer-pipeline";
 import { createViewerSpace } from "./viewer-space";
 import { createViewerMarquee } from "./viewer-marquee";
+import { createCameraTweenRunner } from "./camera-tween";
 import { createViewerFocus } from "./viewer-focus";
 import { createViewerCache } from "./viewer-cache";
 
@@ -371,8 +384,9 @@ export function createPixiViewer(
     }
   }
 
-  function fit() {
-    camera?.fit();
+  function fit(fitOptions?: FitOptions) {
+    focusTween.cancel();
+    camera?.fit(fitOptions);
   }
 
   function syncFloorShapes() {
@@ -408,6 +422,7 @@ export function createPixiViewer(
       pointerEvents.detach(canvasEl);
       canvasEl = undefined;
     }
+    focusTween.cancel();
     camera?.destroy();
     camera = undefined;
     pipeline.destroy();
@@ -498,12 +513,17 @@ export function createPixiViewer(
     }
   }
 
+  const focusTween = createCameraTweenRunner(
+    () => ({ width: app.screen.width, height: app.screen.height }),
+    (force) => redraw(force),
+  );
   const focus = createViewerFocus({
     app,
     view: () => view,
     closed: () => closed,
     floor: () => floor,
     metersPerUnit,
+    tween: focusTween,
     redraw,
     placeOwner,
     entityIndex,
@@ -673,6 +693,24 @@ export function createPixiViewer(
         features: featuresLayer.renderable ? data.features : undefined,
         entities: data.entities,
         entityIndex,
+        toGlobal: (p) => view!.toGlobal(p),
+      });
+    },
+    projectRowRail(opts?: ProjectRowRailOptions): ProjectedRowRailItem[] {
+      if (!view) return [];
+      return projectViewerRowRail({
+        floor: opts?.floorId ?? floor,
+        entityId: opts?.entityId,
+        filter: opts?.filter,
+        formatRowLabel: opts?.formatRowLabel,
+        seatPitchMeters: opts?.seatPitchMeters,
+        minHeight: opts?.minHeight,
+        maxHeight: opts?.maxHeight,
+        scale: view.scale.x,
+        screenHeight: app.screen.height,
+        metersPerUnit,
+        seats: data.seats,
+        placeOwner,
         toGlobal: (p) => view!.toGlobal(p),
       });
     },
