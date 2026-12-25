@@ -142,7 +142,7 @@ overlaySync.clear();
 
 **席位状态同步选型**：
 - **服务端推送流（带单调递增 `revision`）**：使用 `createVisualFeed(scope, viewer)`，切场次时调用 `reset(nextScope)`。
-- **本地响应式同步计算（无服务端 `revision`）**：直接使用 `diffSeatStates(prev, next)` + `viewer.patchSeatStates(changes)`，无需构造虚拟版本号。
+- **本地响应式同步计算（无服务端 `revision`）**：使用 `createSeatStateSync(viewer)`（首帧调用 `setSeatStates`，后续自动差量调用 `patchSeatStates`，同时兼容无 `setSeatStates` 的 3D `mountThreeVenue`），或按需直接调用 `diffSeatStates(prev, next)` + `viewer.patchSeatStates(changes)`。
 
 **2D `Plan/Block` ↔ 3D `VenueDocument` / `BoundsInput` 坐标口径**：
 - `Plan` / `Block`（屏幕平面单位）：`{ x, y, w, h, rotation }`（度，顺时针）。

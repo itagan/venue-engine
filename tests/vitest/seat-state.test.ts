@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createSeatStateStore } from "@itagan/venue-model/seat-state";
+import {
+  createSeatStateStore,
+  createSeatStateSync,
+  type SeatVisualState,
+} from "@itagan/venue-model/seat-state";
 
 describe("SeatStateStore", () => {
   it("tracks dirty IDs across set, patch, and clear without bumping on no-ops", () => {
@@ -27,5 +31,59 @@ describe("SeatStateStore", () => {
     const cleared = store.clear();
     expect([...cleared]).toEqual(["s1"]);
     expect(store.version).toBe(3);
+  });
+});
+
+describe("createSeatStateSync", () => {
+  it("uses setSeatStates on first snapshot, diffs patches afterwards, and handles clear/reset", () => {
+    const calls: string[] = [];
+    const sync = createSeatStateSync({
+      setSeatStates(states) {
+        calls.push(`set:${states.size}`);
+      },
+      patchSeatStates(changes) {
+        calls.push(`patch:${[...changes].length}`);
+      },
+    });
+
+    const first = new Map<string, SeatVisualState>([
+      ["s1", { colorKey: "free" }],
+      ["s2", { colorKey: "vip" }],
+    ]);
+    expect(sync.update(first)).toBe(true);
+    expect(sync.size).toBe(2);
+    expect(sync.update(new Map(first))).toBe(false);
+
+    const next = new Map<string, SeatVisualState>([
+      ["s1", { colorKey: "sold" }],
+      ["s3", { colorKey: "hold" }],
+    ]);
+    expect(sync.update(next)).toBe(true);
+    sync.clear();
+    expect(sync.size).toBe(0);
+    sync.reset();
+    expect(sync.update(first)).toBe(true);
+
+    expect(calls).toEqual(["set:2", "patch:3", "patch:2", "set:2"]);
+  });
+
+  it("supports patch-only targets such as mountThreeVenue", () => {
+    const patches: Array<Array<readonly [string, SeatVisualState | null]>> = [];
+    const sync = createSeatStateSync({
+      patchSeatStates(changes) {
+        patches.push([...changes]);
+      },
+    });
+
+    expect(sync.update(new Map([["s1", { colorKey: "a" }]]))).toBe(true);
+    expect(sync.update(new Map([["s1", { colorKey: "a" }]]))).toBe(false);
+    expect(sync.update(new Map([["s1", { colorKey: "b" }]]))).toBe(true);
+    sync.clear();
+
+    expect(patches).toEqual([
+      [["s1", { colorKey: "a" }]],
+      [["s1", { colorKey: "b" }]],
+      [["s1", null]],
+    ]);
   });
 });

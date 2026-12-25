@@ -79,6 +79,54 @@ export function diffSeatStates(
 }
 
 /**
+ * Stateful `SeatVisualState` snapshot synchronizer for 2D viewers and 3D mounts.
+ * Uses `setSeatStates` on the first snapshot (when provided) and incremental
+ * `patchSeatStates` diffs thereafter. No-op snapshots return `false`.
+ */
+export function createSeatStateSync(target: {
+  setSeatStates?(states: ReadonlyMap<string, SeatVisualState>): void;
+  patchSeatStates(
+    changes: Iterable<readonly [string, SeatVisualState | null]>,
+  ): void;
+}) {
+  let applied: Map<string, SeatVisualState> | undefined;
+  return {
+    get size() {
+      return applied?.size ?? 0;
+    },
+    update(next: ReadonlyMap<string, SeatVisualState>): boolean {
+      if (!applied) {
+        applied = new Map(next);
+        if (target.setSeatStates) {
+          target.setSeatStates(next);
+        } else if (next.size) {
+          target.patchSeatStates(next);
+        }
+        return next.size > 0;
+      }
+      const changes = diffSeatStates(applied, next);
+      if (!changes.length) return false;
+      target.patchSeatStates(changes);
+      applied = new Map(next);
+      return true;
+    },
+    clear() {
+      if (!applied?.size) {
+        applied = undefined;
+        return;
+      }
+      const removals: Array<[string, null]> = [];
+      for (const id of applied.keys()) removals.push([id, null]);
+      target.patchSeatStates(removals);
+      applied.clear();
+    },
+    reset() {
+      applied = undefined;
+    },
+  };
+}
+
+/**
  * 纯 JS 增量座位视觉状态存储，与几何 `VenueDocument` 完全解耦。
  * 每次 `set` / `patch` / `clear` 仅返回发生实际变化的脏 ID 集合，供渲染层按块局部重绘。
  */

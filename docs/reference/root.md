@@ -5,7 +5,7 @@
 
 ## 运行时导出
 
-`DEFAULT_VENUE_ERROR_MESSAGES`、`MAX_PARAMETRIC_SEATS`、`VenueError`、`createSeatStateStore`、`createViewer`、`diffSeatStates`、`diffVenueDocuments`、`findStandingOverlaps`、`formatVenueError`、`identityError`、`isCustomParametricGenerator`、`isVenueError`、`querySeatIds`、`querySeats`、`readPlan`、`rebuildEntityFromParametric`、`seatId`、`setVenueErrorMessages`、`summarizeVenueEntities`、`syncVenueDocumentFromPlan`、`toVenueDocument`、`validateVenueDocument`
+`DEFAULT_VENUE_ERROR_MESSAGES`、`MAX_PARAMETRIC_SEATS`、`VenueError`、`createSeatStateStore`、`createSeatStateSync`、`createViewer`、`diffSeatStates`、`diffVenueDocuments`、`findStandingOverlaps`、`formatVenueError`、`identityError`、`isCustomParametricGenerator`、`isVenueError`、`querySeatIds`、`querySeats`、`readPlan`、`rebuildEntityFromParametric`、`seatId`、`setVenueErrorMessages`、`summarizeVenueEntities`、`syncVenueDocumentFromPlan`、`toVenueDocument`、`validateVenueDocument`
 
 ## 类型导出
 
