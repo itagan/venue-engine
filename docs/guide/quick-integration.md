@@ -126,6 +126,24 @@ markerSync.update(next); // 仅提交增删改差异；无变化时返回 false
 markerSync.clear();
 ```
 
+如需增量同步席位覆盖层（外圈高亮、角标点），可使用同契约的 `createSeatOverlaySync`：
+
+```ts
+import {
+  createMarkerSync,
+  createSeatOverlaySync,
+  type SeatOverlay,
+} from "@itagan/venue-engine/profiles";
+
+const overlaySync = createSeatOverlaySync(viewer);
+overlaySync.update(new Map<string, SeatOverlay>([["s1", { ringColor: "#2563eb" }]]));
+overlaySync.clear();
+```
+
+**席位状态同步选型**：
+- **服务端推送流（带单调递增 `revision`）**：使用 `createVisualFeed(scope, viewer)`，切场次时调用 `reset(nextScope)`。
+- **本地响应式同步计算（无服务端 `revision`）**：直接使用 `diffSeatStates(prev, next)` + `viewer.patchSeatStates(changes)`，无需构造虚拟版本号。
+
 **2D `Plan/Block` ↔ 3D `VenueDocument` / `BoundsInput` 坐标口径**：
 - `Plan` / `Block`（屏幕平面单位）：`{ x, y, w, h, rotation }`（度，顺时针）。
 - `VenueDocument` / `BoundsInput`（米制地面平面）：`{ x, z, width, depth, rotation }`，其中 `y ↔ z` 对应平面纵轴。
