@@ -556,17 +556,26 @@ export function createVisualFeed(
     ) => void;
   },
 ) {
+  let currentScope = scope;
   let revision = -1,
     required = 0;
   return {
+    get scope() {
+      return currentScope;
+    },
     get revision() {
       return revision;
+    },
+    reset(nextScope?: string) {
+      if (nextScope !== undefined) currentScope = nextScope;
+      revision = -1;
+      required = 0;
     },
     push(batch: VisualBatch, full = false) {
       if (
         !Number.isSafeInteger(batch.revision) ||
         batch.revision < 0 ||
-        batch.scope !== scope
+        batch.scope !== currentScope
       )
         throw new VenueError("INVALID_ARGUMENT", "状态流上下文无效");
       if (batch.revision <= revision) return "stale" as const;

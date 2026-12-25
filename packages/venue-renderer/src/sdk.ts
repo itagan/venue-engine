@@ -4,10 +4,12 @@ import {
   createEditor,
   resolveToolDescriptors,
   type ResolveToolDescriptorsOptions,
+  type SavePointToken,
   type Tool,
   type ToolDescriptor,
   validate,
 } from "@itagan/venue-core";
+export type { SavePointToken };
 import {
   toVenueDocument,
   VenueError,
@@ -165,6 +167,15 @@ export class VenueEditor {
   }
   get stats() {
     return this.core.stats.value;
+  }
+  get dirty() {
+    return this.core.dirty.value;
+  }
+  captureSavePoint(): SavePointToken {
+    return this.core.captureSavePoint();
+  }
+  markSaved(token?: SavePointToken): boolean {
+    return this.core.markSaved(token);
   }
   get tool() {
     return this.core.tool.value;
