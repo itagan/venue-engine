@@ -5,7 +5,7 @@
 
 ## 运行时导出
 
-`CURRENT_SCHEMA_VERSION`、`MAX_PARAMETRIC_SEATS`、`VenueError`、`blocksSight`、`canStackOn`、`checkClearance`、`checkEntitySightlines`、`checkSightlines`、`contactMode`、`createAssemblyIndex`、`createExtensions`、`createMarkerStore`、`createSceneInteraction`、`createSceneSession`、`createSeatStateStore`、`createViewer`、`createVisualFeed`、`diffMarkers`、`diffSeatStates`、`diffVenueDocuments`、`entityPolicy`、`findSceneFocus`、`isCustomEntityKind`、`isCustomParametricGenerator`、`isObjectLikeKind`、`isPickable`、`isProtected`、`isValidExtensionFields`、`isValidExtensionValue`、`isValidParametricSpec`、`isVenueError`、`migrateVenueDocument`、`openSceneCheckpoints`、`parseVenueDocument`、`querySeatIds`、`querySeats`、`rebuildEntityFromParametric`、`restoreScene`、`reviewSceneCommand`、`sceneSnapshot`、`separation`、`serializeScene`、`toSpatialVolumes`、`validateVenueDocument`、`visibleEntities`
+`CURRENT_SCHEMA_VERSION`、`MAX_PARAMETRIC_SEATS`、`VenueError`、`blocksSight`、`canStackOn`、`checkClearance`、`checkEntitySightlines`、`checkSightlines`、`contactMode`、`createAssemblyIndex`、`createExtensions`、`createMarkerStore`、`createMarkerSync`、`createSceneInteraction`、`createSceneSession`、`createSeatStateStore`、`createViewer`、`createVisualFeed`、`diffMarkers`、`diffSeatStates`、`diffVenueDocuments`、`entityPolicy`、`findSceneFocus`、`isCustomEntityKind`、`isCustomParametricGenerator`、`isObjectLikeKind`、`isPickable`、`isProtected`、`isValidExtensionFields`、`isValidExtensionValue`、`isValidParametricSpec`、`isVenueError`、`migrateVenueDocument`、`openSceneCheckpoints`、`parseVenueDocument`、`querySeatIds`、`querySeats`、`rebuildEntityFromParametric`、`restoreScene`、`reviewSceneCommand`、`sceneSnapshot`、`separation`、`serializeScene`、`toSpatialVolumes`、`validateVenueDocument`、`visibleEntities`
 
 ## 类型导出
 
