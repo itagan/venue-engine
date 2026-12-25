@@ -3,6 +3,7 @@ import {
   computeFocusFrame,
   groupRoutesByFloor,
   projectViewerLabels,
+  projectViewerRowRail,
   resolveFocusSeatFrame,
 } from "../../packages/venue-renderer/src/viewer-labels";
 
@@ -497,5 +498,56 @@ describe("resolveFocusSeatFrame & groupRoutesByFloor", () => {
     expect(grouped.get("f1")![0].id).toBe("r1");
     expect(grouped.get("f1")![0].points[0].x).toBe(0);
     expect(grouped.get("f2")![0].id).toBe("r2");
+  });
+
+  it("projects sorted sticky row rail items with custom formatter and filter", () => {
+    const seats = [
+      {
+        id: "s1",
+        floorId: "f1",
+        entityId: "b1",
+        rowLabel: "A",
+        seatLabel: "1",
+        position: { x: 0, y: 0, z: 2 },
+      },
+      {
+        id: "s2",
+        floorId: "f1",
+        entityId: "b1",
+        rowLabel: "A",
+        seatLabel: "2",
+        position: { x: 1, y: 0, z: 2 },
+      },
+      {
+        id: "s3",
+        floorId: "f1",
+        entityId: "b1",
+        rowLabel: "B",
+        seatLabel: "1",
+        position: { x: 0, y: 0, z: 1 },
+      },
+      {
+        id: "s4",
+        floorId: "f1",
+        entityId: "b1",
+        rowLabel: "C",
+        seatLabel: "1",
+        position: { x: 0, y: 0, z: 500 },
+      },
+    ];
+    const items = projectViewerRowRail({
+      floor: "f1",
+      scale: 2,
+      screenHeight: 400,
+      metersPerUnit: 0.05,
+      seats: seats as never,
+      placeOwner: new Set(["s1", "s2", "s3", "s4"]),
+      formatRowLabel: (s) => `${s.rowLabel}排`,
+      filter: (s) => s.rowLabel !== "C",
+      toGlobal: (p) => ({ x: p.x * 2, y: p.y * 2 }),
+    });
+    expect(items.map((i) => i.rowLabel)).toEqual(["B排", "A排"]);
+    expect(items[0].screenY).toBeLessThan(items[1].screenY);
+    expect(items[0].height).toBeCloseTo(22);
   });
 });
