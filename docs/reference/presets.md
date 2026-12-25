@@ -5,11 +5,11 @@
 
 ## 运行时导出
 
-`MAX_EXPANDED_CANDIDATES`、`adjacentRun`、`contiguousRun`、`createLookup`、`createRectTable`、`createRectTableEntity`、`createRemoteSolver`、`createRoundTable`、`createRoundTableEntity`、`createRowBlock`、`createSolverRegistry`、`createStage`、`createStageEntity`、`createStandingZone`、`createStandingZoneEntity`、`createWorkerSolver`、`diagnoseAllocation`、`expandCandidates`、`solveAllocation`、`solveWithDiagnostics`、`solveWorkerJob`、`validatePreview`
+`MAX_EXPANDED_CANDIDATES`、`adjacentRun`、`adjustGroupCount`、`contiguousRun`、`countSeatBlocks`、`createDiagnosticIssue`、`createLookup`、`createRectTable`、`createRectTableEntity`、`createRemoteSolver`、`createRoundTable`、`createRoundTableEntity`、`createRowBlock`、`createSolverRegistry`、`createStage`、`createStageEntity`、`createStandingZone`、`createStandingZoneEntity`、`createWorkerSolver`、`diagnoseAllocation`、`expandCandidates`、`findGroupAvoidanceConflicts`、`solveAllocation`、`solveWithDiagnostics`、`solveWorkerJob`、`validatePreview`
 
 ## 类型导出
 
-`AllocationPreview`、`AllocationRequest`、`AllocationWitness`、`Assignment`、`EntityPresetOptions`、`PresetEntity`、`PresetOptions`、`RectTableEntityOptions`、`RectTableOptions`、`RoundTableEntityOptions`、`RoundTableOptions`、`RowBlockOptions`、`SeatingRules`、`Solver`、`SolverBackend`、`SolverRegistry`、`StageEntityOptions`、`StageOptions`、`StandingZoneEntityOptions`、`StandingZoneOptions`、`TableRule`
+`AllocationPreview`、`AllocationRequest`、`AllocationWitness`、`Assignment`、`DiagnosticIssue`、`EntityPresetOptions`、`GroupAvoidanceRule`、`IssueCode`、`PresetEntity`、`PresetOptions`、`RectTableEntityOptions`、`RectTableOptions`、`RoundTableEntityOptions`、`RoundTableOptions`、`RowBlockOptions`、`SeatBlockBreakdown`、`SeatOccupancyState`、`SeatingRules`、`Solver`、`SolverBackend`、`SolverRegistry`、`StageEntityOptions`、`StageOptions`、`StandingZoneEntityOptions`、`StandingZoneOptions`、`TableRule`
 
 ## 完整声明
 

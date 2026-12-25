@@ -46,3 +46,15 @@ export {
   type SeatingRules,
   type TableRule,
 } from "./seating.js";
+
+export {
+  createDiagnosticIssue,
+  countSeatBlocks,
+  adjustGroupCount,
+  findGroupAvoidanceConflicts,
+  type IssueCode,
+  type SeatBlockBreakdown,
+  type DiagnosticIssue,
+  type SeatOccupancyState,
+  type GroupAvoidanceRule,
+} from "./diagnostics.js";
