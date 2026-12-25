@@ -241,4 +241,78 @@ describe("createThreeVenue", () => {
     geomExt.dispose();
     geomType.dispose();
   });
+
+  it("handles large multi-floor lazyFloors venues with deferred cross-floor batch patching", () => {
+    const floorIds = ["f1", "f2", "f3"];
+    const seatsPerFloor = 2000;
+    const doc: VenueDocument = {
+      id: "d-lazy-scale",
+      name: "Lazy Scale Venue",
+      schemaVersion: 2,
+      coordinates: {
+        unit: "m",
+        plane: "XZ",
+        up: "Y",
+        rotation: "clockwise-degrees",
+      },
+      floors: floorIds.map((id, i) => ({
+        id,
+        name: id.toUpperCase(),
+        elevation: i * 5,
+      })),
+      bands: [],
+      entities: floorIds.map((id, i) => ({
+        id: `row-${id}`,
+        floorId: id,
+        kind: "rows" as const,
+        name: id,
+        position: { x: 0, y: i * 5, z: 0 },
+        rotation: 0,
+        width: 100,
+        height: 1,
+        depth: 50,
+      })),
+      seats: floorIds.flatMap((id, fi) =>
+        Array.from({ length: seatsPerFloor }, (_, i) => ({
+          id: `${id}-s${i}`,
+          entityId: `row-${id}`,
+          floorId: id,
+          position: { x: i % 50, y: fi * 5, z: Math.floor(i / 50) },
+          rotation: 0,
+          rowLabel: String(Math.floor(i / 50)),
+          seatLabel: String(i % 50),
+          accessible: false,
+          companion: false,
+          aisleBefore: false,
+        })),
+      ),
+    };
+
+    const scene = createThreeVenue(doc, {
+      lazyFloors: true,
+      initialFloor: "f1",
+    });
+    expect(scene.group.children[0].children.length).toBeGreaterThan(0);
+    expect(scene.group.children[1].children.length).toBe(0);
+    expect(scene.group.children[2].children.length).toBe(0);
+
+    // Patch built and unbuilt floor seats in a single call.
+    scene.patch([
+      ["f1-s0", { color: "#ff0000" }],
+      ["f1-s1", { color: "#0000ff" }],
+      ["f2-s0", { color: "#00ff00" }],
+    ]);
+    expect(scene.group.children[1].children.length).toBe(0);
+
+    scene.switchFloor("f2");
+    expect(scene.group.children[1].children.length).toBeGreaterThan(0);
+    const f2Mesh = scene.group.children[1].children[0] as {
+      instanceColor?: { array: Float32Array };
+    };
+    expect([...(f2Mesh.instanceColor?.array.slice(0, 3) ?? [])]).toEqual([
+      0, 1, 0,
+    ]);
+
+    scene.dispose();
+  });
 });
