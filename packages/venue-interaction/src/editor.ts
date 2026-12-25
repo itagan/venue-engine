@@ -10,12 +10,11 @@ import {
 import {
   createSeatLookup,
   pointDistance,
-  polygonBounds,
   world,
   type Point,
   transform,
 } from "@itagan/venue-geometry";
-import { computeCurveBend } from "./editor-shapes";
+import { createDrawingModes } from "./editor-modes";
 import {
   type BendGesture,
   type CreateGesture,
@@ -158,70 +157,23 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     brushing.value = 0;
   }
   const corners = ref<Point[]>([]);
-  let cursor: Point | undefined;
-  function clearPolygon() {
-    corners.value = [];
-    cursor = undefined;
-    redraw();
-  }
-  function finishPolygon() {
-    const shape = polygonBounds(corners.value);
-    if (!shape) return ed.notify("至少需要三个角点，边线不能交叉或重叠");
-    const b = ed.make(
-      tool.value === "boundary" ? "boundary" : "standing",
-      shape,
-    );
-    Object.assign(b, shape);
-    clearPolygon();
-    ed.add(b);
-  }
-  let bending: { b: Block; mid: Point } | undefined;
-  function finishCurve() {
-    if (!bending) return;
-    const b = bending.b;
-    clearCurve();
-    ed.add(b);
-  }
-  function clearCurve() {
-    if (!bending) return;
-    bending = undefined;
-    tooltip.value = "";
-    redraw();
-  }
-  function bend(p: Point) {
-    if (!bending) return;
-    const { b, mid } = bending;
-    const next = computeCurveBend(b, mid, p);
-    Object.assign(b, {
-      curve: next.depth,
-      layout: next.layout,
-      x: next.x,
-      y: next.y,
-    });
-    tooltip.value = next.tooltip;
-    redraw();
-  }
-  function polygonKey(e: KeyboardInput) {
-    if (bending && ["Enter", "Escape"].includes(e.key)) {
-      if (e.key === "Enter") finishCurve();
-      else clearCurve();
-      e.preventDefault();
-      return true;
-    }
-    if (!corners.value.length) return false;
-    if (e.key === "Enter") finishPolygon();
-    else if (
-      e.key === "Backspace" ||
-      e.key === "Delete" ||
-      ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z")
-    ) {
-      corners.value.pop();
-      redraw();
-    } else if (e.key === "Escape") clearPolygon();
-    else return false;
-    e.preventDefault();
-    return true;
-  }
+  const modes = createDrawingModes({
+    corners,
+    tool,
+    tooltip,
+    redraw,
+    notify: (msg) => ed.notify(msg),
+    make: (kind, p) => ed.make(kind, p),
+    add: (b) => ed.add(b),
+  });
+  const {
+    clearPolygon,
+    finishPolygon,
+    finishCurve,
+    clearCurve,
+    bend,
+    polygonKey,
+  } = modes;
   const seatAt = createSeatLookup();
   function hit(p: Point): HitResult | undefined {
     return hitTest(p, {
@@ -393,7 +345,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     const p = position(e),
       t = tool.value,
       found = t === "measure" ? undefined : hit(p);
-    if (bending && !space.value && e.button === 0) {
+    if (modes.bending && !space.value && e.button === 0) {
       bend(p);
       finishCurve();
       return;
@@ -427,7 +379,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     redraw();
   }
   function hoverMove(e: PointerInput, p: Point) {
-    if (bending) {
+    if (modes.bending) {
       bend(p);
       return;
     }
@@ -638,7 +590,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
         finishPolygon();
       else {
         corners.value.push(d.to);
-        cursor = d.to;
+        modes.setCursor(d.to);
       }
     } else if (
       draft?.kind === "rows" &&
@@ -648,8 +600,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
       const b = draft;
       if (b.cols < 3) ed.notify("请至少拖出三个座位再设置弧度");
       else {
-        bending = { b, mid: { x: b.x, y: b.y } };
-        tooltip.value = "移动鼠标调整弧度 · 单击确认 · Esc 取消";
+        modes.startCurve(b);
       }
     } else if (draft) ed.add(draft);
     if (d.tx?.active) d.tx.commit();
@@ -706,10 +657,12 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     touched,
     clearCurve,
     get draft() {
-      return bending?.b ?? (drag?.mode === "create" ? drag.draft : undefined);
+      return (
+        modes.bending?.b ?? (drag?.mode === "create" ? drag.draft : undefined)
+      );
     },
     get cursor() {
-      return cursor;
+      return modes.cursor;
     },
     get hovered() {
       return hovered;

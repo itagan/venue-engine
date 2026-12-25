@@ -1,11 +1,22 @@
 import { bounds } from "@itagan/venue-interaction";
 import {
+  buildStands,
+  ringTemplate,
+  stadiumLayers,
+  type RingOptions,
+  type StadiumOptions,
+} from "@itagan/venue-placement";
+import {
   capacity,
   fanCenter,
   placeFan,
   transform,
+  uid,
   VenueError,
   type Block,
+  type Kind,
+  type Plan,
+  type Point,
   type Shape,
 } from "@itagan/venue-model";
 import type { FanSection } from "./editor";
@@ -92,4 +103,131 @@ export function computeAlignShifts(
       shifts.push({ blocks: group.map((g) => g.b), shift });
   }
   return shifts;
+}
+
+export interface StandActionDeps {
+  getPlan: () => Plan;
+  getArea: () => Plan["areas"][number];
+  getAreaIndex: () => number;
+  getBand: () => string;
+  getSelected: () => Block[];
+  getCurrent: () => Block | undefined;
+  make: (kind: Kind, p: Point) => Block;
+  add: (b: Block) => void;
+  edit: (fn: () => void) => void;
+  choose: () => void;
+  select: (ids: string[]) => void;
+  notify: (message: string) => void;
+  safePlacement: (blocks: Block[], upper?: Block[][]) => boolean;
+  unique: (name: string, items: { name: string }[], i?: number) => string;
+}
+
+/** Build fan section, tier, stadium, and ring stand operations for `createEditor`. */
+export function createStandActions(deps: StandActionDeps) {
+  function insertStands(blocks: Block[]) {
+    deps.edit(() => {
+      deps.getArea().blocks.push(...blocks);
+      deps.choose();
+      deps.select([blocks[blocks.length - 1].id]);
+    });
+  }
+
+  function createFanSection(options: FanSection) {
+    const { rows, firstRowSeats, angle, x, y } = validateFanSection(options);
+    const b = deps.make("rows", { x, y });
+    b.layout = "fan";
+    b.fanAngle = angle;
+    b.rows = rows;
+    b.cols = firstRowSeats;
+    if (capacity(b) > 15000)
+      throw new VenueError("INVALID_ARGUMENT", "单组最多 15,000 座");
+    deps.add(b);
+    return b.id;
+  }
+
+  function changeTier(key: "rows" | "rise", value: number) {
+    const blocks = deps.getSelected();
+    if (
+      !blocks[0]?.stadiumId ||
+      !blocks.every((b) => b.stadiumId === blocks[0].stadiumId)
+    )
+      return;
+    const { updates, error } = computeTierUpdates(blocks, key, value);
+    if (error || !updates) return deps.notify(error!);
+    deps.edit(() => blocks.forEach((b, i) => Object.assign(b, updates[i])));
+  }
+
+  function createStadium(options: StadiumOptions, center: Point) {
+    const plan = deps.getPlan();
+    const area = deps.getArea();
+    const layers = stadiumLayers(
+      options,
+      plan.metersPerUnit,
+      deps.getBand(),
+      center,
+      area.blocks,
+    );
+    if (!deps.safePlacement(layers[0], layers.slice(1)))
+      throw new VenueError("CONFLICT", "周围空间不足，请更换位置");
+    deps.edit(() => {
+      const [base, ...upper] = layers;
+      area.blocks.push(...base);
+      upper.forEach((blocks, i) => {
+        const name = i + 2 + " 层楼座";
+        plan.areas.splice(deps.getAreaIndex() + 1 + i, 0, {
+          id: uid(),
+          name: plan.areas.some((a) => a.name === name)
+            ? deps.unique(name, plan.areas)
+            : name,
+          elevation: Number(
+            (area.elevation + (i + 1) * options.height).toFixed(3),
+          ),
+          blocks,
+        });
+      });
+      deps.choose();
+      deps.select([base[base.length - 1].id]);
+    });
+  }
+
+  function createRing(options: RingOptions, center: Point) {
+    if (!Number.isFinite(center.x) || !Number.isFinite(center.y))
+      throw new VenueError("INVALID_ARGUMENT", "圆心无效");
+    const { b, rotations } = ringTemplate(options, deps.getBand());
+    const blocks = buildStands(b, center, rotations, deps.getArea().blocks);
+    if (!deps.safePlacement(blocks))
+      throw new VenueError("CONFLICT", "周围空间不足，请更换位置");
+    insertStands(blocks);
+  }
+
+  function appendFan(direction: 1 | -1, spacing = 0) {
+    const b = deps.getCurrent();
+    if (
+      !b ||
+      b.layout !== "fan" ||
+      !Number.isFinite(spacing) ||
+      spacing < 0 ||
+      spacing > 180
+    )
+      throw new VenueError(
+        "INVALID_ARGUMENT",
+        "请选择扇形看台，间隔范围为 0° 至 180°",
+      );
+    insertStands(
+      buildStands(
+        b,
+        fanCenter(b),
+        [b.rotation + direction * ((b.fanAngle ?? 90) + spacing)],
+        deps.getArea().blocks,
+      ),
+    );
+  }
+
+  return {
+    createFanSection,
+    changeTier,
+    createStadium,
+    createRing,
+    appendFan,
+  };
 }
