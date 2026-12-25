@@ -150,6 +150,7 @@ export interface ThreeVenueMount {
   setLighting(preset: LightingPreset | LightingPalette): void;
   setRoomShellOptions(next: RoomShellOptions): void;
   setHideNearWall(enabled: boolean): void;
+  setMaxPixelRatio(maxPixelRatio: number): void;
   patchMarkers(changes: Iterable<readonly [string, VenueMarker | null]>): void;
   resetInput(): void;
   projectMarkers(limit?: number): ProjectedThreeMarker[];
@@ -182,7 +183,10 @@ export function mountThreeVenueWith(
   const renderer = new WebGLRenderer({
     antialias: options.antialias ?? true,
   });
-  const maxDpr = options.maxPixelRatio ?? 2;
+  let maxDpr = Math.max(
+    1,
+    Number.isFinite(options.maxPixelRatio) ? options.maxPixelRatio! : 2,
+  );
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
   if (options.ariaLabel) {
     renderer.domElement.setAttribute("aria-label", options.ariaLabel);
@@ -435,6 +439,14 @@ export function mountThreeVenueWith(
       if (disposed) return;
       roomShellOpts = { ...roomShellOpts, hideNearWall: enabled };
       roomShell?.setHideNearWall(enabled);
+      schedule();
+    },
+    setMaxPixelRatio(next) {
+      if (disposed) return;
+      const clamped = Math.max(1, Number.isFinite(next) ? next : 1);
+      if (clamped === maxDpr) return;
+      maxDpr = clamped;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
       schedule();
     },
     patchMarkers(changes) {
