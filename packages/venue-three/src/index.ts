@@ -1,11 +1,16 @@
 import { createPlans, createAnnotations } from "./annotations.js";
 import { createThreeEditorWith, type ThreeEditorOptions } from "./editor.js";
 import {
+  chairGeometry,
+  extrudeEntitySolid,
+  resolveEntityAssetKey,
+  writeInstanceMatrix,
+  type ThreeAssetSpec,
+  type ThreeHit,
+  type ThreeInstance,
+} from "./geometry.js";
+import {
   BoxGeometry,
-  Path,
-  Shape,
-  ExtrudeGeometry,
-  Vector2,
   CylinderGeometry,
   Frustum,
   Matrix4,
@@ -19,10 +24,10 @@ import {
   MeshBasicMaterial,
   Object3D,
   Raycaster,
+  Vector2,
   Vector3,
   type Intersection,
 } from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   visibleEntities,
   validateVenueDocument,
@@ -35,17 +40,9 @@ import {
   type SeatVisualState,
 } from "@itagan/venue-engine/scene";
 
-export interface Hit {
-  floorId: string;
-  entityId: string;
-  seatId?: string;
-  partId?: string;
-}
-export interface ThreeAsset {
-  /** 归一化单位模型，原点位于包围盒中心。调用方拥有资源的释放权。 */
-  geometry: BufferGeometry;
-  material?: Material;
-}
+export type Hit = ThreeHit;
+export type ThreeAsset = ThreeAssetSpec;
+export { resolveEntityAssetKey };
 export interface ThreeOptions {
   /** 启用实体遮挡检测，每次最多投射 limit * 2 条射线。 */
   occlusion?: boolean;
@@ -64,62 +61,8 @@ export interface ThreeOptions {
   validate?: (doc: VenueDocument) => readonly string[];
   style?: (id: string, state: Readonly<SeatVisualState>) => SeatVisualState;
 }
-function chairGeometry() {
-  const parts = [
-    new BoxGeometry(1, 0.14, 1).translate(0, -0.06, 0),
-    new BoxGeometry(1, 0.53, 0.12).translate(0, 0.235, 0.44),
-  ];
-  for (const x of [-0.4, 0.4])
-    for (const z of [-0.38, 0.38])
-      parts.push(new BoxGeometry(0.1, 0.4, 0.1).translate(x, -0.3, z));
-  const result = mergeGeometries(parts);
-  for (const piece of parts) piece.dispose();
-  return result;
-}
-type Instance = Hit & {
-  asset?: string;
-  customGeometry?: BufferGeometry;
-  customMaterial?: Material;
-  solid?: BufferGeometry;
-  part?: { x: number; z: number };
-  round?: boolean;
-  pickable?: boolean;
-  label?: string;
-  position: Position3;
-  rotation: number;
-  width: number;
-  depth: number;
-  height: number;
-  color: string;
-};
+type Instance = ThreeInstance;
 type Ref = { mesh: InstancedMesh; index: number; item: Instance };
-
-/**
- * Resolve the matching asset key for an entity in `options.assets`.
- * Priority:
- * 1. Explicit `assetKey(entity)` callback result (if present in `assets`)
- * 2. Exact `entity.kind` (including `x-*` custom kinds)
- * 3. `entity.extension?.type`
- * 4. `entity.appearance?.objectType`
- * Returns `undefined` when no slot matches (falls back to built-in geometry).
- */
-export function resolveEntityAssetKey(
-  entity: VenueEntity,
-  assets: ReadonlyMap<string, ThreeAsset> | undefined,
-  assetKey?: (source: VenueSeat | VenueEntity) => string | undefined,
-): string | undefined {
-  if (!assets || assets.size === 0) return undefined;
-  const candidates = [
-    assetKey?.(entity),
-    entity.kind,
-    entity.extension?.type,
-    entity.appearance?.objectType,
-  ];
-  for (const key of candidates) {
-    if (key !== undefined && assets.has(key)) return key;
-  }
-  return undefined;
-}
 
 /** Read-only scene adapter. Host owns camera, WebGL context, render loop and fallback UI. */
 export function createThreeVenue(
@@ -208,7 +151,8 @@ function build(doc: VenueDocument, options: ThreeOptions) {
     group.add(layer);
     visibleFloors.set(f.id, layer);
   }
-  const visible = new Map(visibleEntities(doc).map((e) => [e.id, e]));
+  const visible = new Map<string, VenueEntity>();
+  for (const e of visibleEntities(doc)) visible.set(e.id, e);
   for (const e of visible.values()) {
     centers.set(e.id, { ...e.position });
     if (e.kind === "rows" || e.kind === "text" || e.kind === "boundary")
@@ -224,21 +168,7 @@ function build(doc: VenueDocument, options: ThreeOptions) {
     const parts = hasCustomGeo ? undefined : e.appearance?.parts;
     let solid: BufferGeometry | undefined;
     if (e.outline && !parts?.length && !hasCustomGeo) {
-      const toLocal2 = (p: { x: number; z: number }) => {
-        const x = p.x - e.position.x,
-          z = p.z - e.position.z;
-        return new Vector2(
-          (c * x + s * z) / e.width,
-          (s * x - c * z) / e.depth,
-        );
-      };
-      const shape = new Shape(e.outline.map(toLocal2));
-      for (const hole of e.holes ?? []) {
-        shape.holes.push(new Path(hole.map(toLocal2)));
-      }
-      solid = new ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false })
-        .rotateX(-Math.PI / 2)
-        .translate(0, -0.5, 0);
+      solid = extrudeEntitySolid(e, c, s);
       solids.add(solid);
     }
     for (const part of parts?.length
@@ -288,15 +218,7 @@ function build(doc: VenueDocument, options: ThreeOptions) {
     });
   }
   function write(mesh: InstancedMesh, index: number, item: Instance) {
-    matrix.position.set(
-      item.position.x,
-      item.position.y + item.height / 2,
-      item.position.z,
-    );
-    matrix.rotation.y = (-item.rotation * Math.PI) / 180;
-    matrix.scale.set(item.width, item.height, item.depth);
-    matrix.updateMatrix();
-    mesh.setMatrixAt(index, matrix.matrix);
+    writeInstanceMatrix(matrix, mesh, index, item);
   }
   const geometry = new BoxGeometry(),
     round = new CylinderGeometry(0.5, 0.5, 1, 24),
@@ -322,8 +244,8 @@ function build(doc: VenueDocument, options: ThreeOptions) {
   }
   batches.clear();
   function resolveColor(id: string, item: Instance) {
-    if (!pendingColors.has(id)) return item.color;
     const raw = pendingColors.get(id);
+    if (raw === undefined) return item.color;
     const state = raw && (options.style?.(id, raw) ?? raw);
     const key = state?.colorKey ?? "";
     return (
