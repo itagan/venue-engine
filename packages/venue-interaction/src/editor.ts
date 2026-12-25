@@ -1,5 +1,4 @@
 import {
-  type FanGrip,
   type Shape,
   type Seat,
   type Kind,
@@ -13,11 +12,49 @@ import {
   pointDistance,
   polygonBounds,
   world,
-  local,
   type Point,
   transform,
 } from "@itagan/venue-geometry";
 import { computeCurveBend } from "./editor-shapes";
+import {
+  type BendGesture,
+  type CreateGesture,
+  type Gesture,
+  type GestureBase,
+  type GesturePose,
+  type HitResult,
+  type InteractionPort,
+  type InteractionTransaction,
+  type KeyboardInput,
+  type MeasureGesture,
+  type MoveGesture,
+  type PointerInput,
+  type ResizeGesture,
+  type SeatMoveGesture,
+  type VertexGesture,
+} from "./editor-types";
+export type {
+  BendGesture,
+  CreateGesture,
+  Gesture,
+  GestureBase,
+  GesturePose,
+  HitResult,
+  InteractionPort,
+  InteractionTransaction,
+  KeyboardInput,
+  MeasureGesture,
+  MoveGesture,
+  PointerInput,
+  ResizeGesture,
+  SeatMoveGesture,
+  VertexGesture,
+};
+import {
+  lockMeasureAxis,
+  selectIdsInBox,
+  sweepBrushSegment,
+} from "./editor-actions";
 import { constrainDrag } from "./editor-input";
 import {
   capturePose,
@@ -32,13 +69,6 @@ import { hitTest, hoverFeedback } from "./editor-hit";
 import { bounds, box, type Guide } from "./guides";
 
 type Value<T> = { value: T };
-
-export interface InteractionTransaction {
-  readonly active: boolean;
-  preview(fn: () => void): void;
-  commit(): unknown;
-  cancel(): void;
-}
 
 // Only the operations needed by editing tools, independent of the editor/store implementation.
 export interface InteractionHost {
@@ -69,104 +99,6 @@ export interface InteractionHost {
   paint(ids: Set<string>): void;
 }
 
-// The host maps screen coordinates to the venue and implements camera/pointer capture.
-export interface PointerInput {
-  clientX: number;
-  clientY: number;
-  button: number;
-  pointerId: number;
-  shiftKey: boolean;
-  altKey: boolean;
-}
-
-export interface KeyboardInput {
-  key: string;
-  metaKey: boolean;
-  ctrlKey: boolean;
-  preventDefault(): void;
-}
-
-export interface InteractionPort {
-  worldAt: (event: PointerInput) => Point;
-  screenAt: (x: number, y: number) => Point;
-  scale: () => number;
-  origin: () => Point;
-  pan: (x: number, y: number) => void;
-  capture: (id: number) => void;
-  release: () => void;
-  hint: (title: string, cursor: string) => void;
-  redraw: () => void;
-}
-
-export type HitResult = {
-  o: Shape;
-  seat?: Seat;
-  grip?: FanGrip;
-  bend?: boolean;
-  vertex?: number;
-  rotate?: boolean;
-  corner?: Point;
-};
-
-export type GesturePose = {
-  b: Block;
-  x: number;
-  y: number;
-  rotation: number;
-  w: number;
-  h: number;
-  rows: number;
-  cols: number;
-  polygon?: Point[];
-  curve: number;
-  gap: number;
-  fanAngle?: number;
-  layout?: Block["layout"];
-};
-
-export type GestureBase = {
-  from: Point;
-  to: Point;
-  tx?: InteractionTransaction;
-  screen: Point;
-  poses: GesturePose[];
-  base: string[];
-  id: number;
-};
-
-export type MeasureGesture = GestureBase & {
-  mode: "measure";
-  secondPoint?: boolean;
-};
-
-export type CreateGesture = GestureBase & { mode: "create"; draft: Block };
-export type BendGesture = GestureBase & { mode: "bend"; grip?: FanGrip };
-export type VertexGesture = GestureBase & { mode: "vertex"; vertex: number };
-export type ResizeGesture = GestureBase & { mode: "resize"; corner: Point };
-
-export type MoveGesture = GestureBase & {
-  mode: "move";
-  last?: PointerInput;
-  join?: ReturnType<typeof joinTargets>;
-  moving?: ReturnType<typeof bounds>;
-  targets?: ReturnType<typeof bounds>[];
-  blocked?: ReturnType<typeof obstacles>;
-};
-
-export type SeatMoveGesture = GestureBase & {
-  mode: "seatMove";
-  translateSeats: (dx: number, dy: number, restore?: boolean) => void;
-};
-
-export type Gesture =
-  | (GestureBase & { mode: "pan" | "box" | "rotate" | "brush" })
-  | MeasureGesture
-  | CreateGesture
-  | BendGesture
-  | VertexGesture
-  | ResizeGesture
-  | MoveGesture
-  | SeatMoveGesture;
 export function createInteraction(ed: InteractionHost, port: InteractionPort) {
   const { ref } = ed.state;
   const { tool, preview, shapes, plan, chosen, ids } = ed;
@@ -181,11 +113,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     done: boolean;
   } | null>(null);
   function measure(from: Point, to: Point, done: boolean, axisLock: boolean) {
-    if (axisLock)
-      to =
-        Math.abs(to.x - from.x) >= Math.abs(to.y - from.y)
-          ? { x: to.x, y: from.y }
-          : { x: from.x, y: to.y };
+    if (axisLock) to = lockMeasureAxis(from, to);
     const m = plan.value.metersPerUnit;
     const meters = pointDistance(
       { x: from.x * m, z: from.y * m },
@@ -205,40 +133,13 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
   const touched = new Map<string, Point & { angle: number }>();
   const brushing = ref(0);
   function sweep(from: Point, to: Point) {
-    for (const { b, list, w, h, cy } of shapes.value) {
-      if (!list.length) continue;
-      const a = local(b, from),
-        z = local(b, to);
-      if (
-        Math.min(a.x, z.x) > w / 2 ||
-        Math.max(a.x, z.x) < -w / 2 ||
-        Math.min(a.y, z.y) > cy + h / 2 ||
-        Math.max(a.y, z.y) < cy - h / 2
-      )
-        continue;
-      const rows = new Set<string>(),
-        dx = z.x - a.x,
-        dy = z.y - a.y;
-      for (const s of list) {
-        const ratio = Math.max(
-          0,
-          Math.min(
-            1,
-            ((s.x - a.x) * dx + (s.y - a.y) * dy) / (dx * dx + dy * dy || 1),
-          ),
-        );
-        if (Math.hypot(s.x - a.x - ratio * dx, s.y - a.y - ratio * dy) > 9)
-          continue;
-        if (ed.brush.value === "seat")
-          touched.set(s.id, { ...world(b, s), angle: b.rotation + s.angle });
-        else rows.add(s.key.split("-")[0]);
-      }
-      if (rows.size)
-        for (const s of list)
-          if (ed.brush.value === "block" || rows.has(s.key.split("-")[0]))
-            touched.set(s.id, { ...world(b, s), angle: b.rotation + s.angle });
-    }
-    brushing.value = touched.size;
+    brushing.value = sweepBrushSegment(
+      shapes.value,
+      from,
+      to,
+      ed.brush.value,
+      touched,
+    );
     redraw();
   }
   let hovered = "";
@@ -624,14 +525,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     const rect = box(d.from, p);
     if (Math.abs(dx) + Math.abs(dy) > 3) {
       if (d.mode === "box") {
-        const hits = shapes.value.flatMap(({ b, list }) =>
-          tool.value === "seat"
-            ? list.filter((s) => rect.contains(world(b, s))).map((s) => s.id)
-            : rect.contains(b)
-              ? [b.id]
-              : [],
-        );
-        ed.select([...new Set([...d.base, ...hits])]);
+        ed.select(selectIdsInBox(shapes.value, d.from, p, tool.value, d.base));
       }
       if (d.mode === "create") {
         const tip = applyDraftShape(

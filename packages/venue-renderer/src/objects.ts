@@ -4,7 +4,6 @@ import {
   cacheLimits,
   cacheUsage,
   resolveRenderResolution,
-  type CacheBudget,
 } from "./cache-budget";
 export type { CacheBudget } from "./cache-budget";
 import { editorFrames } from "./editor-frame";
@@ -18,32 +17,22 @@ import {
 } from "@itagan/venue-model/viewer";
 import {
   objectGesture,
-  align,
   bounds,
-  featureAt,
-  constrainFeature,
-  drawFeature,
-  type SpaceItem,
   type EditObject,
 } from "@itagan/venue-interaction";
-import { bindObjectKeyboard } from "./objects-keyboard";
 import {
-  draftingLayer,
-  type DraftingTheme,
-  type DraftTools,
-  type DraftEvent,
-  type Markup,
-} from "./drafting";
+  createObjectSpaceController,
+  syncPreviewTransforms,
+  type SpaceDragState,
+} from "./objects-space";
+import { bindObjectKeyboard } from "./objects-keyboard";
+import { draftingLayer, type Markup } from "./drafting";
 export type { DraftTools, DraftEvent, DraftingTheme } from "./drafting";
-import { drawBlockSelection, type EditorHandleTheme } from "./editor-handles";
+import { drawBlockSelection } from "./editor-handles";
 export type { EditorHandleTheme } from "./editor-handles";
 import { drawObjectSelectionOverlay } from "./object-overlay";
 import { drawDocumentSpatialLayers, roomRectPx } from "./spatial-layer";
-import type {
-  EntityRenderContext,
-  ViewerRenderHooks,
-  ViewerTheme,
-} from "./theme";
+import type { EntityRenderContext, ViewerRenderHooks } from "./theme";
 export type { EntityRenderContext, ViewerRenderHooks };
 import {
   createEntityRegistry,
@@ -51,7 +40,7 @@ import {
   type EntitySpec,
 } from "./entity-registry";
 export { createEntityRegistry, type EntityRegistry, type EntitySpec };
-import { type Point } from "@itagan/venue-geometry";
+
 import { createOverview } from "./overview";
 import { createLayer, fitScene } from "./layer";
 import type { DrawShape } from "./shape";
@@ -69,89 +58,28 @@ import type {
 } from "@itagan/venue-model/markers";
 export type { MarkerOptions, ProjectedMarker, VenueMarker };
 import { createObjectMarkers } from "./object-markers";
+import { bindObjectCanvasEvents } from "./objects-events";
 import {
   createObjectEditorViewport,
-  OBJECT_EDITOR_MAX_ZOOM,
-  OBJECT_EDITOR_MIN_ZOOM,
   shouldRefitOnResize,
   type ObjectEditorViewportState,
 } from "./objects-viewport";
 import type { FocusEntityOptions, ViewerBounds } from "./viewer-types";
 export type { FocusEntityOptions, ObjectEditorViewportState, ViewerBounds };
 
-export type ObjectSnapshot = {
-  document: VenueDocument;
-  /** 同文档同修订必须保证几何、标签和展示配置不变。 */
-  geometryRevision?: number;
-  draftId: string;
-  revision: number;
-  selection: readonly string[];
-  locked: readonly string[];
-  floorId?: string;
-};
-export type ObjectIntent = {
-  draftId: string;
-  revision: number;
-  ids: string[];
-  dx: number;
-  dz: number;
-  degrees: number;
-};
-type Options = {
-  cacheBudget?: CacheBudget;
-  /** Optional device pixel ratio cap (1–4). Defaults to 2. */
-  maxResolution?: number;
-  tools?: () => DraftTools;
-  draft?: (event: DraftEvent) => void;
-  select: (ids: string[]) => void;
-  commit: (intent: ObjectIntent) => void;
-  /** CPU time through Pixi command submission, not GPU presentation. */
-  onProject?: () => void;
-  onRender?: (durationMs: number, dragging: boolean) => void;
-  /**
-   * Fired after initial mount completes whenever the camera viewport
-   * (`floorId`, `scale`, `x`, `y`) changes (e.g. pan, zoom, fit, floor switch).
-   * Safe for calling `projectMarkers()` to sync external DOM overlays.
-   */
-  onViewChange?: (view: {
-    floorId: string;
-    scale: number;
-    x: number;
-    y: number;
-  }) => void;
-  enabled: () => boolean;
-  snap: () => boolean;
-  /** 可覆盖的无障碍标签与键盘微调提示文案 */
-  labels?: {
-    canvasAriaLabel?: string;
-    nudgeHint?: (stepM: number, ticks: number) => string;
-  };
-  /** 可覆盖编辑手柄与辅助标尺配色 */
-  theme?: EditorHandleTheme &
-    DraftingTheme &
-    Pick<ViewerTheme, "room" | "features">;
-  /** 只读绘制 `doc.room` 房间边界层（默认 true，不可拾取） */
-  showRoom?: boolean;
-  /** 只读绘制 `doc.features` 空间要素层（默认 true，不可拾取） */
-  showFeatures?: boolean;
-  /**
-   * 自定义实体绘制钩子，与 `createPixiViewer` / `createSceneViewer` 的
-   * `ViewerRenderHooks["drawEntity"]` 完全同构。返回 `true` 接管绘制，
-   * 返回 `false`/`void` 回退默认绘制。
-   */
-  renderHooks?: Pick<ViewerRenderHooks, "drawEntity">;
-  /** Declarative entity capability & 2D draw registry composed with `renderHooks`. */
-  entityRegistry?: EntityRegistry;
-  /** `projectMarkers()` 的避让/间距/样式配置，语义同 `createSceneViewer`。 */
-  markers?: MarkerOptions;
-};
+import {
+  type ObjectEditorOptions,
+  type ObjectIntent,
+  type ObjectSnapshot,
+} from "./objects-types";
+export type { ObjectEditorOptions, ObjectIntent, ObjectSnapshot };
 type Gesture = ReturnType<typeof objectGesture>;
 
 /** Only projected shapes are mutable. Replacing a snapshot aborts any pending edit. */
 export async function mountObjectEditor(
   host: HTMLElement,
   initial: ObjectSnapshot,
-  options: Options,
+  options: ObjectEditorOptions,
 ) {
   const limits = cacheLimits(false, options.cacheBudget);
   const app = new Application();
@@ -198,15 +126,7 @@ export async function mountObjectEditor(
   if (hud) app.stage.addChild(hud.sprite);
   let marks: Markup = {},
     references: EditObject[] = [];
-  let space:
-    | {
-        pointer: number;
-        start: Point;
-        item?: SpaceItem;
-        tools: DraftTools;
-        targets: ReturnType<typeof bounds>[];
-      }
-    | undefined;
+  let space: SpaceDragState | undefined;
   let hold: { key: string; fast: boolean; ticks: number } | undefined;
   let ready = false;
   let lastViewKey = "";
@@ -225,30 +145,13 @@ export async function mountObjectEditor(
   const projected = new Map<string, DrawShape["b"]>();
   let previous = new Set<string>();
   let compactShapes: DrawShape[] | undefined;
-  // Restore objects that just left the preview. Uninvolved geometry stays untouched.
   function updatePreview(
     moved: Set<string>,
     change: ReturnType<Gesture>["change"],
   ) {
-    let membershipChanged = moved.size !== previous.size;
-    for (const id of previous) {
-      if (moved.has(id)) continue;
-      membershipChanged = true;
-      const b = projected.get(id)!,
-        base = byId.get(id)!;
-      b.x = base.x;
-      b.y = base.y;
-      b.rotation = base.rotation;
+    if (syncPreviewTransforms(projected, byId, previous, moved, change)) {
+      compactShapes = undefined;
     }
-    if (change)
-      for (const id of moved) {
-        const b = projected.get(id)!,
-          base = byId.get(id)!;
-        b.x = base.x + change.delta.x;
-        b.y = base.y + change.delta.y;
-        b.rotation = base.rotation + change.degrees;
-      }
-    if (membershipChanged) compactShapes = undefined;
     previous = moved;
   }
   function paint() {
@@ -556,110 +459,31 @@ export async function mountObjectEditor(
     const p = point(e);
     return { x: p.x * scale, y: p.y * scale };
   }
-  function target(o: EditObject) {
-    return bounds([{ b: o, w: o.w, h: o.h, cy: o.cy ?? 0 }]);
-  }
-  function beginSpace(e: PointerEvent) {
-    const tools = options.tools?.();
-    if (!tools) return false;
-    const start = metres(e);
-    if (tools.measure) {
-      const prev = marks.line;
-      marks = {
-        line:
-          prev && !prev.fixed
-            ? { a: prev.a, b: start, fixed: true }
-            : { a: start, b: start, fixed: false },
-      };
-      draw();
-      return true;
-    }
-    const item =
-      !tools.locked && !tools.preset && !tools.draw
-        ? featureAt(tools.features, start, (5 * scale) / view.scale.x)
-        : undefined;
-    if (!item && !tools.draw && !tools.preset) return false;
-    space = {
-      pointer: e.pointerId,
-      start,
-      item,
-      tools,
-      targets: item
-        ? [...objects, ...references]
-            .filter((o) => o.id !== item.id)
-            .map(target)
-        : [],
-    };
-    moveSpace(e);
-    return true;
-  }
-  function moveSpace(e: PointerEvent) {
-    const p = metres(e),
-      tools = space?.tools ?? options.tools?.();
-    if (!tools) return;
-    if (tools.measure && marks.line && !marks.line.fixed) marks.line.b = p;
-    else if (tools.preset)
-      marks = {
-        rect: constrainFeature(tools.room, { ...tools.preset, x: p.x, z: p.y }),
-      };
-    else if (space) {
-      const { start, item, targets } = space;
-      if (tools.draw) marks = { rect: drawFeature(tools.room, start, p) };
-      else if (item) {
-        marks = {};
-        const delta = {
-          x: (p.x - start.x) / scale,
-          y: (p.y - start.y) / scale,
-        };
-        if (Math.hypot(delta.x, delta.y) * view.scale.x >= 4) {
-          const origin = {
-            ...item,
-            x: item.x / scale,
-            y: item.z / scale,
-            w: item.width / scale,
-            h: item.depth / scale,
-            rotation: 0,
-          };
-          if (options.snap() && !e.altKey)
-            marks.guides = align(
-              target(origin),
-              targets,
-              delta,
-              6 / view.scale.x,
-            ).guides;
-          const x = item.x + delta.x * scale,
-            z = item.z + delta.y * scale;
-          marks.rect = constrainFeature(tools.room, { ...item, x, z });
-          if (
-            marks.rect &&
-            Math.hypot(marks.rect.x - x, marks.rect.z - z) > 0.001
-          )
-            marks.guides = [];
-        }
-      }
-    } else return;
-    draw();
-  }
-  function endSpace(e: PointerEvent) {
-    if (!space) return;
-    moveSpace(e);
-    const { item, tools } = space,
-      { rect } = marks;
-    const { draftId, revision } = snapshot;
-    cancel();
-    if (!options.enabled()) return;
-    if (item) {
-      if (rect && (rect.x !== item.x || rect.z !== item.z))
-        options.draft?.({ draftId, revision, type: "move", id: item.id, rect });
-      else options.draft?.({ draftId, revision, type: "select", id: item.id });
-    } else if (rect)
-      options.draft?.({
-        draftId,
-        revision,
-        type: tools.draw ? "draw" : "place",
-        rect,
-      });
-  }
+  const { beginSpace, moveSpace, endSpace } = createObjectSpaceController({
+    getTools: () => options.tools?.(),
+    getObjects: () => objects,
+    getReferences: () => references,
+    getScale: () => scale,
+    getZoom: () => view.scale.x,
+    getMarks: () => marks,
+    setMarks: (next) => {
+      marks = next;
+    },
+    getSpace: () => space,
+    setSpace: (next) => {
+      space = next;
+    },
+    getDraftMeta: () => ({
+      draftId: snapshot.draftId,
+      revision: snapshot.revision,
+    }),
+    isEnabled: () => options.enabled(),
+    isSnap: () => options.snap(),
+    metres,
+    draw,
+    cancel,
+    onDraft: options.draft,
+  });
   bindObjectKeyboard({
     canvas,
     config,
@@ -778,83 +602,37 @@ export async function mountObjectEditor(
     },
     config,
   );
-  canvas.addEventListener(
-    "pointerup",
-    (e) => {
-      if (toolsPort.route(e, true)) return;
-      if (pan?.pointer === e.pointerId) {
-        cancel();
-        return;
-      }
-      if (space?.pointer === e.pointerId) {
-        endSpace(e);
-        return;
-      }
-      if (session?.pointer !== e.pointerId) return;
-      const { ids, change } = session.gesture(
-        point(e),
-        options.snap() && !e.altKey,
-        e.shiftKey,
-      );
-      const { draftId, revision } = snapshot;
-      cancel();
-      if (!options.enabled()) return;
-      select(ids);
-      options.select([...ids]);
-      if (change)
-        options.commit({
-          draftId,
-          revision,
-          ids: change.ids,
-          dx: change.delta.x * scale,
-          dz: change.delta.y * scale,
-          degrees: change.degrees,
-        });
-    },
+  bindObjectCanvasEvents({
+    canvas,
     config,
-  );
-  for (const name of ["lostpointercapture", "pointercancel"] as const)
-    canvas.addEventListener(
-      name,
-      (e) => {
-        if (
-          toolsPort.pointer === e.pointerId ||
-          session?.pointer === e.pointerId ||
-          pan?.pointer === e.pointerId ||
-          space?.pointer === e.pointerId
-        )
-          cancel();
-      },
-      config,
-    );
-  window.addEventListener("blur", cancel, config);
-  window.addEventListener(
-    "keydown",
-    (e) => {
-      if (e.key === "Escape") cancel();
+    isBusy: () => toolsPort.api.busy,
+    getToolsPointer: () => toolsPort.pointer,
+    routeTool: (e, end) => toolsPort.route(e, end),
+    getSession: () => session,
+    getPanPointer: () => pan?.pointer,
+    getSpace: () => space,
+    hasHold: () => !!hold,
+    getScale: () => scale,
+    getZoom: () => view.scale.x,
+    getViewPos: () => ({ x: view.x, y: view.y }),
+    setZoomAndPos: (zoom, x, y) => {
+      view.setZoom(zoom, false);
+      view.position.set(x, y);
     },
-    config,
-  );
-  canvas.addEventListener(
-    "wheel",
-    (e) => {
-      e.preventDefault();
-      if (toolsPort.api.busy || session || pan || space || hold) return;
-      const anchor = point(e),
-        old = view.scale.x;
-      const next = Math.max(
-        OBJECT_EDITOR_MIN_ZOOM,
-        Math.min(OBJECT_EDITOR_MAX_ZOOM, old * Math.exp(-e.deltaY * 0.0015)),
-      );
-      view.setZoom(next, false);
-      view.position.set(
-        view.x + anchor.x * (old - next),
-        view.y + anchor.y * (old - next),
-      );
-      draw();
-    },
-    { ...config, passive: false },
-  );
+    getDraftMeta: () => ({
+      draftId: snapshot.draftId,
+      revision: snapshot.revision,
+    }),
+    isEnabled: () => options.enabled(),
+    isSnap: () => options.snap(),
+    point,
+    endSpace,
+    select,
+    onSelect: options.select,
+    onCommit: options.commit,
+    cancel,
+    draw,
+  });
   const viewport = createObjectEditorViewport({
     view,
     getScreenSize: () => ({
