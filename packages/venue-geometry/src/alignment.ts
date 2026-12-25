@@ -266,8 +266,8 @@ export function snapBoxTranslation<T = unknown>(
   options: AlignmentSnapOptions = {},
 ): SnapTranslationResult {
   const snapEnabled = options.snap ?? true;
-  const snapTol = options.snapTolerance ?? 0.25;
-  const displayTol = options.displayTolerance ?? snapTol;
+  const snapTol = Math.max(0, options.snapTolerance ?? 0.25);
+  const displayTol = Math.max(0, options.displayTolerance ?? snapTol);
   const windowTol = Math.max(snapTol, displayTol);
   const gridStep = options.gridStep ?? 0;
 

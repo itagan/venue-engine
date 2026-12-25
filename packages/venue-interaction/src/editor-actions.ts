@@ -1,5 +1,5 @@
 import { local, world, type Point } from "@itagan/venue-geometry";
-import type { Block, Shape } from "@itagan/venue-placement";
+import type { Shape } from "@itagan/venue-placement";
 import { box } from "./guides";
 
 /**
@@ -75,13 +75,6 @@ export function selectIdsInBox(
         : [],
   );
   return [...new Set([...base, ...hits])];
-}
-
-/**
- * Update a draft block pose from a live shape drag (reuses `applyDraftShape` semantics).
- */
-export function isBlockLike(value: Block | undefined): value is Block {
-  return value !== undefined;
 }
 
 /**
