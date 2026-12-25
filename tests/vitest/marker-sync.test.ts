@@ -4,6 +4,7 @@ import {
   type VenueMarker,
 } from "../../packages/venue-engine/src/scene";
 import { createSeatOverlaySync } from "../../packages/venue-renderer/src/viewer-events";
+import { createSceneSync } from "../../packages/venue-renderer/src/profiles";
 import type { SeatOverlay } from "../../packages/venue-renderer/src/viewer-types";
 
 const marker = (id: string, label: string): VenueMarker => ({
@@ -103,5 +104,66 @@ describe("createSeatOverlaySync", () => {
     sync.reset();
     expect(sync.size).toBe(0);
     expect(patchSeatOverlays).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe("createSceneSync", () => {
+  it("coordinates markers, seatStates, and optional seatOverlays under one lifecycle", () => {
+    const patchMarkers = vi.fn();
+    const setSeatStates = vi.fn();
+    const patchSeatStates = vi.fn();
+    const patchSeatOverlays = vi.fn();
+
+    const full = createSceneSync({
+      patchMarkers,
+      setSeatStates,
+      patchSeatStates,
+      patchSeatOverlays,
+    });
+    expect(full.seatOverlays).toBeDefined();
+
+    expect(
+      full.update({
+        markers: new Map([["m1", marker("m1", "1")]]),
+        seatStates: new Map([["s1", { colorKey: "free" }]]),
+        seatOverlays: new Map([["s1", { ringColor: "#2563eb" }]]),
+      }),
+    ).toBe(true);
+    expect(patchMarkers).toHaveBeenCalledTimes(1);
+    expect(setSeatStates).toHaveBeenCalledTimes(1);
+    expect(patchSeatOverlays).toHaveBeenCalledTimes(1);
+
+    // Repeating identical snapshot is a complete no-op.
+    expect(
+      full.update({
+        markers: new Map([["m1", marker("m1", "1")]]),
+        seatStates: new Map([["s1", { colorKey: "free" }]]),
+        seatOverlays: new Map([["s1", { ringColor: "#2563eb" }]]),
+      }),
+    ).toBe(false);
+
+    full.clear();
+    expect(full.markers.size).toBe(0);
+    expect(full.seatStates.size).toBe(0);
+    expect(full.seatOverlays?.size).toBe(0);
+
+    full.reset();
+
+    // 3D target without setSeatStates or patchSeatOverlays still works cleanly.
+    const threePatchMarkers = vi.fn();
+    const threePatchStates = vi.fn();
+    const three = createSceneSync({
+      patchMarkers: threePatchMarkers,
+      patchSeatStates: threePatchStates,
+    });
+    expect(three.seatOverlays).toBeUndefined();
+    expect(
+      three.update({
+        markers: new Map([["m1", marker("m1", "A")]]),
+        seatStates: new Map([["s1", { colorKey: "vip" }]]),
+      }),
+    ).toBe(true);
+    expect(threePatchMarkers).toHaveBeenCalledTimes(1);
+    expect(threePatchStates).toHaveBeenCalledTimes(1);
   });
 });

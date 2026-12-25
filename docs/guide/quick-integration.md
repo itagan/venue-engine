@@ -140,6 +140,8 @@ overlaySync.update(new Map<string, SeatOverlay>([["s1", { ringColor: "#2563eb" }
 overlaySync.clear();
 ```
 
+若需同时增量同步标记、席位着色与席位覆盖层（例如在 `mount.update(doc)` 或卸载时统一 `reset()` / `clear()`），可直接使用 `@itagan/venue-engine/profiles` 提供的组合原语 `createSceneSync(viewer)`（同时兼容 2D `createSceneViewer` 与 3D `mountThreeVenue`）。
+
 **席位状态同步选型**：
 - **服务端推送流（带单调递增 `revision`）**：使用 `createVisualFeed(scope, viewer)`，切场次时调用 `reset(nextScope)`。
 - **本地响应式同步计算（无服务端 `revision`）**：使用 `createSeatStateSync(viewer)`（首帧调用 `setSeatStates`，后续自动差量调用 `patchSeatStates`，同时兼容无 `setSeatStates` 的 3D `mountThreeVenue`），或按需直接调用 `diffSeatStates(prev, next)` + `viewer.patchSeatStates(changes)`。
