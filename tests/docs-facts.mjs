@@ -28,5 +28,16 @@ for (const [key, entry] of Object.entries(pkg.exports)) {
   if (!arch.includes("`" + key + "`"))
     stale.push(`architecture.md does not mention export ${key}`);
 }
+for (const dir of ["venue-seating", "venue-three"]) {
+  const peerPkg = JSON.parse(
+    readFileSync(`packages/${dir}/package.json`, "utf8"),
+  );
+  if (peerPkg.version !== v)
+    stale.push(`${dir}: version ${peerPkg.version} !== ${v}`);
+  if (peerPkg.peerDependencies?.["@itagan/venue-engine"] !== v)
+    stale.push(
+      `${dir}: peerDependencies.@itagan/venue-engine ${peerPkg.peerDependencies?.["@itagan/venue-engine"]} !== ${v}`,
+    );
+}
 assert.deepEqual(stale, [], "docs drift:\n" + stale.join("\n"));
 console.log("docs-facts ok", v);
