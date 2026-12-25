@@ -2,7 +2,7 @@ import { resolveRenderResolution } from "./cache-budget";
 export type { CacheBudget } from "./cache-budget";
 import { createViewerLayers, type LayerVisibility } from "./viewer-layers";
 export type { LayerVisibility, WorldLayerOptions } from "./viewer-layers";
-import { mountViewerCanvas } from "./viewer-mount";
+import { buildViewerTextureBudget, mountViewerCanvas } from "./viewer-mount";
 import type { bindPointers } from "./pointers";
 import { Application, Container, Graphics } from "pixi.js";
 import type { CameraContainer } from "./camera";
@@ -535,25 +535,20 @@ export function createPixiViewer(
     trimCaches,
     /** RGBA8 base-level estimate, excluding buffers, canvas copies and driver overhead. */
     textureBudget() {
-      return {
+      return buildViewerTextureBudget({
         compact,
-        status: closed
-          ? "disposed"
-          : state.lost
-            ? "lost"
-            : state.recovering
-              ? "restoring"
-              : !initialized
-                ? "idle"
-                : "ready",
+        closed,
+        lost: state.lost,
+        recovering: state.recovering,
+        initialized,
         draws: state.draws,
         losses: state.losses,
         restores: state.restores,
         peakBytes,
         warningBytes: warning,
-        canvasBytes: (canvasEl?.width ?? 0) * (canvasEl?.height ?? 0) * 4,
-        ...cache.usage(),
-      };
+        canvas: canvasEl,
+        usage: cache.usage(),
+      });
     },
     onPick: events.onPick,
     onPickEntity: events.onPickEntity,

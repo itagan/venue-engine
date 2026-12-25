@@ -80,3 +80,43 @@ export async function mountViewerCanvas(params: ViewerMountParams) {
   params.redraw(true);
   return { canvas, view, pointers, camera };
 }
+
+export function buildViewerTextureBudget(input: {
+  compact: boolean;
+  closed: boolean;
+  lost: boolean;
+  recovering: boolean;
+  initialized: boolean;
+  draws: number;
+  losses: number;
+  restores: number;
+  peakBytes: number;
+  warningBytes: number;
+  canvas?: HTMLCanvasElement;
+  usage: {
+    overviewBytes: number;
+    detailBytes: number;
+    tileCount: number;
+    dirtyTiles: number;
+  };
+}) {
+  return {
+    compact: input.compact,
+    status: (input.closed
+      ? "disposed"
+      : input.lost
+        ? "lost"
+        : input.recovering
+          ? "restoring"
+          : !input.initialized
+            ? "idle"
+            : "ready") as "disposed" | "lost" | "restoring" | "idle" | "ready",
+    draws: input.draws,
+    losses: input.losses,
+    restores: input.restores,
+    peakBytes: input.peakBytes,
+    warningBytes: input.warningBytes,
+    canvasBytes: (input.canvas?.width ?? 0) * (input.canvas?.height ?? 0) * 4,
+    ...input.usage,
+  };
+}

@@ -10,27 +10,13 @@ import {
   patchPickedSeats,
   removeBandFromPlan,
 } from "./editor-mutations";
-import {
-  computeAlignShifts,
-  computeTierUpdates,
-  validateFanSection,
-} from "./stands";
-import {
-  clearPosition,
-  obstacles,
-  stadiumLayers,
-  type StadiumOptions,
-  uniformRing,
-  buildStands,
-  ringTemplate,
-  type RingOptions,
-} from "@itagan/venue-placement";
+import { computeAlignShifts, createStandActions } from "./stands";
+import { clearPosition, obstacles, uniformRing } from "@itagan/venue-placement";
 import {
   uid,
   resetSeatIds,
   seats,
   world,
-  fanCenter,
   block,
   capacity,
   VenueError,
@@ -530,98 +516,23 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
           l === "linear" ? 0 : b.curve || Math.min(100, Math.round(b.cols * 2));
     });
   }
-  function createFanSection(options: FanSection) {
-    const { rows, firstRowSeats, angle, x, y } = validateFanSection(options);
-    const b = make("rows", { x, y });
-    b.layout = "fan";
-    b.fanAngle = angle;
-    b.rows = rows;
-    b.cols = firstRowSeats;
-    if (capacity(b) > 15000)
-      throw new VenueError("INVALID_ARGUMENT", "单组最多 15,000 座");
-
-    add(b);
-    return b.id;
-  }
-  function insertStands(blocks: Block[]) {
-    edit(() => {
-      area.value.blocks.push(...blocks);
-      choose();
-      select([blocks[blocks.length - 1].id]);
+  const { createFanSection, changeTier, createStadium, createRing, appendFan } =
+    createStandActions({
+      getPlan: () => plan.value,
+      getArea: () => area.value,
+      getAreaIndex: () => index.value,
+      getBand: () => band.value,
+      getSelected: () => selected.value,
+      getCurrent: () => current.value,
+      make,
+      add,
+      edit,
+      choose,
+      select,
+      notify,
+      safePlacement,
+      unique,
     });
-  }
-  function changeTier(key: "rows" | "rise", value: number) {
-    const blocks = selected.value;
-    if (
-      !blocks[0]?.stadiumId ||
-      !blocks.every((b) => b.stadiumId === blocks[0].stadiumId)
-    )
-      return;
-    const { updates, error } = computeTierUpdates(blocks, key, value);
-    if (error || !updates) return notify(error!);
-    edit(() => blocks.forEach((b, i) => Object.assign(b, updates[i])));
-  }
-  function createStadium(options: StadiumOptions, center: Point) {
-    const layers = stadiumLayers(
-      options,
-      plan.value.metersPerUnit,
-      band.value,
-      center,
-      area.value.blocks,
-    );
-    if (!safePlacement(layers[0], layers.slice(1)))
-      throw new VenueError("CONFLICT", "周围空间不足，请更换位置");
-    edit(() => {
-      const [base, ...upper] = layers;
-      area.value.blocks.push(...base);
-      upper.forEach((blocks, i) => {
-        const name = i + 2 + " 层楼座";
-        plan.value.areas.splice(index.value + 1 + i, 0, {
-          id: uid(),
-          name: plan.value.areas.some((a) => a.name === name)
-            ? unique(name, plan.value.areas)
-            : name,
-          elevation: Number(
-            (area.value.elevation + (i + 1) * options.height).toFixed(3),
-          ),
-          blocks,
-        });
-      });
-      choose();
-      select([base[base.length - 1].id]);
-    });
-  }
-  function createRing(options: RingOptions, center: Point) {
-    if (!Number.isFinite(center.x) || !Number.isFinite(center.y))
-      throw new VenueError("INVALID_ARGUMENT", "圆心无效");
-    const { b, rotations } = ringTemplate(options, band.value);
-    const blocks = buildStands(b, center, rotations, area.value.blocks);
-    if (!safePlacement(blocks))
-      throw new VenueError("CONFLICT", "周围空间不足，请更换位置");
-    insertStands(blocks);
-  }
-  function appendFan(direction: 1 | -1, spacing = 0) {
-    const b = current.value;
-    if (
-      !b ||
-      b.layout !== "fan" ||
-      !Number.isFinite(spacing) ||
-      spacing < 0 ||
-      spacing > 180
-    )
-      throw new VenueError(
-        "INVALID_ARGUMENT",
-        "请选择扇形看台，间隔范围为 0° 至 180°",
-      );
-    insertStands(
-      buildStands(
-        b,
-        fanCenter(b),
-        [b.rotation + direction * ((b.fanAngle ?? 90) + spacing)],
-        area.value.blocks,
-      ),
-    );
-  }
   function nudge(x: number, y: number) {
     edit(() =>
       selected.value.forEach((b) => {
