@@ -5,11 +5,11 @@
 
 ## 运行时导出
 
-`createRoomShell`、`createThreeEditor`、`createThreeVenue`、`createTransformHandles`、`mountThreeVenue`、`mountThreeVenueWith`、`resolveEntityAssetKey`、`stepCameraTween3D`
+`computeBoundsFocus`、`createRoomShell`、`createThreeEditor`、`createThreeVenue`、`createTransformHandles`、`mountThreeVenue`、`mountThreeVenueWith`、`resolveEntityAssetKey`、`stepCameraTween3D`
 
 ## 类型导出
 
-`HandleAxis`、`HandleTarget`、`Hit`、`LightingPalette`、`LightingPreset`、`MountThreeVenueOptions`、`ProjectedThreeMarker`、`RoomShellDimensions`、`RoomShellOptions`、`ThreeAsset`、`ThreeOptions`、`ThreeRendererInfo`、`ThreeVenueInstance`、`ThreeVenueMount`、`Vec3`
+`HandleAxis`、`HandleTarget`、`Hit`、`LightingPalette`、`LightingPreset`、`MountThreeVenueOptions`、`ProjectedThreeMarker`、`RoomShellDimensions`、`RoomShellOptions`、`ThreeAsset`、`ThreeFocusBounds`、`ThreeOptions`、`ThreeRendererInfo`、`ThreeVenueInstance`、`ThreeVenueMount`、`Vec3`
 
 ## 完整声明
 

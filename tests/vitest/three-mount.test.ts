@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  computeBoundsFocus,
   mountThreeVenue,
   mountThreeVenueWith,
   stepCameraTween3D,
@@ -40,5 +41,25 @@ describe("@itagan/venue-three turnkey mount exports", () => {
     expect(end.done).toBe(true);
     expect(end.pos).toEqual(goalPos);
     expect(end.target).toEqual(goalTarget);
+  });
+
+  it("frames world-space bounds symmetrically via computeBoundsFocus", () => {
+    const pose = computeBoundsFocus({
+      minX: 0,
+      maxX: 20,
+      minZ: 10,
+      maxZ: 30,
+      minY: 0,
+      maxY: 4,
+    });
+    expect(pose.target).toEqual({ x: 10, y: 2, z: 20 });
+    expect(pose.pos.x).toBe(10);
+    expect(pose.pos.y).toBeGreaterThan(2);
+    expect(pose.pos.z).toBeGreaterThan(20);
+
+    const tiny = computeBoundsFocus({ minX: 5, maxX: 5, minZ: 5, maxZ: 5 });
+    expect(tiny.target).toEqual({ x: 5, y: 0, z: 5 });
+    // Minimum distance clamp (4m) keeps camera clear of zero-size points.
+    expect(tiny.pos).toEqual({ x: 5, y: 4 * 0.65, z: 5 + 4 * 0.9 });
   });
 });

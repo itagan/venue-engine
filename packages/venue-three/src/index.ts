@@ -662,11 +662,13 @@ export {
 } from "./room-shell.js";
 export { stepCameraTween3D, type Vec3 } from "./camera-tween.js";
 export {
+  computeBoundsFocus,
   mountThreeVenueWith,
   type LightingPalette,
   type LightingPreset,
   type MountThreeVenueOptions,
   type ProjectedThreeMarker,
+  type ThreeFocusBounds,
   type ThreeRendererInfo,
   type ThreeVenueInstance,
   type ThreeVenueMount,
