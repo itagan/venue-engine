@@ -1,27 +1,27 @@
-import { createYielder } from "./yield";
-import { VenueError } from "@itagan/venue-model/viewer";
-import { matchRuns } from "./runs";
-export { adjacentRun } from "./runs";
-import { matchAdjacentPairs } from "./pair-matching";
-import { solveComponents } from "./components";
+import { createYielder } from "./yield.js";
+import { VenueError } from "@itagan/venue-engine";
+import { matchRuns } from "./runs.js";
+export { adjacentRun } from "./runs.js";
+import { matchAdjacentPairs } from "./pair-matching.js";
+import { solveComponents } from "./components.js";
 import {
   solveTables,
   certifiedBlocks,
   validateRules,
   conflictOf,
   type SeatingRules,
-} from "./rules";
-import { workerSolver, solveJob } from "./worker";
+} from "./rules.js";
+import { workerSolver, solveJob } from "./worker.js";
 import {
   createSolverRegistry as createRegistry,
   type SolverBackend,
   type SolverRegistry,
-} from "./backends";
+} from "./backends.js";
 export type { SolverBackend, SolverRegistry };
 export function createSolverRegistry(fallback: Solver = solveAllocation) {
   return createRegistry(fallback, validatePreview);
 }
-export type { SeatingRules, TableRule } from "./rules";
+export type { SeatingRules, TableRule } from "./rules.js";
 export function createWorkerSolver(
   factory: () => Worker,
   options?: { poolSize?: number },

@@ -141,7 +141,7 @@ try {
 doc.entities[1].capacity = 10;
 doc.presentation = { metersPerUnit: 0, palette: [] };
 console.log("zero scale validation", validateVenueDocument(doc));
-const { solveAllocation } = await import("@itagan/venue-engine/seating");
+const { solveAllocation } = await import("@itagan/venue-seating");
 for (const n of [100, 1000, 10000]) {
   const people = Array.from({ length: n }, (_, i) => String(i));
   const candidates = people.flatMap((personId, i) =>

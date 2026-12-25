@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createYielder } from "../../packages/venue-engine/src/yield";
+import { createYielder } from "../../packages/venue-seating/src/yield";
 
 describe("createYielder", () => {
   it("does not yield before sliceMs has elapsed", async () => {

@@ -22,6 +22,12 @@ import { validateLayers } from "./viewer-layers";
 export type { LayerVisibility, WorldLayerOptions } from "./viewer-layers";
 import { mergeViewerTheme } from "./theme";
 import {
+  createEntityRegistry,
+  type EntityRegistry,
+  type EntitySpec,
+} from "./entity-registry";
+export { createEntityRegistry, type EntityRegistry, type EntitySpec };
+import {
   createPixiViewer,
   type OverlayLabelMode,
   type ProjectLabelsOptions,
@@ -71,7 +77,14 @@ export type SceneAppearance = Pick<
   SceneConfig,
   "theme" | "grid" | "markers" | "layers"
 >;
-export type ScenePreset = "default" | "performance" | "meeting";
+/**
+ * Built-in scale & device capability profiles (business-agnostic):
+ * - `auto`: adaptive defaults for general venues.
+ * - `compact`: memory-constrained / mobile-friendly cache & texture budgets.
+ * - `balanced`: crisp mid-to-large venues with grid & rich marker budgets.
+ * - `high-density`: 50k–100k seat arenas prioritizing compact raster & aggressive caching.
+ */
+export type ScaleProfile = "auto" | "compact" | "balanced" | "high-density";
 
 const DEFAULT_PRESSURE_CACHE_BUDGET = {
   overviewBytes: 4 * 1024 ** 2,
@@ -79,8 +92,8 @@ const DEFAULT_PRESSURE_CACHE_BUDGET = {
   stampBytes: 2 * 1024 ** 2,
 };
 
-const presets: Record<ScenePreset, SceneConfig> = {
-  default: {
+const BUILTIN_PROFILES: Readonly<Record<ScaleProfile, SceneConfig>> = {
+  auto: {
     renderProfile: "auto",
     grid: false,
     markers: {
@@ -91,35 +104,76 @@ const presets: Record<ScenePreset, SceneConfig> = {
       styles: { default: { background: "#1769ed", color: "#ffffff" } },
     },
   },
-  performance: {
+  compact: {
     renderProfile: "compact",
     cacheBudget: DEFAULT_PRESSURE_CACHE_BUDGET,
     textureWarningBytes: 24 * 1024 * 1024,
-    markers: { limit: 20, styles: { selection: { background: "#17314d" } } },
+    markers: { limit: 24, styles: { selection: { background: "#17314d" } } },
   },
-  meeting: {
+  balanced: {
+    renderProfile: "auto",
     grid: true,
     cacheBudget: DEFAULT_PRESSURE_CACHE_BUDGET,
     textureWarningBytes: 24 * 1024 * 1024,
-    markers: {
-      styles: {
-        personal: { background: "#e11d48" },
-        source: { background: "#b45309" },
-        guide: { background: "#1769ed" },
-      },
+    markers: { limit: 100 },
+  },
+  "high-density": {
+    renderProfile: "compact",
+    cacheBudget: {
+      overviewBytes: 4 * 1024 ** 2,
+      rowBytes: 16 * 1024 ** 2,
+      stampBytes: 2 * 1024 ** 2,
+      releaseInactive: true,
     },
+    textureWarningBytes: 28 * 1024 * 1024,
+    markers: { limit: 20, styles: { selection: { background: "#17314d" } } },
   },
 };
 
-/** Merge only data, keeping callbacks and rendering resources outside the preset. */
+const customProfiles = new Map<string, SceneConfig>();
+
+/** Register a reusable, pure-data custom scene profile for `resolveSceneConfig` / `createSceneViewer`. */
+export function defineSceneProfile(
+  name: string,
+  config: SceneConfig,
+): SceneConfig {
+  const key = typeof name === "string" ? name.trim() : "";
+  if (!key || Object.hasOwn(BUILTIN_PROFILES, key)) {
+    throw new VenueError(
+      "INVALID_ARGUMENT",
+      "Invalid or reserved scene profile name",
+      { profile: name },
+    );
+  }
+  const validated = resolveSceneConfig("auto", config);
+  customProfiles.set(key, validated);
+  return validated;
+}
+
+/** List all available built-in and host-registered scene profile names. */
+export function listSceneProfiles(): string[] {
+  return [...Object.keys(BUILTIN_PROFILES), ...customProfiles.keys()];
+}
+
+function lookupProfile(name: string): SceneConfig | undefined {
+  if (Object.hasOwn(BUILTIN_PROFILES, name)) {
+    return BUILTIN_PROFILES[name as ScaleProfile];
+  }
+  return customProfiles.get(name);
+}
+
+/** Merge only data, keeping callbacks and rendering resources outside the profile. */
 export function resolveSceneConfig(
-  preset: ScenePreset = "default",
+  profile: ScaleProfile | (string & {}) = "auto",
   ...layers: SceneConfig[]
 ): SceneConfig {
-  if (!Object.hasOwn(presets, preset))
-    throw new VenueError("INVALID_ARGUMENT", "未知场景预设");
+  const resolved = lookupProfile(profile);
+  if (!resolved)
+    throw new VenueError("INVALID_ARGUMENT", "Unknown scene profile", {
+      profile,
+    });
   let config: SceneConfig = {};
-  for (const next of [presets.default, presets[preset], ...layers]) {
+  for (const next of [BUILTIN_PROFILES.auto, resolved, ...layers]) {
     if (
       !next ||
       Object.keys(next).some(
@@ -215,7 +269,7 @@ export function resolveSceneConfig(
  * return `false` or `void` to fall back to the built-in renderer:
  * ```ts
  * createSceneViewer(doc, {
- *   preset: "performance",
+ *   profile: "high-density",
  *   renderHooks: {
  *     drawEntity({ entity, width, height, graphics }) {
  *       if (entity.kind !== "x-custom") return false;
@@ -230,35 +284,32 @@ export type SceneViewerOptions = Omit<ViewerOptions, "screenOverlay"> & {
   input?: Omit<SceneInputOptions, "mouseTapSlop" | "touchTapSlop"> & {
     focusable?: (target: SceneTarget) => boolean;
   };
-  preset?: ScenePreset;
+  profile?: ScaleProfile | (string & {});
   config?: SceneConfig;
   markers?: MarkerOptions;
+  entityRegistry?: EntityRegistry;
   /**
    * Whether to automatically call `viewer.trimCaches()` before forwarding
-   * `onTexturePressure`. Defaults to `true` for `"performance"` and `"meeting"`
-   * presets, and `false` for `"default"`. Set to `false` to take full manual
-   * control of cache eviction.
+   * `onTexturePressure`. Defaults to `true` for `"compact"`, `"balanced"`, and
+   * `"high-density"` profiles, and `false` for `"auto"`.
    */
   autoTrimOnPressure?: boolean;
 };
 
 /**
- * Create a high-performance 2D scene viewer with presets, markers, underlay
- * images, and unified pointer/keyboard interaction.
- *
- * Pass `renderHooks: { drawEntity }` to customize `object` / `stage` / `x-*`
- * entity drawing (returning `true` replaces the built-in renderer; returning
- * `false` or `void` keeps it).
+ * Create a high-performance 2D scene viewer with scale profiles, markers, underlay
+ * images, entity registries, and unified pointer/keyboard interaction.
  */
 export function createSceneViewer(
   doc: VenueDocument,
   options: SceneViewerOptions = {},
 ) {
   const {
-    preset,
+    profile = "auto",
     input: inputOptions,
     config: base = {},
     markers,
+    entityRegistry,
     autoTrimOnPressure,
     theme,
     grid,
@@ -275,10 +326,14 @@ export function createSceneViewer(
     cacheBudget,
     renderProfile,
     maxResolution,
+    renderHooks,
     ...hooks
   } = options;
   const shouldAutoTrim =
-    autoTrimOnPressure ?? (preset === "performance" || preset === "meeting");
+    autoTrimOnPressure ??
+    (profile === "compact" ||
+      profile === "balanced" ||
+      profile === "high-density");
   const override = Object.fromEntries(
     Object.entries({
       markers,
@@ -299,7 +354,7 @@ export function createSceneViewer(
       maxResolution,
     }).filter(([, v]) => v !== undefined),
   );
-  let config = resolveSceneConfig(preset, base, override);
+  let config = resolveSceneConfig(profile, base, override);
   const background = new Container();
   background.eventMode = "none";
   const unit = doc.presentation?.metersPerUnit ?? 0.03;
@@ -316,12 +371,27 @@ export function createSceneViewer(
   const texts: Text[] = [];
   let viewport: MarkerViewport | undefined;
   let projected: ProjectedMarker[] = [];
-  let last = "";
+  let dirtyFrame = true;
   let disposed = false;
   let surface: HTMLCanvasElement | undefined;
   let context: CanvasRenderingContext2D | null = null;
 
   const input = createSceneInput<SceneTarget>(requireActive);
+
+  function sameViewport(
+    a: MarkerViewport | undefined,
+    b: MarkerViewport,
+  ): boolean {
+    return (
+      a !== undefined &&
+      a.width === b.width &&
+      a.height === b.height &&
+      a.originX === b.originX &&
+      a.originY === b.originY &&
+      a.scale === b.scale &&
+      a.floorId === b.floorId
+    );
+  }
 
   function measure(label: string) {
     context ??= document.createElement("canvas").getContext("2d");
@@ -331,9 +401,9 @@ export function createSceneViewer(
   }
 
   function draw(frame: MarkerViewport, canvas: HTMLCanvasElement) {
-    const key = JSON.stringify(frame);
-    if (last === key) return;
-    last = key;
+    const unchanged = sameViewport(viewport, frame);
+    if (!dirtyFrame && unchanged) return;
+    dirtyFrame = false;
     if (surface !== canvas)
       input.attach(canvas, {
         ...config.gesture,
@@ -366,7 +436,7 @@ export function createSceneViewer(
         },
         activate: interaction.dispatch,
       });
-    if (viewport && JSON.stringify(viewport) !== key) input.reset();
+    if (viewport && !unchanged) input.reset();
     surface = canvas;
     viewport = frame;
     for (const [sprite, floor] of plans)
@@ -407,6 +477,10 @@ export function createSceneViewer(
   const viewer = createPixiViewer(doc, {
     ...config,
     ...hooks,
+    entityRegistry,
+    renderHooks: entityRegistry
+      ? entityRegistry.toRenderHooks(renderHooks)
+      : renderHooks,
     onTexturePressure: shouldAutoTrim
       ? (bytes) => {
           viewer.trimCaches();
@@ -459,7 +533,7 @@ export function createSceneViewer(
     if (disposed) throw new VenueError("DISPOSED", "场景已释放");
   }
   function refresh() {
-    last = "";
+    dirtyFrame = true;
     projected = [];
     interaction.frame();
     viewer.invalidate();
@@ -520,7 +594,7 @@ export function createSceneViewer(
         )
       )
         throw new VenueError("INVALID_ARGUMENT", "此配置需要重建场景");
-      config = resolveSceneConfig("default", config, patch);
+      config = resolveSceneConfig("auto", config, patch);
       for (const [id, visible] of Object.entries(patch.layers ?? {}))
         viewer.setLayerVisible(id, visible);
       if (patch.theme) viewer.setTheme(patch.theme);

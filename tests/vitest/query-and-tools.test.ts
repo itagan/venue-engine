@@ -7,10 +7,8 @@ import {
   querySeats,
 } from "../../packages/venue-model/src/viewer";
 import {
-  names,
   resolveToolDescriptors,
   TOOL_DESCRIPTORS,
-  tools,
 } from "../../packages/venue-core/src";
 import * as rootEngine from "../../packages/venue-engine/src/index";
 import * as sceneEngine from "../../packages/venue-engine/src/scene";
@@ -104,16 +102,30 @@ describe("querySeats & querySeatIds (E1)", () => {
 });
 
 describe("TOOL_DESCRIPTORS & resolveToolDescriptors (E1)", () => {
-  it("aligns 1-to-1 with tools and preserves legacy tools/names exports", () => {
+  it("exposes all 11 built-in tools and removes legacy tools/names exports", () => {
     expect(coreEngine.TOOL_DESCRIPTORS).toBe(TOOL_DESCRIPTORS);
     expect(coreEngine.resolveToolDescriptors).toBe(resolveToolDescriptors);
     expect(editorEngine.TOOL_DESCRIPTORS).toBe(TOOL_DESCRIPTORS);
     expect(editorEngine.resolveToolDescriptors).toBe(resolveToolDescriptors);
-    expect(editorEngine.tools).toBe(tools);
-    expect(editorEngine.names).toBe(names);
+    expect("tools" in coreEngine).toBe(false);
+    expect("names" in coreEngine).toBe(false);
+    expect("tools" in editorEngine).toBe(false);
+    expect("names" in editorEngine).toBe(false);
 
-    expect(TOOL_DESCRIPTORS).toHaveLength(tools.length);
-    expect(TOOL_DESCRIPTORS.map((d) => d.id)).toEqual([...tools]);
+    expect(TOOL_DESCRIPTORS).toHaveLength(11);
+    expect(TOOL_DESCRIPTORS.map((d) => d.id)).toEqual([
+      "select",
+      "seat",
+      "brush",
+      "pan",
+      "rows",
+      "table",
+      "standing",
+      "stage",
+      "text",
+      "measure",
+      "boundary",
+    ]);
     expect(Object.isFrozen(TOOL_DESCRIPTORS)).toBe(true);
   });
 

@@ -1,6 +1,6 @@
 # Worker 与异步计算指南
 
-对于包含数千名人员或密集耦合约束的排座请求，在主线程直接调用 `solveAllocation` 会阻塞 UI 渲染，且在最坏情况下可能出现长时间搜索。`@itagan/venue-engine/seating` 提供 Web Worker 客户端、Worker 执行入口以及远程求解传输适配器。
+对于包含数千名人员或密集耦合约束的排座请求，在主线程直接调用 `solveAllocation` 会阻塞 UI 渲染，且在最坏情况下可能出现长时间搜索。`@itagan/venue-seating` 提供 Web Worker 客户端、Worker 执行入口以及远程求解传输适配器。
 
 ## 一、浏览器 Web Worker 接入
 
@@ -28,7 +28,7 @@
 当问题规模超过浏览器单线程预算时，可接入服务端求解节点。`createRemoteSolver` 接受宿主注入的传输函数（可使用自有鉴权、网关与请求头）：
 
 ```ts
-import { createRemoteSolver, validatePreview } from "@itagan/venue-engine/seating";
+import { createRemoteSolver, validatePreview } from "@itagan/venue-seating";
 
 const remoteSolve = createRemoteSolver(async (input, signal) => {
   const res = await fetch("/api/solver/solve", {

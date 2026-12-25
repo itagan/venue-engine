@@ -11,7 +11,7 @@ import {
   createViewer,
   createSeatStateStore,
 } from "../packages/venue-engine/dist/index.js";
-import { solveAllocation } from "../packages/venue-engine/dist/seating.js";
+import { solveAllocation } from "../packages/venue-seating/dist/index.js";
 
 const pkg = JSON.parse(
   readFileSync("packages/venue-engine/package.json", "utf8"),

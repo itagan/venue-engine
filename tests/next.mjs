@@ -99,13 +99,15 @@ assert.equal(
 assert.throws(() => grid.queryPoint(Infinity, 0));
 import {
   sceneSnapshot,
-  compareSeats,
+  diffVenueDocuments,
   createExtensions,
 } from "../packages/venue-engine/src/scene.ts";
 const snap = sceneSnapshot(doc, 1),
   next = sceneSnapshot({ ...doc, seats: [] }, 2);
-assert.deepEqual(compareSeats(snap, next, ["a"]).orphaned, ["a"]);
-assert.throws(() => compareSeats(next, snap));
+assert.deepEqual(
+  diffVenueDocuments(snap.document, next.document).seats.removed,
+  ["a"],
+);
 assert.throws(() => createExtensions([{ key: "a" }, { key: "a" }]));
 assert.equal(
   createExtensions([
@@ -118,7 +120,7 @@ import {
   validatePreview,
   contiguousRun,
   createLookup,
-} from "../packages/venue-engine/src/seating.ts";
+} from "../packages/venue-seating/src/seating.ts";
 const input = {
   revision: "1",
   people: ["a", "b", "c"],
@@ -480,7 +482,7 @@ assert.throws(() => validatePreview(limited, result));
 await assert.rejects(
   solveAllocation({ ...limited, locked: result.assignments }),
 );
-import { createRemoteSolver } from "../packages/venue-engine/src/seating.ts";
+import { createRemoteSolver } from "../packages/venue-seating/src/seating.ts";
 import { listen } from "../examples/solver/server.mjs";
 import { once } from "node:events";
 const service = listen();
@@ -875,7 +877,7 @@ for (let trial = 0; trial < 60; trial++) {
 import {
   adjacentRun,
   solveWithDiagnostics,
-} from "../packages/venue-engine/src/seating.ts";
+} from "../packages/venue-seating/src/seating.ts";
 {
   const people = ["a", "b", "c", "d", "e", "f"],
     seats = people;
@@ -935,7 +937,7 @@ import {
     name: "TimeoutError",
   });
 }
-import { diagnoseAllocation } from "../packages/venue-engine/src/seating.ts";
+import { diagnoseAllocation } from "../packages/venue-seating/src/seating.ts";
 {
   const input = {
     revision: "blocked",

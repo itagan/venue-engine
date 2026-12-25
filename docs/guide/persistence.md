@@ -1,6 +1,6 @@
 # 持久化、版本迁移及并发修订指南
 
-SDK 提供纯 JSON 快照序列化（`serializeScene` / `restoreScene`）、基于 IndexedDB 的本地乐观锁双修订检查点（`openSceneCheckpoints`）、席位引用差异检查（`compareSeats`）以及修订冲突核对预览（`reviewSceneCommand`）。
+SDK 提供纯 JSON 快照序列化（`serializeScene` / `restoreScene`）、基于 IndexedDB 的本地乐观锁双修订检查点（`openSceneCheckpoints`）、结构化文档与席位引用差异检查（`diffVenueDocuments`）以及修订冲突核对预览（`reviewSceneCommand`）。
 
 > **职责边界**：SDK 不内置远程后端数据库或跨设备实时同步。生产环境的鉴权、幂等回执、跨用户分布式锁和原子事务必须由宿主服务端实现。
 
@@ -20,7 +20,7 @@ const restored = restoreScene(json, {
 
 - **持久化范围**：包含确认态 `VenueDocument`（含楼层、实体、席位、`extension`、`room`、`features`、`groups`）与 `geometryRevision`。
 - **不包含**：临时选中态、票务/分配动态状态（`SeatVisualState`）、内存撤销重做栈。
-- **恢复校验**：校验 `format === "venue-scene"`、`version === 1`、引用完整性与楼层合法性；若 `documentId` 不匹配或 `geometryRevision < minimumRevision` 则抛 `RangeError`。
+- **恢复校验**：校验 `format === "venue-scene"`、`version === 1`、引用完整性与楼层合法性；若 `documentId` 不匹配或 `geometryRevision < minimumRevision` 则抛 `VenueError`。
 
 ## 二、IndexedDB 本地检查点（`openSceneCheckpoints`）
 
@@ -37,18 +37,20 @@ const restored = restoreScene(json, {
 - `load(id, "current" | "previous")` 读取当前或上一个确认版本。
 - 完成后调用 `store.close()` 释放数据库连接。
 
-## 三、席位引用差异检查（`compareSeats`）
+## 三、席位引用差异检查（`diffVenueDocuments`）
 
 在发布新几何修订或执行改排前，传入当前业务仍引用的席位 ID（例如已售门票、已锁定订单、已分配参会者）：
 
 ```ts
-import { compareSeats } from "@itagan/venue-engine/scene";
+import { diffVenueDocuments } from "@itagan/venue-engine/scene";
 
-const diff = compareSeats(previousSnapshot, nextSnapshot, referencedSeatIds);
-if (diff.orphaned.length > 0) {
-  throw new Error(`以下已引用席位被删除，须先迁移: ${diff.orphaned.join(", ")}`);
+const diff = diffVenueDocuments(previousSnapshot, nextSnapshot, {
+  referencedSeatIds,
+});
+if (diff.seats.orphaned.length > 0) {
+  throw new Error(`以下已引用席位被删除，须先迁移: ${diff.seats.orphaned.join(", ")}`);
 }
-// diff = { added, removed, retained, orphaned }
+// diff.seats = { added, removed, moved, updated, retained, orphaned }
 ```
 
 ## 四、并发修订冲突核对（`reviewSceneCommand`）

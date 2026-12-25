@@ -109,7 +109,7 @@ interface SeatOverlay {
 
 1. **ID 仅在单文档内唯一**，跨场次/跨文档缓存必须拼接 `documentId` 或 `scope`。
 2. **显示文案不参与身份**：座号、排号、实体名称、Three.js `instanceId` 均可能因改排或重绘变化；所有选择、锁座、分配与查座必须锚定稳定 `seatId` / `entityId` / `partId`。
-3. **拆合排保留旧 ID**：`splitRows` / `mergeGrids` / `mergeCurved` 通过 `seatIds` 映射保留已有座位 ID；删除已被售出或分配的席位前，必须调用 `compareSeats(before, after, referencedIds)` 检查 `orphaned`。
+3. **拆合排保留旧 ID**：`splitRows` / `mergeGrids` / `mergeCurved` 通过 `seatIds` 映射保留已有座位 ID；删除已被售出或分配的席位前，必须调用 `diffVenueDocuments(before, after, { referencedSeatIds })` 检查 `diff.seats.orphaned`。
 4. **站区容量契约**：自建 `standing` 实体必须显式提供正整数 `capacity`；`summarizeVenueEntities` 对缺失容量的文档不再静默假定为 100。
 
 ## 六个相互独立的版本号

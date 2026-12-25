@@ -73,7 +73,10 @@ vi.mock("pixi.js", () => {
 });
 
 import {
+  createEntityRegistry,
   createSceneViewer,
+  defineSceneProfile,
+  listSceneProfiles,
   resolveSceneConfig,
 } from "../../packages/venue-renderer/src/profiles";
 
@@ -85,25 +88,27 @@ const doc: VenueDocument = {
   entities: [],
 };
 
-describe("profiles presets and pressure defaults", () => {
+describe("scale profiles, custom profiles, and pressure defaults", () => {
   beforeEach(() => {
     mockTrimCaches.mockClear();
     mockCreatePixiViewer.mockClear();
   });
 
-  it("aligns meeting cacheBudget default with performance and supports field overrides", () => {
-    const perf = resolveSceneConfig("performance");
-    const meeting = resolveSceneConfig("meeting");
+  it("aligns balanced cacheBudget default with compact and supports field overrides", () => {
+    const compact = resolveSceneConfig("compact");
+    const balanced = resolveSceneConfig("balanced");
+    const dense = resolveSceneConfig("high-density");
 
-    expect(meeting.textureWarningBytes).toBe(24 * 1024 * 1024);
-    expect(meeting.cacheBudget).toEqual(perf.cacheBudget);
-    expect(meeting.cacheBudget).toEqual({
+    expect(balanced.textureWarningBytes).toBe(24 * 1024 * 1024);
+    expect(balanced.cacheBudget).toEqual(compact.cacheBudget);
+    expect(balanced.cacheBudget).toEqual({
       overviewBytes: 4 * 1024 ** 2,
       rowBytes: 12 * 1024 ** 2,
       stampBytes: 2 * 1024 ** 2,
     });
+    expect(dense.cacheBudget?.releaseInactive).toBe(true);
 
-    const overridden = resolveSceneConfig("meeting", {
+    const overridden = resolveSceneConfig("balanced", {
       cacheBudget: { rowBytes: 8 * 1024 ** 2 },
     });
     expect(overridden.cacheBudget).toEqual({
@@ -113,30 +118,30 @@ describe("profiles presets and pressure defaults", () => {
     });
   });
 
-  it("attaches default onTexturePressure trimming for performance and meeting presets", () => {
-    createSceneViewer(doc, { preset: "performance" });
-    const perfOpts = mockCreatePixiViewer.mock.calls[0]?.[1] as {
+  it("attaches default onTexturePressure trimming for compact, balanced, and high-density profiles", () => {
+    createSceneViewer(doc, { profile: "compact" });
+    const compactOpts = mockCreatePixiViewer.mock.calls[0]?.[1] as {
       onTexturePressure?: () => void;
     };
-    expect(typeof perfOpts.onTexturePressure).toBe("function");
-    perfOpts.onTexturePressure?.();
+    expect(typeof compactOpts.onTexturePressure).toBe("function");
+    compactOpts.onTexturePressure?.();
     expect(mockTrimCaches).toHaveBeenCalledTimes(1);
 
-    createSceneViewer(doc, { preset: "meeting" });
-    const meetingOpts = mockCreatePixiViewer.mock.calls[1]?.[1] as {
+    createSceneViewer(doc, { profile: "balanced" });
+    const balancedOpts = mockCreatePixiViewer.mock.calls[1]?.[1] as {
       onTexturePressure?: () => void;
     };
-    expect(typeof meetingOpts.onTexturePressure).toBe("function");
-    meetingOpts.onTexturePressure?.();
+    expect(typeof balancedOpts.onTexturePressure).toBe("function");
+    balancedOpts.onTexturePressure?.();
     expect(mockTrimCaches).toHaveBeenCalledTimes(2);
   });
 
-  it("chains auto-trim before custom onTexturePressure by default for performance/meeting presets", () => {
+  it("chains auto-trim before custom onTexturePressure by default for non-auto profiles", () => {
     const order: string[] = [];
     mockTrimCaches.mockImplementationOnce(() => order.push("trim"));
     const customPressure = vi.fn(() => order.push("custom"));
     createSceneViewer(doc, {
-      preset: "meeting",
+      profile: "balanced",
       onTexturePressure: customPressure,
     });
     const chainedOpts = mockCreatePixiViewer.mock.calls[0]?.[1] as {
@@ -151,7 +156,7 @@ describe("profiles presets and pressure defaults", () => {
   it("allows disabling auto-trim with autoTrimOnPressure: false", () => {
     const customPressure = vi.fn();
     createSceneViewer(doc, {
-      preset: "meeting",
+      profile: "balanced",
       autoTrimOnPressure: false,
       onTexturePressure: customPressure,
     });
@@ -163,17 +168,17 @@ describe("profiles presets and pressure defaults", () => {
     expect(customPressure).toHaveBeenCalledWith(99);
     expect(mockTrimCaches).not.toHaveBeenCalled();
 
-    createSceneViewer(doc, { preset: "default" });
+    createSceneViewer(doc, { profile: "auto" });
     const defaultOpts = mockCreatePixiViewer.mock.calls[1]?.[1] as {
       onTexturePressure?: (bytes: number) => void;
     };
     expect(defaultOpts.onTexturePressure).toBeUndefined();
   });
 
-  it("supports enabling auto-trim explicitly on default preset", () => {
+  it("supports enabling auto-trim explicitly on auto profile", () => {
     const customPressure = vi.fn();
     createSceneViewer(doc, {
-      preset: "default",
+      profile: "auto",
       autoTrimOnPressure: true,
       onTexturePressure: customPressure,
     });
@@ -185,9 +190,45 @@ describe("profiles presets and pressure defaults", () => {
     expect(customPressure).toHaveBeenCalledWith(123);
   });
 
+  it("supports defineSceneProfile, listSceneProfiles, and entityRegistry hook composition", () => {
+    defineSceneProfile("custom-arena", {
+      grid: true,
+      renderProfile: "compact",
+      markers: { limit: 35 },
+    });
+    expect(listSceneProfiles()).toContain("custom-arena");
+    const cfg = resolveSceneConfig("custom-arena");
+    expect(cfg.grid).toBe(true);
+    expect(cfg.renderProfile).toBe("compact");
+    expect(cfg.markers?.limit).toBe(35);
+
+    expect(() => defineSceneProfile("auto", { grid: true })).toThrow();
+
+    const registry = createEntityRegistry({
+      "x-booth": { draw2D: () => true },
+    });
+    const fallback = vi.fn(() => false);
+    createSceneViewer(doc, {
+      profile: "custom-arena",
+      entityRegistry: registry,
+      renderHooks: { drawEntity: fallback },
+    });
+    const opts = mockCreatePixiViewer.mock.calls[0]?.[1] as {
+      renderHooks?: {
+        drawEntity?: (ctx: { entity: { kind: string } }) => boolean | void;
+      };
+    };
+    expect(
+      opts.renderHooks?.drawEntity?.({ entity: { kind: "x-booth" } }),
+    ).toBe(true);
+    expect(fallback).not.toHaveBeenCalled();
+    opts.renderHooks?.drawEntity?.({ entity: { kind: "stage" } });
+    expect(fallback).toHaveBeenCalledTimes(1);
+  });
+
   it("deep-merges theme.room and per-role theme.features across config layers", () => {
     const merged = resolveSceneConfig(
-      "meeting",
+      "balanced",
       {
         theme: {
           room: { fill: "#ffffff", strokeWidth: 2 },
@@ -222,18 +263,18 @@ describe("profiles presets and pressure defaults", () => {
 
   it("validates and forwards overlayLabelMode through resolveSceneConfig and createSceneViewer", () => {
     for (const mode of ["canvas", "external", "none"] as const) {
-      const cfg = resolveSceneConfig("default", { overlayLabelMode: mode });
+      const cfg = resolveSceneConfig("auto", { overlayLabelMode: mode });
       expect(cfg.overlayLabelMode).toBe(mode);
     }
 
     expect(() =>
-      resolveSceneConfig("default", {
+      resolveSceneConfig("auto", {
         overlayLabelMode: "invalid" as "canvas",
       }),
     ).toThrow("场景配置无效");
 
     createSceneViewer(doc, {
-      preset: "meeting",
+      profile: "balanced",
       overlayLabelMode: "external",
     });
     const opts = mockCreatePixiViewer.mock.calls[0]?.[1] as {

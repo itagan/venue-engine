@@ -1,11 +1,11 @@
-import { createYielder } from "./yield";
-import { VenueError } from "@itagan/venue-model/viewer";
+import { createYielder } from "./yield.js";
+import { VenueError } from "@itagan/venue-engine";
 import type {
   AllocationRequest,
   AllocationPreview,
   Solver,
   Assignment,
-} from "./seating";
+} from "./seating.js";
 
 export interface TableRule {
   left: string;

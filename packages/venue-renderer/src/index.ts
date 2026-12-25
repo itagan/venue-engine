@@ -28,10 +28,14 @@ import { drawBlockSelection } from "./editor-handles";
 import { createOverview } from "./overview";
 import type {
   EntityRenderContext,
+  ViewerCameraOptions,
+  ViewerGestureOptions,
   ViewerLabels,
+  ViewerLodOptions,
   ViewerRenderHooks,
   ViewerTheme,
 } from "./theme";
+import type { LayerVisibility } from "./viewer-layers";
 export type { EntityRenderContext, ViewerRenderHooks };
 
 export function createScene(
@@ -42,6 +46,14 @@ export function createScene(
     maxResolution?: number;
     theme?: ViewerTheme;
     labels?: ViewerLabels;
+    /** 相机缩放范围与滚轮/捏合/平移开关 */
+    camera?: ViewerCameraOptions;
+    /** LOD 切换阈值 */
+    lod?: ViewerLodOptions;
+    /** 手势点击容差配置 */
+    gesture?: ViewerGestureOptions;
+    /** 图层显隐配置（支持 venue / overlays） */
+    layers?: LayerVisibility;
     /** 自定义实体绘制钩子，与 Viewer 共享 `ViewerRenderHooks["drawEntity"]` 签名 */
     renderHooks?: Pick<ViewerRenderHooks, "drawEntity">;
     onError?: (error: unknown) => void;
@@ -68,6 +80,11 @@ export function createScene(
   const { shapes, preview, chosen, plan } = ed;
   const layer = new Container(),
     overlay = new Graphics();
+  const showOverlayLayer = options?.layers?.overlays !== false;
+  const lodOverviewMinSeats = options?.lod?.overviewMinSeats ?? 2000;
+  const lodOverviewMaxScale = options?.lod?.overviewMaxScale ?? 0.42;
+  const lodDetailLabelMinScale = options?.lod?.detailLabelMinScale ?? 1.65;
+  overlay.visible = showOverlayLayer;
   const limits = cacheLimits(false, options?.cacheBudget);
   const painted = createLayer(
     layer,
@@ -161,7 +178,7 @@ export function createScene(
     const { hovered, cursor, drag, draft } = input;
     overlay.clear();
     const line = input.measurement.value;
-    measureText.visible = !!line;
+    measureText.visible = showOverlayLayer && !!line;
     if (line) {
       const { from, to, meters } = line,
         px = 1 / view.scale.x;
@@ -278,7 +295,10 @@ export function createScene(
     let totalSeats = 0;
     for (const s of shapes.value) totalSeats += s.list.length;
     const useOverview =
-      !preview.value && !draft && totalSeats >= 2000 && view.scale.x < 0.42;
+      !preview.value &&
+      !draft &&
+      totalSeats >= lodOverviewMinSeats &&
+      view.scale.x < lodOverviewMaxScale;
     if (useOverview) {
       if (limits.releaseInactive && !overview.sprite.visible) painted.release();
       if (overviewDirty) {
@@ -374,7 +394,7 @@ export function createScene(
     redraw();
     camera.value = { x: view.x, y: view.y, scale: view.scale.x, width, height };
     zoom.value = Math.round((view.scale.x / base) * 100);
-    detail = view.scale.x >= 1.65;
+    detail = view.scale.x >= lodDetailLabelMinScale;
   }
   function fit() {
     if (!ready.value) return;
@@ -464,14 +484,23 @@ export function createScene(
       view = new CameraContainer();
       app.stage.addChild(view);
       view.addChild(overview.sprite, layer, overlay, measureText);
-      view
-        .wheel(canvas, { trackpadPinch: true })
-        .clampZoom({ minScale: 0.001, maxScale: 10 });
+      if (options?.camera?.wheel !== false) {
+        view.wheel(canvas, {
+          trackpadPinch: options?.camera?.trackpadPinch !== false,
+        });
+      }
+      view.clampZoom({
+        minScale: options?.camera?.minScale ?? 0.001,
+        maxScale: options?.camera?.maxScale ?? 10,
+      });
       view.on("zoomed", sync);
       view.on("moved", sync);
       canvas.addEventListener("pointerleave", clearHover);
       let prior: string[] | undefined;
       pointers = bindPointers(canvas, view, sync, {
+        pan: options?.camera?.pan,
+        mouseTapSlop: options?.gesture?.mouseTapSlop,
+        touchTapSlop: options?.gesture?.touchTapSlop,
         tools: {
           down(e) {
             if (toolsPort.down(e)) return;

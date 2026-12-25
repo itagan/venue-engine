@@ -1,15 +1,15 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 场景预设与虚拟标记
 
-`@itagan/venue-engine/profiles` · `0.19.0-alpha.0` · [使用指南](/guide/viewer) · [入口速查](/guide/api)
+`@itagan/venue-engine/profiles` · `0.20.0-alpha.0` · [使用指南](/guide/viewer) · [入口速查](/guide/api)
 
 ## 运行时导出
 
-`createSceneViewer`、`diffMarkers`、`resolveSceneConfig`
+`createEntityRegistry`、`createSceneViewer`、`defineSceneProfile`、`diffMarkers`、`listSceneProfiles`、`resolveSceneConfig`
 
 ## 类型导出
 
-`CacheBudget`、`LayerVisibility`、`MarkerAnchor`、`MarkerOptions`、`MarkerStyle`、`OverlayLabelMode`、`ProjectLabelsOptions`、`ProjectedMarker`、`SceneAppearance`、`SceneConfig`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`ScenePreset`、`SceneTarget`、`SceneViewerOptions`、`VenueMarker`、`WorldLayerOptions`
+`CacheBudget`、`EntityRegistry`、`EntitySpec`、`LayerVisibility`、`MarkerAnchor`、`MarkerOptions`、`MarkerStyle`、`OverlayLabelMode`、`ProjectLabelsOptions`、`ProjectedMarker`、`ScaleProfile`、`SceneAppearance`、`SceneConfig`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`SceneTarget`、`SceneViewerOptions`、`VenueMarker`、`WorldLayerOptions`
 
 ## 完整声明
 

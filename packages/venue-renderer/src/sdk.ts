@@ -1,6 +1,13 @@
 import type { CacheBudget } from "./cache-budget";
 export type { CacheBudget } from "./cache-budget";
-import { createEditor, type Tool, validate } from "@itagan/venue-core";
+import {
+  createEditor,
+  resolveToolDescriptors,
+  type ResolveToolDescriptorsOptions,
+  type Tool,
+  type ToolDescriptor,
+  validate,
+} from "@itagan/venue-core";
 import {
   toVenueDocument,
   VenueError,
@@ -8,15 +15,29 @@ import {
   type Layout,
 } from "@itagan/venue-model";
 import { createScene } from "./index";
+import {
+  createEntityRegistry,
+  type EntityRegistry,
+  type EntitySpec,
+} from "./entity-registry";
+export { createEntityRegistry, type EntityRegistry, type EntitySpec };
 import type {
   EntityRenderContext,
+  ViewerCameraOptions,
+  ViewerGestureOptions,
   ViewerLabels,
+  ViewerLodOptions,
   ViewerRenderHooks,
   ViewerTheme,
 } from "./theme";
+import type { LayerVisibility } from "./viewer-layers";
 export type {
   EntityRenderContext,
+  LayerVisibility,
+  ViewerCameraOptions,
+  ViewerGestureOptions,
   ViewerLabels,
+  ViewerLodOptions,
   ViewerRenderHooks,
   ViewerTheme,
 };
@@ -29,8 +50,6 @@ export {
   validate,
   numberConflict,
   clone,
-  tools,
-  names,
   TOOL_DESCRIPTORS,
   resolveToolDescriptors,
   diffPlanChanges,
@@ -54,6 +73,7 @@ export type { FanSection };
 export class VenueEditor {
   private readonly core;
   private readonly scene;
+  private readonly resolvedTools: ToolDescriptor[];
   readonly ready: Promise<void>;
   private disposed = false;
 
@@ -65,15 +85,35 @@ export class VenueEditor {
     onError?: (error: unknown) => void;
     theme?: ViewerTheme;
     labels?: ViewerLabels;
+    /** 相机缩放范围与滚轮/捏合/平移开关 */
+    camera?: ViewerCameraOptions;
+    /** LOD 切换阈值 */
+    lod?: ViewerLodOptions;
+    /** 手势点击容差配置 */
+    gesture?: ViewerGestureOptions;
+    /** 图层显隐配置（支持 venue / overlays） */
+    layers?: LayerVisibility;
+    /** 自定义工具栏裁剪、排序与元数据覆写配置 */
+    tools?: ResolveToolDescriptorsOptions;
+    /** 声明式实体渲染与能力注册表 */
+    entityRegistry?: EntityRegistry;
     /** 自定义实体绘制钩子，与 Viewer 共享 `ViewerRenderHooks["drawEntity"]` 签名 */
     renderHooks?: Pick<ViewerRenderHooks, "drawEntity">;
   }) {
     this.core = createEditor(options.data, { notify: options.notify });
+    this.resolvedTools = resolveToolDescriptors(options.tools);
+    const renderHooks = options.entityRegistry
+      ? options.entityRegistry.toRenderHooks(options.renderHooks)
+      : options.renderHooks;
     this.scene = createScene(this.core, {
       cacheBudget: options.cacheBudget,
       theme: options.theme,
       labels: options.labels,
-      renderHooks: options.renderHooks,
+      camera: options.camera,
+      lod: options.lod,
+      gesture: options.gesture,
+      layers: options.layers,
+      renderHooks,
       onError: options.onError,
     });
     this.ready = this.scene.mount(options.container).then(() => {
@@ -122,6 +162,9 @@ export class VenueEditor {
   }
   get tool() {
     return this.core.tool.value;
+  }
+  get toolDescriptors(): readonly ToolDescriptor[] {
+    return this.resolvedTools;
   }
   get toolkit() {
     return this.scene.toolkit;

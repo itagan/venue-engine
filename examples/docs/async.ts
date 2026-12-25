@@ -1,4 +1,4 @@
-import { createWorkerSolver } from "@itagan/venue-engine/seating";
+import { createWorkerSolver } from "@itagan/venue-seating";
 import { request } from "./allocation";
 export function background(signal: AbortSignal) {
   const solve = createWorkerSolver(

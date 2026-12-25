@@ -1,27 +1,26 @@
 # venue-engine
 
-独立维护的场馆空间模型、几何、布局、交互与 PixiJS / Three.js 渲染引擎仓库（当前版本 **`0.19.0-alpha.0`**）。包含 3 个对外发布包：`@itagan/venue-engine`、`@itagan/venue-seating` 与 `@itagan/venue-three`。历史评审记录见 `reviews/` 目录。
+独立维护的场馆空间模型、几何、布局、交互与 PixiJS / Three.js 渲染引擎仓库（当前版本 **`0.20.0-alpha.0`**）。包含 3 个对外发布包：`@itagan/venue-engine`、`@itagan/venue-seating` 与 `@itagan/venue-three`。历史评审记录见 `reviews/` 目录。
 
 - **文档站点**：https://itagan.github.io/venue-engine/
 - **在线 Playground**：https://itagan.github.io/venue-engine/playground/
 
 ## 目录结构
 
-- `packages/venue-engine`：核心聚合包，构建产出 **13 个 ESM 入口**与对应 `.d.ts` 类型声明：
-  - `.`：纯数据模型、`toVenueDocument` / `readPlan`、`rebuildEntityFromParametric`、校验与无界面 Viewer（无 DOM、无 PixiJS）
+- `packages/venue-engine`：核心聚合包，构建产出 **12 个 ESM 入口**与对应 `.d.ts` 类型声明：
+  - `.`：纯数据模型、`toVenueDocument` / `syncVenueDocumentFromPlan` / `readPlan`、`rebuildEntityFromParametric`、校验、`VenueError` 与无界面 Viewer（无 DOM、无 PixiJS）
   - `./scene`：共享空间契约、不可变快照、位姿命令、状态流、参数化重算（含 `x-*` 命名空间）与插件生命周期
-  - `./seating`：连座、查座、同桌与分桌约束、桌组限额、邻座约束、独立分组求解、优先分配、Worker 与远程求解
   - `./space`：独立空间体素、净距（`separation` / `checkClearance`）与视线遮挡检查（无 DOM、无 PixiJS）
   - `./routing`：单楼层/跨楼层室内避障寻路（`findRoute` / `extractRoutingLayout`）
-  - `./core`：无界面编辑与校验
+  - `./core`：无界面编辑、显式事务与校验
   - `./geometry`：纯数学计算、旋转换算、视口裁剪与空间索引
   - `./layout`：座位生成、排块拆分/合并、看台与边界填充
   - `./interaction`：手势状态机、框选、对齐与吸附参考线
   - `./viewer`：基于 PixiJS 的只读查看器（支持可选 `pickableFeatures` 只读要素拾取与 `focusSeats` / `focusSelection`）
-  - `./profiles`：`createSceneViewer` 场景预设与统一输入封装
+  - `./profiles`：`createSceneViewer` 通用规模档位（`auto` / `compact` / `balanced` / `high-density`、`defineSceneProfile`）、声明式实体注册表（`createEntityRegistry`）与统一输入封装
   - `./objects`：无状态受控对象编辑器（含细粒度视口控制原语、只读预览层与标记投影，推荐新业务与多端协作使用）
-  - `./editor`：有状态离线编辑器
-- `packages/venue-seating`：排座预设工厂包（与主包同版本发布）。
+  - `./editor`：有状态离线编辑器（支持 `tools` 元数据筛选与 `entityRegistry` 组合渲染）
+- `packages/venue-seating`：独立排座求解、连座滑窗、查座、Worker/远程求解与预设工厂包（与主包同版本发布）。
 - `packages/venue-three`：独立 Three.js 3D 适配器与编辑器包（与主包同版本发布）。
 - `packages/venue-geometry`、`venue-placement`、`venue-interaction`、`venue-model`、`venue-core`、`venue-renderer`：内部 workspace 模块，不单独发布。
 - `tests/`：Node 单测、Vitest 用例、浏览器 WebGL E2E、体积/性能预算与 `npm pack` 离线安装验证。
@@ -76,9 +75,9 @@ npm run pack:all          # 校验三包版本与发布元数据并打包至临�
 
 ```bash
 # 1. 同步更新 packages/{venue-engine,venue-seating,venue-three}/package.json 的 version 与 peerDependencies
-#    例如 0.19.0-alpha.0 或 0.18.0
+#    例如 0.20.0-alpha.0 或 0.20.0
 # 2. 提交并打 tag 推送（tag 必须与三包 version 完全一致）
-git tag v0.19.0-alpha.0
+git tag v0.20.0-alpha.0
 git push origin main --tags
 ```
 

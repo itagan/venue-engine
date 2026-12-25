@@ -2,9 +2,13 @@ import { local, shapeBounds } from "@itagan/venue-geometry";
 import type { VenueDocument, Position3 } from "@itagan/venue-model";
 import { VenueError, visibleEntities } from "@itagan/venue-model/viewer";
 import type { DrawShape } from "./shape";
+import type { EntityRegistry } from "./entity-registry";
 
 // Positions are authoritative. No row generation, ID allocation or editor state.
-export function projectDocument(doc: VenueDocument) {
+export function projectDocument(
+  doc: VenueDocument,
+  entityRegistry?: EntityRegistry,
+) {
   const scale = doc.presentation?.metersPerUnit ?? 0.03;
   if (!Number.isFinite(scale) || scale <= 0)
     throw new VenueError("INVALID_ARGUMENT", "展示比例无效");
@@ -43,7 +47,8 @@ export function projectDocument(doc: VenueDocument) {
         h: r.depth / scale,
       })),
       objectType: v?.objectType ?? v?.symbol,
-      pickable: e.spatial?.pickable,
+      pickable:
+        e.spatial?.pickable ?? entityRegistry?.get(e.kind)?.defaultPickable,
       fontSize: v?.fontSize,
       mirrored: v?.mirrored,
       section: v?.caption ?? e.section,

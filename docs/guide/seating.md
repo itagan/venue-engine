@@ -1,6 +1,6 @@
 # 智能排座算法与规则配置指南
 
-`@itagan/venue-engine/seating` 是完全独立于画布的纯算法与求解模块，提供：
+`@itagan/venue-seating` 是完全独立于画布的纯算法与求解模块（同时包含排座预设工厂），提供：
 
 - **演出连座滑窗**：`contiguousRun`
 - **会议人席分配与耦合约束**：`solveAllocation`、`adjacentRun`、`validatePreview`
@@ -20,7 +20,7 @@ const entity = createRoundTableEntity({ id: "a", floorId: "f", name: "A", diamet
 ## 一、演出连座推荐（`contiguousRun`）
 
 ```ts
-import { contiguousRun } from "@itagan/venue-engine/seating";
+import { contiguousRun } from "@itagan/venue-seating";
 
 // 输入必须按物理顺序排列；相邻关系由宿主按过道、断列、排号显式定义
 const pair = contiguousRun(
@@ -107,7 +107,7 @@ import {
   diagnoseAllocation,
   solveWithDiagnostics,
   validatePreview,
-} from "@itagan/venue-engine/seating";
+} from "@itagan/venue-seating";
 
 // 1. 廉价预检（返回空数组不代表一定可行）
 const witnesses = diagnoseAllocation(request);
@@ -137,7 +137,7 @@ validatePreview(latestRequest, preview);
 宿主可通过 `createSolverRegistry()` 注册自定义求解后端（如启发式、WASM、CP-SAT 或远程微服务），按 `priority`（降序，默认 `0`）与 `supports(input)` 自动路由，无匹配时回退至内置 `solveAllocation`：
 
 ```ts
-import { createSolverRegistry, solveWithDiagnostics } from "@itagan/venue-engine/seating";
+import { createSolverRegistry, solveWithDiagnostics } from "@itagan/venue-seating";
 
 const registry = createSolverRegistry();
 registry.register({
@@ -163,4 +163,4 @@ const diag = await solveWithDiagnostics(request, undefined, registry.solve);
 - [Worker 与异步计算指南](./worker)
 - [查座、搜索与空间定位指南](./lookup)
 - [会议会场及智能排座完整接入案例](./meeting-case)
-- [逐入口 API 声明：./seating](/reference/seating)
+- [逐入口 API 声明：@itagan/venue-seating](/reference/presets)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { block, geometry } from "@itagan/venue-model";
+import { block, geometry, VenueError } from "@itagan/venue-model";
 import {
   computeAlignShifts,
   computeTierUpdates,
@@ -22,13 +22,13 @@ describe("validateFanSection", () => {
   it("rejects out-of-range rows, seats, angles, or non-finite coords", () => {
     expect(() =>
       validateFanSection({ rows: 0, firstRowSeats: 10, angle: 90 }),
-    ).toThrow(RangeError);
+    ).toThrow(VenueError);
     expect(() =>
       validateFanSection({ rows: 5, firstRowSeats: 151, angle: 90 }),
-    ).toThrow(RangeError);
+    ).toThrow(VenueError);
     expect(() =>
       validateFanSection({ rows: 5, firstRowSeats: 10, angle: 5 }),
-    ).toThrow(RangeError);
+    ).toThrow(VenueError);
     expect(() =>
       validateFanSection({
         rows: 5,
@@ -36,7 +36,7 @@ describe("validateFanSection", () => {
         angle: 90,
         x: Number.NaN,
       }),
-    ).toThrow(RangeError);
+    ).toThrow(VenueError);
   });
 });
 

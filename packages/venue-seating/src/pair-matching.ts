@@ -1,6 +1,6 @@
-import { createYielder } from "./yield";
-import type { AllocationRequest, AllocationPreview } from "./seating";
-import { conflictOf } from "./rules";
+import { createYielder } from "./yield.js";
+import type { AllocationRequest, AllocationPreview } from "./seating.js";
+import { conflictOf } from "./rules.js";
 
 type Option = { slot: string; a: string; b: string; cost: number };
 

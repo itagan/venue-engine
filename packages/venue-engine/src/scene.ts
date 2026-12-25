@@ -109,26 +109,6 @@ export {
   diffSeatStates,
 } from "@itagan/venue-model/seat-state";
 
-export function compareSeats(
-  before: SceneSnapshot,
-  after: SceneSnapshot,
-  referenced: Iterable<string> = [],
-) {
-  if (
-    before.document.id !== after.document.id ||
-    before.geometryRevision >= after.geometryRevision
-  )
-    throw new _VenueError("REVISION_MISMATCH", "场景或修订不匹配");
-  const old = new Set(before.document.seats.map((s) => s.id)),
-    next = new Set(after.document.seats.map((s) => s.id));
-  return {
-    added: [...next].filter((id) => !old.has(id)),
-    removed: [...old].filter((id) => !next.has(id)),
-    retained: [...old].filter((id) => next.has(id)),
-    orphaned: [...referenced].filter((id) => !next.has(id)),
-  };
-}
-
 import { polygonDraft, type ObjectTool } from "./drawing";
 export type { ObjectTool };
 export interface SceneExtension {

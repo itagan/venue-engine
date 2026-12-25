@@ -33,10 +33,10 @@ function makeBaseDoc(): VenueDocument {
 }
 
 describe("diffVenueDocuments (I3)", () => {
-  it("is exported from both root and ./scene alongside compareSeats", () => {
+  it("is exported from both root and ./scene while legacy compareSeats is removed", () => {
     expect(rootEngine.diffVenueDocuments).toBe(diffVenueDocuments);
     expect(sceneEngine.diffVenueDocuments).toBe(diffVenueDocuments);
-    expect(typeof sceneEngine.compareSeats).toBe("function");
+    expect("compareSeats" in sceneEngine).toBe(false);
   });
 
   it("returns hasChanges=false for identical documents and ignores epsilon jitter", () => {

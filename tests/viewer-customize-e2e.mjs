@@ -390,7 +390,7 @@ try {
       theme: { seat: { size: 22 } },
       markers: { styles: { personal: { color: "#fedcba" } } },
     };
-    const cfg = resolveSceneConfig("meeting", overrides, {
+    const cfg = resolveSceneConfig("compact", overrides, {
       theme: { seat: { shape: "circle" } },
       grid: false,
     });
@@ -399,7 +399,7 @@ try {
       { floorId: "f1", url: "local", width: 100, depth: 100, rotation: 90 },
     ];
     const v = createSceneViewer(doc, {
-      preset: "performance",
+      profile: "high-density",
       markers: { limit: 3 },
     });
     await v.mount(document.getElementById("host"));
@@ -457,7 +457,7 @@ try {
       () => v.patchAppearance({ markers: { limit: -1 } }),
       () => resolveSceneConfig("missing"),
       () =>
-        resolveSceneConfig("meeting", { camera: { minScale: 5, maxScale: 2 } }),
+        resolveSceneConfig("compact", { camera: { minScale: 5, maxScale: 2 } }),
     ]) {
       try {
         action();
@@ -630,7 +630,7 @@ try {
   await page.evaluate(async () => {
     const { doc, createSceneViewer, waitRaf } = window.__custom;
     const v = createSceneViewer(doc, {
-      preset: "performance",
+      profile: "high-density",
       input: { longPressMs: 100 },
       camera: { pan: false },
     });

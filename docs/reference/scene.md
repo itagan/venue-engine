@@ -1,11 +1,11 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 场景与扩展
 
-`@itagan/venue-engine/scene` · `0.19.0-alpha.0` · [使用指南](/guide/scene) · [入口速查](/guide/api)
+`@itagan/venue-engine/scene` · `0.20.0-alpha.0` · [使用指南](/guide/scene) · [入口速查](/guide/api)
 
 ## 运行时导出
 
-`CURRENT_SCHEMA_VERSION`、`MAX_PARAMETRIC_SEATS`、`VenueError`、`blocksSight`、`canStackOn`、`checkClearance`、`checkEntitySightlines`、`checkSightlines`、`compareSeats`、`contactMode`、`createAssemblyIndex`、`createExtensions`、`createMarkerStore`、`createSceneInteraction`、`createSceneSession`、`createSeatStateStore`、`createViewer`、`createVisualFeed`、`diffMarkers`、`diffSeatStates`、`diffVenueDocuments`、`entityPolicy`、`findSceneFocus`、`isCustomEntityKind`、`isCustomParametricGenerator`、`isObjectLikeKind`、`isPickable`、`isProtected`、`isValidExtensionFields`、`isValidExtensionValue`、`isValidParametricSpec`、`isVenueError`、`migrateVenueDocument`、`openSceneCheckpoints`、`parseVenueDocument`、`querySeatIds`、`querySeats`、`rebuildEntityFromParametric`、`restoreScene`、`reviewSceneCommand`、`sceneSnapshot`、`separation`、`serializeScene`、`toSpatialVolumes`、`validateVenueDocument`、`visibleEntities`
+`CURRENT_SCHEMA_VERSION`、`MAX_PARAMETRIC_SEATS`、`VenueError`、`blocksSight`、`canStackOn`、`checkClearance`、`checkEntitySightlines`、`checkSightlines`、`contactMode`、`createAssemblyIndex`、`createExtensions`、`createMarkerStore`、`createSceneInteraction`、`createSceneSession`、`createSeatStateStore`、`createViewer`、`createVisualFeed`、`diffMarkers`、`diffSeatStates`、`diffVenueDocuments`、`entityPolicy`、`findSceneFocus`、`isCustomEntityKind`、`isCustomParametricGenerator`、`isObjectLikeKind`、`isPickable`、`isProtected`、`isValidExtensionFields`、`isValidExtensionValue`、`isValidParametricSpec`、`isVenueError`、`migrateVenueDocument`、`openSceneCheckpoints`、`parseVenueDocument`、`querySeatIds`、`querySeats`、`rebuildEntityFromParametric`、`restoreScene`、`reviewSceneCommand`、`sceneSnapshot`、`separation`、`serializeScene`、`toSpatialVolumes`、`validateVenueDocument`、`visibleEntities`
 
 ## 类型导出
 

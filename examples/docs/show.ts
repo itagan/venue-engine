@@ -3,7 +3,7 @@ import {
   createVisualFeed,
   type VenueDocument,
 } from "@itagan/venue-engine/scene";
-import { contiguousRun } from "@itagan/venue-engine/seating";
+import { contiguousRun } from "@itagan/venue-seating";
 
 export async function show(
   host: HTMLElement,

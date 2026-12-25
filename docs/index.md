@@ -4,7 +4,7 @@ layout: home
 hero:
   name: "@itagan/venue-engine"
   text: 通用场馆空间引擎
-  tagline: 0.19.0-alpha.0 · 场馆建模、二维与三维协同编辑、选座及智能排座
+  tagline: 0.20.0-alpha.0 · 场馆建模、二维与三维协同编辑、选座及智能排座
   actions:
     - theme: brand
       text: 快速入门
@@ -21,7 +21,7 @@ hero:
 
 features:
   - title: 框架无关与边界隔离
-    details: 零 Vue / React / UI 框架依赖。根入口与 geometry / layout / interaction / core / scene / seating 均可在 Node.js 22 直接运行。
+    details: 零 Vue / React / UI 框架依赖。主包纯计算入口与独立排座包 @itagan/venue-seating 均可在 Node.js 22 直接运行。
   - title: 统一空间快照（VenueDocument）
     details: 采用米制世界坐标（XZ 平面、Y 向上、顺时针角度），提供 2D/3D 无损旋转角换算与单一数据源协同编辑。
   - title: 十万级席位渲染与 GPU 预算控制

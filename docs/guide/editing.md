@@ -120,7 +120,7 @@ const committed = tx.commit();
 - `mergeGrids(a, b)` / `mergeCurved(a, b)`：合并直排或弧形排块。
 - `placeFan` / `buildStands`：生成扇形与体育馆看台。
 
-> 改排前务必保留源图，并在投影后调用 `compareSeats(before, after, referencedIds)` 检查是否存在被售票或分配引用的 `orphaned` 席位。
+> 改排前务必保留源图，并在投影后调用 `diffVenueDocuments(before, after, { referencedSeatIds })` 检查 `diff.seats.orphaned` 是否存在被售票或分配引用的席位。
 
 ## 交叉引用
 

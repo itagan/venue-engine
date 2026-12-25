@@ -1,0 +1,78 @@
+import { VenueError } from "@itagan/venue-model/viewer";
+import type { EntityRenderContext, ViewerRenderHooks } from "./theme";
+
+export interface EntitySpec {
+  /** Custom 2D Pixi draw hook for this entity kind. Return `true` to replace built-in rendering. */
+  draw2D?: (ctx: EntityRenderContext) => boolean | void;
+  /** Optional default pickable behavior when `entity.spatial?.pickable` is omitted. */
+  defaultPickable?: boolean;
+  /** Optional custom metadata tag for host integrations. */
+  metadata?: Readonly<Record<string, unknown>>;
+}
+
+export interface EntityRegistry {
+  register(kind: string, spec: EntitySpec): void;
+  unregister(kind: string): boolean;
+  get(kind: string): Readonly<EntitySpec> | undefined;
+  has(kind: string): boolean;
+  list(): string[];
+  /** Compose registered `draw2D` hooks with optional host-provided `ViewerRenderHooks`. */
+  toRenderHooks(base?: ViewerRenderHooks): ViewerRenderHooks;
+}
+
+/**
+ * Declarative entity capability & rendering registry keyed by `entity.kind`
+ * (built-in or `x-*` custom kinds). Framework- and business-agnostic.
+ */
+export function createEntityRegistry(
+  initial?: Readonly<Record<string, EntitySpec>>,
+): EntityRegistry {
+  const specs = new Map<string, Readonly<EntitySpec>>();
+  const composed = new WeakSet<ViewerRenderHooks>();
+
+  function register(kind: string, spec: EntitySpec): void {
+    if (typeof kind !== "string" || !kind.trim()) {
+      throw new VenueError("INVALID_ARGUMENT", "Entity kind must be non-empty");
+    }
+    if (!spec || typeof spec !== "object") {
+      throw new VenueError("INVALID_ARGUMENT", "Entity spec must be an object");
+    }
+    specs.set(
+      kind,
+      Object.freeze({
+        ...spec,
+        ...(spec.metadata
+          ? { metadata: Object.freeze({ ...spec.metadata }) }
+          : {}),
+      }),
+    );
+  }
+
+  if (initial) {
+    for (const [kind, spec] of Object.entries(initial)) {
+      register(kind, spec);
+    }
+  }
+
+  return {
+    register,
+    unregister: (kind: string) => specs.delete(kind),
+    get: (kind: string) => specs.get(kind),
+    has: (kind: string) => specs.has(kind),
+    list: () => [...specs.keys()],
+    toRenderHooks(base?: ViewerRenderHooks): ViewerRenderHooks {
+      if (base && composed.has(base)) return base;
+      const baseDrawEntity = base?.drawEntity;
+      const hooks: ViewerRenderHooks = {
+        ...base,
+        drawEntity(ctx) {
+          const spec = specs.get(ctx.entity.kind);
+          if (spec?.draw2D?.(ctx) === true) return true;
+          return baseDrawEntity?.(ctx);
+        },
+      };
+      composed.add(hooks);
+      return hooks;
+    },
+  };
+}

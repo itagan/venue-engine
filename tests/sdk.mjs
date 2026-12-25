@@ -82,7 +82,7 @@ const bad = ed.exportPlan();
 bad.areas[0].blocks[0].seatIds["0-0"] = last.id;
 assert.match(validate(bad), /座位 ID/);
 assert.throws(() => toVenueDocument(bad), /座位 ID/);
-assert.throws(() => toVenueDocument({ ...plan, metersPerUnit: 0 }), RangeError);
+assert.throws(() => toVenueDocument({ ...plan, metersPerUnit: 0 }), VenueError);
 const viewer = createViewer(doc);
 const id = first.id;
 first.position.x = 999;
@@ -90,7 +90,7 @@ assert.notEqual(viewer.getSeat(id).position.x, 999);
 let changed = 0;
 const off = viewer.onChange(() => changed++);
 viewer.select([id, id]);
-assert.throws(() => viewer.select([id, "missing"]), RangeError);
+assert.throws(() => viewer.select([id, "missing"]), VenueError);
 assert.deepEqual(viewer.selection, [id]);
 const other = doc.seats.at(-1);
 assert.deepEqual(viewer.focusSeat(other.id), other.position);
@@ -101,7 +101,7 @@ assert.equal(changed, 2);
 assert.equal(viewer.edit, undefined);
 assert.throws(
   () => createViewer({ ...doc, seats: [first, first] }),
-  RangeError,
+  VenueError,
 );
 viewer.destroy();
 ed.destroy();
@@ -110,7 +110,11 @@ console.log(
 );
 
 import { projectDocument } from "../packages/venue-renderer/src/project.ts";
-import { polygonPoints, createSeatLookup } from "@itagan/venue-geometry";
+import {
+  polygonPoints,
+  createSeatLookup,
+  VenueError,
+} from "@itagan/venue-geometry";
 import { geometry, buildStands } from "@itagan/venue-placement";
 
 const preview = sample();
@@ -195,7 +199,7 @@ assert.throws(
       ...snapshot,
       presentation: { metersPerUnit: 0, palette: [] },
     }),
-  RangeError,
+  VenueError,
 );
 assert.throws(
   () =>
@@ -203,7 +207,7 @@ assert.throws(
       ...snapshot,
       entities: [{ ...snapshot.entities[0], rotation: NaN }],
     }),
-  RangeError,
+  VenueError,
 );
 console.log(
   "Document independently preserves geometry, labels, zones, seat picking and joined stands",

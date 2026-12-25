@@ -1,25 +1,25 @@
 # 完整公共 API 参考手册
 
-本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.19.0-alpha.0`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
+本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.20.0-alpha.0`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
 
 每个入口的完整自动同步导出列表与原始 TypeScript `.d.ts` 声明，请点击下表对应链接。
 
 | 入口路径 | 声明页 | 核心职责 |
 |---|---|---|
-| `@itagan/venue-engine` | [主包根入口](/reference/root) | `Plan` 读取、投影、基础校验、状态差量、无界面查询 |
-| `@itagan/venue-engine/core` | [./core](/reference/core) | 无画布编辑核心 `createEditor`、冲突校验 |
+| `@itagan/venue-engine` | [主包根入口](/reference/root) | `Plan` 读取、投影、`syncVenueDocumentFromPlan`、基础校验、`VenueError`、状态差量、无界面查询 |
+| `@itagan/venue-engine/core` | [./core](/reference/core) | 无画布编辑核心 `createEditor`、显式事务、冲突校验、工具元数据 |
 | `@itagan/venue-engine/geometry` | [./geometry](/reference/geometry) | 空间索引、包围盒、角度换算、小地图投影 |
 | `@itagan/venue-engine/layout` | [./layout](/reference/layout) | 排块生成、拆排合排、扇形与看台 |
 | `@itagan/venue-engine/interaction` | [./interaction](/reference/interaction) | 手势状态机与制图工具 |
 | `@itagan/venue-engine/scene` | [./scene](/reference/scene) | 快照、命令会话、组合碰撞、插件、持久化、状态流 |
-| `@itagan/venue-engine/seating` | [./seating](/reference/seating) | 排座求解、连座滑窗、诊断、查座、Worker/远程客户端 |
+| `@itagan/venue-engine/profiles` | [./profiles](/reference/profiles) | `createSceneViewer` 通用规模档位、`defineSceneProfile`、声明式实体注册表 `createEntityRegistry` |
 | `@itagan/venue-engine/viewer` | [./viewer](/reference/viewer) | 高性能二维只读 PixiJS 查看器 |
 | `@itagan/venue-engine/objects` | [./objects](/reference/objects) | 无状态受控二维对象编辑器 |
 | `@itagan/venue-engine/editor` | [./editor](/reference/editor) | 自带撤销栈的离线场馆设计器 |
 | `@itagan/venue-engine/space` | [./space](/reference/space) | 纯几何实体、碰撞原语、净距与视线遮挡检查 |
 | `@itagan/venue-engine/routing` | [./routing](/reference/routing) | 无渲染依赖的多楼层 A* 与走廊加权寻路 |
-| `@itagan/venue-seating` | [@itagan/venue-seating](/reference/presets) | 布局预设、米制实体工厂与排座求解重导出 |
-| `@itagan/venue-three` | [@itagan/venue-three](/reference/three) | 三维只读查看、编辑、变换手柄 |
+| `@itagan/venue-seating` | [@itagan/venue-seating](/reference/presets) | 排座求解、连座滑窗、诊断、查座、Worker/远程客户端、布局预设与米制实体工厂 |
+| `@itagan/venue-three` | [@itagan/venue-three](/reference/three) | 三维只读查看（支持 `lazyFloors`）、编辑、变换手柄 |
 
 ---
 
@@ -223,7 +223,7 @@
 ### 8. `solveAllocation` / `solveWithDiagnostics` / `diagnoseAllocation` / `validatePreview`
 
 - **功能描述**：面向会议智能排座的约束优化求解器，按“已排人数 → 优先名单人数 → 最低总成本”字典序优化，并提供局部冲突诊断与提交前复验。
-- **导入路径**：`@itagan/venue-engine/seating`
+- **导入路径**：`@itagan/venue-seating`
 - **TypeScript 类型声明**：
   ```ts
   declare const solveAllocation: Solver;
@@ -245,7 +245,7 @@
 ### 9. `contiguousRun` / `createLookup`
 
 - **功能描述**：`contiguousRun` 执行物理顺序滑窗连座推荐；`createLookup` 提供 NFKC 归一化的精确/前缀/包含查座索引。
-- **导入路径**：`@itagan/venue-engine/seating`
+- **导入路径**：`@itagan/venue-seating`
 - **TypeScript 类型声明**：
   ```ts
   declare function contiguousRun<T extends { id: string }>(
@@ -272,7 +272,7 @@
 ### 10. `createWorkerSolver` / `solveWorkerJob` / `createRemoteSolver`
 
 - **功能描述**：将排座求解器封装为独占 Web Worker 客户端或自定义传输层的远程 HTTP/RPC 客户端。
-- **导入路径**：`@itagan/venue-engine/seating`
+- **导入路径**：`@itagan/venue-seating`
 - **TypeScript 类型声明**：
   ```ts
   declare function createWorkerSolver(factory: () => Worker): Solver;
@@ -304,13 +304,14 @@
 
 ### 12. 根入口、`./geometry`、`./layout`、`./core`、`./editor` 其他常用导出
 
-- **根入口 `.`**：`readPlan`、`toVenueDocument`、`validateVenueDocument`、`createViewer`、`querySeats`、`querySeatIds`、`diffVenueDocuments`、`rebuildEntityFromParametric`、`MAX_PARAMETRIC_SEATS`、`createSeatStateStore`、`diffSeatStates`、`findStandingOverlaps`、`summarizeVenueEntities`、`identityError`、`seatId`。
+- **根入口 `.`**：`readPlan`、`toVenueDocument`、`syncVenueDocumentFromPlan`、`validateVenueDocument`、`VenueError`、`isVenueError`、`setVenueErrorMessages`、`formatVenueError`、`DEFAULT_VENUE_ERROR_MESSAGES`、`createViewer`、`querySeats`、`querySeatIds`、`diffVenueDocuments`、`rebuildEntityFromParametric`、`MAX_PARAMETRIC_SEATS`、`createSeatStateStore`、`diffSeatStates`、`findStandingOverlaps`、`summarizeVenueEntities`、`identityError`、`seatId`。
 - **`./geometry`**：`clockwiseDegToYawRad`、`yawRadToClockwiseDeg`、`createSpatialIndex`、`viewportCull`、`gridStep`、`entityBounds`、`documentBounds`、`createMinimapProjection`、`local`、`world`、`rulerTicks`、`pointDistance`。
 - **`./layout`**：`block`、`seats`、`splitRows`、`mergeGrids`、`mergeCurved`、`placeFan`、`buildStands`。
-- **`./core`**：`createEditor`（含 `beginTransaction` / `lastChange`）、`createInteraction`、`validate`、`numberConflict`、`clone`、`tools`、`names`、`TOOL_DESCRIPTORS`、`resolveToolDescriptors`、`diffPlanChanges`、`reconcilePlanBlocks`（及类型 `EditorChangeKind`、`EditorChangeSource`、`EditorChangeSet`、`EditorTransaction`）。
-- **`./editor`**：`VenueEditor`（含 `beginTransaction` / `lastChange` / `on("change", change)`）、`createScene`（同时转导出 `./core` 全部函数、工具元数据与变更集/事务辅助函数）。
+- **`./core`**：`createEditor`（含 `beginTransaction` / `lastChange`）、`createInteraction`、`validate`、`numberConflict`、`clone`、`TOOL_DESCRIPTORS`、`resolveToolDescriptors`、`diffPlanChanges`、`reconcilePlanBlocks`（及类型 `EditorChangeKind`、`EditorChangeSource`、`EditorChangeSet`、`EditorTransaction`）。
+- **`./profiles`**：`createSceneViewer`、`resolveSceneConfig`、`defineSceneProfile`、`listSceneProfiles`、`createEntityRegistry`（及类型 `ScaleProfile`、`EntityRegistry`、`EntitySpec`）。
+- **`./editor`**：`VenueEditor`（含 `beginTransaction` / `lastChange` / `toolDescriptors` / `entityRegistry` / `on("change", change)`）、`createScene`、`createEntityRegistry`（同时转导出 `./core` 全部函数、工具元数据与变更集/事务辅助函数）。
 
-> **单位差异提示（`Plan` 绘图单位 vs `VenueDocument` 米制）**：`Plan`（及 `./layout` 下的 `seats()` / `block()`）使用编辑器绘图单位，经 `toVenueDocument(plan)` 按 `plan.metersPerUnit` 单向换算为 `VenueDocument` 的世界米制坐标；`rebuildEntityFromParametric`（含 `buildRows` 的 `extra`、间距 `gap`/`step` 与尺寸参数）直接在世界米制下重算，不做反向 `Plan` 写回。
+> **单位差异提示（`Plan` 绘图单位 vs `VenueDocument` 米制）**：`Plan`（及 `./layout` 下的 `seats()` / `block()`）使用编辑器绘图单位，经 `toVenueDocument(plan)` 或 `syncVenueDocumentFromPlan(prev, plan, changedBlockIds)` 按 `plan.metersPerUnit` 单向换算为 `VenueDocument` 的世界米制坐标；`rebuildEntityFromParametric`（含 `buildRows` 的 `extra`、间距 `gap`/`step` 与尺寸参数）直接在世界米制下重算，不做反向 `Plan` 写回。
 
 完整导出列表与签名请直接查阅侧边栏“逐入口 API 声明”下的各自动生成页面。
 
@@ -332,10 +333,10 @@
 
 - 文档演进：`CURRENT_SCHEMA_VERSION`（`2`）、`migrateVenueDocument(doc)`、`VenueLayer`（含 `visible`/`locked`/`zIndex`）、`VenueUnderlay`。
 - 扩展字段校验：`ExtensionPrimitive`、`ExtensionValue`、`isValidExtensionValue(value)`、`isValidExtensionFields(fields)`（限制递归深度 ≤ 4、键/数组 ≤ 64，防止原型污染）。
-- 结构化错误：`VenueError`（继承 `RangeError`，携带只读 `code` 与 `context`）与 `isVenueError(err, code?)`（下沉自 `@itagan/venue-geometry`）。
+- 结构化错误：`VenueError`（继承 `Error`，携带只读 `code` 与 `context`，默认英文文案）与 `isVenueError(err, code?)`（下沉自 `@itagan/venue-geometry`，根入口与 `./scene` 均有导出）。
 
-### `@itagan/venue-seating`（轻量会场排座封装包）
+### `@itagan/venue-seating`（独立排座求解与预设包）
 
+- 排座求解与检索：`solveAllocation`、`solveWithDiagnostics`、`diagnoseAllocation`、`contiguousRun`、`createLookup`、`validatePreview`、`createRemoteSolver`、`createWorkerSolver`、`solveWorkerJob`、`adjacentRun`、`createSolverRegistry`、`expandCandidates`、`MAX_EXPANDED_CANDIDATES`。
 - 绘图单位预设工厂（宿主显式传入 `name`）：`createRowBlock`、`createRoundTable`、`createRectTable`、`createStandingZone`、`createStage`。
 - 米制 `VenueEntity` 预设工厂（直接用于 `VenueDocument`）：`createStageEntity`、`createStandingZoneEntity`、`createRoundTableEntity`、`createRectTableEntity`。
-- 排座能力重导出：直接重导出 `@itagan/venue-engine/seating` 中的 `solveAllocation`、`solveWithDiagnostics`、`diagnoseAllocation`、`contiguousRun`、`createLookup`、`validatePreview`、`createRemoteSolver`、`createWorkerSolver`、`solveWorkerJob`、`adjacentRun`。
