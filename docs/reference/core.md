@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 离线编辑核心
 
-`@itagan/venue-engine/core` · `0.24.0` · [使用指南](/guide/editing) · [入口速查](/guide/api)
+`@itagan/venue-engine/core` · `0.26.0` · [使用指南](/guide/editing) · [入口速查](/guide/api)
 
 ## 运行时导出
 

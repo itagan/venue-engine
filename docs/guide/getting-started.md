@@ -1,6 +1,6 @@
 # 快速入门与安装指南
 
-本指南帮助你用最短路径跑通 `@itagan/venue-engine` 的数据生成、二维查看、排座求解与三维协同示例。历史验证基线为 **0.8.0-local.0**，当前 `package.json` 版本号为 **0.24.0**（alpha 预发布版）。
+本指南帮助你用最短路径跑通 `@itagan/venue-engine` 的数据生成、二维查看、排座求解与三维协同示例。历史验证基线为 **0.8.0-local.0**，当前 `package.json` 版本号为 **0.26.0**。
 
 ## 环境要求
 
@@ -42,23 +42,23 @@ npm pack --offline --ignore-scripts -w @itagan/venue-three
 `@itagan/venue-engine` 发布到 npm 后，建议在同一条命令中同步安装/升级全部已使用的同版本包（避免 `peerDependencies` 精确锁定触发 `ERESOLVE`）：
 
 ```bash
-npm install @itagan/venue-engine@0.24.0 @itagan/venue-seating@0.24.0
-# 如需三维渲染一并追加：@itagan/venue-three@0.24.0
+npm install @itagan/venue-engine@0.26.0 @itagan/venue-seating@0.26.0
+# 如需三维渲染一并追加：@itagan/venue-three@0.26.0
 ```
 
-未发布或需联调本地改动时，按实际版本安装 tgz（下方假设两个仓库位于同一父目录，请将文件名替换为实际生成的版本号，当前为 `0.24.0`）：
+未发布或需联调本地改动时，按实际版本安装 tgz（下方假设两个仓库位于同一父目录，请将文件名替换为实际生成的版本号，当前为 `0.26.0`）：
 
 ```bash
-npm install ../venue-engine/itagan-venue-engine-0.24.0.tgz
+npm install ../venue-engine/itagan-venue-engine-0.26.0.tgz
 
 # 需要排座求解、查座或排座预设时追加同版本排座包
-npm install ../venue-engine/itagan-venue-seating-0.24.0.tgz
+npm install ../venue-engine/itagan-venue-seating-0.26.0.tgz
 
 # 需要二维画布时追加
 npm install 'pixi.js@>=8.14.0 <9'
 
 # 需要三维画布时追加（保持主包与三维包版本完全一致）
-npm install ../venue-engine/itagan-venue-three-0.24.0.tgz 'three@^0.186.1'
+npm install ../venue-engine/itagan-venue-three-0.26.0.tgz 'three@^0.186.1'
 ```
 
 ::: tip 本地源码/产物 Vite 联调（动态生成 alias）

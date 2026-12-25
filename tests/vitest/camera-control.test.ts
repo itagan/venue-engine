@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { toVenueDocument } from "@itagan/venue-engine";
 import { block } from "@itagan/venue-engine/layout";
 import { CameraContainer } from "../../packages/venue-renderer/src/camera";
+import { bindPointers } from "../../packages/venue-renderer/src/pointers";
+import type { ViewerCameraOptions } from "../../packages/venue-renderer/src/theme";
 import {
   computeFitSceneFrame,
   computeSceneWorldBounds,
@@ -17,6 +19,7 @@ describe("runtime camera control and viewport metrics", () => {
       addEventListener(type: string, fn: (e: unknown) => void) {
         listeners.set(type, fn);
       },
+      removeEventListener() {},
       getBoundingClientRect: () => ({
         left: 0,
         top: 0,
@@ -85,5 +88,148 @@ describe("runtime camera control and viewport metrics", () => {
     });
     expect(frameWithInset.scale).toBeLessThanOrEqual(frameNoInset.scale);
     expect(frameWithInset.cy).toBeGreaterThan(frameNoInset.cy);
+  });
+
+  it("gates pan and two-finger touchPinch dynamically via bindPointers getCameraOptions", () => {
+    const cam = new CameraContainer();
+    cam.resize(400, 400);
+    const listeners = new Map<string, (e: unknown) => void>();
+    const fakeCanvas = {
+      style: { touchAction: "" },
+      addEventListener(type: string, fn: (e: unknown) => void) {
+        listeners.set(type, fn);
+      },
+      removeEventListener() {},
+      hasPointerCapture: () => false,
+      setPointerCapture() {},
+      getBoundingClientRect: () => ({
+        left: 0,
+        top: 0,
+        width: 400,
+        height: 400,
+      }),
+    } as unknown as HTMLCanvasElement;
+
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = {
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    try {
+      const camOpts: ViewerCameraOptions = { pan: false, zoom: false };
+      const binding = bindPointers(fakeCanvas, cam, () => {}, {
+        getCameraOptions: () => camOpts,
+      });
+
+      const down = listeners.get("pointerdown")!;
+      const move = listeners.get("pointermove")!;
+      const up = listeners.get("pointerup")!;
+
+      // Single-finger drag blocked when pan: false
+      down({
+        pointerId: 1,
+        pointerType: "touch",
+        clientX: 100,
+        clientY: 100,
+        button: 0,
+        isPrimary: true,
+        isTrusted: true,
+      });
+      move({
+        pointerId: 1,
+        pointerType: "touch",
+        clientX: 140,
+        clientY: 140,
+        button: 0,
+      });
+      expect(cam.x).toBe(0);
+      expect(cam.y).toBe(0);
+      up({
+        pointerId: 1,
+        pointerType: "touch",
+        clientX: 140,
+        clientY: 140,
+        button: 0,
+      });
+
+      // Two-finger pinch blocked when zoom: false
+      down({
+        pointerId: 1,
+        pointerType: "touch",
+        clientX: 100,
+        clientY: 100,
+        button: 0,
+        isPrimary: true,
+        isTrusted: true,
+      });
+      down({
+        pointerId: 2,
+        pointerType: "touch",
+        clientX: 200,
+        clientY: 100,
+        button: 0,
+        isPrimary: false,
+        isTrusted: true,
+      });
+      move({
+        pointerId: 2,
+        pointerType: "touch",
+        clientX: 300,
+        clientY: 100,
+        button: 0,
+      });
+      expect(cam.scale.x).toBe(1);
+      up({
+        pointerId: 1,
+        pointerType: "touch",
+        clientX: 100,
+        clientY: 100,
+        button: 0,
+      });
+      up({
+        pointerId: 2,
+        pointerType: "touch",
+        clientX: 300,
+        clientY: 100,
+        button: 0,
+      });
+
+      // Dynamically enable pan & zoom without re-mounting
+      camOpts.pan = true;
+      camOpts.zoom = true;
+      down({
+        pointerId: 3,
+        pointerType: "touch",
+        clientX: 100,
+        clientY: 100,
+        button: 0,
+        isPrimary: true,
+        isTrusted: true,
+      });
+      down({
+        pointerId: 4,
+        pointerType: "touch",
+        clientX: 200,
+        clientY: 100,
+        button: 0,
+        isPrimary: false,
+        isTrusted: true,
+      });
+      move({
+        pointerId: 4,
+        pointerType: "touch",
+        clientX: 300,
+        clientY: 100,
+        button: 0,
+      });
+      expect(cam.scale.x).toBeGreaterThan(1);
+      binding.destroy();
+    } finally {
+      if (prevWindow === undefined) {
+        delete (globalThis as { window?: unknown }).window;
+      } else {
+        (globalThis as { window?: unknown }).window = prevWindow;
+      }
+    }
   });
 });

@@ -42,7 +42,6 @@ import {
   projectViewerRowRail,
 } from "./viewer-labels";
 import { renderViewerFrame } from "./viewer-draw";
-import { computeSceneWorldBounds } from "./layer";
 import type { DrawShape, Palette } from "./shape";
 import {
   mergeViewerTheme,
@@ -99,7 +98,7 @@ export type {
   ViewerViewportState,
 };
 import { projectDocument } from "./project";
-import type { bindViewerCamera } from "./viewer-camera";
+import { computeViewportMetrics, type bindViewerCamera } from "./viewer-camera";
 import { createViewerPipeline } from "./viewer-pipeline";
 import { createViewerSpace } from "./viewer-space";
 import { createViewerMarquee } from "./viewer-marquee";
@@ -739,74 +738,19 @@ export function createPixiViewer(
       padding?: number;
       bottomInset?: number;
     }): ViewerViewportMetrics {
-      const screenW = view ? app.screen.width : (host?.clientWidth ?? 0);
-      const screenH = view ? app.screen.height : (host?.clientHeight ?? 0);
-      const pad = Math.max(0, opts?.padding ?? 0);
-      const inset = Math.max(
-        0,
-        Math.min(screenH * 0.7, opts?.bottomInset ?? 0),
-      );
-      const availW = Math.max(0, screenW - pad * 2);
-      const availH = Math.max(0, screenH - pad * 2 - inset);
       const scale = view?.scale.x ?? 1;
-      const baseScale = camera?.baseScale ?? scale;
-      const zoom = camera?.zoom ?? 100;
-      const raw = computeSceneWorldBounds(shapes);
-      const hasContent = Number.isFinite(raw.minX);
-      const worldBounds: ViewerBounds = hasContent
-        ? {
-            minX: raw.minX * metersPerUnit,
-            maxX: raw.maxX * metersPerUnit,
-            minZ: raw.minY * metersPerUnit,
-            maxZ: raw.maxY * metersPerUnit,
-          }
-        : { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
-      let screenBounds = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
-      if (hasContent && view) {
-        const tl = view.toGlobal({ x: raw.minX, y: raw.minY });
-        const br = view.toGlobal({ x: raw.maxX, y: raw.maxY });
-        screenBounds = {
-          minX: Math.min(tl.x, br.x),
-          maxX: Math.max(tl.x, br.x),
-          minY: Math.min(tl.y, br.y),
-          maxY: Math.max(tl.y, br.y),
-        };
-      } else if (hasContent) {
-        screenBounds = {
-          minX: 0,
-          maxX: (raw.maxX - raw.minX) * scale,
-          minY: 0,
-          maxY: (raw.maxY - raw.minY) * scale,
-        };
-      }
-      const contentW = Math.max(0, screenBounds.maxX - screenBounds.minX);
-      const contentH = Math.max(0, screenBounds.maxY - screenBounds.minY);
-      const overflowsX =
-        contentW > availW + 0.5 ||
-        (view !== undefined &&
-          (screenBounds.minX < pad - 0.5 ||
-            screenBounds.maxX > screenW - pad + 0.5));
-      const overflowsY =
-        contentH > availH + 0.5 ||
-        (view !== undefined &&
-          (screenBounds.minY < pad - 0.5 ||
-            screenBounds.maxY > screenH - pad - inset + 0.5));
-      return {
-        zoom,
+      return computeViewportMetrics({
+        screenWidth: view ? app.screen.width : (host?.clientWidth ?? 0),
+        screenHeight: view ? app.screen.height : (host?.clientHeight ?? 0),
+        shapes,
+        metersPerUnit,
         scale,
-        baseScale,
-        screen: { width: screenW, height: screenH },
-        availableScreen: { width: availW, height: availH },
-        content: {
-          worldBounds,
-          screenBounds,
-          screenWidth: contentW,
-          screenHeight: contentH,
-        },
-        overflowsX,
-        overflowsY,
-        overflows: overflowsX || overflowsY,
-      };
+        baseScale: camera?.baseScale ?? scale,
+        zoom: camera?.zoom ?? 100,
+        toGlobal: view ? (p) => view!.toGlobal(p) : undefined,
+        padding: opts?.padding,
+        bottomInset: opts?.bottomInset,
+      });
     },
     projectRowRail(opts?: ProjectRowRailOptions): ProjectedRowRailItem[] {
       if (!view) return [];

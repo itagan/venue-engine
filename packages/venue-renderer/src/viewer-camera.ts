@@ -3,8 +3,12 @@ import type { CameraContainer } from "./camera";
 import { createCameraTweenRunner } from "./camera-tween";
 import type { ViewerCameraOptions } from "./theme";
 import type { DrawShape } from "./shape";
-import type { FitOptions } from "./viewer-types";
-import { computeFitSceneFrame } from "./layer";
+import type {
+  FitOptions,
+  ViewerBounds,
+  ViewerViewportMetrics,
+} from "./viewer-types";
+import { computeFitSceneFrame, computeSceneWorldBounds } from "./layer";
 
 /** Resize preserves the world centre in detail mode and refits an overview. */
 export function bindViewerCamera(
@@ -94,5 +98,85 @@ export function bindViewerCamera(
       view.off("zoomed", redraw);
       view.off("moved", redraw);
     },
+  };
+}
+
+export interface ComputeViewportMetricsParams {
+  screenWidth: number;
+  screenHeight: number;
+  shapes: DrawShape[];
+  metersPerUnit: number;
+  scale: number;
+  baseScale: number;
+  zoom: number;
+  toGlobal?: (p: { x: number; y: number }) => { x: number; y: number };
+  padding?: number;
+  bottomInset?: number;
+}
+
+/** Compute screen/world content bounds and overflow flags for the active floor. */
+export function computeViewportMetrics(
+  params: ComputeViewportMetricsParams,
+): ViewerViewportMetrics {
+  const { screenWidth: screenW, screenHeight: screenH, scale } = params;
+  const pad = Math.max(0, params.padding ?? 0);
+  const inset = Math.max(0, Math.min(screenH * 0.7, params.bottomInset ?? 0));
+  const availW = Math.max(0, screenW - pad * 2);
+  const availH = Math.max(0, screenH - pad * 2 - inset);
+  const raw = computeSceneWorldBounds(params.shapes);
+  const hasContent = Number.isFinite(raw.minX);
+  const worldBounds: ViewerBounds = hasContent
+    ? {
+        minX: raw.minX * params.metersPerUnit,
+        maxX: raw.maxX * params.metersPerUnit,
+        minZ: raw.minY * params.metersPerUnit,
+        maxZ: raw.maxY * params.metersPerUnit,
+      }
+    : { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
+  let screenBounds = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
+  if (hasContent && params.toGlobal) {
+    const tl = params.toGlobal({ x: raw.minX, y: raw.minY });
+    const br = params.toGlobal({ x: raw.maxX, y: raw.maxY });
+    screenBounds = {
+      minX: Math.min(tl.x, br.x),
+      maxX: Math.max(tl.x, br.x),
+      minY: Math.min(tl.y, br.y),
+      maxY: Math.max(tl.y, br.y),
+    };
+  } else if (hasContent) {
+    screenBounds = {
+      minX: 0,
+      maxX: (raw.maxX - raw.minX) * scale,
+      minY: 0,
+      maxY: (raw.maxY - raw.minY) * scale,
+    };
+  }
+  const contentW = Math.max(0, screenBounds.maxX - screenBounds.minX);
+  const contentH = Math.max(0, screenBounds.maxY - screenBounds.minY);
+  const overflowsX =
+    contentW > availW + 0.5 ||
+    (params.toGlobal !== undefined &&
+      (screenBounds.minX < pad - 0.5 ||
+        screenBounds.maxX > screenW - pad + 0.5));
+  const overflowsY =
+    contentH > availH + 0.5 ||
+    (params.toGlobal !== undefined &&
+      (screenBounds.minY < pad - 0.5 ||
+        screenBounds.maxY > screenH - pad - inset + 0.5));
+  return {
+    zoom: params.zoom,
+    scale,
+    baseScale: params.baseScale,
+    screen: { width: screenW, height: screenH },
+    availableScreen: { width: availW, height: availH },
+    content: {
+      worldBounds,
+      screenBounds,
+      screenWidth: contentW,
+      screenHeight: contentH,
+    },
+    overflowsX,
+    overflowsY,
+    overflows: overflowsX || overflowsY,
   };
 }
