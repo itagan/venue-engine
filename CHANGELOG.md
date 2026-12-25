@@ -12,13 +12,14 @@
   - **`VenueError` 继承基类与默认文案中性化**：`VenueError` 由 `extends RangeError` 改为 `extends Error`（不再属于 `RangeError`），`DEFAULT_VENUE_ERROR_MESSAGES` 替换为中性英文默认文案，并在根入口 `@itagan/venue-engine` 导出 `VenueError` / `isVenueError` / `setVenueErrorMessages` / `formatVenueError` / `DEFAULT_VENUE_ERROR_MESSAGES`。
   - **清理历史冗余 API**：移除 `./scene` 中的 `compareSeats`（统一使用 `diffVenueDocuments`）；移除 `./core` 与 `./editor` 中的旧 `tools` 与中文 `names` 导出（统一使用 `TOOL_DESCRIPTORS` 与 `resolveToolDescriptors`）。
 - **可配置化与声明式扩展（T2）**：
-  - 新增声明式实体渲染注册表 `createEntityRegistry`（`EntityRegistry` / `EntitySpec`，从 `./profiles` 与 `./editor` 导出），支持按 `EntityKind` / `x-*` 注册独立 2D 绘制钩子与元数据，并自动与显式 `renderHooks.drawEntity` 组合。
-  - `VenueEditor` 新增 `tools?: ResolveToolDescriptorsOptions`、`toolDescriptors` 只读 getter 与 `entityRegistry?: EntityRegistry`。
+  - 新增声明式实体渲染注册表 `createEntityRegistry`（`EntityRegistry` / `EntitySpec`，从 `./profiles`、`./viewer` 与 `./editor` 导出），支持按 `EntityKind` / `x-*` 注册独立 2D 绘制钩子、`defaultPickable` 默认拾取策略（`entity.spatial.pickable` 优先）与元数据，并与显式 `renderHooks.drawEntity` 幂等组合。
+  - `VenueEditor` 与 `createScene` 新增 `tools?: ResolveToolDescriptorsOptions`、`toolDescriptors` 只读 getter、`entityRegistry?: EntityRegistry` 及 `camera` / `lod` / `gesture` / `layers` 配置透传。
+  - `@itagan/venue-three` 的 `ThreeOptions` 新增 `entityGeometry(entity)` 与 `entityMaterial(entity)` 扩展钩子，按实例 UUID 自动参与 `InstancedMesh` 合批（资源释放权归宿主）。
 - **模块瘦身与热路径零序列化（T3）**：
-  - 拆分 `packages/venue-core/src/editor.ts`（988 → 715 行），独立抽出 `editor-mutations.ts`（134 行）与 `editor-history.ts`（259 行）。
+  - 拆分 `packages/venue-core/src/editor.ts`（988 → 688 行），独立抽出 `editor-mutations.ts`（175 行）与 `editor-history.ts`（259 行）。
   - `venue-interaction` `InteractionHost` 收敛至 `beginTransaction(label?)` 事务模型，仅几何/席位变更手势开启事务并在 `cancel()` 时原子回滚。
-  - 消除 `./profiles` 渲染帧中每帧 2 次 `JSON.stringify(frame)`（改为标量 `sameViewport` 对比）及 `@itagan/venue-three` 席位批处理中逐席 `JSON.stringify([...])` 键拼接；`@itagan/venue-three` 新增 `lazyFloors?: boolean` 与 `initialFloor?: string` 按需楼层构建（含未构建楼层颜色变更缓存回放）。
-  - 新增增量文档同步原语 `syncVenueDocumentFromPlan(previous, plan, changedBlockIds)`（根入口 `.` 导出），对未修改分块复用既有 `VenueEntity` 与 `VenueSeat` 对象引用。
+  - 消除 `./profiles` 渲染帧中每帧 2 次 `JSON.stringify(frame)`（改为标量 `sameViewport` 对比）及 `@itagan/venue-three` 席位批处理中逐席 `JSON.stringify([...])` 键拼接；`@itagan/venue-three` 新增 `lazyFloors?: boolean` 与 `initialFloor?: string` 按需楼层构建（支持未构建楼层颜色补丁缓存与 `createThreeEditor` `sync()` 位姿同步回放）。
+  - 新增增量文档同步原语 `syncVenueDocumentFromPlan(previous, plan, changedBlockIds)`（根入口 `.` 导出），对未修改分块复用既有 `VenueEntity` 与 `VenueSeat` 对象引用（同区域扇形块变动时自动联动重算同环 `appearance.joined`）。
 - **三包版本对齐与验证（T4）**：
   - `@itagan/venue-engine`、`@itagan/venue-seating`、`@itagan/venue-three` 三包及 `peerDependencies` 统一升至 `0.20.0-alpha.0`，同步自动 API 参考文档（14 个入口）与 `reviews/budgets.json`。
 

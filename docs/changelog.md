@@ -5,8 +5,8 @@
 ## [0.20.0-alpha.0]
 
 - **T1 — 包边界物理收口与历史 API 清理（破坏性变更）**：将排座求解器物理迁入 `@itagan/venue-seating` 并移除 `@itagan/venue-engine/seating`；`VenueError` 改为 `extends Error` 且默认文案中性化并在根入口导出；移除 `compareSeats`（改用 `diffVenueDocuments`）与旧 `tools` / `names`（改用 `TOOL_DESCRIPTORS` / `resolveToolDescriptors`）。
-- **T2 — 通用规模档位与声明式实体注册表**：`./profiles` 将 `preset`（`"performance" | "meeting"`）替换为 `profile`（`ScaleProfile = "auto" | "compact" | "balanced" | "high-density"`）并支持 `defineSceneProfile` / `listSceneProfiles`；新增 `createEntityRegistry` 声明式 2D 实体绘制注册表；`VenueEditor` 新增 `tools`、`toolDescriptors` 与 `entityRegistry`。
-- **T3 — 编辑器模块瘦身与热路径零序列化**：拆分 `editor.ts` 为 `editor-mutations.ts` / `editor-history.ts`；`InteractionHost` 收敛至 `beginTransaction` 事务回滚；消除 `./profiles` 帧对比与 `@itagan/venue-three` 批处理键的 `JSON.stringify`；`@itagan/venue-three` 新增 `lazyFloors` / `initialFloor` 按需楼层构建；新增 `syncVenueDocumentFromPlan` 增量文档同步。
+- **T2 — 通用规模档位与声明式实体注册表**：`./profiles` 将 `preset`（`"performance" | "meeting"`）替换为 `profile`（`ScaleProfile = "auto" | "compact" | "balanced" | "high-density"`）并支持 `defineSceneProfile` / `listSceneProfiles`；新增 `createEntityRegistry` 声明式 2D 实体绘制与 `defaultPickable` 注册表；`VenueEditor` 新增 `tools`、`toolDescriptors`、`entityRegistry` 与 `camera`/`lod`/`gesture`/`layers` 透传；`@itagan/venue-three` 新增 `entityGeometry` / `entityMaterial` 钩子。
+- **T3 — 编辑器模块瘦身与热路径零序列化**：拆分 `editor.ts`（988 → 688 行）为 `editor-mutations.ts` / `editor-history.ts`；`InteractionHost` 收敛至 `beginTransaction` 事务回滚；消除 `./profiles` 帧对比与 `@itagan/venue-three` 批处理键的 `JSON.stringify`；`@itagan/venue-three` 新增 `lazyFloors` / `initialFloor` 按需楼层构建（支持未构建楼层颜色与位姿同步）；新增 `syncVenueDocumentFromPlan` 增量文档同步。
 - **T4 — 三包版本对齐与预算基线**：`@itagan/venue-engine`、`@itagan/venue-seating`、`@itagan/venue-three` 统一升至 `0.20.0-alpha.0`，同步 14 个入口 API 参考与体积/性能预算基线。
 
 ## [0.19.0-alpha.0]

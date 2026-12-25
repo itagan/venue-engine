@@ -6,10 +6,10 @@
 
 | 旧做法 / 旧接口 | 当前推荐做法 | 验收要点 |
 |---|---|---|
-| 从 SDK 导入 `/performance` 或 `/meeting` 业务模块 | 业务售卖规则、会务模板及坐标转换留在宿主，统一使用 `/scene` 与 `/seating` | 相同输入下座位 ID、坐标、锁定与规则一致 |
+| 从 SDK 导入 `/performance` 或 `/meeting` 业务模块 | 业务售卖规则、会务模板及坐标转换留在宿主，统一使用 `/scene` 与 `@itagan/venue-seating` | 相同输入下座位 ID、坐标、锁定与规则一致 |
 | 用 `findContiguousSeats` 推荐连座 | 按物理顺序过滤后传入 `contiguousRun` | 过道、空缺、不同排不可跨越 |
 | 把场次售卖/分配状态写入 `styleId` | 静态样式留在 `styleId`，动态颜色通过 `patchSeatStates` 或 `VisualFeed` 注入 | 切换场次无残留色，传 `null` 可恢复原色 |
-| 直接把 `Plan` 传给查看器 | 先经 `readPlan` 或 `toVenueDocument` 投影后传 `document` | 同一文档中 `compareSeats` 无意外 `orphaned` |
+| 直接把 `Plan` 传给查看器 | 先经 `readPlan` 或 `toVenueDocument` 投影后传 `document` | 同一文档中 `diffVenueDocuments` 无意外 `conflicts` |
 | 从 `dist/*` 深路径直接导入内部模块 | 统一按 [API 入口表](/guide/api) 导入公开 ESM 子路径 | 无私有路径依赖，纯计算入口不加载 PixiJS |
 | 依赖 `summarizeVenueEntities` 对缺失 `capacity` 默认填充 100 | 自建站区必须显式提供正整数 `capacity` | 售卖预检禁止使用推测容量 |
 | 仅依赖 `colorKey` 更新动态颜色 | 现支持 `color`（优先于 `colorKey`）与 `alpha`（0..1） | 单改 `color` 或 `alpha` 均能触发局部重绘 |
@@ -46,6 +46,7 @@
 | `err instanceof RangeError`（捕获 `VenueError`） | `isVenueError(err, code)` 或 `err instanceof VenueError` | `VenueError` 改为 `extends Error`，默认文案改为中性英文 |
 | `compareSeats(prevSnap, nextSnap, referenced)` | `diffVenueDocuments(prevSnap.document, nextSnap.document, { protectedSeatIds: referenced })` | 统一使用 `diffVenueDocuments`，冲突项见 `diff.conflicts` |
 | `import { tools, names } from "@itagan/venue-engine/core"` | `import { TOOL_DESCRIPTORS, resolveToolDescriptors } from "@itagan/venue-engine/core"` | 框架无关工具元数据，支持按需筛选、覆盖与扩展 |
+| 自定义 `InteractionHost` 实现 `snapshot()` / `commit(before)` | 实现 `beginTransaction(label?)`（返回 `preview` / `commit` / `cancel`） | 拖拽交互统一由事务驱动并在取消时原子回滚 |
 
 ## 0.9 枚举英文化破坏性迁移表
 
@@ -63,7 +64,7 @@
 
 1. **备份原件**：保留原 `Plan`、`VenueDocument`、业务 `lockfile` 和所有已引用 `seatId` 清单。
 2. **隔离校验**：在测试环境执行 `parseVenueDocument(input)` 与 `extensions.validate(doc)`，修正缺失 `capacity`、非法比例、重复 ID。
-3. **身份核对**：对比迁移前后 `compareSeats(before, after, referencedSeatIds)`，确认 `orphaned` 为空。
+3. **身份核对**：对比迁移前后 `diffVenueDocuments(before, after, { protectedSeatIds: referencedSeatIds })`，确认 `conflicts` 为空。
 4. **渲染与交互验证**：验证增量补丁、选座高亮、WebGL 丢失降级与组件卸载无残留画布。
 5. **回滚预案**：保留上一版本 `.tgz` 与原始快照，任何门禁失败立即回退。
 
