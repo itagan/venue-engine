@@ -105,10 +105,22 @@ export interface ProjectRowRailOptions {
 export interface ProjectedRowRailItem {
   /** 排号文本（如 "1"、"A"） */
   rowLabel: string;
+  /** 该排中心点在画布容器内的屏幕 X 坐标（CSS px） */
+  screenX: number;
   /** 该排中心点在画布容器内的屏幕 Y 坐标（CSS px） */
   screenY: number;
+  /** 该排最左端座位中心在画布容器内的屏幕 X 坐标（CSS px） */
+  minScreenX: number;
+  /** 该排最右端座位中心在画布容器内的屏幕 X 坐标（CSS px） */
+  maxScreenX: number;
   /** 建议的单排胶囊高度（CSS px） */
   height: number;
+  /** 该排包含的可见座位数 */
+  seatCount: number;
+  /** 该排跨越的所属区块/看台 ID 列表 */
+  entityIds: string[];
+  /** 该排中心在世界坐标系的米制位置 */
+  worldCenter: { x: number; z: number };
   /** 所属楼层 ID */
   floorId: string;
 }

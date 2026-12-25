@@ -549,5 +549,11 @@ describe("resolveFocusSeatFrame & groupRoutesByFloor", () => {
     expect(items.map((i) => i.rowLabel)).toEqual(["B排", "A排"]);
     expect(items[0].screenY).toBeLessThan(items[1].screenY);
     expect(items[0].height).toBeCloseTo(22);
+    expect(items[1].seatCount).toBe(2);
+    expect(items[1].entityIds).toEqual(["b1"]);
+    expect(items[1].worldCenter).toEqual({ x: 0.5, z: 2 });
+    expect(items[1].minScreenX).toBeCloseTo(0);
+    expect(items[1].maxScreenX).toBeCloseTo(40);
+    expect(items[1].screenX).toBeCloseTo(20);
   });
 });
