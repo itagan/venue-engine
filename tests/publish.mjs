@@ -96,4 +96,33 @@ await publish(
 );
 assert.equal(laggingViews, 0);
 assert.ok(slept.length >= 1);
+
+// Slow CDN propagation (>8 retries) still succeeds under the default 16-attempt window.
+let slowViews = 10;
+const slowSleeps = [];
+await publish(
+  packages,
+  ".",
+  ([cmd, target]) => {
+    if (cmd === "view") {
+      if (target.startsWith(packages[0].name) && slowViews > 0) {
+        slowViews--;
+        throw Object.assign(Error("not found"), {
+          stdout: JSON.stringify({ error: { code: "E404" } }),
+        });
+      }
+      const p = packages.find((item) => target.startsWith(item.name));
+      return JSON.stringify({
+        "dist.integrity": p.integrity,
+        "dist-tags": { alpha: version },
+      });
+    }
+    return "";
+  },
+  "v" + version,
+  { sleep: async (ms) => slowSleeps.push(ms) },
+);
+assert.equal(slowViews, 0);
+assert.equal(slowSleeps.length, 9);
+assert.ok(Math.max(...slowSleeps) <= 10000);
 console.log("publish retry simulation passed");
