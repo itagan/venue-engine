@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`Block`、`BuiltinEntityKind`、`BuiltinParametricGenerator`、`CustomEntityKind`、`CustomParametricGenerator`、`DiffVenueOptions`、`EntityDiffEntry`、`EntityKind`、`ExtensionPrimitive`、`ExtensionValue`、`ParametricGenerator`、`ParametricSeatBuilder`、`ParametricSeatDraft`、`ParametricSpec`、`Plan`、`Position3`、`RebuildParametricOptions`、`RebuildParametricResult`、`SeatChangeField`、`SeatDiffEntry`、`SeatQueryFilter`、`SeatStateStore`、`SeatVisualState`、`StandingOverlapIssue`、`VenueDiffConflict`、`VenueDocument`、`VenueDocumentDiff`、`VenueEntity`、`VenueEntitySummary`、`VenueErrorCode`、`VenueErrorMessages`、`VenueRoomBounds`、`VenueSeat`、`VenueSpatialFeature`
+`Block`、`BuiltinEntityKind`、`BuiltinParametricGenerator`、`CustomEntityKind`、`CustomParametricGenerator`、`DiffVenueOptions`、`EntityDiffEntry`、`EntityKind`、`ExtensionPrimitive`、`ExtensionValue`、`FloorChangeField`、`FloorDiffEntry`、`ParametricGenerator`、`ParametricSeatBuilder`、`ParametricSeatDraft`、`ParametricSpec`、`Plan`、`Position3`、`RebuildParametricOptions`、`RebuildParametricResult`、`SeatChangeField`、`SeatDiffEntry`、`SeatQueryFilter`、`SeatStateStore`、`SeatVisualState`、`StandingOverlapIssue`、`VenueDiffConflict`、`VenueDocument`、`VenueDocumentDiff`、`VenueEntity`、`VenueEntitySummary`、`VenueErrorCode`、`VenueErrorMessages`、`VenueRoomBounds`、`VenueSeat`、`VenueSpatialFeature`
 
 ## 完整声明
 

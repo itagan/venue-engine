@@ -265,4 +265,38 @@ describe("diffVenueDocuments (I3)", () => {
       }),
     ).toThrow();
   });
+
+  it("tracks floor add/remove/update (name & elevation) and entity section changes", () => {
+    const before = makeBaseDoc();
+    const after = structuredClone(before);
+    after.floors[0].name = "Main Hall";
+    after.floors[0].elevation = 2.5;
+    after.floors.push({ id: "f2", name: "Balcony", elevation: 6 });
+    after.entities[0].section = "VIP East";
+
+    const diff = diffVenueDocuments(before, after);
+    expect(diff.hasChanges).toBe(true);
+    expect(diff.floors).toEqual({
+      added: ["f2"],
+      removed: [],
+      updated: [{ floorId: "f1", fields: ["name", "elevation"] }],
+      retained: 1,
+    });
+    expect(diff.entities.updated).toEqual([
+      {
+        entityId: after.entities[0].id,
+        floorId: "f1",
+        fields: ["section"],
+      },
+    ]);
+
+    // Floor-only name change sets hasChanges = true
+    const floorOnly = structuredClone(before);
+    floorOnly.floors[0].name = "Level 1";
+    const floorDiff = diffVenueDocuments(before, floorOnly);
+    expect(floorDiff.hasChanges).toBe(true);
+    expect(floorDiff.floors.updated).toEqual([
+      { floorId: "f1", fields: ["name"] },
+    ]);
+  });
 });

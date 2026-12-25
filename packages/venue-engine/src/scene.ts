@@ -90,6 +90,8 @@ export {
   type SeatChangeField,
   type SeatDiffEntry,
   type EntityDiffEntry,
+  type FloorChangeField,
+  type FloorDiffEntry,
   type VenueDiffConflict,
   type VenueDocumentDiff,
 } from "@itagan/venue-model/diff";
