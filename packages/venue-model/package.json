@@ -9,7 +9,8 @@
     "./markers": "./src/markers.ts",
     "./parametric": "./src/parametric.ts",
     "./viewer": "./src/viewer.ts",
-    "./seat-state": "./src/seat-state.ts"
+    "./seat-state": "./src/seat-state.ts",
+    "./scene-sync": "./src/scene-sync.ts"
   },
   "dependencies": {
     "@itagan/venue-geometry": "*",

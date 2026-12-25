@@ -204,17 +204,18 @@ export function paintShape(
         g.poly(h.flatMap((p) => [p.x, p.y])).stroke({ color, width: 2 });
     label(b.name, 0, y - 10, color, 12, b.w);
   } else if (b.kind === "standing") {
+    const isSelected = selection.has(b.id);
     const pts = polygonPoints(b);
     const holes = polygonHolePoints(b);
     if (pts) g.poly(pts.flatMap((p) => [p.x, p.y]));
     else g.roundRect(x, y, b.w, b.h, 6);
-    g.fill({ color, alpha: 0.17 * (b.opacity ?? 1) });
+    g.fill({ color, alpha: (isSelected ? 0.28 : 0.17) * (b.opacity ?? 1) });
     if (pts && holes?.length)
       for (const h of holes) g.poly(h.flatMap((p) => [p.x, p.y])).cut();
     const strokeStyle = {
-      color,
+      color: isSelected ? selStroke : color,
       alpha: b.opacity ?? 1,
-      width: 2,
+      width: isSelected ? 3 : 2,
     };
     if (pts) g.poly(pts.flatMap((p) => [p.x, p.y])).stroke(strokeStyle);
     else g.stroke(strokeStyle);

@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   createSeatStateStore,
   createSeatStateSync,
+  type SeatOverlay,
   type SeatVisualState,
 } from "@itagan/venue-model/seat-state";
+import { createSceneSync } from "@itagan/venue-model/scene-sync";
 
 describe("SeatStateStore", () => {
   it("tracks dirty IDs across set, patch, and clear without bumping on no-ops", () => {
@@ -85,5 +87,41 @@ describe("createSeatStateSync", () => {
       [["s1", { colorKey: "b" }]],
       [["s1", null]],
     ]);
+  });
+
+  it("syncs markers, seatStates, and seatOverlays together via createSceneSync", () => {
+    const markerPatches: Array<[string, unknown]> = [];
+    const statePatches: Array<[string, SeatVisualState | null]> = [];
+    const overlayPatches: Array<[string, SeatOverlay | null]> = [];
+    const sync = createSceneSync({
+      patchMarkers(changes) {
+        for (const entry of changes) markerPatches.push([entry[0], entry[1]]);
+      },
+      patchSeatStates(changes) {
+        for (const entry of changes) statePatches.push([entry[0], entry[1]]);
+      },
+      patchSeatOverlays(changes) {
+        for (const entry of changes) overlayPatches.push([entry[0], entry[1]]);
+      },
+    });
+    expect(
+      sync.update({
+        seatStates: new Map([["s1", { colorKey: "sold" }]]),
+        seatOverlays: new Map([["s1", { label: "VIP", ringColor: "#112233" }]]),
+      }),
+    ).toBe(true);
+    expect(statePatches).toEqual([["s1", { colorKey: "sold" }]]);
+    expect(overlayPatches).toEqual([
+      ["s1", { label: "VIP", ringColor: "#112233" }],
+    ]);
+    expect(
+      sync.update({
+        seatStates: new Map([["s1", { colorKey: "sold" }]]),
+        seatOverlays: new Map([["s1", { label: "VIP", ringColor: "#112233" }]]),
+      }),
+    ).toBe(false);
+    sync.clear();
+    expect(statePatches.at(-1)).toEqual(["s1", null]);
+    expect(overlayPatches.at(-1)).toEqual(["s1", null]);
   });
 });

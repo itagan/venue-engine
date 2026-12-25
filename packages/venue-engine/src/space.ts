@@ -88,6 +88,8 @@ export interface Sightline {
 
 export interface SpatialVolume {
   id: string;
+  /** Optional human-readable label for diagnostics (e.g. entity name or fallback kind label). */
+  label?: string;
   floorId?: string;
   shape: Solid;
   /** Lower elevation in world units (defaults to 0). */
@@ -253,6 +255,8 @@ export function checkSightlines(
 export interface ClearanceIssue {
   aId: string;
   bId: string;
+  aLabel?: string;
+  bLabel?: string;
   floorId?: string;
   gap: number;
   minGap: number;
@@ -319,6 +323,8 @@ export function checkClearance(
       issues.push({
         aId: a.id,
         bId: b.id,
+        ...(a.label !== undefined ? { aLabel: a.label } : {}),
+        ...(b.label !== undefined ? { bLabel: b.label } : {}),
         floorId: a.floorId ?? b.floorId,
         gap,
         minGap,

@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`CacheBudget`、`EntityRegistry`、`EntitySpec`、`LayerVisibility`、`MarkerAnchor`、`MarkerOptions`、`MarkerStyle`、`OverlayLabelMode`、`ProjectLabelsOptions`、`ProjectedMarker`、`ScaleProfile`、`SceneAppearance`、`SceneConfig`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`SceneSyncSnapshot`、`SceneSyncTarget`、`SceneTarget`、`SceneViewerOptions`、`VenueMarker`、`WorldLayerOptions`
+`CacheBudget`、`EntityRegistry`、`EntitySpec`、`LayerVisibility`、`MarkerAnchor`、`MarkerOptions`、`MarkerStyle`、`OverlayLabelMode`、`ProjectLabelsOptions`、`ProjectedMarker`、`ScaleProfile`、`SceneAppearance`、`SceneConfig`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`SceneSyncSnapshot`、`SceneSyncTarget`、`SceneTarget`、`SceneViewerOptions`、`SeatOverlay`、`VenueMarker`、`WorldLayerOptions`
 
 ## 完整声明
 

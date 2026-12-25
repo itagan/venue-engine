@@ -29,6 +29,7 @@ export default Object.entries({
           "@itagan/venue-model/parametric": ["../venue-model/src/parametric.ts"],
           "@itagan/venue-model/viewer": ["../venue-model/src/viewer.ts"],
           "@itagan/venue-model/seat-state": ["../venue-model/src/seat-state.ts"],
+          "@itagan/venue-model/scene-sync": ["../venue-model/src/scene-sync.ts"],
           "@itagan/*": ["../*/src/index.ts"],
         },
       },

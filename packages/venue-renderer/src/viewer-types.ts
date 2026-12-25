@@ -107,21 +107,7 @@ export interface ProjectLabelsOptions {
 
 export type OverlayLabelMode = "canvas" | "external" | "none";
 
-/**
- * 轻量座位覆盖层：在不修改 VenueDocument 或占用 styleId 的前提下，
- * 按 seatId 附加外圈高亮、角标圆点与短文本标签（如姓名、票价、分组标记）。
- * 文本渲染模式由 `PixiViewerOptions.overlayLabelMode` 控制（`"canvas"` / `"external"` / `"none"`）。
- */
-export interface SeatOverlay {
-  /** 短标签文本（放大后显示） */
-  label?: string;
-  /** 标签文字颜色，默认 #17314d */
-  labelColor?: string;
-  /** 外圈高亮描边颜色 */
-  ringColor?: string;
-  /** 右上角角标圆点颜色 */
-  badgeColor?: string;
-}
+export type { SeatOverlay } from "@itagan/venue-model/seat-state";
 
 /** Options accepted by `createPixiViewer`. */
 export interface PixiViewerOptions {
