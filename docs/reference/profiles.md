@@ -5,11 +5,11 @@
 
 ## 运行时导出
 
-`createEntityRegistry`、`createMarkerSync`、`createSceneViewer`、`createSeatOverlaySync`、`defineSceneProfile`、`diffMarkers`、`listSceneProfiles`、`resolveSceneConfig`
+`createEntityRegistry`、`createMarkerSync`、`createSceneSync`、`createSceneViewer`、`createSeatOverlaySync`、`createSeatStateSync`、`defineSceneProfile`、`diffMarkers`、`listSceneProfiles`、`resolveSceneConfig`
 
 ## 类型导出
 
-`CacheBudget`、`EntityRegistry`、`EntitySpec`、`LayerVisibility`、`MarkerAnchor`、`MarkerOptions`、`MarkerStyle`、`OverlayLabelMode`、`ProjectLabelsOptions`、`ProjectedMarker`、`ScaleProfile`、`SceneAppearance`、`SceneConfig`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`SceneTarget`、`SceneViewerOptions`、`VenueMarker`、`WorldLayerOptions`
+`CacheBudget`、`EntityRegistry`、`EntitySpec`、`LayerVisibility`、`MarkerAnchor`、`MarkerOptions`、`MarkerStyle`、`OverlayLabelMode`、`ProjectLabelsOptions`、`ProjectedMarker`、`ScaleProfile`、`SceneAppearance`、`SceneConfig`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`SceneSyncSnapshot`、`SceneSyncTarget`、`SceneTarget`、`SceneViewerOptions`、`VenueMarker`、`WorldLayerOptions`
 
 ## 完整声明
 
