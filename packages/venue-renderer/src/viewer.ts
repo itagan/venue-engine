@@ -17,7 +17,17 @@ export type {
   VenueSeat,
   VenueEntity,
 } from "@itagan/venue-model";
-export type { SeatVisualState } from "@itagan/venue-model/seat-state";
+export type {
+  SeatOverlayIcon,
+  SeatVisualState,
+} from "@itagan/venue-model/seat-state";
+export type {
+  RenderBackendInfo,
+  RenderBackendPreference,
+  RenderBackendType,
+  ViewerRenderAdapter,
+} from "./render-adapter";
+import { createOverlayIconCache } from "./icon-cache";
 import {
   drawViewerGrid,
   createOverlayTiles,
@@ -180,8 +190,17 @@ export function createPixiViewer(
     query: (f, ax, ay, bx, by) => space.querySeatsInRect(f, ax, ay, bx, by),
     onSelect: options.onMarqueeSelect,
   });
-  const overlays = createOverlayTiles(overlayLayer, metersPerUnit, (id) =>
-    placeOwner.has(id) ? model.getSeat(id) : undefined,
+  const iconCache = createOverlayIconCache(() => {
+    if (!closed) {
+      overlays.invalidate();
+      redraw();
+    }
+  });
+  const overlays = createOverlayTiles(
+    overlayLayer,
+    metersPerUnit,
+    (id) => (placeOwner.has(id) ? model.getSeat(id) : undefined),
+    iconCache,
   );
   const cache = createViewerCache(
     app,
@@ -236,6 +255,7 @@ export function createPixiViewer(
   let initialized = false;
   let floor = model.floorId;
   let cameraOptions: ViewerCameraOptions = { ...options.camera };
+  let activeBackend: import("./render-adapter").RenderBackendType | undefined;
   const initialLayerVisibility: LayerVisibility = {
     ...(options.showRoom === false ? { room: false } : {}),
     ...(options.showFeatures === false ? { features: false } : {}),
@@ -441,6 +461,7 @@ export function createPixiViewer(
     floors.clear();
     selected.clear();
     overlays.clear();
+    iconCache.clear();
     routes.clear();
     renderedRouteKey = "";
     renderedGridKey = "";
@@ -483,6 +504,8 @@ export function createPixiViewer(
         element,
         compact,
         maxResolution: options.maxResolution,
+        renderBackend: options.renderBackend,
+        onRenderBackendChange: options.onRenderBackendChange,
         canvasAriaLabel: labels?.canvasAriaLabel,
         background: theme.background,
         screenOverlayLayer: options.screenOverlay?.layer,
@@ -511,6 +534,7 @@ export function createPixiViewer(
       view = mounted.view;
       pointers = mounted.pointers;
       camera = mounted.camera;
+      activeBackend = mounted.backendInfo.backend;
     } catch (error) {
       events.emitError(error);
       destroy();
@@ -707,6 +731,9 @@ export function createPixiViewer(
     },
     getCameraOptions(): Readonly<ViewerCameraOptions> {
       return { ...cameraOptions };
+    },
+    getRenderBackend() {
+      return activeBackend;
     },
     getViewportMetrics(opts?: {
       padding?: number;

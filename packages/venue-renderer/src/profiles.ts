@@ -49,6 +49,7 @@ export {
   createSeatStateSync,
   createSeatOverlaySync,
   type SeatOverlay,
+  type SeatOverlayIcon,
 } from "@itagan/venue-model/seat-state";
 export {
   createSceneSync,

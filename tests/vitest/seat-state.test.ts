@@ -120,6 +120,37 @@ describe("createSeatStateSync", () => {
         seatOverlays: new Map([["s1", { label: "VIP", ringColor: "#112233" }]]),
       }),
     ).toBe(false);
+    expect(
+      sync.update({
+        seatStates: new Map([["s1", { colorKey: "sold" }]]),
+        seatOverlays: new Map([
+          [
+            "s1",
+            {
+              label: "VIP",
+              ringColor: "#112233",
+              icon: {
+                url: "https://example.com/actor.png",
+                size: 14,
+                shape: "circle",
+              },
+            },
+          ],
+        ]),
+      }),
+    ).toBe(true);
+    expect(overlayPatches.at(-1)).toEqual([
+      "s1",
+      {
+        label: "VIP",
+        ringColor: "#112233",
+        icon: {
+          url: "https://example.com/actor.png",
+          size: 14,
+          shape: "circle",
+        },
+      },
+    ]);
     sync.clear();
     expect(statePatches.at(-1)).toEqual(["s1", null]);
     expect(overlayPatches.at(-1)).toEqual(["s1", null]);

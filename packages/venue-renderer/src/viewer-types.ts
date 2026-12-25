@@ -3,6 +3,10 @@ import type { VenueDocument, VenueSpatialFeature } from "@itagan/venue-model";
 import type { SeatVisualState } from "@itagan/venue-model/seat-state";
 import type { CacheBudget } from "./cache-budget";
 import type { EntityRegistry } from "./entity-registry";
+import type {
+  RenderBackendInfo,
+  RenderBackendPreference,
+} from "./render-adapter";
 import type { LayerVisibility } from "./viewer-layers";
 import type {
   ViewerCameraOptions,
@@ -230,6 +234,13 @@ export interface PixiViewerOptions {
   chunkSize?: number;
   /** Compact caps the drawing buffer at CSS resolution and disables MSAA. */
   renderProfile?: "auto" | "quality" | "compact";
+  /**
+   * 渲染后端偏好与降级链（默认 `"auto"`，等价 `["webgl", "canvas"]`）。
+   * 支持指定 `"webgl"` / `"webgpu"` / `"canvas"` 或优先级数组。
+   */
+  renderBackend?: RenderBackendPreference;
+  /** 当渲染后端完成初始化或发生自动降级时触发通知 */
+  onRenderBackendChange?: (info: RenderBackendInfo) => void;
   /** Optional device pixel ratio cap (1–4). Defaults to 1 in compact mode, 2 otherwise. */
   maxResolution?: number;
   /** Notify once on crossing the estimated atlas + row texture budget. */

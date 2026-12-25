@@ -78,6 +78,17 @@ export function diffSeatStates(
   return changes;
 }
 
+export interface SeatOverlayIcon {
+  /** 图片或图标 URL（支持 HTTP/HTTPS/DataURL/BlobURL） */
+  url: string;
+  /** 图标直径/边长（世界像素基准，默认 12） */
+  size?: number;
+  /** 裁剪形态："circle" | "square"，默认 "circle" */
+  shape?: "circle" | "square";
+  /** 相对座位中心的偏移，默认 { x: 0, y: 0 } */
+  offset?: { x: number; y: number };
+}
+
 export interface SeatOverlay {
   /** 短标签文本（放大后显示） */
   label?: string;
@@ -87,6 +98,23 @@ export interface SeatOverlay {
   ringColor?: string;
   /** 右上角角标圆点颜色 */
   badgeColor?: string;
+  /** 跨后端（WebGL / WebGPU / Canvas2D）座位头像/联名图标 */
+  icon?: SeatOverlayIcon;
+}
+
+function sameOverlayIcon(
+  a: SeatOverlayIcon | undefined,
+  b: SeatOverlayIcon | undefined,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.url === b.url &&
+    a.size === b.size &&
+    a.shape === b.shape &&
+    a.offset?.x === b.offset?.x &&
+    a.offset?.y === b.offset?.y
+  );
 }
 
 /**
@@ -112,7 +140,8 @@ export function createSeatOverlaySync(target: {
           old.label !== value.label ||
           old.labelColor !== value.labelColor ||
           old.ringColor !== value.ringColor ||
-          old.badgeColor !== value.badgeColor
+          old.badgeColor !== value.badgeColor ||
+          !sameOverlayIcon(old.icon, value.icon)
         ) {
           changes.set(id, value);
         }

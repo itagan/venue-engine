@@ -1,7 +1,8 @@
-import { Container, Graphics, Text } from "pixi.js";
+import { Container, Graphics, Sprite, Text } from "pixi.js";
 import { gridStep } from "@itagan/venue-geometry";
 import type { VenueSeat } from "@itagan/venue-model";
 import type { CameraContainer } from "./camera";
+import type { OverlayIconCache } from "./icon-cache";
 import type { RouteOverlay, SeatOverlay } from "./viewer";
 import { DEFAULT_FONT_FAMILY, type ViewerTheme } from "./theme";
 
@@ -34,12 +35,24 @@ export function drawMarqueeRect(
 }
 
 export function sameOverlay(a: SeatOverlay | undefined, b: SeatOverlay) {
+  const ai = a?.icon;
+  const bi = b?.icon;
+  const iconSame =
+    ai === bi ||
+    (!!ai &&
+      !!bi &&
+      ai.url === bi.url &&
+      ai.size === bi.size &&
+      ai.shape === bi.shape &&
+      ai.offset?.x === bi.offset?.x &&
+      ai.offset?.y === bi.offset?.y);
   return (
     !!a &&
     a.label === b.label &&
     a.labelColor === b.labelColor &&
     a.ringColor === b.ringColor &&
-    a.badgeColor === b.badgeColor
+    a.badgeColor === b.badgeColor &&
+    iconSame
   );
 }
 
@@ -179,6 +192,7 @@ export function createOverlayTiles(
   layer: Container,
   metersPerUnit: number,
   getSeat: (id: string) => Readonly<VenueSeat> | undefined,
+  iconCache?: OverlayIconCache,
 ) {
   const floors = new Map<string, Map<string, Tile>>();
   const active = new Set<Tile>();
@@ -357,6 +371,27 @@ export function createOverlayTiles(
           overlayGfx
             .circle(sx, sy, 11)
             .stroke({ color: ov.ringColor, width: strokeW });
+        }
+        if (ov.icon?.url && iconCache) {
+          const texture = iconCache.get(ov.icon.url);
+          if (texture) {
+            const size = Math.max(4, ov.icon.size ?? 12);
+            const ix = sx + (ov.icon.offset?.x ?? 0);
+            const iy = sy + (ov.icon.offset?.y ?? 0);
+            const sprite = new Sprite(texture);
+            sprite.anchor.set(0.5);
+            sprite.position.set(ix, iy);
+            sprite.width = size;
+            sprite.height = size;
+            if (ov.icon.shape !== "square") {
+              const mask = new Graphics()
+                .circle(ix, iy, size / 2)
+                .fill(0xffffff);
+              node.addChild(mask);
+              sprite.mask = mask;
+            }
+            node.addChild(sprite);
+          }
         }
         if (ov.badgeColor) {
           overlayGfx.circle(sx + 7, sy - 7, 3.5).fill(ov.badgeColor);
