@@ -92,14 +92,19 @@ export function createLayer(
           extent * view.scale.x > Math.max(app.screen.width, app.screen.height))
           ? visible
           : undefined;
-      const marked = selection.has(b.id)
-        ? "block"
-        : selection.size
-          ? o.list
-              .filter((s) => selection.has(s.id))
-              .map((s) => JSON.stringify(s.key))
-              .join(",")
-          : "";
+      let marked = "";
+      if (selection.has(b.id)) {
+        marked = "block";
+      } else if (selection.size) {
+        const picked: string[] = [];
+        for (const s of o.list) {
+          if (selection.has(s.id)) {
+            const k = s.key ?? "";
+            picked.push(`${k.length}:${k}`);
+          }
+        }
+        if (picked.length) marked = picked.join(",");
+      }
       const joined =
         o.joined ??
         (b.layout === "fan" &&
