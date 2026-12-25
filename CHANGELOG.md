@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+## [0.23.0-alpha.0]
+
+- **@itagan/venue-three 性能优化**：`ensureFloorBuilt()` 与 `patch()` 复用共享 `tmpColor` 实例消除逐席临时 `Color` 分配；`refs` 写入合并为单次 Map 查找；`patch()` 按受影响 `InstancedMesh` 批末统一触发 `instanceColor.needsUpdate`。
+- **热路径零 `JSON.stringify`**：清理 `viewer-cache.ts`、`viewer-overlays.ts`、`viewer-draw.ts`、`handles.ts`、`session.ts` 中的序列化键与 `placement.ts` 中的双次 `JSON.stringify(polygon)`（改为线性 `samePolygon`）；并将 `drawKey` 的版本字段移至 `floor` 之前避免分隔符歧义。
+- **规模与并发验证**：新增 Worker 交错取消风暴测试（5 波次 `cancelPending` + `AbortSignal`，零槽位泄漏）与 3 楼层 × 2,000 席 `lazyFloors` 跨楼层延迟 `patch` 测试。
+- **文档对齐**：`quick-integration.md` 与 `three.md` 对齐推荐挂载点 `mount.overlayGroup`；`worker.md` 补充 `maxConcurrency`、`maxQueue`、`pending`、`inFlight`、`cancelPending` 用法。
+
 ## [0.22.0-alpha.0]
 
 - **`@itagan/venue-three`**：
