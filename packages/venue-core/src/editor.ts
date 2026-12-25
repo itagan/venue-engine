@@ -83,6 +83,11 @@ const DEFAULT_BLOCK_NAMES: Record<Kind, string> = {
 export function clone<T>(x: T): T {
   return JSON.parse(JSON.stringify(x));
 }
+export interface SavePointToken {
+  readonly documentId: string;
+  readonly snapshot: string;
+}
+
 export function createEditor(data: Plan, options: EditorOptions = {}) {
   const state = options.state ?? plainState;
   const { ref, computed } = state;
@@ -274,8 +279,20 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     emit("areaChange");
     emit("change", change);
   }
-  function markSaved() {
-    saved.value = serialized.value;
+  function captureSavePoint(): SavePointToken {
+    return Object.freeze({
+      documentId: plan.value.id,
+      snapshot: serialized.value,
+    });
+  }
+  function markSaved(token?: SavePointToken): boolean {
+    if (token) {
+      if (token.documentId !== plan.value.id) return false;
+      saved.value = token.snapshot;
+    } else {
+      saved.value = serialized.value;
+    }
+    return !dirty.value;
   }
   function exportPlan() {
     return clone(plan.value);
@@ -646,6 +663,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     on,
     select,
     exportPlan,
+    captureSavePoint,
     markSaved,
     destroy: () => listeners.clear(),
     undo: () => history(),

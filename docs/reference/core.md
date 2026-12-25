@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`BatchOrder`、`BendGesture`、`Block`、`Caption`、`Cell`、`Contact`、`CreateGesture`、`EditObject`、`Editor`、`EditorChangeKind`、`EditorChangeSet`、`EditorChangeSource`、`EditorOptions`、`EditorTransaction`、`FanGrip`、`FanSection`、`FeatureBox`、`Gesture`、`GestureBase`、`GesturePort`、`GesturePose`、`Guide`、`HitResult`、`InputPoint`、`InteractionHost`、`InteractionPort`、`InteractionTransaction`、`KeyboardInput`、`Kind`、`Layout`、`MeasureGesture`、`Motion`、`MoveGesture`、`NumberingOptions`、`ObjectChange`、`Override`、`PointerInput`、`ResizeGesture`、`ResolveToolDescriptorsOptions`、`RingOptions`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`Seat`、`SeatMoveGesture`、`Shape`、`Size`、`SpaceItem`、`StadiumOptions`、`StateFactory`、`Tool`、`ToolDescriptor`、`ToolGroup`、`VertexGesture`
+`BatchOrder`、`BendGesture`、`Block`、`Caption`、`Cell`、`Contact`、`CreateGesture`、`EditObject`、`Editor`、`EditorChangeKind`、`EditorChangeSet`、`EditorChangeSource`、`EditorOptions`、`EditorTransaction`、`FanGrip`、`FanSection`、`FeatureBox`、`Gesture`、`GestureBase`、`GesturePort`、`GesturePose`、`Guide`、`HitResult`、`InputPoint`、`InteractionHost`、`InteractionPort`、`InteractionTransaction`、`KeyboardInput`、`Kind`、`Layout`、`MeasureGesture`、`Motion`、`MoveGesture`、`NumberingOptions`、`ObjectChange`、`Override`、`PointerInput`、`ResizeGesture`、`ResolveToolDescriptorsOptions`、`RingOptions`、`SavePointToken`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`Seat`、`SeatMoveGesture`、`Shape`、`Size`、`SpaceItem`、`StadiumOptions`、`StateFactory`、`Tool`、`ToolDescriptor`、`ToolGroup`、`VertexGesture`
 
 ## 完整声明
 
