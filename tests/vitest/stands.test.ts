@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { block, geometry, VenueError } from "@itagan/venue-model";
+import { block, geometry, VenueError, type Plan } from "@itagan/venue-model";
+import { createEditor } from "../../packages/venue-core/src/editor";
 import {
   computeAlignShifts,
   computeTierUpdates,
@@ -89,6 +90,83 @@ describe("computeAlignShifts", () => {
     const shapes = [{ b: a, list: [], ...geometry(a) }];
     expect(computeAlignShifts(shapes, new Set([a.id]), "x", "center")).toEqual(
       [],
+    );
+  });
+});
+
+describe("createStandActions via createEditor", () => {
+  it("creates fan sections, rings, stadiums, tier updates, and adjacent fans", () => {
+    const messages: string[] = [];
+    const doc: Plan = {
+      id: "stand-demo",
+      name: "Stand Demo",
+      metersPerUnit: 0.025,
+      bands: [{ id: "b1", name: "Standard", color: "#0f766e" }],
+      areas: [{ id: "a1", name: "Main", elevation: 0, blocks: [] }],
+    };
+    const ed = createEditor(doc, {
+      notify: (m) => messages.push(m),
+    });
+
+    const fanId = ed.createFanSection({
+      rows: 4,
+      firstRowSeats: 6,
+      angle: 60,
+      x: 100,
+      y: 200,
+    });
+    expect(ed.area.value.blocks.some((b) => b.id === fanId)).toBe(true);
+
+    ed.select([fanId]);
+    ed.appendFan(1, 5);
+    expect(ed.area.value.blocks.length).toBeGreaterThan(1);
+
+    // Invalid appendFan on non-fan or out-of-range spacing throws.
+    expect(() => ed.appendFan(1, 200)).toThrow(VenueError);
+
+    const ringOpts = {
+      count: 4,
+      sweep: 180,
+      spacing: 5,
+      rotation: 0,
+      rows: 2,
+      cols: 4,
+    };
+    ed.createRing(ringOpts, { x: 0, y: 0 });
+    expect(() => ed.createRing(ringOpts, { x: Number.NaN, y: 0 })).toThrow(
+      VenueError,
+    );
+
+    // Create 2-layer stadium and exercise changeTier validation + success.
+    const stadiumOpts = {
+      ...ringOpts,
+      shape: "circle" as const,
+      length: 40,
+      width: 30,
+      aisle: 2,
+      straight: 0,
+      tiers: 2,
+      height: 4,
+      setback: 2,
+      rise: 0.3,
+    };
+    ed.createStadium(stadiumOpts, { x: 1000, y: 1000 });
+    expect(ed.plan.value.areas.length).toBe(2);
+
+    const stadiumBlocks = ed.area.value.blocks.filter((b) => !!b.stadiumId);
+    expect(stadiumBlocks.length).toBeGreaterThan(0);
+    ed.select(stadiumBlocks.map((b) => b.id));
+    ed.changeTier("rows", 0);
+    expect(messages.length).toBeGreaterThan(0);
+    ed.changeTier("rows", 3);
+    expect(
+      ed.area.value.blocks.find((b) => b.id === stadiumBlocks[0].id)?.rows,
+    ).toBe(3);
+
+    // Duplicate upper area name triggers unique() suffixing.
+    ed.createStadium(stadiumOpts, { x: -1000, y: -1000 });
+    expect(ed.plan.value.areas.some((a) => /2 层楼座 1/.test(a.name))).toBe(
+      true,
     );
   });
 });

@@ -5,7 +5,7 @@ import { bindPointers } from "./pointers";
 import { bindViewerCamera } from "./viewer-camera";
 import type { DrawShape } from "./shape";
 import type { ViewerCameraOptions, ViewerGestureOptions } from "./theme";
-import type { ViewerMarqueeController } from "./viewer-marquee";
+import type { createViewerMarquee } from "./viewer-marquee";
 
 export interface ViewerMountParams {
   app: Application;
@@ -15,7 +15,7 @@ export interface ViewerMountParams {
   canvasAriaLabel?: string;
   background?: string;
   screenOverlayLayer?: Container;
-  marquee: ViewerMarqueeController;
+  marquee: ReturnType<typeof createViewerMarquee>;
   cameraOptions?: ViewerCameraOptions;
   gestureOptions?: ViewerGestureOptions;
   attachLayers: (view: CameraContainer) => void;
@@ -23,7 +23,7 @@ export interface ViewerMountParams {
   getShapes: () => DrawShape[];
   dropVisible: () => void;
   redraw: (notify?: boolean) => void;
-  onTap: (e: { clientX: number; clientY: number }) => void;
+  onTap: (e: PointerEvent) => void;
   isClosed: () => boolean;
 }
 
@@ -81,7 +81,9 @@ export async function mountViewerCanvas(params: ViewerMountParams) {
   return { canvas, view, pointers, camera };
 }
 
-export function buildViewerTextureBudget(input: {
+export function buildViewerTextureBudget<
+  U extends Record<string, unknown>,
+>(input: {
   compact: boolean;
   closed: boolean;
   lost: boolean;
@@ -93,12 +95,7 @@ export function buildViewerTextureBudget(input: {
   peakBytes: number;
   warningBytes: number;
   canvas?: HTMLCanvasElement;
-  usage: {
-    overviewBytes: number;
-    detailBytes: number;
-    tileCount: number;
-    dirtyTiles: number;
-  };
+  usage: U;
 }) {
   return {
     compact: input.compact,
