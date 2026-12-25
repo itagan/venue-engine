@@ -411,7 +411,7 @@ export function createPixiViewer(
     }
   }
 
-  function fit(fitOptions?: FitOptions) {
+  function fit(fitOptions?: FitOptions | Event) {
     focusTween.cancel();
     camera?.fit(sanitizeFitOptions(fitOptions));
   }
@@ -524,6 +524,7 @@ export function createPixiViewer(
           pointerEvents.attach(el);
         },
         getShapes: () => shapes,
+        metersPerUnit,
         dropVisible: () => cache.dropVisible(),
         redraw,
         onTap(e) {

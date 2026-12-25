@@ -15,7 +15,7 @@ import { computeFitSceneFrame, computeSceneWorldBounds } from "./layer";
  * normalize numeric `FitOptions` fields so invalid values never corrupt camera state.
  */
 export function sanitizeFitOptions(
-  fitOptions?: FitOptions,
+  fitOptions?: FitOptions | Event,
 ): FitOptions | undefined {
   if (!fitOptions || typeof fitOptions !== "object") return undefined;
   if (
@@ -54,6 +54,22 @@ export function sanitizeFitOptions(
   if (fitOptions.easing !== undefined) {
     out.easing = fitOptions.easing;
   }
+  if (
+    fitOptions.bounds &&
+    Number.isFinite(fitOptions.bounds.minX) &&
+    Number.isFinite(fitOptions.bounds.maxX) &&
+    Number.isFinite(fitOptions.bounds.minZ) &&
+    Number.isFinite(fitOptions.bounds.maxZ) &&
+    fitOptions.bounds.minX <= fitOptions.bounds.maxX &&
+    fitOptions.bounds.minZ <= fitOptions.bounds.maxZ
+  ) {
+    out.bounds = {
+      minX: fitOptions.bounds.minX,
+      maxX: fitOptions.bounds.maxX,
+      minZ: fitOptions.bounds.minZ,
+      maxZ: fitOptions.bounds.maxZ,
+    };
+  }
   return out;
 }
 
@@ -66,6 +82,7 @@ export function bindViewerCamera(
   shapes: () => DrawShape[],
   invalidate: () => void,
   redraw: (force?: boolean) => void,
+  metersPerUnit = 1,
 ) {
   let width = 0,
     height = 0,
@@ -103,9 +120,21 @@ export function bindViewerCamera(
   });
   view.on("zoomed", redraw);
   view.on("moved", redraw);
-  function fit(fitOptions?: FitOptions) {
+  function fit(fitOptions?: FitOptions | Event) {
     const safeOptions = sanitizeFitOptions(fitOptions);
-    const frame = computeFitSceneFrame(app, shapes(), undefined, safeOptions);
+    const scaledOptions =
+      safeOptions?.bounds && Number.isFinite(metersPerUnit) && metersPerUnit > 0
+        ? {
+            ...safeOptions,
+            bounds: {
+              minX: safeOptions.bounds.minX / metersPerUnit,
+              maxX: safeOptions.bounds.maxX / metersPerUnit,
+              minZ: safeOptions.bounds.minZ / metersPerUnit,
+              maxZ: safeOptions.bounds.maxZ / metersPerUnit,
+            },
+          }
+        : safeOptions;
+    const frame = computeFitSceneFrame(app, shapes(), undefined, scaledOptions);
     base = frame.scale;
     tween.apply(view, frame, safeOptions);
   }
