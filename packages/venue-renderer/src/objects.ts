@@ -527,33 +527,15 @@ export async function mountObjectEditor(
     commit: options.commit,
     draw,
   });
-  canvas.addEventListener(
-    "pointerdown",
-    (e) => {
-      if (toolsPort.api.busy || session || pan || space || hold) {
-        cancel();
-        return;
-      }
-      if (e.button === 1) {
-        e.preventDefault();
-        if (e.isTrusted) canvas.setPointerCapture(e.pointerId);
-        const p = view.local(
-          canvas.getBoundingClientRect(),
-          e.clientX,
-          e.clientY,
-        );
-        pan = {
-          pointer: e.pointerId,
-          x: view.x - p.x,
-          y: view.y - p.y,
-        };
-        return;
-      }
-      if (!e.isPrimary || e.button !== 0 || !options.enabled()) return;
-      canvas.focus({ preventScroll: true });
-      if (e.isTrusted) canvas.setPointerCapture(e.pointerId);
-      if (toolsPort.down(e)) return;
-      if (beginSpace(e)) return;
+  bindObjectCanvasEvents({
+    canvas,
+    config,
+    isBusy: () => toolsPort.api.busy,
+    getToolsPointer: () => toolsPort.pointer,
+    downTool: (e) => toolsPort.down(e),
+    routeTool: (e, end) => toolsPort.route(e, end),
+    getSession: () => session,
+    startGesture(e) {
       const gesture = objectGesture(
         objects,
         selection,
@@ -566,33 +548,8 @@ export async function mountObjectEditor(
       preview = gesture(point(e));
       draw();
     },
-    config,
-  );
-  canvas.addEventListener(
-    "pointermove",
-    (e) => {
-      if (toolsPort.route(e)) return;
-      if (pan?.pointer === e.pointerId) {
-        const p = view.local(
-          canvas.getBoundingClientRect(),
-          e.clientX,
-          e.clientY,
-        );
-        view.position.set(pan.x + p.x, pan.y + p.y);
-        draw();
-        return;
-      }
-      if (
-        hud &&
-        !session &&
-        !hold &&
-        options.enabled() &&
-        (!space || space.pointer === e.pointerId)
-      ) {
-        moveSpace(e);
-        return;
-      }
-      if (session?.pointer !== e.pointerId) return;
+    moveGesture(e) {
+      if (!session) return;
       preview = session.gesture(
         point(e),
         options.snap() && !e.altKey,
@@ -600,17 +557,29 @@ export async function mountObjectEditor(
       );
       draw();
     },
-    config,
-  );
-  bindObjectCanvasEvents({
-    canvas,
-    config,
-    isBusy: () => toolsPort.api.busy,
-    getToolsPointer: () => toolsPort.pointer,
-    routeTool: (e, end) => toolsPort.route(e, end),
-    getSession: () => session,
     getPanPointer: () => pan?.pointer,
+    startPan(e) {
+      const p = view.local(
+        canvas.getBoundingClientRect(),
+        e.clientX,
+        e.clientY,
+      );
+      pan = { pointer: e.pointerId, x: view.x - p.x, y: view.y - p.y };
+    },
+    movePan(e) {
+      if (!pan) return;
+      const p = view.local(
+        canvas.getBoundingClientRect(),
+        e.clientX,
+        e.clientY,
+      );
+      view.position.set(pan.x + p.x, pan.y + p.y);
+      draw();
+    },
     getSpace: () => space,
+    beginSpace,
+    moveSpace,
+    hasHud: () => !!hud,
     hasHold: () => !!hold,
     getScale: () => scale,
     getZoom: () => view.scale.x,
