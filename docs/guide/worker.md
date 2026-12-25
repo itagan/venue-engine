@@ -62,16 +62,29 @@ validatePreview(latestRequest, preview);
 - [会议会场及智能排座完整接入案例](./meeting-case)
 - [常见问题及故障排查](./troubleshooting)
 
-## Worker 池化
+## Worker 池化与并发取消
 
-默认每个请求独占一个 Worker。高频小请求可启用复用：
+默认每个请求独占一个 Worker。高频小请求可启用复用与排队上限：
 
 ```ts
-const solver = createWorkerSolver(() => new Worker(new URL("./solver.worker.ts", import.meta.url), { type: "module" }), { poolSize: 2 })
+const solver = createWorkerSolver(() => new Worker(new URL("./solver.worker.ts", import.meta.url), { type: "module" }), {
+  poolSize: 2,
+  maxConcurrency: 2,
+  maxQueue: 8,
+})
+
+// 实时观察在途与排队任务数
+console.log(solver.inFlight, solver.pending)
+
+// 用户快速修改参数/规则时，取消尚未执行的排队任务（返回取消条数）
+const dropped = solver.cancelPending("superseded")
+
 // 页面卸载时
 solver.dispose()
 ```
 
+- `pending` / `inFlight` 为实时只读 getter，反映当前排队与执行中的任务数。
+- `cancelPending(reason?)` 立即拒绝所有排队中的任务且不占用执行槽位，已在途的任务可通过各自的 `AbortSignal` 取消。
 - 仅成功完成（或求解器正常返回错误）的 Worker 回到空闲池，最多保留 `poolSize` 个。
 - 超时、取消、异常、响应无法解析的 Worker 一律终止，不会复用。
 - `dispose()` 后再调用会抛出 `DISPOSED`。

@@ -6,9 +6,18 @@
 
 | API | 用途 |
 |---|---|
+| `mountThreeVenue(container, doc, options?)` | 开箱即用 3D 挂载：内置相机、灯光、OrbitControls、ResizeObserver、房壳与 `overlayGroup` |
 | `createThreeVenue(doc, options?)` | 只读实例化场景适配，支持自定义资产、拾取、可见标签投影、颜色补丁 |
 | `createThreeEditor(snapshot, options?)` | 在只读场景上叠加 `SceneSession`，支持 `preview`、`commit`、`undo`、`redo`、`beginDrag` |
 | `createTransformHandles(editor, options?)` | 交互式 3D 变换手柄：X/Y/Z 平移、水平旋转、步进吸附、多选、单席/子件模式与碰撞拒绝 |
+
+### 业务覆盖层挂载点（`mount.overlayGroup`）
+
+使用 `mountThreeVenue` 时，动态大屏（`CanvasTexture`）、业务引导箭头或自定义 3D 标记推荐挂载到 `mount.overlayGroup`，无需直接操作内部 `mount.scene`：
+
+- `mount.update(doc)` 切换文档时会自动保留 `overlayGroup` 及其子节点；
+- `mount.dispose()` 会将 `overlayGroup` 从场景移除并执行 `overlayGroup.clear()`；
+- 宿主自建的几何体、材质与纹理仍需由宿主主动调用 `dispose()` 释放。
 
 ## 只读场景与外部资产（`createThreeVenue`）
 
