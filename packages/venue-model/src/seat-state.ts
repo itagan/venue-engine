@@ -78,6 +78,66 @@ export function diffSeatStates(
   return changes;
 }
 
+export interface SeatOverlay {
+  /** 短标签文本（放大后显示） */
+  label?: string;
+  /** 标签文字颜色，默认 #17314d */
+  labelColor?: string;
+  /** 外圈高亮描边颜色 */
+  ringColor?: string;
+  /** 右上角角标圆点颜色 */
+  badgeColor?: string;
+}
+
+/**
+ * Stateful `SeatOverlay` snapshot synchronizer for 2D viewers exposing `patchSeatOverlays`.
+ * Skips unchanged entries and emits null patches for removed seat IDs.
+ */
+export function createSeatOverlaySync(target: {
+  patchSeatOverlays(
+    changes: Iterable<readonly [string, SeatOverlay | null]>,
+  ): void;
+}) {
+  let applied = new Map<string, SeatOverlay>();
+  return {
+    get size() {
+      return applied.size;
+    },
+    update(next: ReadonlyMap<string, SeatOverlay>): boolean {
+      const changes = new Map<string, SeatOverlay | null>();
+      for (const [id, value] of next) {
+        const old = applied.get(id);
+        if (
+          !old ||
+          old.label !== value.label ||
+          old.labelColor !== value.labelColor ||
+          old.ringColor !== value.ringColor ||
+          old.badgeColor !== value.badgeColor
+        ) {
+          changes.set(id, value);
+        }
+      }
+      for (const id of applied.keys()) {
+        if (!next.has(id)) changes.set(id, null);
+      }
+      if (!changes.size) return false;
+      target.patchSeatOverlays(changes);
+      applied = new Map(next);
+      return true;
+    },
+    clear() {
+      if (!applied.size) return;
+      const removals = new Map<string, null>();
+      for (const id of applied.keys()) removals.set(id, null);
+      target.patchSeatOverlays(removals);
+      applied.clear();
+    },
+    reset() {
+      applied.clear();
+    },
+  };
+}
+
 /**
  * Stateful `SeatVisualState` snapshot synchronizer for 2D viewers and 3D mounts.
  * Uses `setSeatStates` on the first snapshot (when provided) and incremental

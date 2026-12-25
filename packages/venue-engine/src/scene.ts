@@ -110,8 +110,15 @@ export type {
 export {
   createSeatStateStore,
   createSeatStateSync,
+  createSeatOverlaySync,
   diffSeatStates,
+  type SeatOverlay,
 } from "@itagan/venue-model/seat-state";
+export {
+  createSceneSync,
+  type SceneSyncTarget,
+  type SceneSyncSnapshot,
+} from "@itagan/venue-model/scene-sync";
 
 import { polygonDraft, type ObjectTool } from "./drawing";
 export type { ObjectTool };

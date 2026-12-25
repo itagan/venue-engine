@@ -1,54 +1,6 @@
 import type { VenueSpatialFeature } from "@itagan/venue-model";
-import type { SeatOverlay, ViewerViewportState } from "./viewer-types";
-
-/**
- * Stateful `SeatOverlay` snapshot synchronizer for 2D viewers exposing `patchSeatOverlays`.
- * Skips unchanged entries and emits null patches for removed seat IDs.
- */
-export function createSeatOverlaySync(target: {
-  patchSeatOverlays(
-    changes: Iterable<readonly [string, SeatOverlay | null]>,
-  ): void;
-}) {
-  let applied = new Map<string, SeatOverlay>();
-  return {
-    get size() {
-      return applied.size;
-    },
-    update(next: ReadonlyMap<string, SeatOverlay>): boolean {
-      const changes = new Map<string, SeatOverlay | null>();
-      for (const [id, value] of next) {
-        const old = applied.get(id);
-        if (
-          !old ||
-          old.label !== value.label ||
-          old.labelColor !== value.labelColor ||
-          old.ringColor !== value.ringColor ||
-          old.badgeColor !== value.badgeColor
-        ) {
-          changes.set(id, value);
-        }
-      }
-      for (const id of applied.keys()) {
-        if (!next.has(id)) changes.set(id, null);
-      }
-      if (!changes.size) return false;
-      target.patchSeatOverlays(changes);
-      applied = new Map(next);
-      return true;
-    },
-    clear() {
-      if (!applied.size) return;
-      const removals = new Map<string, null>();
-      for (const id of applied.keys()) removals.set(id, null);
-      target.patchSeatOverlays(removals);
-      applied.clear();
-    },
-    reset() {
-      applied.clear();
-    },
-  };
-}
+import type { ViewerViewportState } from "./viewer-types";
+export { createSeatOverlaySync } from "@itagan/venue-model/seat-state";
 
 function subscribe<T>(set: Set<T>, fn: T): () => void {
   set.add(fn);

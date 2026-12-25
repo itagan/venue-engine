@@ -246,4 +246,36 @@ describe("checkClearance", () => {
     expect(checkClearance([upperPlanar, box], 0.8)).toEqual([]);
     expect(checkClearance([box, upperPlanar], 0.8)).toEqual([]);
   });
+
+  it("propagates SpatialVolume labels to ClearanceIssue and falls back to entity kind labels", async () => {
+    const { toSpatialVolumes } = await import("@itagan/venue-engine/scene");
+    const vols = toSpatialVolumes([
+      {
+        id: "uuid-unnamed-obstacle",
+        kind: "obstacle",
+        name: "",
+        floorId: "f1",
+        position: { x: 0, y: 0, z: 0 },
+        rotation: 0,
+        width: 1,
+        height: 1,
+        depth: 1,
+      },
+      {
+        id: "uuid-standing-1",
+        kind: "standing",
+        name: "站立区 1",
+        floorId: "f1",
+        position: { x: 0.8, y: 0, z: 0 },
+        rotation: 0,
+        width: 2,
+        height: 0,
+        depth: 2,
+      },
+    ]);
+    const issues = checkClearance(vols, 0.6);
+    expect(issues).toHaveLength(1);
+    expect(issues[0].aLabel).toBe("障碍物");
+    expect(issues[0].bLabel).toBe("站立区 1");
+  });
 });

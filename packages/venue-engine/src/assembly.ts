@@ -550,6 +550,25 @@ export function createAssemblyIndex({
   return { members, plan, avoid };
 }
 
+const ENTITY_FALLBACK_LABELS: Record<string, string> = {
+  stage: "舞台",
+  standing: "站立区",
+  aisle: "通道",
+  table: "桌台",
+  wall: "墙体",
+  obstacle: "障碍物",
+  barrier: "护栏",
+  pillar: "立柱",
+  door: "出入口",
+  exit: "安全出口",
+  booth: "展位",
+  av: "音视频设备",
+  boundary: "边界",
+  text: "文本标注",
+  rows: "座位区",
+  seating: "座位区",
+};
+
 /** Convert VenueEntity records into metric SpatialVolume[] for space checks. */
 export function toSpatialVolumes(
   entities: readonly VenueEntity[],
@@ -560,9 +579,12 @@ export function toSpatialVolumes(
     if (options?.floorId !== undefined && e.floorId !== options.floorId)
       continue;
     const policy = entityPolicy(e);
+    const label =
+      e.name?.trim() || ENTITY_FALLBACK_LABELS[e.kind] || "未命名物体";
     for (const shape of solids(e)) {
       volumes.push({
         id: e.id,
+        label,
         floorId: e.floorId,
         shape,
         baseY: e.position.y,

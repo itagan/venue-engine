@@ -246,8 +246,19 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
       emit("change", change);
     },
     onAreaRestored(previousAreaId) {
-      choose(tool.value === "brush" ? "brush" : "select");
-      if (previousAreaId !== area.value.id) emit("areaChange");
+      if (tool.value === "brush" || previousAreaId !== area.value.id) {
+        choose(tool.value === "brush" ? "brush" : "select");
+        if (previousAreaId !== area.value.id) emit("areaChange");
+        return;
+      }
+      if (ids.value.length) {
+        const validIds =
+          tool.value === "seat"
+            ? new Set(shapes.value.flatMap((o) => o.list.map((s) => s.id)))
+            : new Set(area.value.blocks.map((b) => b.id));
+        const kept = ids.value.filter((id) => validIds.has(id));
+        select(kept);
+      }
     },
   });
   function open(p: Plan, fresh = false) {

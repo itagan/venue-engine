@@ -284,4 +284,22 @@ describe("createEditor transactions & EditorChangeSet (T1)", () => {
       blockIds: [b0.id],
     });
   });
+
+  it("preserves valid block selection across undo() and redo() on the same area", () => {
+    const ed = createEditor(makePlan());
+    const b0 = ed.area.value.blocks[0];
+    ed.select([b0.id]);
+    ed.edit(() => {
+      ed.area.value.blocks[0].band = "vip";
+    });
+    expect(ed.ids.value).toEqual([b0.id]);
+
+    ed.undo();
+    expect(ed.area.value.blocks[0].band).toBe("std");
+    expect(ed.ids.value).toEqual([b0.id]);
+
+    ed.redo();
+    expect(ed.area.value.blocks[0].band).toBe("vip");
+    expect(ed.ids.value).toEqual([b0.id]);
+  });
 });
