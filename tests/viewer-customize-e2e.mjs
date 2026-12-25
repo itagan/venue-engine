@@ -388,7 +388,7 @@ try {
       window.__custom;
     const overrides = {
       theme: { seat: { size: 22 } },
-      markers: { styles: { personal: { color: "#fedcba" } } },
+      markers: { styles: { selection: { color: "#fedcba" } } },
     };
     const cfg = resolveSceneConfig("compact", overrides, {
       theme: { seat: { shape: "circle" } },
@@ -566,9 +566,9 @@ try {
   assert.deepEqual(await center(12, 12), [255, 0, 255]);
   assert.deepEqual(projection.cfg.theme.seat, { size: 22, shape: "circle" });
   assert.equal(projection.cfg.grid, false);
-  assert.deepEqual(projection.cfg.markers.styles.personal, {
+  assert.deepEqual(projection.cfg.markers.styles.selection, {
     color: "#fedcba",
-    background: "#e11d48",
+    background: "#17314d",
   });
   assert.equal(projection.compact, true);
   assert.deepEqual(projection.rejected, Array(5).fill("INVALID_ARGUMENT"));
