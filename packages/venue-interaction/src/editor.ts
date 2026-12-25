@@ -390,7 +390,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
       return;
     }
     if (corners.value.length) {
-      cursor = p;
+      modes.setCursor(p);
       redraw();
     }
     const h = hit(p),
