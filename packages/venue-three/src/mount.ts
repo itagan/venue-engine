@@ -7,7 +7,9 @@ import {
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import type { SceneInputOptions } from "@itagan/venue-engine/interaction";
 import type {
+  SceneTarget,
   SeatVisualState,
   VenueDocument,
   VenueMarker,
@@ -77,6 +79,12 @@ export interface MountThreeVenueOptions extends ThreeOptions {
   onContextLost?: (event: Event) => void;
   /** Called when the user clicks a pickable entity or seat. */
   onPick?: (hit: Hit) => void;
+  /** Optional scene input binding options (enables keyboard focus & target picking). */
+  input?: SceneInputOptions;
+  /** Called when keyboard/pointer focus changes on the scene. */
+  onFocus?: (payload: { x: number; y: number; target?: SceneTarget }) => void;
+  /** Called when a marker, entity, or seat target is activated via scene input. */
+  onPickTarget?: (target: SceneTarget) => void;
   /** Called after each rendered frame (useful for syncing DOM marker overlays). */
   onRender?: () => void;
   /** Called if WebGL context creation fails. */
@@ -113,6 +121,16 @@ export interface ThreeVenueInstance {
     changes: Iterable<readonly [string, VenueMarker | null]>,
   ) => void;
   resetInput?: () => void;
+  bindInput?: (
+    canvas: HTMLCanvasElement,
+    camera: PerspectiveCamera,
+    options?: SceneInputOptions,
+  ) => () => void;
+  onInteraction?: (
+    event: "focus",
+    listener: (payload: { x: number; y: number; target?: SceneTarget }) => void,
+  ) => () => void;
+  onPickTarget?: (listener: (target: SceneTarget) => void) => () => void;
   projectMarkers?: (
     camera: PerspectiveCamera,
     width: number,
@@ -189,6 +207,24 @@ export function mountThreeVenueWith(
   let lastTime = 0;
   let goal: { pos: Vec3; target: Vec3 } | undefined;
   let pointerDown: { x: number; y: number } | undefined;
+  let detachVenueInput: (() => void)[] = [];
+
+  function bindVenueInput() {
+    for (const off of detachVenueInput) off();
+    detachVenueInput = [];
+    if (!options.input && !options.onFocus && !options.onPickTarget) return;
+    if (venue.bindInput) {
+      detachVenueInput.push(
+        venue.bindInput(renderer.domElement, camera, options.input ?? {}),
+      );
+    }
+    if (options.onFocus && venue.onInteraction) {
+      detachVenueInput.push(venue.onInteraction("focus", options.onFocus));
+    }
+    if (options.onPickTarget && venue.onPickTarget) {
+      detachVenueInput.push(venue.onPickTarget(options.onPickTarget));
+    }
+  }
 
   function applyLighting(preset: LightingPreset) {
     const p = LIGHTING_PRESETS[preset] ?? LIGHTING_PRESETS.neutral;
@@ -336,6 +372,7 @@ export function mountThreeVenueWith(
   rebuildRoom(initialDoc);
   const initView = defaultView(initialDoc);
   setCamera(initView.pos, initView.target, false);
+  bindVenueInput();
 
   const observer = new ResizeObserver(resize);
   observer.observe(host);
@@ -357,11 +394,14 @@ export function mountThreeVenueWith(
     update(doc) {
       if (disposed) return;
       currentDoc = doc;
+      for (const off of detachVenueInput) off();
+      detachVenueInput = [];
       scene.remove(venue.root);
       venue.dispose();
       venue = createVenue(doc, options);
       scene.add(venue.root);
       rebuildRoom(doc);
+      bindVenueInput();
       schedule();
     },
     setLighting(preset) {
@@ -436,6 +476,8 @@ export function mountThreeVenueWith(
     dispose() {
       if (disposed) return;
       disposed = true;
+      for (const off of detachVenueInput) off();
+      detachVenueInput = [];
       if (frame) cancelAnimationFrame(frame);
       observer.disconnect();
       controls.removeEventListener("start", onControlStart);
