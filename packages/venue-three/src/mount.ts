@@ -311,6 +311,11 @@ export function mountThreeVenueWith(
 
   function onContextLost(e: Event) {
     e.preventDefault();
+    goal = undefined;
+    if (frame) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
     options.onContextLost?.(e);
   }
 
@@ -364,15 +369,20 @@ export function mountThreeVenueWith(
       return venue.projectMarkers(camera, w, h, { limit });
     },
     getRendererInfo() {
-      const gl = renderer.getContext();
-      const ext = gl.getExtension("WEBGL_debug_renderer_info");
-      const label = ext
-        ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
-        : "WebGL";
-      return {
-        label,
-        software: /swiftshader|llvmpipe|software/i.test(label),
-      };
+      if (disposed) return { label: "WebGL (disposed)", software: false };
+      try {
+        const gl = renderer.getContext();
+        const ext = gl.getExtension("WEBGL_debug_renderer_info");
+        const label = ext
+          ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
+          : "WebGL";
+        return {
+          label,
+          software: /swiftshader|llvmpipe|software/i.test(label),
+        };
+      } catch {
+        return { label: "WebGL", software: false };
+      }
     },
     patchSeatStates(changes) {
       if (disposed) return;
