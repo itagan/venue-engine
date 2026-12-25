@@ -98,7 +98,11 @@ export type {
   ViewerViewportState,
 };
 import { projectDocument } from "./project";
-import { computeViewportMetrics, type bindViewerCamera } from "./viewer-camera";
+import {
+  computeViewportMetrics,
+  sanitizeFitOptions,
+  type bindViewerCamera,
+} from "./viewer-camera";
 import { createViewerPipeline } from "./viewer-pipeline";
 import { createViewerSpace } from "./viewer-space";
 import { createViewerMarquee } from "./viewer-marquee";
@@ -409,7 +413,7 @@ export function createPixiViewer(
 
   function fit(fitOptions?: FitOptions) {
     focusTween.cancel();
-    camera?.fit(fitOptions);
+    camera?.fit(sanitizeFitOptions(fitOptions));
   }
 
   function syncFloorShapes() {
