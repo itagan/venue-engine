@@ -4,7 +4,7 @@ import {
   countSeatBlocks,
   createDiagnosticIssue,
   findGroupAvoidanceConflicts,
-} from "@itagan/venue-seating";
+} from "../../packages/venue-seating/src/diagnostics";
 
 describe("@itagan/venue-seating diagnostics primitives", () => {
   it("normalizes diagnostic issues with empty arrays", () => {

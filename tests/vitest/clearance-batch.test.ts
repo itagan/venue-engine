@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateBoxClearances } from "@itagan/venue-engine/space";
+import { evaluateBoxClearances } from "../../packages/venue-engine/src/space";
 
 describe("evaluateBoxClearances", () => {
   const targets = [

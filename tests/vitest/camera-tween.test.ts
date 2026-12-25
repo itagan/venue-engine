@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { easeOutCubic, interpolateCamera2D } from "@itagan/venue-engine/viewer";
-import { stepCameraTween3D } from "@itagan/venue-three";
+import {
+  easeOutCubic,
+  interpolateCamera2D,
+} from "../../packages/venue-renderer/src/camera-tween";
+import { stepCameraTween3D } from "../../packages/venue-three/src/camera-tween";
 
 describe("camera tween helpers", () => {
   it("eases monotonically from 0 to 1", () => {

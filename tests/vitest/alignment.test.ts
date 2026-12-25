@@ -3,7 +3,7 @@ import {
   createAlignmentIndex,
   snapBoxTranslation,
   snapPointToGuides,
-} from "@itagan/venue-engine/geometry";
+} from "../../packages/venue-geometry/src/alignment";
 
 describe("alignment guides and snapping", () => {
   const index = createAlignmentIndex(

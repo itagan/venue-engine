@@ -1,6 +1,12 @@
 # CHANGELOG 版本变更记录
 
-所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.20.0-alpha.2` 为当前预发布版本（`0.11.0-alpha.2` 已发布至 npm dist-tag `alpha`）；此前的 `*-local.0` 均为本地验证版本，未发布。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
+所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.21.0-alpha.0` 为当前预发布版本（`0.11.0-alpha.2` 已发布至 npm dist-tag `alpha`）；此前的 `*-local.0` 均为本地验证版本，未发布。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
+
+## [0.21.0-alpha.0]
+
+- **开箱即用与通用原语下沉**：`./geometry` 新增对齐磁吸 `createAlignmentIndex` / `snapBoxTranslation` / `snapPointToGuides`；`./space` 新增批量净距 `evaluateBoxClearances`；`./viewer` 新增 2D 缓动 `easeOutCubic` / `interpolateCamera2D` 并在 `./viewer`、`./objects` 补导出 `createEntityRegistry`（`mountObjectEditor` 支持直传 `entityRegistry`）；`@itagan/venue-three` 新增 `stepCameraTween3D` 与一站式 `mountThreeVenue`；`@itagan/venue-seating` 新增通用诊断原语 `IssueCode` / `createDiagnosticIssue` / `countSeatBlocks` / `adjustGroupCount` / `findGroupAvoidanceConflicts`。
+- **发版脚本修复**：`scripts/publish.mjs` 增加发包后 `npm view` 退避重试，消除 npm 最终一致性延迟导致的 CI 误报红叉。
+- **文档与参考同步**：新增 `quick-integration.md` 10 分钟接入配方，同步 14 个入口（307 个运行时导出项）与体积/性能预算基线。
 
 ## [0.20.0-alpha.2]
 
