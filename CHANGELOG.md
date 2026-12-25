@@ -4,6 +4,17 @@
 
 ## [Unreleased]
 
+## [0.21.0-alpha.0]
+
+- **开箱即用与通用原语下沉（零破坏性变更、零新增子入口）**：
+  - **`@itagan/venue-engine/geometry`**：新增 `createAlignmentIndex`、`snapBoxTranslation`、`snapPointToGuides` 与相关类型，复用 `createSpatialIndex` 并叠加 X/Y 轴带状桶；等距平局优先 `center → min → max`。
+  - **`@itagan/venue-engine/space`**：新增 `evaluateBoxClearances`（`BoxClearanceTarget` / `BoxClearanceResult`），返回最近点对、重叠状态与裁剪 `halo`（零业务文案）。
+  - **`@itagan/venue-engine/viewer` & `./objects`**：新增 2D 相机缓动 `easeOutCubic` / `interpolateCamera2D`（`./viewer`）；在 `./viewer` 与 `./objects` 补导出 `createEntityRegistry` / `EntityRegistry` / `EntitySpec`（对齐此前变更记录）；`mountObjectEditor` 新增直传 `entityRegistry` 选项。
+  - **`@itagan/venue-three`**：新增帧率无关 3D 阻尼函数 `stepCameraTween3D` 与一站式高层挂载 `mountThreeVenue` / `mountThreeVenueWith`（托管 `WebGLRenderer`、`PerspectiveCamera`、`OrbitControls`、`neutral | light | dark` 光照预设、`roomShell`、`ResizeObserver`、`onContextLost`、`onControlsStart`、`setHideNearWall`、`projectMarkers`、`getRendererInfo`、只读 `venue` getter 及 `dispose()`）。
+  - **`@itagan/venue-seating`**：新增通用诊断模块 `diagnostics.ts`，导出 `IssueCode`、`DiagnosticIssue`、`SeatBlockBreakdown`、`SeatOccupancyState`、`GroupAvoidanceRule`、`createDiagnosticIssue`、`countSeatBlocks`、`adjustGroupCount` 与 `findGroupAvoidanceConflicts`。
+- **发版稳定性修复**：`scripts/publish.mjs` 的 `publish()` 改为 `async` 并为发布后 `npm view` 校验增加退避重试（`tests/publish.mjs` 新增 E404 最终一致性回归测试）。
+- **文档**：新增 `docs/guide/quick-integration.md`（10 分钟开箱接入 2D + 3D + 查座 + 诊断配方），同步 14 个入口 API 参考（307 个运行时导出项）与 `reviews/budgets.json`。
+
 ## [0.20.0-alpha.2]
 
 - **P1 — `compact` 概览纹理面积上限平滑（`overview.ts`）**：新增并导出 `computeOverviewSize`，在 `compact` 模式且 `maxSide >= 768` 时施加 `maxSide² × 0.55` 像素面积上限，避免近方形中等规模场馆（如 10k 席）概览显存高于宽幅高密度场馆。
