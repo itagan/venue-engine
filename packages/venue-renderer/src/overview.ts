@@ -12,6 +12,32 @@ import { Sprite, Texture, type Renderer } from "pixi.js";
 import type { DrawShape, Palette } from "./shape";
 import type { ViewerTheme } from "./theme";
 
+/**
+ * Compute overview canvas scale and integer pixel dimensions.
+ * In `compact` mode, enforces a pixel-area cap in addition to `maxSide` so
+ * near-square mid-size venues (e.g. 10k seats) do not spike overview VRAM
+ * above wide high-density venues.
+ */
+export function computeOverviewSize(
+  worldWidth: number,
+  worldHeight: number,
+  maxSide: number,
+  compact: boolean,
+): { k: number; width: number; height: number } {
+  const w = Math.max(worldWidth, 1);
+  const h = Math.max(worldHeight, 1);
+  const span = Math.max(w, h, 1);
+  const maxPixels =
+    compact && maxSide >= 768
+      ? Math.floor(maxSide * maxSide * 0.55)
+      : maxSide * maxSide;
+  const areaScale = Math.sqrt(maxPixels / Math.max(1, w * h));
+  const k = Math.min(0.65, maxSide / span, areaScale);
+  const width = Math.min(maxSide, Math.max(1, Math.ceil(w * k)));
+  const height = Math.min(maxSide, Math.max(1, Math.ceil(h * k)));
+  return { k, width, height };
+}
+
 /** One bounded texture for stationary shapes at overview scale. Selected objects
  * stay in the normal vector layer during movement. Picking always uses geometry. */
 export function createOverview(
@@ -207,10 +233,12 @@ export function createOverview(
       r = Math.max(r, b.x + radius);
       bottom = Math.max(bottom, b.y + radius);
     }
-    const span = Math.max(r - x, bottom - y, 1);
-    const k = Math.min(0.65, maxSide / span);
-    const width = Math.min(maxSide, Math.max(1, Math.ceil((r - x) * k))),
-      height = Math.min(maxSide, Math.max(1, Math.ceil((bottom - y) * k)));
+    const { k, width, height } = computeOverviewSize(
+      r - x,
+      bottom - y,
+      maxSide,
+      compact,
+    );
     if (image.width !== width) image.width = width;
     if (image.height !== height) image.height = height;
     context.resetTransform();

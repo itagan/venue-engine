@@ -39,10 +39,11 @@ npm pack --offline --ignore-scripts -w @itagan/venue-seating
 npm pack --offline --ignore-scripts -w @itagan/venue-three
 ```
 
-`@itagan/venue-engine` 发布到 npm 后，可直接安装预发布版本：
+`@itagan/venue-engine` 发布到 npm 后，建议在同一条命令中同步安装/升级全部已使用的同版本包（避免 `peerDependencies` 精确锁定触发 `ERESOLVE`）：
 
 ```bash
-npm install @itagan/venue-engine@alpha
+npm install @itagan/venue-engine@0.20.0-alpha.1 @itagan/venue-seating@0.20.0-alpha.1
+# 如需三维渲染一并追加：@itagan/venue-three@0.20.0-alpha.1
 ```
 
 未发布或需联调本地改动时，按实际版本安装 tgz（下方假设两个仓库位于同一父目录，请将文件名替换为实际生成的版本号，当前为 `0.20.0-alpha.1`）：
@@ -60,7 +61,21 @@ npm install 'pixi.js@>=8.14.0 <9'
 npm install ../venue-engine/itagan-venue-three-0.20.0-alpha.1.tgz 'three@^0.186.1'
 ```
 
-::: tip 临时本地联调缓存提醒
+::: tip 本地源码/产物 Vite 联调（动态生成 alias）
+如需通过 Vite `resolve.alias` 直连本地 `venue-engine` 构建产物而不想手写维护全部子路径，可直接复用仓库内置的 `scripts/local-aliases.mjs`（自动从三个包的 `package.json#exports` 动态生成）：
+
+```ts
+import { createLocalVenueAliases } from "../venue-engine/scripts/local-aliases.mjs";
+
+export default defineConfig({
+  resolve: {
+    alias: process.env.VITE_LOCAL_VENUE_ENGINE
+      ? createLocalVenueAliases("../venue-engine")
+      : [],
+  },
+});
+```
+
 以相同版本号反复覆盖安装本地 `.tgz` 后，如果开发服务器仍执行旧模块，请重启 Vite 并携带 `--force` 或清理 `node_modules/.vite` 预打包缓存。
 :::
 

@@ -9,7 +9,9 @@ import {
 import { createEditor } from "../../packages/venue-core/src/editor";
 import { createInteraction } from "../../packages/venue-interaction/src/editor";
 import { createEntityRegistry } from "../../packages/venue-renderer/src/entity-registry";
+import { computeOverviewSize } from "../../packages/venue-renderer/src/overview";
 import { projectDocument } from "../../packages/venue-renderer/src/project";
+import { createLocalVenueAliases } from "../../scripts/local-aliases.mjs";
 import {
   createThreeEditor,
   createThreeVenue,
@@ -324,5 +326,37 @@ describe("0.20 incremental document sync, entity registry, lazy 3D floors, and t
     expect(st.name).toBe("站区 1");
     expect(tb.name).toBe("Table 1");
     expect(tx.name).toBe("Text 1");
+  });
+
+  it("computeOverviewSize caps compact overview pixel area for near-square venues while preserving wide venues", () => {
+    const maxSide = 1024; // 4 MiB RGBA8 budget
+    const nearSquare10k = computeOverviewSize(1600, 1230, maxSide, true);
+    const nearSquareBytes = nearSquare10k.width * nearSquare10k.height * 4;
+    expect(nearSquareBytes).toBeLessThanOrEqual(2.3 * 1024 * 1024);
+
+    // Wide 60k venue already below compact pixel cap keeps full maxSide width
+    const wide60k = computeOverviewSize(8000, 1850, maxSide, true);
+    expect(wide60k.width).toBe(1024);
+    expect(wide60k.width * wide60k.height * 4).toBeLessThan(1.1 * 1024 * 1024);
+
+    // Non-compact mode uses full maxSide without the 55% compact area cap
+    const quality = computeOverviewSize(1600, 1230, maxSide, false);
+    expect(quality.width).toBe(1024);
+    expect(quality.width * quality.height * 4).toBeGreaterThan(
+      2.9 * 1024 * 1024,
+    );
+  });
+
+  it("createLocalVenueAliases dynamically maps all public exports with subpaths before root", () => {
+    const aliases = createLocalVenueAliases(process.cwd());
+    const finds = aliases.map((a) => a.find);
+    expect(finds).toContain("@itagan/venue-engine");
+    expect(finds).toContain("@itagan/venue-engine/core");
+    expect(finds).toContain("@itagan/venue-engine/profiles");
+    expect(finds).toContain("@itagan/venue-seating");
+    expect(finds).toContain("@itagan/venue-three");
+    expect(finds.indexOf("@itagan/venue-engine/core")).toBeLessThan(
+      finds.indexOf("@itagan/venue-engine"),
+    );
   });
 });

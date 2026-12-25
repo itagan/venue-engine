@@ -55,6 +55,13 @@ export interface EntityDiffEntry {
   fields: readonly string[];
 }
 
+export type FloorChangeField = "name" | "elevation";
+
+export interface FloorDiffEntry {
+  floorId: string;
+  fields: readonly FloorChangeField[];
+}
+
 export interface VenueDiffConflict {
   target: "seat" | "entity";
   id: string;
@@ -76,6 +83,12 @@ export interface VenueDocumentDiff {
     added: string[];
     removed: string[];
     updated: EntityDiffEntry[];
+    retained: number;
+  };
+  floors: {
+    added: string[];
+    removed: string[];
+    updated: FloorDiffEntry[];
     retained: number;
   };
   conflicts: VenueDiffConflict[];
@@ -458,6 +471,32 @@ export function diffVenueDocuments(
     }
   }
 
+  const beforeFloors = new Map(before.floors.map((f) => [f.id, f]));
+  const afterFloors = new Map(after.floors.map((f) => [f.id, f]));
+  const floorAdded: string[] = [];
+  const floorRemoved: string[] = [];
+  const floorUpdated: FloorDiffEntry[] = [];
+  let floorRetained = 0;
+
+  for (const prev of before.floors) {
+    if (!afterFloors.has(prev.id)) floorRemoved.push(prev.id);
+  }
+  for (const next of after.floors) {
+    const prev = beforeFloors.get(next.id);
+    if (!prev) {
+      floorAdded.push(next.id);
+      continue;
+    }
+    floorRetained++;
+    const fields: FloorChangeField[] = [];
+    if (prev.name !== next.name) fields.push("name");
+    if (numChanged(prev.elevation, next.elevation, posEps))
+      fields.push("elevation");
+    if (fields.length > 0) {
+      floorUpdated.push({ floorId: next.id, fields });
+    }
+  }
+
   const hasChanges =
     seatAdded.length > 0 ||
     seatRemoved.length > 0 ||
@@ -466,7 +505,10 @@ export function diffVenueDocuments(
     seatAttributeChanged.length > 0 ||
     entityAdded.length > 0 ||
     entityRemoved.length > 0 ||
-    entityUpdated.length > 0;
+    entityUpdated.length > 0 ||
+    floorAdded.length > 0 ||
+    floorRemoved.length > 0 ||
+    floorUpdated.length > 0;
 
   return {
     seats: {
@@ -482,6 +524,12 @@ export function diffVenueDocuments(
       removed: entityRemoved,
       updated: entityUpdated,
       retained: entityRetained,
+    },
+    floors: {
+      added: floorAdded,
+      removed: floorRemoved,
+      updated: floorUpdated,
+      retained: floorRetained,
     },
     conflicts,
     hasChanges,
