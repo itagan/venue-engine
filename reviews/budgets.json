@@ -1,24 +1,24 @@
 {
-  "version": "0.21.0-alpha.0",
+  "version": "0.22.0-alpha.0",
   "sizes": {
-    ".": 24043,
-    "./core": 44666,
-    "./editor": 53668,
-    "./viewer": 39267,
-    "./profiles": 47722,
-    "./geometry": 6565,
-    "./objects": 42764,
-    "./layout": 19951,
-    "./interaction": 12021,
-    "./scene": 32240,
+    ".": 24073,
+    "./core": 44696,
+    "./editor": 53698,
+    "./viewer": 39547,
+    "./profiles": 48113,
+    "./geometry": 6595,
+    "./objects": 42894,
+    "./layout": 19981,
+    "./interaction": 12051,
+    "./scene": 32385,
     "./space": 4915,
     "./routing": 12782,
-    "@itagan/venue-three": 20131,
-    "@itagan/venue-seating": 18845
+    "@itagan/venue-three": 20778,
+    "@itagan/venue-seating": 18972
   },
   "perf": {
-    "createViewer50k": 0.2238,
+    "createViewer50k": 0.2265,
     "patch100AndClear": 0.0008,
-    "solve2000x3": 0.0762
+    "solve2000x3": 0.0794
   }
 }

@@ -1,11 +1,11 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 空间计算
 
-`@itagan/venue-engine/geometry` · `0.21.0-alpha.0` · [使用指南](/guide/concepts) · [入口速查](/guide/api)
+`@itagan/venue-engine/geometry` · `0.22.0-alpha.0` · [使用指南](/guide/concepts) · [入口速查](/guide/api)
 
 ## 运行时导出
 
-`DEFAULT_VENUE_ERROR_MESSAGES`、`VenueError`、`clockwiseDegToYawRad`、`createAlignmentIndex`、`createMinimapProjection`、`createSeatLookup`、`createSpatialIndex`、`documentBounds`、`entityBounds`、`fitViewport`、`focusViewport`、`formatMeter`、`formatVenueError`、`gridStep`、`inside`、`insidePolygon`、`isVenueError`、`local`、`normalizeAngle`、`ovalPoint`、`ovalRow`、`ovalTurn`、`pointDistance`、`pointerRotation`、`polygonBounds`、`polygonHolePoints`、`polygonPoints`、`quantizeRotation`、`rulerTicks`、`samplePath`、`setVenueErrorMessages`、`shapeBounds`、`snapBoxTranslation`、`snapPointToGuides`、`transform`、`viewportCull`、`visibleSvgViewport`、`world`、`yawRadToClockwiseDeg`
+`DEFAULT_VENUE_ERROR_MESSAGES`、`VenueError`、`clockwiseDegToYawRad`、`createAlignmentIndex`、`createMinimapProjection`、`createSeatLookup`、`createSpatialIndex`、`documentBounds`、`entityBounds`、`fitViewport`、`focusViewport`、`formatMeter`、`formatVenueError`、`gridStep`、`inside`、`insidePolygon`、`isVenueError`、`local`、`metricBounds`、`normalizeAngle`、`ovalPoint`、`ovalRow`、`ovalTurn`、`pointDistance`、`pointerRotation`、`polygonBounds`、`polygonHolePoints`、`polygonPoints`、`quantizeRotation`、`rulerTicks`、`samplePath`、`setVenueErrorMessages`、`shapeBounds`、`snapBoxTranslation`、`snapPointToGuides`、`transform`、`viewportCull`、`visibleSvgViewport`、`world`、`yawRadToClockwiseDeg`
 
 ## 类型导出
 
