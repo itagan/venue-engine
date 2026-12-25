@@ -102,6 +102,8 @@ export interface FitOptions {
   bottomInset?: number;
   /** 最大初始适屏倍率上限，默认 1.5 */
   maxZoom?: number;
+  /** 可选额外参与适屏计算的边界（世界米制坐标），用于包含宿主自绘场地外框等非座位区域 */
+  bounds?: ViewerBounds;
   /** 可选平滑相机补间动画时长（毫秒），默认 0（瞬时跳转） */
   durationMs?: number;
   /** 可选自定义缓动曲线函数 (t in [0, 1]) => [0, 1]，默认 easeOutCubic */

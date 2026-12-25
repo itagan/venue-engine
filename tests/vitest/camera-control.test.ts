@@ -261,12 +261,33 @@ describe("runtime camera control and viewport metrics", () => {
         bottomInset: 100,
         maxZoom: 2,
         durationMs: 260,
+        bounds: { minX: -10, maxX: 10, minZ: -6, maxZ: 6 },
       }),
     ).toEqual({
       padding: 24,
       bottomInset: 100,
       maxZoom: 2,
       durationMs: 260,
+      bounds: { minX: -10, maxX: 10, minZ: -6, maxZ: 6 },
     });
+
+    // Invalid bounds (min > max or NaN) are dropped
+    expect(
+      sanitizeFitOptions({
+        padding: 16,
+        bounds: { minX: 10, maxX: -10, minZ: 0, maxZ: 5 },
+      }),
+    ).toEqual({ padding: 16 });
+
+    // computeFitSceneFrame merges extra bounds with scene shapes
+    const fakeApp = {
+      screen: { width: 800, height: 600 },
+    } as unknown as Parameters<typeof computeFitSceneFrame>[0];
+    const baseFrame = computeFitSceneFrame(fakeApp, []);
+    const expandedFrame = computeFitSceneFrame(fakeApp, [], undefined, {
+      bounds: { minX: -500, maxX: 500, minZ: -300, maxZ: 300 },
+    });
+    expect(expandedFrame.scale).toBeLessThan(baseFrame.scale);
+    expect(expandedFrame.cx).toBe(0);
   });
 });

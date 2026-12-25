@@ -29,6 +29,7 @@ export interface ViewerMountParams {
   attachLayers: (view: CameraContainer) => void;
   attachCanvas: (canvas: HTMLCanvasElement) => void;
   getShapes: () => DrawShape[];
+  metersPerUnit?: number;
   dropVisible: () => void;
   redraw: (notify?: boolean) => void;
   onTap: (e: PointerEvent) => void;
@@ -83,6 +84,7 @@ export async function mountViewerCanvas(params: ViewerMountParams) {
     params.getShapes,
     params.dropVisible,
     () => params.redraw(true),
+    params.metersPerUnit,
   );
   params.redraw(true);
   return { canvas, view, pointers, camera, backendInfo };

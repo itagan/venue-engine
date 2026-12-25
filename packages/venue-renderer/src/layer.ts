@@ -223,9 +223,19 @@ export function computeFitSceneFrame(
   app: Application,
   blocks: DrawShape[],
   room?: { x: number; y: number; w: number; h: number },
-  options?: { padding?: number; bottomInset?: number; maxZoom?: number },
+  options?: {
+    padding?: number;
+    bottomInset?: number;
+    maxZoom?: number;
+    bounds?: { minX: number; maxX: number; minZ: number; maxZ: number };
+  },
 ): { scale: number; cx: number; cy: number } {
-  const { minX, maxX, minY, maxY } = computeSceneWorldBounds(blocks, room);
+  const raw = computeSceneWorldBounds(blocks, room);
+  const extra = options?.bounds;
+  const minX = extra ? Math.min(raw.minX, extra.minX) : raw.minX;
+  const maxX = extra ? Math.max(raw.maxX, extra.maxX) : raw.maxX;
+  const minY = extra ? Math.min(raw.minY, extra.minZ) : raw.minY;
+  const maxY = extra ? Math.max(raw.maxY, extra.maxZ) : raw.maxY;
   const { width, height } = app.screen;
   const inset = Math.max(0, Math.min(height * 0.7, options?.bottomInset ?? 0));
   const padX = options?.padding !== undefined ? options.padding * 2 : 32;
