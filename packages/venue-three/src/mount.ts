@@ -199,6 +199,7 @@ export function mountThreeVenueWith(
 
   let currentDoc = initialDoc;
   let roomShell: ReturnType<typeof createRoomShell> | undefined;
+  let roomKey = "";
   let venue = createVenue(initialDoc, options);
   scene.add(venue.root);
 
@@ -209,9 +210,13 @@ export function mountThreeVenueWith(
   let pointerDown: { x: number; y: number } | undefined;
   let detachVenueInput: (() => void)[] = [];
 
-  function bindVenueInput() {
+  function clearVenueInput() {
     for (const off of detachVenueInput) off();
     detachVenueInput = [];
+  }
+
+  function bindVenueInput() {
+    clearVenueInput();
     if (!options.input && !options.onFocus && !options.onPickTarget) return;
     if (venue.bindInput) {
       detachVenueInput.push(
@@ -237,13 +242,19 @@ export function mountThreeVenueWith(
   }
 
   function rebuildRoom(doc: VenueDocument) {
+    const show = (options.showRoom ?? true) && !!doc.room;
+    const width = doc.room?.width ?? 0;
+    const depth = doc.room?.depth ?? 0;
+    const height = doc.room?.height ?? 8;
+    const nextKey = show ? `${width}:${depth}:${height}` : "none";
+    if (nextKey === roomKey) return;
+    roomKey = nextKey;
     if (roomShell) {
       scene.remove(roomShell.group);
       roomShell.dispose();
       roomShell = undefined;
     }
-    if ((options.showRoom ?? true) && doc.room) {
-      const { width, depth, height = 8 } = doc.room;
+    if (show) {
       roomShell = createRoomShell(
         { width, depth, height },
         {
@@ -394,8 +405,7 @@ export function mountThreeVenueWith(
     update(doc) {
       if (disposed) return;
       currentDoc = doc;
-      for (const off of detachVenueInput) off();
-      detachVenueInput = [];
+      clearVenueInput();
       scene.remove(venue.root);
       venue.dispose();
       venue = createVenue(doc, options);
@@ -476,8 +486,7 @@ export function mountThreeVenueWith(
     dispose() {
       if (disposed) return;
       disposed = true;
-      for (const off of detachVenueInput) off();
-      detachVenueInput = [];
+      clearVenueInput();
       if (frame) cancelAnimationFrame(frame);
       observer.disconnect();
       controls.removeEventListener("start", onControlStart);

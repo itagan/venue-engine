@@ -325,8 +325,7 @@ export function createSceneSession(
           !polygonBounds(
             outline.map((p) => ({ x: p.x * 1000, y: p.z * 1000 })),
           ) ||
-          new Set(outline.map((p) => JSON.stringify([p.x, p.z]))).size !==
-            outline.length
+          new Set(outline.map((p) => `${p.x}\0${p.z}`)).size !== outline.length
         )
           throw new VenueError("INVALID_ARGUMENT", "自定义对象轮廓无效", {
             entityId: id,
@@ -339,8 +338,7 @@ export function createSceneSession(
               !polygonBounds(
                 hole.map((p) => ({ x: p.x * 1000, y: p.z * 1000 })),
               ) ||
-              new Set(hole.map((p) => JSON.stringify([p.x, p.z]))).size !==
-                hole.length
+              new Set(hole.map((p) => `${p.x}\0${p.z}`)).size !== hole.length
             )
               throw new VenueError("INVALID_ARGUMENT", "自定义对象孔洞无效", {
                 entityId: id,
