@@ -1,4 +1,8 @@
-import { VenueError, createSpatialIndex } from "@itagan/venue-geometry";
+import {
+  VenueError,
+  createSpatialIndex,
+  type SpatialBounds,
+} from "@itagan/venue-geometry";
 import { bounds, contains, separation, type Solid } from "./solid";
 export {
   rotate,
@@ -401,4 +405,87 @@ export function checkClearance(
   collected.sort((u, v) => u.ai - v.ai || u.bi - v.bi);
   for (const item of collected) issues.push(item.issue);
   return issues;
+}
+
+export interface BoxClearanceTarget {
+  readonly id: string;
+  readonly box: SpatialBounds;
+  readonly threshold: number;
+}
+
+export interface BoxClearanceResult {
+  readonly id: string;
+  readonly distance: number;
+  readonly threshold: number;
+  readonly from: { x: number; y: number };
+  readonly to: { x: number; y: number };
+  readonly halo: SpatialBounds;
+  readonly overlapping: boolean;
+}
+
+function closestBoxPair(a: SpatialBounds, b: SpatialBounds) {
+  const ax =
+    a.maxX < b.minX
+      ? a.maxX
+      : a.minX > b.maxX
+        ? a.minX
+        : (Math.max(a.minX, b.minX) + Math.min(a.maxX, b.maxX)) / 2;
+  const ay =
+    a.maxY < b.minY
+      ? a.maxY
+      : a.minY > b.maxY
+        ? a.minY
+        : (Math.max(a.minY, b.minY) + Math.min(a.maxY, b.maxY)) / 2;
+  const bx = Math.min(Math.max(ax, b.minX), b.maxX);
+  const by = Math.min(Math.max(ay, b.minY), b.maxY);
+  return {
+    from: { x: ax, y: ay },
+    to: { x: bx, y: by },
+    distance: Math.hypot(ax - bx, ay - by),
+  };
+}
+
+/**
+ * Evaluate minimum axis-aligned clearance between moving boxes and protected targets.
+ * Returns only geometric facts (no business labels) for targets strictly closer than `threshold`.
+ */
+export function evaluateBoxClearances(
+  movingBoxes: readonly SpatialBounds[],
+  targets: readonly BoxClearanceTarget[],
+  bounds?: SpatialBounds,
+): BoxClearanceResult[] {
+  if (!movingBoxes.length || !targets.length) return [];
+  const results: BoxClearanceResult[] = [];
+  for (const target of targets) {
+    const threshold = target.threshold;
+    if (!Number.isFinite(threshold) || threshold <= 0) continue;
+    let best: ReturnType<typeof closestBoxPair> | undefined;
+    for (const box of movingBoxes) {
+      const pair = closestBoxPair(box, target.box);
+      if (!best || pair.distance < best.distance) best = pair;
+    }
+    if (!best || best.distance >= threshold - 1e-6) continue;
+    const minX = bounds
+      ? Math.max(bounds.minX, target.box.minX - threshold)
+      : target.box.minX - threshold;
+    const maxX = bounds
+      ? Math.min(bounds.maxX, target.box.maxX + threshold)
+      : target.box.maxX + threshold;
+    const minY = bounds
+      ? Math.max(bounds.minY, target.box.minY - threshold)
+      : target.box.minY - threshold;
+    const maxY = bounds
+      ? Math.min(bounds.maxY, target.box.maxY + threshold)
+      : target.box.maxY + threshold;
+    results.push({
+      id: target.id,
+      distance: Number(best.distance.toFixed(2)),
+      threshold,
+      from: best.from,
+      to: best.to,
+      halo: { minX, maxX, minY, maxY },
+      overlapping: best.distance <= 0.01,
+    });
+  }
+  return results;
 }

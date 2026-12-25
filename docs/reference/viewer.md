@@ -5,11 +5,11 @@
 
 ## 运行时导出
 
-`createPixiViewer`
+`createPixiViewer`、`easeOutCubic`、`interpolateCamera2D`
 
 ## 类型导出
 
-`CacheBudget`、`EntityRenderContext`、`FocusEntityOptions`、`LayerVisibility`、`OverlayLabelMode`、`ProjectLabelsOptions`、`ProjectedLabel2D`、`RouteOverlay`、`SeatOverlay`、`SeatRenderContext`、`SeatVisualState`、`VenueDocument`、`VenueEntity`、`VenueSeat`、`ViewerBounds`、`ViewerCameraOptions`、`ViewerGestureOptions`、`ViewerLabels`、`ViewerLodOptions`、`ViewerMarqueeOptions`、`ViewerRenderHooks`、`ViewerTheme`、`ViewerViewportState`、`WorldLayerOptions`
+`CacheBudget`、`CameraState2D`、`EntityRenderContext`、`FocusEntityOptions`、`LayerVisibility`、`OverlayLabelMode`、`ProjectLabelsOptions`、`ProjectedLabel2D`、`RouteOverlay`、`SeatOverlay`、`SeatRenderContext`、`SeatVisualState`、`VenueDocument`、`VenueEntity`、`VenueSeat`、`ViewerBounds`、`ViewerCameraOptions`、`ViewerGestureOptions`、`ViewerLabels`、`ViewerLodOptions`、`ViewerMarqueeOptions`、`ViewerRenderHooks`、`ViewerTheme`、`ViewerViewportState`、`WorldLayerOptions`
 
 ## 完整声明
 

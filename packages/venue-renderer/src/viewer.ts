@@ -776,3 +776,9 @@ export function createPixiViewer(
   };
   return api;
 }
+
+export {
+  easeOutCubic,
+  interpolateCamera2D,
+  type CameraState2D,
+} from "./camera-tween";

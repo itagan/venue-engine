@@ -650,3 +650,49 @@ export {
   type RoomShellDimensions,
   type RoomShellOptions,
 } from "./room-shell.js";
+export { stepCameraTween3D, type Vec3 } from "./camera-tween.js";
+export {
+  mountThreeVenueWith,
+  type LightingPreset,
+  type MountThreeVenueOptions,
+  type ThreeVenueInstance,
+  type ThreeVenueMount,
+} from "./mount.js";
+import {
+  mountThreeVenueWith,
+  type MountThreeVenueOptions,
+  type ThreeVenueMount,
+} from "./mount.js";
+export function mountThreeVenue(
+  host: HTMLElement,
+  doc: VenueDocument,
+  options: MountThreeVenueOptions = {},
+): ThreeVenueMount {
+  const raycaster = new Raycaster();
+  const ndc = new Vector2();
+  return mountThreeVenueWith(
+    (d, o) => {
+      const v = createThreeVenue(d, o);
+      return {
+        root: v.group,
+        patch: (changes) => v.patch(changes),
+        focus: (id) => {
+          try {
+            const p = v.focus(id);
+            return { center: { x: p.x, y: p.y, z: p.z }, radius: 1.5 };
+          } catch {
+            return undefined;
+          }
+        },
+        pick: (nx, ny, cam) => {
+          raycaster.setFromCamera(ndc.set(nx, ny), cam);
+          return v.pick(raycaster);
+        },
+        dispose: () => v.dispose(),
+      };
+    },
+    host,
+    doc,
+    options,
+  );
+}
