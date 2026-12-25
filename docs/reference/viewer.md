@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`CacheBudget`、`CameraState2D`、`EntityRegistry`、`EntityRenderContext`、`EntitySpec`、`FitOptions`、`FocusEntityOptions`、`FocusSeatOptions`、`LayerVisibility`、`OverlayLabelMode`、`ProjectLabelsOptions`、`ProjectRowRailOptions`、`ProjectedLabel2D`、`ProjectedRowRailItem`、`RouteOverlay`、`SeatOverlay`、`SeatRenderContext`、`SeatVisualState`、`VenueDocument`、`VenueEntity`、`VenueSeat`、`ViewerBounds`、`ViewerCameraOptions`、`ViewerGestureOptions`、`ViewerLabels`、`ViewerLodOptions`、`ViewerMarqueeOptions`、`ViewerRenderHooks`、`ViewerTheme`、`ViewerViewportState`、`WorldLayerOptions`
+`CacheBudget`、`CameraState2D`、`EntityRegistry`、`EntityRenderContext`、`EntitySpec`、`FitOptions`、`FocusEntityOptions`、`FocusSeatOptions`、`LayerVisibility`、`OverlayLabelMode`、`ProjectLabelsOptions`、`ProjectRowRailOptions`、`ProjectedLabel2D`、`ProjectedRowRailItem`、`RouteOverlay`、`SeatOverlay`、`SeatRenderContext`、`SeatVisualState`、`VenueDocument`、`VenueEntity`、`VenueSeat`、`ViewerBounds`、`ViewerCameraOptions`、`ViewerGestureOptions`、`ViewerLabels`、`ViewerLodOptions`、`ViewerMarqueeOptions`、`ViewerRenderHooks`、`ViewerTheme`、`ViewerViewportMetrics`、`ViewerViewportState`、`WorldLayerOptions`
 
 ## 完整声明
 

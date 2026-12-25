@@ -23,12 +23,33 @@ export function bindViewerCamera(
     () => ({ width: app.screen.width, height: app.screen.height }),
     redraw,
   );
+  function applyCameraOptions(next?: ViewerCameraOptions) {
+    const zoomEnabled = next?.zoom ?? true;
+    const allowWheel = next?.wheel ?? zoomEnabled;
+    const allowTrackpad = next?.trackpadPinch ?? zoomEnabled;
+    view.clampZoom({
+      minScale: next?.minScale ?? 0.001,
+      maxScale: next?.maxScale ?? 10,
+    });
+    view.setWheelOptions({ wheel: allowWheel, trackpadPinch: allowTrackpad });
+    const clamped = Math.min(
+      next?.maxScale ?? 10,
+      Math.max(next?.minScale ?? 0.001, view.scale.x),
+    );
+    if (clamped !== view.scale.x) {
+      view.setZoom(clamped, true);
+      redraw();
+    }
+  }
+  const zoomEnabled = options?.zoom ?? true;
   view.clampZoom({
     minScale: options?.minScale ?? 0.001,
     maxScale: options?.maxScale ?? 10,
   });
-  if (options?.wheel !== false)
-    view.wheel(app.canvas, { trackpadPinch: options?.trackpadPinch ?? true });
+  view.wheel(app.canvas, {
+    wheel: options?.wheel ?? zoomEnabled,
+    trackpadPinch: options?.trackpadPinch ?? zoomEnabled,
+  });
   view.on("zoomed", redraw);
   view.on("moved", redraw);
   function fit(fitOptions?: FitOptions) {
@@ -60,6 +81,10 @@ export function bindViewerCamera(
   observer.observe(host);
   return {
     fit,
+    setCameraOptions: applyCameraOptions,
+    get baseScale() {
+      return base;
+    },
     get zoom() {
       return Math.round((view.scale.x / base) * 100);
     },

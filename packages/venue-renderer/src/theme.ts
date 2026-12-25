@@ -104,8 +104,15 @@ export interface ViewerLodOptions {
 export interface ViewerCameraOptions {
   minScale?: number;
   maxScale?: number;
+  /** 总控手动缩放开关（默认 true）；设为 false 时同时禁用滚轮、触控板捏合与触摸双指捏合 */
+  zoom?: boolean;
+  /** 鼠标滚轮缩放开关（默认跟随 zoom） */
   wheel?: boolean;
+  /** 桌面触控板捏合缩放开关（默认跟随 zoom） */
   trackpadPinch?: boolean;
+  /** 移动端触摸双指捏合缩放开关（默认跟随 zoom） */
+  touchPinch?: boolean;
+  /** 拖拽平移开关（默认 true） */
   pan?: boolean;
 }
 

@@ -11,6 +11,7 @@ export class CameraContainer extends Container {
   private minScale = 0.001;
   private maxScale = 10;
   private wheelEnabled = true;
+  private trackpadPinchEnabled = true;
   private wheelAbort?: AbortController;
 
   readonly plugins = {
@@ -103,23 +104,41 @@ export class CameraContainer extends Container {
     };
   }
 
-  wheel(canvas: HTMLCanvasElement, options?: { trackpadPinch?: boolean }) {
+  setWheelOptions(options: { wheel?: boolean; trackpadPinch?: boolean }) {
+    if (options.wheel !== undefined) this.wheelEnabled = options.wheel;
+    if (options.trackpadPinch !== undefined) {
+      this.trackpadPinchEnabled = options.trackpadPinch;
+    }
+  }
+
+  wheel(
+    canvas: HTMLCanvasElement,
+    options?: { wheel?: boolean; trackpadPinch?: boolean },
+  ) {
     this.wheelAbort?.abort();
     const controller = new AbortController();
     this.wheelAbort = controller;
-    const allowPinch = options?.trackpadPinch ?? true;
+    if (options?.wheel !== undefined) this.wheelEnabled = options.wheel;
+    if (options?.trackpadPinch !== undefined) {
+      this.trackpadPinchEnabled = options.trackpadPinch;
+    }
     canvas.addEventListener(
       "wheel",
       (e) => {
-        if (!this.wheelEnabled) return;
+        if (!this.wheelEnabled && !(e.ctrlKey && this.trackpadPinchEnabled)) {
+          return;
+        }
         e.preventDefault();
         const rect = canvas.getBoundingClientRect();
         const { x: sx, y: sy } = this.local(rect, e.clientX, e.clientY);
         const anchor = this.toWorld(sx, sy);
         const factor =
-          e.ctrlKey && allowPinch
+          e.ctrlKey && this.trackpadPinchEnabled
             ? Math.exp(-e.deltaY * 0.01)
-            : Math.pow(1.0015, -e.deltaY);
+            : this.wheelEnabled
+              ? Math.pow(1.0015, -e.deltaY)
+              : 1;
+        if (factor === 1) return;
         const prev = this.scale.x || 1;
         const next = this.clampScale(prev * factor);
         if (next === prev) return;

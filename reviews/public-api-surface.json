@@ -678,6 +678,7 @@
         "ViewerMarqueeOptions",
         "ViewerRenderHooks",
         "ViewerTheme",
+        "ViewerViewportMetrics",
         "ViewerViewportState",
         "WorldLayerOptions"
       ]
