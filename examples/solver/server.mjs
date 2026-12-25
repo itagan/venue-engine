@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
-import { solveAllocation } from "@itagan/venue-engine/seating";
+import { solveAllocation } from "@itagan/venue-seating";
 
 // 仅本地开发使用。拒绝浏览器跨源请求，宿主服务负责鉴权。
 export function listen(port = 0) {

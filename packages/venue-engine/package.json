@@ -1,6 +1,6 @@
 {
   "name": "@itagan/venue-engine",
-  "version": "0.19.0-alpha.0",
+  "version": "0.20.0-alpha.0",
   "license": "MIT",
   "private": false,
   "type": "module",
@@ -53,10 +53,6 @@
     "./scene": {
       "types": "./dist/scene.d.ts",
       "import": "./dist/scene.js"
-    },
-    "./seating": {
-      "types": "./dist/seating.d.ts",
-      "import": "./dist/seating.js"
     },
     "./space": {
       "types": "./dist/space.d.ts",

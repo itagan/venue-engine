@@ -15,7 +15,7 @@
 
 **解决方案**：立即暂停应用增量，向服务端拉取不低于缺口最高版本的**权威全量快照**，然后调用 `feed.push(fullBatch, true)` 重置基线。切勿强行修改 `revision` 跳过检查。
 
-## 3. `compareSeats()` 报告 `orphaned` 非空
+## 3. `diffVenueDocuments()` 报告 `seats.orphaned` 非空
 
 **原因**：新几何修订删除了业务仍引用的席位 ID（例如已售门票、已锁订单、已分配参会者）。
 
@@ -71,7 +71,7 @@
 
 ## 结构化错误码（`VenueError`）
 
-`@itagan/venue-engine/scene` 导出 `VenueError`（继承 `RangeError`）与类型守卫 `isVenueError(err, code?)`，宿主应优先通过 `err.code` 分流提示或映射多语言文案，避免依赖自然语言字符串匹配：
+`@itagan/venue-engine` 与 `@itagan/venue-engine/scene` 导出 `VenueError`（继承 `Error`）与类型守卫 `isVenueError(err, code?)`，宿主应优先通过 `err.code` 分流提示或映射多语言文案，避免依赖自然语言字符串匹配：
 
 | `code` | 含义 |
 |---|---|

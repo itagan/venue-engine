@@ -33,6 +33,19 @@
 | 0.17（`0.17.0-alpha.1`） | 2D 标签优先级与保留区域 | 可选传入 `priorityIds`、`priority` 和 `reservedAreas`，移除宿主截断后的二次排序。alpha.1 起对象编辑器将可见房间纳入取景与制图吸附，可通过 `showRoom: false` 隐藏原生房间并排除其影响。隐藏 features 图层会同时隐藏其标签 |
 | 0.16（`0.16.0-alpha.1`） | 新增标签避让与覆盖层文本模式，修正 `projectLabels` 上限 | 原来用 0 取首条的调用改传 1。小数向下取整，NaN 和无穷值回退为 120。三个包按同一版本升级 |
 | 0.15（`0.15.0-alpha.0`） | 三包统一升至 `0.15.0-alpha.0` 并解除 `venue-seating` / `venue-three` 私有标记；`mountObjectEditor` 新增 `focusBounds` / `focusEntity` / `scale` / `getViewport` / `setViewport` 与适屏态 `ResizeObserver`；`VenueEntity.parametric` 放开 `x-*` 命名空间并落地 Phase B `rebuildEntityFromParametric` 与 `VenueSeat.anchorId`；`viewer` / `profiles` 新增默认关闭的 `pickableFeatures` / `onPickFeature` | 全部向后兼容；首次通过 OIDC 发布 `venue-seating` / `venue-three` 需先在 npmjs.com 创建包并绑定 Trusted Publisher |
+| 0.20（`0.20.0-alpha.0`） | 排座求解器物理迁入 `@itagan/venue-seating` 并移除 `@itagan/venue-engine/seating`；`ScenePreset`/`preset` 升级为 `ScaleProfile`/`profile` 与 `defineSceneProfile`；`VenueError` 改为 `extends Error` 且默认文案中性英文；移除 `compareSeats` 与旧 `tools`/`names` | 按下方 0.19 → 0.20 迁移表逐项替换导入、配置键与断言 |
+
+## 0.19 → 0.20 破坏性变更迁移清单
+
+| 旧接口 / 写法（0.19 及更早） | 新接口 / 写法（0.20+） | 说明 |
+|---|---|---|
+| `import { solveAllocation, ... } from "@itagan/venue-engine/seating"` | `import { solveAllocation, ... } from "@itagan/venue-seating"` | 求解器物理迁出主包，主包不再导出 `./seating` |
+| `createSceneViewer(doc, { preset: "performance" })` | `createSceneViewer(doc, { profile: "high-density" })` | 场景预设去业务化，新增 `"auto" \| "compact" \| "balanced" \| "high-density"` 与 `defineSceneProfile` |
+| `createSceneViewer(doc, { preset: "meeting" })` | `createSceneViewer(doc, { profile: "compact" })` | 同上 |
+| `resolveSceneConfig("default" \| "performance" \| "meeting")` | `resolveSceneConfig("auto" \| "compact" \| "balanced" \| "high-density")` | 支持已通过 `defineSceneProfile` 注册的自定义档位名 |
+| `err instanceof RangeError`（捕获 `VenueError`） | `isVenueError(err, code)` 或 `err instanceof VenueError` | `VenueError` 改为 `extends Error`，默认文案改为中性英文 |
+| `compareSeats(prevSnap, nextSnap, referenced)` | `diffVenueDocuments(prevSnap.document, nextSnap.document, { protectedSeatIds: referenced })` | 统一使用 `diffVenueDocuments`，冲突项见 `diff.conflicts` |
+| `import { tools, names } from "@itagan/venue-engine/core"` | `import { TOOL_DESCRIPTORS, resolveToolDescriptors } from "@itagan/venue-engine/core"` | 框架无关工具元数据，支持按需筛选、覆盖与扩展 |
 
 ## 0.9 枚举英文化破坏性迁移表
 

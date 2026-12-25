@@ -1,18 +1,21 @@
-import { remember, restore } from "./history";
 import { createGeometryCache } from "./editor-geometry-cache";
+import { diffPlanChanges, type EditorChangeSet } from "./changeset";
+import { createEditorHistory } from "./editor-history";
 import {
-  diffPlanChanges,
-  reconcilePlanBlocks,
-  type EditorChangeSet,
-  type EditorTransaction,
-} from "./changeset";
+  assignBlock,
+  collectBoundarySeats,
+  computeSelectionRightEdge,
+  expandSeatIds,
+  paintShapes,
+  patchPickedSeats,
+  removeBandFromPlan,
+} from "./editor-mutations";
 import {
   computeAlignShifts,
   computeTierUpdates,
   validateFanSection,
 } from "./stands";
 import {
-  synchronizeFills,
   clearPosition,
   obstacles,
   stadiumLayers,
@@ -26,9 +29,6 @@ import {
   uid,
   resetSeatIds,
   seats,
-  inside,
-  local,
-  polygonPoints,
   world,
   fanCenter,
   block,
@@ -56,29 +56,27 @@ export interface EditorOptions {
   state?: StateFactory;
   notify?: (message: string) => void;
 }
-export const tools = [
-  "select",
-  "seat",
-  "brush",
-  "pan",
-  "rows",
-  "table",
-  "standing",
-  "stage",
-  "text",
-  "measure",
-  "boundary",
-] as const;
-export type Tool = (typeof tools)[number];
+export type Tool =
+  | "select"
+  | "seat"
+  | "brush"
+  | "pan"
+  | "rows"
+  | "table"
+  | "standing"
+  | "stage"
+  | "text"
+  | "measure"
+  | "boundary";
 // Preserve the named type in emitted declarations across clean and warm builds.
 type ToolCell = Cell<Tool>;
-export const names = {
-  rows: "座位排",
-  table: "桌位",
-  standing: "站立区",
-  boundary: "分区边界",
-  stage: "舞台或物体",
-  text: "文本标签",
+const DEFAULT_BLOCK_NAMES: Record<Kind, string> = {
+  rows: "Rows",
+  table: "Table",
+  standing: "Standing",
+  boundary: "Boundary",
+  stage: "Stage",
+  text: "Text",
 };
 export function clone<T>(x: T): T {
   return JSON.parse(JSON.stringify(x));
@@ -130,61 +128,9 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     brush = ref<"seat" | "row" | "block">("seat"),
     snap = ref(true);
   const brushCount = ref(0);
-  function assignBlock(b: Block, id: string) {
-    b.band = id;
-    if (b.rowBands) b.rowBands = {};
-    const next: Record<string, Override> = {};
-    let changed = false;
-    for (const [key, meta] of Object.entries(b.overrides)) {
-      if ("band" in meta) {
-        const copy = { ...meta };
-        delete copy.band;
-        next[key] = copy;
-        changed = true;
-      } else {
-        next[key] = meta;
-      }
-    }
-    if (changed) b.overrides = next;
-  }
   function paint(touched: Set<string>) {
     if (!touched.size) return;
-    edit(() => {
-      for (const { b, list } of shapes.value) {
-        const hits = list.filter((s) => touched.has(s.id));
-        if (!hits.length) continue;
-        if (brush.value === "block") {
-          assignBlock(b, band.value);
-          continue;
-        }
-        if (brush.value === "row") {
-          const rows = new Set(hits.map((s) => s.key.split("-")[0]));
-          const bands = { ...b.rowBands };
-          for (const r of rows) bands[r] = band.value;
-          b.rowBands = bands;
-          const next: Record<string, Override> = {};
-          let changed = false;
-          for (const [key, meta] of Object.entries(b.overrides)) {
-            if (rows.has(key.split("-")[0]) && "band" in meta) {
-              const copy = { ...meta };
-              delete copy.band;
-              next[key] = copy;
-              changed = true;
-            } else {
-              next[key] = meta;
-            }
-          }
-          if (changed) b.overrides = next;
-          continue;
-        }
-        const patch: Record<string, Override> = {};
-        for (const s of hits)
-          if (s.band !== band.value)
-            patch[s.key] = { ...b.overrides[s.key], band: band.value };
-        if (Object.keys(patch).length)
-          b.overrides = { ...b.overrides, ...patch };
-      }
-    });
+    edit(() => paintShapes(shapes.value, touched, brush.value, band.value));
     brushCount.value = touched.size;
   }
   const plan = ref(clone(data));
@@ -230,25 +176,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
         `Unknown expandSeats scope: ${String(scope)}`,
       );
     if (tool.value !== "seat" || !picks.value.length) return;
-    type Picked = (typeof picks.value)[number];
-    function key(b: Block, s: Picked["s"]) {
-      switch (scope) {
-        case "row":
-          return b.id + "/" + s.rowIndex;
-        case "block":
-          return b.id;
-        case "section":
-          return (b.section || b.name).trim();
-        case "style":
-          return s.band;
-      }
-    }
-    const keys = new Set(picks.value.map(({ b, s }) => key(b, s)));
-    select(
-      shapes.value.flatMap(({ b, list }) =>
-        list.filter((s) => keys.has(key(b, s))).map((s) => s.id),
-      ),
-    );
+    select(expandSeatIds(scope, picks.value, shapes.value));
   }
   const activeBand = computed(() => {
     const set = new Set(
@@ -299,213 +227,38 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     ',"band":' +
     JSON.stringify(band.value) +
     "}";
-  function shallowPlan(p: Plan): Plan {
-    return {
-      ...p,
-      bands: p.bands.map((b) => ({ ...b })),
-      areas: p.areas.map((a) => ({
-        ...a,
-        blocks: a.blocks.map((b) => ({ ...b })),
-      })),
-    };
-  }
-  let lastSnapshotText = "";
-  let lastSnapshotShallow: Plan | undefined;
-  const snapshot = () => {
-    const text = serializeState();
-    lastSnapshotText = text;
-    lastSnapshotShallow = shallowPlan(plan.value);
-    return text;
-  };
-  let activeTransaction = false;
-  let txToken = 0;
-  function assertNoActiveTransaction(label?: string) {
-    if (activeTransaction) {
-      throw new VenueError(
-        "CONFLICT",
-        "已有进行中的编辑事务",
-        label !== undefined ? { label } : undefined,
-      );
-    }
-  }
-  function commitInternal(
-    before: string,
-    beforeShallow?: Plan,
-    label?: string,
-  ): EditorChangeSet | undefined {
-    let previous: { plan: Plan; index: number; band: string } | undefined;
-    if (plan.value.areas.some((a) => a.blocks.some((b) => b.boundaryId))) {
-      previous = JSON.parse(before) as {
-        plan: Plan;
-        index: number;
-        band: string;
-      };
-      try {
-        synchronizeFills(plan.value, previous.plan);
-      } catch (error) {
-        const restored = reconcilePlanBlocks(plan.value, previous.plan);
-        const change = diffPlanChanges(plan.value, restored, "cancel", label);
-        plan.value = restored;
-        index.value = previous.index;
-        band.value = previous.band;
-        lastChangeValue = change;
-        notify((error as Error).message);
-        emit("change", change);
-        return undefined;
-      }
-    }
-    if (before === serializeState()) return undefined;
-    let change: EditorChangeSet;
-    if (beforeShallow && !previous) {
-      change = diffPlanChanges(beforeShallow, plan.value, "commit", label);
-      if (
-        change.kind === "meta" &&
-        change.areaIds.length === 0 &&
-        change.blockIds.length === 0
-      ) {
-        previous = JSON.parse(before) as {
-          plan: Plan;
-          index: number;
-          band: string;
-        };
-        change = diffPlanChanges(previous.plan, plan.value, "commit", label);
-      }
-    } else {
-      previous ??= JSON.parse(before) as {
-        plan: Plan;
-        index: number;
-        band: string;
-      };
-      change = diffPlanChanges(previous.plan, plan.value, "commit", label);
-    }
-    remember(past.value, before);
-    future.value = [];
-    lastChangeValue = change;
-    emit("change", change);
-    return change;
-  }
-  function commit(before: string, label?: string): EditorChangeSet | undefined {
-    assertNoActiveTransaction(label);
-    const cached =
-      before === lastSnapshotText ? lastSnapshotShallow : undefined;
-    return commitInternal(before, cached, label);
-  }
-  function edit(fn: () => void) {
-    assertNoActiveTransaction();
-    const before = serializeState();
-    const beforeShallow = shallowPlan(plan.value);
-    fn();
-    commitInternal(before, beforeShallow);
-  }
-  function beginTransaction(label?: string): EditorTransaction {
-    assertNoActiveTransaction(label);
-    activeTransaction = true;
-    const token = ++txToken;
-    let active = true;
-    const isActive = () => active && activeTransaction && txToken === token;
-    const beforeSnapshot = serializeState();
-    const baseShallow = shallowPlan(plan.value);
-    let baseFull: Plan | undefined;
-    return {
-      get active() {
-        return isActive();
-      },
-      ...(label !== undefined ? { label } : {}),
-      preview(fn: () => void) {
-        if (!isActive()) {
-          throw new VenueError("INVALID_ARGUMENT", "编辑事务已结束");
-        }
-        fn();
-        let change = diffPlanChanges(
-          baseFull ?? baseShallow,
-          plan.value,
-          "preview",
-          label,
-        );
-        if (
-          !baseFull &&
-          change.kind === "meta" &&
-          change.areaIds.length === 0 &&
-          change.blockIds.length === 0 &&
-          beforeSnapshot !== serializeState()
-        ) {
-          baseFull = (
-            JSON.parse(beforeSnapshot) as {
-              plan: Plan;
-              index: number;
-              band: string;
-            }
-          ).plan;
-          change = diffPlanChanges(baseFull, plan.value, "preview", label);
-        }
-        lastChangeValue = change;
-        emit("change", change);
-      },
-      commit() {
-        if (!isActive()) {
-          throw new VenueError("INVALID_ARGUMENT", "编辑事务已结束");
-        }
-        active = false;
-        activeTransaction = false;
-        return commitInternal(beforeSnapshot, baseFull ?? baseShallow, label);
-      },
-      cancel() {
-        if (!isActive()) return;
-        active = false;
-        activeTransaction = false;
-        const previous = JSON.parse(beforeSnapshot) as {
-          plan: Plan;
-          index: number;
-          band: string;
-        };
-        const restored = reconcilePlanBlocks(plan.value, previous.plan);
-        const change = diffPlanChanges(plan.value, restored, "cancel", label);
-        plan.value = restored;
-        index.value = previous.index;
-        band.value = previous.band;
-        lastChangeValue = change;
-        emit("change", change);
-      },
-    };
-  }
   function choose(t: Tool = "select") {
     select([]);
     brushCount.value = 0;
     tool.value = t;
     emit("toolChange");
   }
-  function history(redo = false) {
-    assertNoActiveTransaction();
-    const from = redo ? future : past,
-      to = redo ? past : future;
-    if (!from.value.length) return;
-    const beforePlan = plan.value;
-    remember(to.value, serializeState());
-    const r = JSON.parse(restore(from.value)) as {
-      plan: Plan;
-      index: number;
-      band: string;
-    };
-    const restoredPlan = reconcilePlanBlocks(beforePlan, r.plan);
-    const change = diffPlanChanges(
-      beforePlan,
-      restoredPlan,
-      redo ? "redo" : "undo",
-    );
-    const previousArea = area.value.id;
-    plan.value = restoredPlan;
-    index.value = r.index;
-    band.value = r.band;
-    choose(tool.value === "brush" ? "brush" : "select");
-    lastChangeValue = change;
-    if (previousArea !== area.value.id) emit("areaChange");
-    emit("change", change);
-  }
+  const {
+    snapshot,
+    commit,
+    edit,
+    beginTransaction,
+    history,
+    reset: resetHistory,
+  } = createEditorHistory({
+    plan,
+    index,
+    band,
+    past,
+    future,
+    serializeState,
+    notify,
+    onChange(change) {
+      lastChangeValue = change;
+      emit("change", change);
+    },
+    onAreaRestored(previousAreaId) {
+      choose(tool.value === "brush" ? "brush" : "select");
+      if (previousAreaId !== area.value.id) emit("areaChange");
+    },
+  });
   function open(p: Plan, fresh = false) {
-    activeTransaction = false;
-    txToken++;
-    lastSnapshotText = "";
-    lastSnapshotShallow = undefined;
+    resetHistory();
     const beforePlan = plan.value;
     const nextPlan = clone(p);
     const change = diffPlanChanges(beforePlan, nextPlan, "open");
@@ -513,8 +266,6 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     index.value = 0;
     band.value = p.bands[1]?.id || p.bands[0].id;
     saved.value = fresh ? "" : JSON.stringify(p);
-    past.value = [];
-    future.value = [];
     choose();
     preview.value = false;
     lastChangeValue = change;
@@ -619,54 +370,14 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     edit(() => {
       plan.value.bands = plan.value.bands.filter((b) => b.id !== id);
       if (band.value === id) band.value = plan.value.bands[0].id;
-      for (const a of plan.value.areas)
-        for (const b of a.blocks) {
-          if (b.band === id) b.band = band.value;
-          if (b.rowBands)
-            b.rowBands = Object.fromEntries(
-              Object.entries(b.rowBands).filter(([, v]) => v !== id),
-            );
-          const next: Record<string, Override> = {};
-          let ovChanged = false;
-          for (const [key, meta] of Object.entries(b.overrides)) {
-            if (meta.band === id) {
-              const copy = { ...meta };
-              delete copy.band;
-              next[key] = copy;
-              ovChanged = true;
-            } else {
-              next[key] = meta;
-            }
-          }
-          if (ovChanged) b.overrides = next;
-        }
+      removeBandFromPlan(plan.value, id, band.value);
     });
   }
   function boundarySeats(b: Block) {
-    if (b.kind !== "boundary") return [];
-    const polygon = polygonPoints(b);
-    return shapes.value.flatMap(({ b: block, list }) =>
-      list
-        .filter((s) => {
-          const p = local(b, world(block, s));
-          return polygon
-            ? inside(polygon, p)
-            : Math.abs(p.x) <= b.w / 2 && Math.abs(p.y) <= b.h / 2;
-        })
-        .map((s) => s.id),
-    );
+    return collectBoundarySeats(b, shapes.value);
   }
   function patchSeats(change: Override) {
-    const patches = new Map<Block, Record<string, Override>>();
-    for (const { s, b } of picks.value) {
-      let patch = patches.get(b);
-      if (!patch) {
-        patch = { ...b.overrides };
-        patches.set(b, patch);
-      }
-      patch[s.key] = { ...patch[s.key], ...change };
-    }
-    patches.forEach((ov, b) => (b.overrides = ov));
+    patchPickedSeats(picks.value, change);
   }
   function applyBand(id: string) {
     if (!ids.value.length) {
@@ -695,18 +406,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
   }
   function duplicate(mirror = false) {
     if (!selected.value.length) return;
-    const right = Math.max(
-      ...shapes.value
-        .filter((o) => chosen.value.has(o.b.id))
-        .map(({ b, w, h, cy }) => {
-          const angle = (b.rotation * Math.PI) / 180;
-          return (
-            b.x -
-            cy * Math.sin(angle) +
-            (Math.abs(w * Math.cos(angle)) + Math.abs(h * Math.sin(angle))) / 2
-          );
-        }),
-    );
+    const right = computeSelectionRightEdge(shapes.value, chosen.value);
 
     edit(() => {
       const next = selected.value.map((b) => {
@@ -753,7 +453,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     };
     return block(
       kind,
-      unique(names[kind], area.value.blocks),
+      unique(DEFAULT_BLOCK_NAMES[kind], area.value.blocks),
       p.x,
       p.y,
       band.value,

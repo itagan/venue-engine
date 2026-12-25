@@ -33,6 +33,13 @@ import { bounds, box, type Guide } from "./guides";
 
 type Value<T> = { value: T };
 
+export interface InteractionTransaction {
+  readonly active: boolean;
+  preview(fn: () => void): void;
+  commit(): unknown;
+  cancel(): void;
+}
+
 // Only the operations needed by editing tools, independent of the editor/store implementation.
 export interface InteractionHost {
   state: { ref<T>(value: T): Value<T> };
@@ -57,8 +64,7 @@ export interface InteractionHost {
   notify(message: string): void;
   make(kind: Kind, p: Point): Block;
   add(b: Block): void;
-  snapshot(): string;
-  commit(before: string): void;
+  beginTransaction(label?: string): InteractionTransaction;
   select(ids: string[]): void;
   paint(ids: Set<string>): void;
 }
@@ -121,7 +127,7 @@ export type GesturePose = {
 export type GestureBase = {
   from: Point;
   to: Point;
-  before: string;
+  tx?: InteractionTransaction;
   screen: Point;
   poses: GesturePose[];
   base: string[];
@@ -494,7 +500,6 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     const base: GestureBase = {
       from: p,
       to: p,
-      before: t === "measure" ? "" : ed.snapshot(),
       screen: { x: e.clientX, y: e.clientY },
       poses: [],
       base: e.shiftKey ? ids.value : [],
@@ -513,6 +518,9 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
       d = { ...base, mode: "box" };
     }
     if (!d) return;
+    if (d.poses.length || d.mode === "seatMove") {
+      d.tx = ed.beginTransaction(d.mode);
+    }
     drag = d;
     port.capture(e.pointerId);
     redraw();
@@ -750,7 +758,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
         tooltip.value = "移动鼠标调整弧度 · 单击确认 · Esc 取消";
       }
     } else if (draft) ed.add(draft);
-    if (d.poses.length || d.mode === "seatMove") ed.commit(d.before);
+    if (d.tx?.active) d.tx.commit();
     redraw();
   }
   function cancel() {
@@ -758,9 +766,14 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     clearMeasure();
     resetStroke();
     if (!drag) return;
-    if (drag.mode === "seatMove") drag.translateSeats(0, 0, true);
-    for (const { b, ...pose } of drag.poses) Object.assign(b, pose);
+    const activeDrag = drag;
     drag = undefined;
+    if (activeDrag.tx?.active) {
+      activeDrag.tx.cancel();
+    } else {
+      if (activeDrag.mode === "seatMove") activeDrag.translateSeats(0, 0, true);
+      for (const { b, ...pose } of activeDrag.poses) Object.assign(b, pose);
+    }
     tooltip.value = "";
     port.release();
     redraw();

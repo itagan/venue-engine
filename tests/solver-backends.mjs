@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {
   createSolverRegistry,
   solveWithDiagnostics,
-} from "../packages/venue-engine/dist/seating.js";
+} from "../packages/venue-seating/dist/index.js";
 import { isVenueError } from "../packages/venue-engine/dist/scene.js";
 
 const base = {

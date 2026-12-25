@@ -12,13 +12,13 @@ afterEach(() => {
 });
 
 describe("VenueError", () => {
-  it("extends RangeError/Error and freezes context metadata", () => {
+  it("extends Error (not RangeError) and freezes context metadata", () => {
     const ctx = { seatId: "s1" };
     const err = new VenueError("UNKNOWN_SEAT", "missing", ctx);
     ctx.seatId = "mutated";
 
     expect(err).toBeInstanceOf(Error);
-    expect(err).toBeInstanceOf(RangeError);
+    expect(err).not.toBeInstanceOf(RangeError);
     expect(err.name).toBe("VenueError");
     expect(err.code).toBe("UNKNOWN_SEAT");
     expect(err.context?.seatId).toBe("s1");

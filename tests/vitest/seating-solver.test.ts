@@ -4,8 +4,8 @@ import {
   diagnoseAllocation,
   solveAllocation,
   solveWithDiagnostics,
-} from "../../packages/venue-engine/src/seating";
-import { VenueError } from "../../packages/venue-geometry/src/errors";
+} from "../../packages/venue-seating/src/seating";
+import { VenueError } from "@itagan/venue-engine";
 
 describe("seating solver and diagnostics", () => {
   it("solves conflict-free and min-cost max-flow allocations", async () => {

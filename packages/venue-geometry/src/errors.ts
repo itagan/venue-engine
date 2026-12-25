@@ -19,20 +19,20 @@ export type VenueErrorMessages = Partial<Record<VenueErrorCode, string>>;
 export const DEFAULT_VENUE_ERROR_MESSAGES: Readonly<
   Record<VenueErrorCode, string>
 > = Object.freeze({
-  INVALID_DOCUMENT: "文档校验失败",
-  INVALID_ARGUMENT: "参数无效",
-  UNKNOWN_FLOOR: "楼层不存在",
-  UNKNOWN_ENTITY: "空间对象不存在",
-  UNKNOWN_SEAT: "座位不存在或不可见",
-  ENTITY_LOCKED: "空间对象已锁定",
-  PART_LOCKED: "组件已锁定",
-  SEAT_LOCKED: "座位已锁定",
-  REVISION_MISMATCH: "几何修订不匹配",
-  SNAPSHOT_INVALID: "快照无效",
-  EXTENSION_INVALID: "扩展配置无效",
-  DISPOSED: "实例已释放",
-  CONFLICT: "状态冲突",
-  SOLVER_ERROR: "排座求解失败",
+  INVALID_DOCUMENT: "Document validation failed",
+  INVALID_ARGUMENT: "Invalid argument",
+  UNKNOWN_FLOOR: "Unknown floor",
+  UNKNOWN_ENTITY: "Unknown entity",
+  UNKNOWN_SEAT: "Unknown or hidden seat",
+  ENTITY_LOCKED: "Entity is locked",
+  PART_LOCKED: "Part is locked",
+  SEAT_LOCKED: "Seat is locked",
+  REVISION_MISMATCH: "Geometry revision mismatch",
+  SNAPSHOT_INVALID: "Invalid snapshot",
+  EXTENSION_INVALID: "Invalid extension configuration",
+  DISPOSED: "Instance has been disposed",
+  CONFLICT: "State conflict",
+  SOLVER_ERROR: "Seating solver failed",
 });
 
 let overrides: VenueErrorMessages | undefined;
@@ -61,10 +61,9 @@ export function formatVenueError(
 }
 
 /**
- * Structured SDK error extending RangeError for full compatibility with
- * existing RangeError/Error checks while exposing a stable `code` and `context`.
+ * Structured SDK error extending Error while exposing a stable `code` and `context`.
  */
-export class VenueError extends RangeError {
+export class VenueError extends Error {
   readonly code: VenueErrorCode;
   readonly context?: Readonly<Record<string, unknown>>;
 

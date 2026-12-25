@@ -17,8 +17,7 @@ const pages = {
   objects: ["受控编辑器", "editing"],
   editor: ["离线设计器", "editing"],
   scene: ["场景与扩展", "scene"],
-  seating: ["排座与查座", "seating"],
-  presets: ["排座预设工厂", "seating"],
+  presets: ["排座求解与预设", "seating"],
   three: ["三维适配器", "three"],
 };
 export function entries() {

@@ -50,8 +50,16 @@ export interface ThreeOptions {
   /** 启用实体遮挡检测，每次最多投射 limit * 2 条射线。 */
   occlusion?: boolean;
   chunkSize?: number;
+  /** 启用按楼层惰性构建 InstancedMesh，多楼层大场馆首帧仅构建 initialFloor（或首层）。 */
+  lazyFloors?: boolean;
+  /** 初始展示楼层 ID（配合 lazyFloors 使用）。 */
+  initialFloor?: string;
   assets?: ReadonlyMap<string, ThreeAsset>;
   assetKey?: (source: VenueSeat | VenueEntity) => string | undefined;
+  /** Per-entity custom geometry hook (host owns disposal). */
+  entityGeometry?: (entity: VenueEntity) => BufferGeometry | undefined;
+  /** Per-entity custom material hook (host owns disposal). */
+  entityMaterial?: (entity: VenueEntity) => Material | undefined;
   label?: (seat: VenueSeat) => string | undefined;
   validate?: (doc: VenueDocument) => readonly string[];
   style?: (id: string, state: Readonly<SeatVisualState>) => SeatVisualState;
@@ -70,6 +78,8 @@ function chairGeometry() {
 }
 type Instance = Hit & {
   asset?: string;
+  customGeometry?: BufferGeometry;
+  customMaterial?: Material;
   solid?: BufferGeometry;
   part?: { x: number; z: number };
   round?: boolean;
@@ -160,20 +170,37 @@ function build(doc: VenueDocument, options: ThreeOptions) {
   const centers = new Map<string, Position3>();
   const matrix = new Object3D();
   const visibleFloors = new Map<string, Group>();
+  const builtFloors = new Set<string>();
+  const floorBatches = new Map<string, Instance[][]>();
+  const pendingItems = new Map<string, Instance[]>();
+  const pendingColors = new Map<string, SeatVisualState | null>();
   let disposed = false;
   function add(item: Instance) {
     const { x, z } = item.position;
-    const key = JSON.stringify([
-      item.floorId,
-      Math.floor(x / size),
-      Math.floor(z / size),
-      !!item.seatId,
-      item.asset,
-      item.round,
-      item.solid?.uuid,
-    ]);
-    if (!batches.has(key)) batches.set(key, []);
-    batches.get(key)!.push(item);
+    const key =
+      item.floorId +
+      "|" +
+      Math.floor(x / size) +
+      "|" +
+      Math.floor(z / size) +
+      "|" +
+      (item.seatId ? "1" : "0") +
+      "|" +
+      (item.asset ?? "") +
+      "|" +
+      (item.round ? "1" : "0") +
+      "|" +
+      (item.solid?.uuid ?? "") +
+      "|" +
+      (item.customGeometry?.uuid ?? "") +
+      "|" +
+      (item.customMaterial?.uuid ?? "");
+    let list = batches.get(key);
+    if (!list) {
+      list = [];
+      batches.set(key, list);
+    }
+    list.push(item);
   }
   for (const f of doc.floors) {
     const layer = new Group();
@@ -190,10 +217,13 @@ function build(doc: VenueDocument, options: ThreeOptions) {
       c = Math.cos(angle),
       s = Math.sin(angle);
     const asset = resolveEntityAssetKey(e, options.assets, options.assetKey);
-    const parts =
-      asset && options.assets?.has(asset) ? undefined : e.appearance?.parts;
+    const customGeometry = options.entityGeometry?.(e);
+    const customMaterial = options.entityMaterial?.(e);
+    const hasCustomGeo =
+      !!customGeometry || !!(asset && options.assets?.has(asset));
+    const parts = hasCustomGeo ? undefined : e.appearance?.parts;
     let solid: BufferGeometry | undefined;
-    if (e.outline && !parts?.length && !(asset && options.assets?.has(asset))) {
+    if (e.outline && !parts?.length && !hasCustomGeo) {
       const toLocal2 = (p: { x: number; z: number }) => {
         const x = p.x - e.position.x,
           z = p.z - e.position.z;
@@ -216,6 +246,8 @@ function build(doc: VenueDocument, options: ThreeOptions) {
       : [{ x: 0, z: 0, width: e.width, depth: e.depth }]) {
       add({
         asset,
+        customGeometry,
+        customMaterial,
         solid,
         part,
         partId: part.id,
@@ -271,29 +303,81 @@ function build(doc: VenueDocument, options: ThreeOptions) {
     chair = chairGeometry(),
     material = new MeshBasicMaterial();
   for (const items of batches.values()) {
-    const first = items[0];
-    const asset =
-      first.asset === undefined ? undefined : options.assets?.get(first.asset);
-    const mesh = new InstancedMesh(
-      asset?.geometry ??
-        first.solid ??
-        (first.seatId ? chair : first.round ? round : geometry),
-      asset?.material ?? material,
-      items.length,
-    );
-    identities.set(mesh, items);
-    items.forEach((item, index) => {
-      write(mesh, index, item);
-      mesh.setColorAt(index, new Color(item.color));
+    const fid = items[0].floorId;
+    let list = floorBatches.get(fid);
+    if (!list) {
+      list = [];
+      floorBatches.set(fid, list);
+    }
+    list.push(items);
+    for (const item of items) {
       const id = item.seatId ?? item.entityId;
-      if (!refs.has(id)) refs.set(id, []);
-      refs.get(id)!.push({ mesh, index, item });
-    });
-    mesh.computeBoundingSphere();
-    mesh.computeBoundingBox();
-    visibleFloors.get(items[0].floorId)!.add(mesh);
+      let bucket = pendingItems.get(id);
+      if (!bucket) {
+        bucket = [];
+        pendingItems.set(id, bucket);
+      }
+      bucket.push(item);
+    }
   }
   batches.clear();
+  function resolveColor(id: string, item: Instance) {
+    if (!pendingColors.has(id)) return item.color;
+    const raw = pendingColors.get(id);
+    const state = raw && (options.style?.(id, raw) ?? raw);
+    const key = state?.colorKey ?? "";
+    return (
+      state?.color ??
+      palette.get(key) ??
+      (key.startsWith("#") ? key : item.color)
+    );
+  }
+  function ensureFloorBuilt(floorId: string) {
+    if (builtFloors.has(floorId)) return;
+    builtFloors.add(floorId);
+    const queued = floorBatches.get(floorId);
+    if (!queued) return;
+    const layer = visibleFloors.get(floorId)!;
+    for (const items of queued) {
+      const first = items[0];
+      const asset =
+        first.asset === undefined
+          ? undefined
+          : options.assets?.get(first.asset);
+      const mesh = new InstancedMesh(
+        first.customGeometry ??
+          asset?.geometry ??
+          first.solid ??
+          (first.seatId ? chair : first.round ? round : geometry),
+        first.customMaterial ?? asset?.material ?? material,
+        items.length,
+      );
+      identities.set(mesh, items);
+      items.forEach((item, index) => {
+        write(mesh, index, item);
+        const id = item.seatId ?? item.entityId;
+        pendingItems.delete(id);
+        mesh.setColorAt(index, new Color(resolveColor(id, item)));
+        if (!refs.has(id)) refs.set(id, []);
+        refs.get(id)!.push({ mesh, index, item });
+      });
+      mesh.computeBoundingSphere();
+      mesh.computeBoundingBox();
+      layer.add(mesh);
+    }
+    floorBatches.delete(floorId);
+  }
+  if (options.lazyFloors && doc.floors.length > 0) {
+    const initial =
+      options.initialFloor !== undefined &&
+      visibleFloors.has(options.initialFloor)
+        ? options.initialFloor
+        : doc.floors[0].id;
+    ensureFloorBuilt(initial);
+    visibleFloors.forEach((layer, key) => (layer.visible = key === initial));
+  } else {
+    for (const f of doc.floors) ensureFloorBuilt(f.id);
+  }
   function identify(
     hit: Pick<Intersection, "object" | "instanceId">,
   ): Hit | undefined {
@@ -403,6 +487,11 @@ function build(doc: VenueDocument, options: ThreeOptions) {
     switchFloor(id?: string) {
       if (id !== undefined && !visibleFloors.has(id))
         throw new VenueError("UNKNOWN_FLOOR", "未知楼层", { floorId: id });
+      if (id === undefined) {
+        for (const key of visibleFloors.keys()) ensureFloorBuilt(key);
+      } else {
+        ensureFloorBuilt(id);
+      }
       visibleFloors.forEach(
         (layer, key) => (layer.visible = id === undefined || key === id),
       );
@@ -426,6 +515,8 @@ function build(doc: VenueDocument, options: ThreeOptions) {
     patch(changes: Iterable<readonly [string, SeatVisualState | null]>) {
       if (disposed) throw new VenueError("DISPOSED", "场景已释放");
       for (const [id, raw] of new Map(changes)) {
+        if (raw === null) pendingColors.delete(id);
+        else pendingColors.set(id, raw);
         const state = raw && (options.style?.(id, raw) ?? raw);
         for (const { mesh, index, item } of refs.get(id) ?? []) {
           const key = state?.colorKey ?? "";
@@ -458,6 +549,10 @@ function build(doc: VenueDocument, options: ThreeOptions) {
       material.dispose();
       group.clear();
       visibleFloors.clear();
+      builtFloors.clear();
+      floorBatches.clear();
+      pendingItems.clear();
+      pendingColors.clear();
       refs.clear();
       identities.clear();
       centers.clear();
@@ -465,6 +560,35 @@ function build(doc: VenueDocument, options: ThreeOptions) {
   };
   // 会话只改变位姿，保持实例编号、材质、楼层及已打补丁的颜色。
   let previous = doc;
+  function applyPose(
+    item: Instance,
+    p: Position3,
+    rotation: number,
+    entity?: VenueEntity,
+  ) {
+    const a = (rotation * Math.PI) / 180,
+      c = Math.cos(a),
+      s = Math.sin(a);
+    if (item.partId && entity) {
+      const part = entity.appearance?.parts?.find(
+        (pt) => pt.id === item.partId,
+      );
+      if (part) {
+        item.part = part;
+        item.width = part.width;
+        item.depth = part.depth;
+        item.height = Math.max(0.01, part.height ?? entity.height);
+      }
+    }
+    item.rotation = rotation;
+    item.position = item.part
+      ? {
+          x: p.x + c * item.part.x - s * item.part.z,
+          y: p.y,
+          z: p.z + s * item.part.x + c * item.part.z,
+        }
+      : { ...p };
+  }
   function sync(
     next: VenueDocument,
     moved?: (id: string, entity?: VenueEntity) => void,
@@ -479,35 +603,19 @@ function build(doc: VenueDocument, options: ThreeOptions) {
       if (!centers.has(id)) return;
       moved?.(id, entity);
       centers.set(id, { ...p });
+      for (const item of pendingItems.get(id) ?? []) {
+        applyPose(item, p, rotation, entity);
+      }
       for (const { mesh, index, item } of refs.get(id) ?? []) {
-        const a = (rotation * Math.PI) / 180,
-          c = Math.cos(a),
-          s = Math.sin(a);
-        if (item.partId && entity) {
-          const part = entity.appearance?.parts?.find(
-            (p) => p.id === item.partId,
-          );
-          if (part) {
-            item.part = part;
-            item.width = part.width;
-            item.depth = part.depth;
-            item.height = Math.max(0.01, part.height ?? entity.height);
-          }
-        }
-        item.rotation = rotation;
-        item.position = item.part
-          ? {
-              x: p.x + c * item.part.x - s * item.part.z,
-              y: p.y,
-              z: p.z + s * item.part.x + c * item.part.z,
-            }
-          : { ...p };
+        applyPose(item, p, rotation, entity);
         write(mesh, index, item);
         dirty.add(mesh);
       }
     }
     next.entities.forEach((e, i) => {
       if (e !== previous.entities[i]) {
+        for (const item of pendingItems.get(e.id) ?? [])
+          item.pickable = e.spatial?.pickable;
         for (const ref of refs.get(e.id) ?? [])
           ref.item.pickable = e.spatial?.pickable;
         update(e.id, e.position, e.rotation, e);

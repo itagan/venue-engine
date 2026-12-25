@@ -1,5 +1,9 @@
-import type { AllocationRequest, AllocationPreview, Solver } from "./seating";
-import { VenueError } from "@itagan/venue-model/viewer";
+import type {
+  AllocationRequest,
+  AllocationPreview,
+  Solver,
+} from "./seating.js";
+import { VenueError } from "@itagan/venue-engine";
 
 type Job = { input: AllocationRequest; timeoutMs: number };
 type Reply =

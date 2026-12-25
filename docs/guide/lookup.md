@@ -1,11 +1,11 @@
 # 查座、搜索与空间定位指南
 
-查座模块 `createLookup` 位于 `@itagan/venue-engine/seating`，无需引入编辑器、求解器或任何渲染库；空间索引与视口定位由 `@itagan/venue-engine/geometry` 与各查看器提供。
+查座模块 `createLookup` 位于 `@itagan/venue-seating`，无需引入编辑器或任何渲染库；空间索引与视口定位由 `@itagan/venue-engine/geometry` 与各查看器提供。
 
 ## 一、文本查座索引（`createLookup`）
 
 ```ts
-import { createLookup } from "@itagan/venue-engine/seating";
+import { createLookup } from "@itagan/venue-seating";
 
 const index = createLookup(doc.seats, (seat) => [
   seat.seatLabel,
@@ -110,10 +110,10 @@ if (impact.conflicts.length > 0) {
 }
 ```
 
-相比仅做 ID 集合比对的 `compareSeats`，`diffVenueDocuments` 进一步区分座位 `added` / `removed` / `moved` / `relabeled` / `propertyChanged` 与实体增删改，支持位置/旋转容差配置；原有 `compareSeats` 保持 100% 兼容。
+`diffVenueDocuments`（在 0.20 中完全替代旧 `compareSeats`）区分座位 `added` / `removed` / `moved` / `relabeled` / `propertyChanged` 与实体增删改，并支持位置/旋转容差与受保护对象冲突报告。
 
 ## 交叉引用
 
 - [智能排座算法与规则配置指南](./seating)
 - [二维选座查看器开发指南](./viewer)
-- [逐入口 API 声明：./geometry](/reference/geometry)、[./scene](/reference/scene)、[./seating](/reference/seating)
+- [逐入口 API 声明：./geometry](/reference/geometry)、[./scene](/reference/scene)、[@itagan/venue-seating](/reference/presets)

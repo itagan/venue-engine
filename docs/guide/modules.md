@@ -12,9 +12,9 @@
 | `packages/venue-interaction` | `@itagan/venue-interaction` | 无渲染手势状态机（平移/双指缩放）、对象拖动/旋转/吸附预览、辅助线与制图工具 | `@itagan/venue-geometry` |
 | `packages/venue-core` | `@itagan/venue-core` | 无画布编辑器状态机（`createEditor`）、差量快照历史（`history.ts`）、校验与冲突检查 | `@itagan/venue-model`、`@itagan/venue-interaction` |
 | `packages/venue-renderer` | `@itagan/venue-renderer` | PixiJS 渲染器：只读查看器（`viewer.ts`）、受控对象编辑器（`objects.ts`）、离线设计器（`sdk.ts`）、总览/详情分块缓存、WebGL 分片上传 | `pixi.js`（可选 peer）、`@itagan/venue-model`、`@itagan/venue-geometry`、`@itagan/venue-interaction` |
-| `packages/venue-engine` | `@itagan/venue-engine` | 对外聚合主包：新增 `scene`、`seating`、`assembly`、`session`、`checkpoints`、`drawing`、`components`、`rules`、`runs`、`pair-matching`、`worker`、`solid` | 以上各内部子包 |
+| `packages/venue-engine` | `@itagan/venue-engine` | 对外聚合主包：新增 `scene`、`assembly`、`session`、`checkpoints`、`drawing`、`solid`、`routing` | 以上各内部子包 |
 | `packages/venue-three` | `@itagan/venue-three` | 对外独立三维适配包：`createThreeVenue`、`createThreeEditor`、`createTransformHandles` | `@itagan/venue-engine`（peer）、`three`（peer） |
-| `packages/venue-seating` | `@itagan/venue-seating` | 轻量会场排座封装包：宿主命名预设工厂（`createRowBlock`、`createRoundTable`、`createRectTable`、`createStandingZone`、`createStage`）与排座 API 重导出 | `@itagan/venue-engine`（peer） |
+| `packages/venue-seating` | `@itagan/venue-seating` | 独立排座求解与封装包：求解器引擎（`seating`、`rules`、`runs`、`pair-matching`、`components`、`worker`、`backends`）与宿主命名预设工厂 | `@itagan/venue-engine`（peer） |
 
 ## 对外导出入口与构建边界
 
@@ -28,12 +28,11 @@
 | `@itagan/venue-engine/layout` | Node / 浏览器 | `pixi.js`、`venue-model`、`venue-core` | 排块、扇形、看台、拆合排 |
 | `@itagan/venue-engine/interaction` | Node / 浏览器 | `pixi.js`、`venue-placement`、`venue-core` | 手势与制图算法 |
 | `@itagan/venue-engine/scene` | Node / 浏览器（IndexedDB 可选） | `pixi.js`、`venue-placement`、`venue-core`、`venue-model/document` | 不可变快照、命令会话、组合碰撞、插件、序列化、状态流 |
-| `@itagan/venue-engine/seating` | Node / 浏览器 / Worker | `pixi.js`、`venue-placement`、`venue-core`、`venue-model/document` | 排座求解、连座滑窗、诊断、查座、Worker 客户端 |
 | `@itagan/venue-engine/viewer` | 浏览器（需 `pixi.js`） | `venue-placement`、`venue-core`、`venue-model/document` | 高性能二维只读选座查看器 |
 | `@itagan/venue-engine/objects` | 浏览器（需 `pixi.js`） | `venue-placement`、`venue-core`、`venue-model/document` | 无状态受控对象编辑器 |
 | `@itagan/venue-engine/editor` | 浏览器（需 `pixi.js`） | — | 自带撤销栈的离线场馆设计器 |
 | `@itagan/venue-engine/space` | Node / 浏览器 | 仅允许 `venue-geometry` 与 `solid.ts` | 纯几何原语、`SpatialPolicy` 策略辅助函数与 2D/2.5D `checkSightlines` |
-| `@itagan/venue-seating` | Node / 浏览器 / Worker | 无 Pixi/Three 依赖 | 会场排座预设工厂（宿主显式命名）与排座求解重导出 |
+| `@itagan/venue-seating` | Node / 浏览器 / Worker | 无 Pixi/Three 依赖 | 排座求解引擎（连座滑窗、诊断、查座、Worker 客户端）与会场排座预设工厂 |
 | `@itagan/venue-three` | 浏览器（需 `three`） | 不反向打包主包运行时 | 三维查看、编辑、变换手柄 |
 
 

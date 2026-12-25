@@ -1,7 +1,7 @@
-import { VenueError } from "@itagan/venue-model/viewer";
-import { auction } from "./pair-matching";
-import { conflictOf, type TableRule } from "./rules";
-import type { AllocationRequest, AllocationPreview } from "./seating";
+import { VenueError } from "@itagan/venue-engine";
+import { auction } from "./pair-matching.js";
+import { conflictOf, type TableRule } from "./rules.js";
+import type { AllocationRequest, AllocationPreview } from "./seating.js";
 
 /** Ordered undirected links. As with other pairs, each link applies when both endpoints are assigned. */
 export function adjacentRun(ids: readonly string[]): TableRule[] {

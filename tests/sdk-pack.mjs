@@ -121,7 +121,7 @@ try {
     import assert from "node:assert/strict";
     import { readFileSync } from "node:fs";
     const pkg = JSON.parse(readFileSync("./node_modules/@itagan/venue-engine/package.json", "utf8"));
-    assert.deepEqual(Object.keys(pkg.exports).sort(), [".", "./core", "./editor", "./geometry", "./interaction", "./layout", "./objects", "./profiles", "./routing", "./scene", "./seating", "./space", "./viewer"]);
+    assert.deepEqual(Object.keys(pkg.exports).sort(), [".", "./core", "./editor", "./geometry", "./interaction", "./layout", "./objects", "./profiles", "./routing", "./scene", "./space", "./viewer"]);
     import * as sdk from "@itagan/venue-engine";
     import * as core from "@itagan/venue-engine/core";
     assert.equal(typeof core.createEditor, "function");
@@ -130,7 +130,7 @@ try {
     assert.equal(typeof core.numberConflict, "function");
     assert.equal(typeof core.clone, "function");
     assert.ok(!("sample" in sdk));
-    for (const path of ["meeting", "performance"]) {
+    for (const path of ["meeting", "performance", "seating"]) {
       await assert.rejects(import("@itagan/venue-engine/" + path), {code:"ERR_PACKAGE_PATH_NOT_EXPORTED"});
     }
     import { clockwiseDegToYawRad, yawRadToClockwiseDeg, gridStep, viewportCull, entityBounds, documentBounds, createMinimapProjection } from "@itagan/venue-engine/geometry";
@@ -209,10 +209,9 @@ try {
     `
     import assert from "node:assert/strict";
     import { createRoundTable, solveAllocation } from "@itagan/venue-seating";
-    import { solveAllocation as engineSolver } from "@itagan/venue-engine/seating";
     import { createThreeVenue } from "@itagan/venue-three";
     assert.equal(createRoundTable({name:"A"}).block.kind, "table");
-    assert.equal(solveAllocation, engineSolver);
+    assert.equal(typeof solveAllocation, "function");
     assert.equal(typeof createThreeVenue, "function");
   `,
   ]);
@@ -229,7 +228,7 @@ try {
   );
   writeFileSync(
     join(cwd, "solver.js"),
-    'import {solveWorkerJob} from "@itagan/venue-engine/seating"; self.onmessage=async e=>self.postMessage(await solveWorkerJob(e.data))',
+    'import {solveWorkerJob} from "@itagan/venue-seating"; self.onmessage=async e=>self.postMessage(await solveWorkerJob(e.data))',
   );
   writeFileSync(
     join(cwd, "main.ts"),
@@ -239,8 +238,7 @@ try {
  import {createPixiViewer} from "@itagan/venue-engine/viewer";
  import {createSceneViewer} from "@itagan/venue-engine/profiles";
  import {mountObjectEditor} from "@itagan/venue-engine/objects";
- import {createWorkerSolver} from "@itagan/venue-engine/seating";
- import {createRoundTable, type RoundTableOptions} from "@itagan/venue-seating";
+ import {createWorkerSolver, createRoundTable, type RoundTableOptions} from "@itagan/venue-seating";
  const tableOptions: RoundTableOptions = {name:"A", seats:8};
  if(createRoundTable(tableOptions).block.capacity!==8) throw Error("packed presets");
  import {createThreeVenue} from "@itagan/venue-three";
@@ -343,7 +341,7 @@ try {
  const snapshot:VenueDocument=JSON.parse(JSON.stringify(doc));
  // @ts-expect-error Editable plans must be projected by the host.
  if(false)createPixiViewer(data);
- const viewer=createSceneViewer(snapshot,{preset:"performance"});
+ const viewer=createSceneViewer(snapshot,{profile:"high-density"});
  await viewer.mount(container);
  const id=doc.seats.at(-1)!.id;
  viewer.focusSeat(id);
@@ -661,7 +659,7 @@ try {
  document.body.dataset.bench=JSON.stringify({count,mobile,curved,coldReturn,warmP95:p95(warm),combinedP95:p95(combined),returnP95:p95(returns),returnMax:returns.at(-1),mixed:params.has("mixed"),samples,usage:big.textureBudget(),budget,detailBudget,dpr:devicePixelRatio,buffer:[container.querySelector("canvas")!.width,container.querySelector("canvas")!.height],uploads,uploadPixels,fullPixels,gpuDelta,sourceDelta,maxPixelDelta,atlasDiff,atlasOps:atlasOps.slice(0,4),atlasFrameP95:p95(atlasTimes),overviewUpdateP95:p95(overviewUpdates),heapReady,heapEnd:heap(),overviewSelectP95:p95(selectionFrames),load,patch,repainted:rendered[0],panP95:p95(timings),
   stress:stress?{continuous,overview:params.has("overview"),over20:framesMs.filter(ms=>ms>=20).length,frames:framesMs.length,batches:batchMs.length,p95:p95(framesMs),updateFrameP95:p95(batchMs),max:framesMs.at(-1)}:undefined});
  big.destroy();
- const constrained=createSceneViewer(large,{preset:"meeting",cacheBudget:{overviewBytes:1048576,rowBytes:0,stampBytes:0,releaseInactive:true}});
+ const constrained=createSceneViewer(large,{profile:"compact",cacheBudget:{overviewBytes:1048576,rowBytes:0,stampBytes:0,releaseInactive:true}});
  await constrained.mount(container);await frames();
  const used=constrained.textureBudget();
  if(!used.overviewBytes||used.overviewBytes>1048576||used.staticCanvasBytes||used.limits.rowBytes)throw Error("cache cap "+JSON.stringify(used));

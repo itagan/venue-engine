@@ -36,10 +36,10 @@ const doc = {
   seats: [],
 };
 
-// VenueError is both RangeError and VenueError
+// VenueError extends Error (not RangeError)
 const err = new VenueError("INVALID_ARGUMENT", "bad param", { field: "x" });
 assert.ok(err instanceof Error);
-assert.ok(err instanceof RangeError);
+assert.equal(err instanceof RangeError, false);
 assert.ok(isVenueError(err));
 assert.ok(isVenueError(err, "INVALID_ARGUMENT"));
 assert.equal(isVenueError(err, "UNKNOWN_FLOOR"), false);
@@ -86,13 +86,13 @@ assert.throws(
 
 console.log("venue-error tests passed");
 
-// Solver / rules / assembly validation errors carry stable codes (still RangeError).
+// Solver / rules / assembly validation errors carry stable codes (VenueError extends Error).
 {
   const { solveAllocation } =
-    await import("../packages/venue-engine/dist/seating.js");
+    await import("../packages/venue-seating/dist/index.js");
   await assert.rejects(
     solveAllocation({ revision: " ", people: [], seats: [], candidates: [] }),
-    (e) => isVenueError(e, "INVALID_ARGUMENT") && e instanceof RangeError,
+    (e) => isVenueError(e, "INVALID_ARGUMENT") && !(e instanceof RangeError),
   );
 }
 console.log("venue-error: structured solver errors ok");

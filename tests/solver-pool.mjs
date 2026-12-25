@@ -5,7 +5,7 @@ import {
   solveAllocation,
   expandCandidates,
   MAX_EXPANDED_CANDIDATES,
-} from "../packages/venue-engine/dist/seating.js";
+} from "../packages/venue-seating/dist/index.js";
 import { isVenueError } from "../packages/venue-engine/dist/scene.js";
 
 // ---- sparse candidate blocks equal the dense form

@@ -32,12 +32,17 @@ export {
   createRemoteSolver,
   createWorkerSolver,
   solveWorkerJob,
+  createSolverRegistry,
+  expandCandidates,
+  MAX_EXPANDED_CANDIDATES,
   adjacentRun,
   type Assignment,
   type AllocationRequest,
   type AllocationPreview,
   type AllocationWitness,
   type Solver,
+  type SolverBackend,
+  type SolverRegistry,
   type SeatingRules,
   type TableRule,
-} from "@itagan/venue-engine/seating";
+} from "./seating.js";

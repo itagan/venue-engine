@@ -5,7 +5,7 @@ import {
   solveWithDiagnostics,
   validatePreview,
   type AllocationRequest,
-} from "@itagan/venue-engine/seating";
+} from "@itagan/venue-seating";
 
 // 席位按物理顺序排列。第 3、4 席之间是过道。
 export function request(): AllocationRequest {

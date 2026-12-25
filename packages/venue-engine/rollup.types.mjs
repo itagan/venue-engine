@@ -4,7 +4,6 @@ export default Object.entries({
   space: "src/space.ts",
   routing: "src/routing.ts",
   scene: "src/scene.ts",
-  seating: "src/seating.ts",
   core: "src/core.ts",
   interaction: "../venue-interaction/src/index.ts",
   geometry: "../venue-geometry/src/index.ts",

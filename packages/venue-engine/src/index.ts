@@ -2,6 +2,7 @@
 export {
   readPlan,
   toVenueDocument,
+  syncVenueDocumentFromPlan,
   identityError,
   seatId,
   findStandingOverlaps,
@@ -29,6 +30,13 @@ export {
   type CustomParametricGenerator,
   type ParametricGenerator,
   type ParametricSpec,
+  VenueError,
+  isVenueError,
+  setVenueErrorMessages,
+  formatVenueError,
+  DEFAULT_VENUE_ERROR_MESSAGES,
+  type VenueErrorCode,
+  type VenueErrorMessages,
 } from "@itagan/venue-model";
 export {
   MAX_PARAMETRIC_SEATS,

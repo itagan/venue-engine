@@ -1,0 +1,248 @@
+import { describe, expect, it } from "vitest";
+import { BoxGeometry, InstancedMesh, MeshBasicMaterial } from "three";
+import {
+  block,
+  syncVenueDocumentFromPlan,
+  toVenueDocument,
+  type Plan,
+} from "@itagan/venue-model";
+import { createEditor } from "../../packages/venue-core/src/editor";
+import { createInteraction } from "../../packages/venue-interaction/src/editor";
+import { createEntityRegistry } from "../../packages/venue-renderer/src/entity-registry";
+import { projectDocument } from "../../packages/venue-renderer/src/project";
+import {
+  createThreeEditor,
+  createThreeVenue,
+} from "../../packages/venue-three/src/index";
+
+function makeMultiFloorPlan(): Plan {
+  return {
+    id: "v020-plan",
+    name: "Multi Floor Arena",
+    version: 1,
+    metersPerUnit: 0.05,
+    bands: [
+      { id: "std", name: "Standard", color: "#3b82f6" },
+      { id: "vip", name: "VIP", color: "#f59e0b" },
+    ],
+    areas: [
+      {
+        id: "f1",
+        name: "Floor 1",
+        elevation: 0,
+        blocks: [
+          block("rows", "A", 0, 0, "std", { rows: 2, cols: 3 }),
+          block("rows", "B", 200, 0, "vip", { rows: 2, cols: 2 }),
+        ],
+      },
+      {
+        id: "f2",
+        name: "Floor 2",
+        elevation: 5,
+        blocks: [
+          block("rows", "C", 0, 0, "std", { rows: 1, cols: 2 }),
+          block("stage", "StageF2", 100, 0, "std", { w: 120, h: 60 }),
+        ],
+      },
+    ],
+  };
+}
+
+describe("0.20 incremental document sync, entity registry, lazy 3D floors, and transactional interaction", () => {
+  it("syncVenueDocumentFromPlan reuses unchanged entity/seat references and updates dirty blocks", () => {
+    const plan = makeMultiFloorPlan();
+    const doc1 = toVenueDocument(plan);
+    const blockA = plan.areas[0].blocks[0];
+    const blockB = plan.areas[0].blocks[1];
+    const origEntityB = doc1.entities.find((e) => e.id === blockB.id)!;
+    const origSeatsB = doc1.seats.filter((s) => s.entityId === blockB.id);
+
+    blockA.x += 40;
+    const doc2 = syncVenueDocumentFromPlan(doc1, plan, [blockA.id]);
+
+    expect(
+      doc2.entities.find((e) => e.id === blockA.id)!.position.x,
+    ).toBeCloseTo(blockA.x * plan.metersPerUnit);
+    expect(doc2.entities.find((e) => e.id === blockB.id)).toBe(origEntityB);
+    expect(doc2.seats.filter((s) => s.entityId === blockB.id)).toEqual(
+      origSeatsB,
+    );
+    expect(doc2.seats.filter((s) => s.entityId === blockB.id)[0]).toBe(
+      origSeatsB[0],
+    );
+  });
+
+  it("syncVenueDocumentFromPlan recomputes sibling fan appearance.joined when an adjacent fan changes", () => {
+    const ed = createEditor({
+      id: "fan-plan",
+      name: "Fan Arena",
+      version: 1,
+      metersPerUnit: 0.05,
+      bands: [{ id: "std", name: "Standard", color: "#3b82f6" }],
+      areas: [{ id: "f1", name: "Floor 1", elevation: 0, blocks: [] }],
+    });
+    const fan1Id = ed.createFanSection({
+      rows: 2,
+      firstRowSeats: 4,
+      angle: 60,
+      x: 0,
+      y: 0,
+    });
+    ed.appendFan(1, 0);
+    const plan = ed.exportPlan();
+    const doc1 = toVenueDocument(plan);
+    expect(doc1.entities.find((e) => e.id === fan1Id)?.appearance?.joined).toBe(
+      true,
+    );
+
+    // Remove the second fan block while only reporting the removed block ID as changed.
+    const removedId = plan.areas[0].blocks[1].id;
+    plan.areas[0].blocks.splice(1, 1);
+    const doc2 = syncVenueDocumentFromPlan(doc1, plan, [removedId]);
+    expect(doc2.entities.find((e) => e.id === fan1Id)?.appearance?.joined).toBe(
+      false,
+    );
+  });
+
+  it("createEntityRegistry registers, lists, unregisters, validates, and wires defaultPickable into projectDocument", () => {
+    const reg = createEntityRegistry();
+    reg.register("stage", { defaultPickable: false });
+    reg.register("x-kiosk", {
+      defaultPickable: true,
+      metadata: { category: "service" },
+    });
+    expect(reg.has("x-kiosk")).toBe(true);
+    expect(reg.list()).toEqual(["stage", "x-kiosk"]);
+    expect(reg.get("x-kiosk")?.defaultPickable).toBe(true);
+
+    const doc = toVenueDocument(makeMultiFloorPlan());
+    const projected = projectDocument(doc, reg);
+    const f2Shapes = projected.floors.get("f2")!;
+    const stageShape = f2Shapes.find((s) => s.b.kind === "stage")!;
+    expect(stageShape.b.pickable).toBe(false);
+
+    // Explicit entity.spatial.pickable overrides registry defaultPickable.
+    const stageEntity = doc.entities.find((e) => e.kind === "stage")!;
+    stageEntity.spatial = { pickable: true };
+    const projectedOverride = projectDocument(doc, reg);
+    const stageOverride = projectedOverride.floors
+      .get("f2")!
+      .find((s) => s.b.kind === "stage")!;
+    expect(stageOverride.b.pickable).toBe(true);
+
+    expect(reg.unregister("x-kiosk")).toBe(true);
+    expect(reg.has("x-kiosk")).toBe(false);
+    expect(() => reg.register("  ", {})).toThrow();
+  });
+
+  it("createThreeVenue supports lazyFloors, deferred patch colors, and entityGeometry/entityMaterial hooks", () => {
+    const doc = toVenueDocument(makeMultiFloorPlan());
+    const f2Seat = doc.seats.find((s) => s.floorId === "f2")!;
+    const customGeo = new BoxGeometry(2, 2, 2);
+    const customMat = new MeshBasicMaterial({ color: "#123456" });
+    const scene = createThreeVenue(doc, {
+      lazyFloors: true,
+      initialFloor: "f1",
+      entityGeometry: (e) => (e.kind === "stage" ? customGeo : undefined),
+      entityMaterial: (e) => (e.kind === "stage" ? customMat : undefined),
+    });
+
+    const f1Group = scene.group.children.find((c) => c.name === "f1")!;
+    const f2Group = scene.group.children.find((c) => c.name === "f2")!;
+    expect(f1Group.children.length).toBeGreaterThan(0);
+    expect(f2Group.children.length).toBe(0);
+
+    // Patching a seat on an unbuilt floor buffers the color until switchFloor builds it.
+    scene.patch([[f2Seat.id, { color: "#ff0000" }]]);
+    scene.switchFloor("f2");
+    expect(f2Group.children.length).toBeGreaterThan(0);
+    expect(f2Group.visible).toBe(true);
+    expect(f1Group.visible).toBe(false);
+
+    const stageMesh = f2Group.children.find(
+      (child) =>
+        child instanceof InstancedMesh &&
+        child.geometry === customGeo &&
+        child.material === customMat,
+    );
+    expect(stageMesh).toBeDefined();
+
+    scene.dispose();
+    customGeo.dispose();
+    customMat.dispose();
+  });
+
+  it("createThreeEditor with lazyFloors syncs unbuilt floor poses before switchFloor", () => {
+    const doc = toVenueDocument(makeMultiFloorPlan());
+    const stageF2 = doc.entities.find(
+      (e) => e.floorId === "f2" && e.kind === "stage",
+    )!;
+    const origX = stageF2.position.x;
+    const editor = createThreeEditor(
+      { document: doc, geometryRevision: 1 },
+      { lazyFloors: true, initialFloor: "f1" },
+    );
+    // Move stage on unbuilt floor f2 while still viewing f1.
+    editor.commit({
+      documentId: doc.id,
+      baseRevision: 1,
+      edits: [
+        {
+          entityId: stageF2.id,
+          rotation: stageF2.rotation,
+          position: { ...stageF2.position, x: origX + 12 },
+        },
+      ],
+    });
+    editor.switchFloor("f2");
+    const f2Group = editor.group.getObjectByName("f2")!;
+    const stageMesh = f2Group.children.find(
+      (child) => child instanceof InstancedMesh && child.count === 1,
+    ) as InstancedMesh | undefined;
+    expect(stageMesh).toBeDefined();
+    const pos = editor.focus(stageF2.id);
+    expect(pos.x).toBeCloseTo(origX + 12);
+    // Verify the built InstancedMesh matrix also received the synced position.
+    const mat = stageMesh!.instanceMatrix.array;
+    expect(mat[12]).toBeCloseTo(origX + 12);
+    editor.dispose();
+  });
+
+  it("createInteraction drives edits through beginTransaction and rolls back cleanly on cancel", () => {
+    const ed = createEditor(makeMultiFloorPlan());
+    const b0 = ed.area.value.blocks[0];
+    const startX = b0.x;
+    const interaction = createInteraction(ed, {
+      worldAt: (e) => ({ x: e.clientX, y: e.clientY }),
+      screenAt: (x, y) => ({ x, y }),
+      scale: () => 1,
+      origin: () => ({ x: 0, y: 0 }),
+      pan: () => {},
+      capture: () => {},
+      release: () => {},
+      hint: () => {},
+      redraw: () => {},
+    });
+
+    // Click & drag first block then cancel -> transaction rolls back cleanly.
+    interaction.down({
+      clientX: b0.x,
+      clientY: b0.y,
+      button: 0,
+      pointerId: 1,
+      shiftKey: false,
+      altKey: false,
+    });
+    interaction.move({
+      clientX: b0.x + 50,
+      clientY: b0.y,
+      button: 0,
+      pointerId: 1,
+      shiftKey: false,
+      altKey: false,
+    });
+    interaction.cancel();
+    expect(ed.area.value.blocks[0].x).toBe(startX);
+    expect(ed.past.value.length).toBe(0);
+  });
+});

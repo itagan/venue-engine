@@ -1,15 +1,15 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 离线设计器
 
-`@itagan/venue-engine/editor` · `0.19.0-alpha.0` · [使用指南](/guide/editing) · [入口速查](/guide/api)
+`@itagan/venue-engine/editor` · `0.20.0-alpha.0` · [使用指南](/guide/editing) · [入口速查](/guide/api)
 
 ## 运行时导出
 
-`TOOL_DESCRIPTORS`、`VenueEditor`、`clone`、`createEditor`、`createInteraction`、`createScene`、`diffPlanChanges`、`names`、`numberConflict`、`readPlan`、`reconcilePlanBlocks`、`resolveToolDescriptors`、`tools`、`validate`
+`TOOL_DESCRIPTORS`、`VenueEditor`、`clone`、`createEditor`、`createEntityRegistry`、`createInteraction`、`createScene`、`diffPlanChanges`、`numberConflict`、`readPlan`、`reconcilePlanBlocks`、`resolveToolDescriptors`、`validate`
 
 ## 类型导出
 
-`CacheBudget`、`Cell`、`Editor`、`EditorChangeKind`、`EditorChangeSet`、`EditorChangeSource`、`EditorTool`、`EditorTransaction`、`EntityRenderContext`、`FanSection`、`Layout`、`Plan`、`ResolveToolDescriptorsOptions`、`StateFactory`、`Tool`、`ToolDescriptor`、`ToolGroup`、`ToolPoint`、`ViewerLabels`、`ViewerRenderHooks`、`ViewerTheme`
+`CacheBudget`、`Cell`、`Editor`、`EditorChangeKind`、`EditorChangeSet`、`EditorChangeSource`、`EditorTool`、`EditorTransaction`、`EntityRegistry`、`EntityRenderContext`、`EntitySpec`、`FanSection`、`LayerVisibility`、`Layout`、`Plan`、`ResolveToolDescriptorsOptions`、`StateFactory`、`Tool`、`ToolDescriptor`、`ToolGroup`、`ToolPoint`、`ViewerCameraOptions`、`ViewerGestureOptions`、`ViewerLabels`、`ViewerLodOptions`、`ViewerRenderHooks`、`ViewerTheme`
 
 ## 完整声明
 

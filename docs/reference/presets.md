@@ -1,15 +1,15 @@
 <!-- 通过 npm run docs:sync 更新 -->
-# 排座预设工厂
+# 排座求解与预设
 
-`@itagan/venue-seating` · `0.19.0-alpha.0` · [使用指南](/guide/seating) · [入口速查](/guide/api)
+`@itagan/venue-seating` · `0.20.0-alpha.0` · [使用指南](/guide/seating) · [入口速查](/guide/api)
 
 ## 运行时导出
 
-`adjacentRun`、`contiguousRun`、`createLookup`、`createRectTable`、`createRectTableEntity`、`createRemoteSolver`、`createRoundTable`、`createRoundTableEntity`、`createRowBlock`、`createStage`、`createStageEntity`、`createStandingZone`、`createStandingZoneEntity`、`createWorkerSolver`、`diagnoseAllocation`、`solveAllocation`、`solveWithDiagnostics`、`solveWorkerJob`、`validatePreview`
+`MAX_EXPANDED_CANDIDATES`、`adjacentRun`、`contiguousRun`、`createLookup`、`createRectTable`、`createRectTableEntity`、`createRemoteSolver`、`createRoundTable`、`createRoundTableEntity`、`createRowBlock`、`createSolverRegistry`、`createStage`、`createStageEntity`、`createStandingZone`、`createStandingZoneEntity`、`createWorkerSolver`、`diagnoseAllocation`、`expandCandidates`、`solveAllocation`、`solveWithDiagnostics`、`solveWorkerJob`、`validatePreview`
 
 ## 类型导出
 
-`AllocationPreview`、`AllocationRequest`、`AllocationWitness`、`Assignment`、`EntityPresetOptions`、`PresetEntity`、`PresetOptions`、`RectTableEntityOptions`、`RectTableOptions`、`RoundTableEntityOptions`、`RoundTableOptions`、`RowBlockOptions`、`SeatingRules`、`Solver`、`StageEntityOptions`、`StageOptions`、`StandingZoneEntityOptions`、`StandingZoneOptions`、`TableRule`
+`AllocationPreview`、`AllocationRequest`、`AllocationWitness`、`Assignment`、`EntityPresetOptions`、`PresetEntity`、`PresetOptions`、`RectTableEntityOptions`、`RectTableOptions`、`RoundTableEntityOptions`、`RoundTableOptions`、`RowBlockOptions`、`SeatingRules`、`Solver`、`SolverBackend`、`SolverRegistry`、`StageEntityOptions`、`StageOptions`、`StandingZoneEntityOptions`、`StandingZoneOptions`、`TableRule`
 
 ## 完整声明
 

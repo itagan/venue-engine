@@ -1,11 +1,11 @@
-import { createYielder } from "./yield";
+import { createYielder } from "./yield.js";
 import type {
   AllocationRequest,
   AllocationPreview,
   Solver,
   Assignment,
-} from "./seating";
-import type { SeatingRules, TableRule } from "./rules";
+} from "./seating.js";
+import type { SeatingRules, TableRule } from "./rules.js";
 
 /** Only split when neither a shared seat nor a rule connects the two components. */
 export async function solveComponents(

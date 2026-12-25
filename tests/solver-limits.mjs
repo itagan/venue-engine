@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { solveAllocation, validatePreview } from "@itagan/venue-engine/seating";
+import { solveAllocation, validatePreview } from "@itagan/venue-seating";
 
 // 每桌锁定一人，其余九人均首选另一桌已满的受限名额。
 const people = Array.from({ length: 10000 }, (_, i) => "p" + i);
@@ -204,7 +204,7 @@ console.log(
     }),
   );
 }
-import { adjacentRun } from "@itagan/venue-engine/seating";
+import { adjacentRun } from "@itagan/venue-seating";
 {
   const groups = Array.from({ length: 1000 }, (_, i) => [
     "a" + i,

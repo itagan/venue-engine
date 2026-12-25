@@ -101,7 +101,10 @@ export function createPixiViewer(
   const model = createViewer(data);
   const issues = options.validate?.(data);
   if (issues?.length) throw new VenueError("CONFLICT", issues.join(", "));
-  const { floors, scale: metersPerUnit } = projectDocument(data);
+  const { floors, scale: metersPerUnit } = projectDocument(
+    data,
+    options.entityRegistry,
+  );
   const space = createViewerSpace(
     data,
     floors,
@@ -125,7 +128,9 @@ export function createPixiViewer(
   };
   let themeVersion = 0;
   const labels = options.labels;
-  const renderHooks = options.renderHooks;
+  const renderHooks = options.entityRegistry
+    ? options.entityRegistry.toRenderHooks(options.renderHooks)
+    : options.renderHooks;
   const lodOverviewMinSeats = options.lod?.overviewMinSeats ?? 2000;
   const lodOverviewMaxScale = options.lod?.overviewMaxScale ?? 0.42;
   const lodDetailLabelMinScale = options.lod?.detailLabelMinScale ?? 1.65;

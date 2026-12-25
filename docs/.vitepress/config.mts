@@ -96,7 +96,6 @@ export default defineConfig({
           "objects",
           "editor",
           "scene",
-          "seating",
           "space",
           "routing",
           "presets",

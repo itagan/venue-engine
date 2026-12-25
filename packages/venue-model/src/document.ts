@@ -56,7 +56,94 @@ import type {
   ParametricGenerator,
   ParametricSpec,
   VenueDocument,
+  VenueEntity,
+  VenueSeat,
 } from "./scene";
+
+function projectBlock(
+  a: Plan["areas"][number],
+  b: Block,
+  scale: number,
+  styles: ReadonlySet<string>,
+): { entity: VenueEntity; seats: VenueSeat[] } {
+  const position = (p: { x: number; y: number }, height: number) => {
+    const point = { x: p.x * scale, y: a.elevation + height, z: p.y * scale };
+    if (
+      !Number.isFinite(point.x) ||
+      !Number.isFinite(point.y) ||
+      !Number.isFinite(point.z)
+    )
+      throw new VenueError("INVALID_ARGUMENT", "空间坐标无效");
+    return point;
+  };
+  const location = a.name + " / " + b.name + " / " + b.id;
+  if (b.kind === "standing" && !styles.has(b.band))
+    throw new VenueError("INVALID_ARGUMENT", location + " 引用了未知样式组");
+  const shape = geometry(b);
+  const entity: VenueEntity = {
+    id: b.id,
+    floorId: a.id,
+    kind: b.kind,
+    name: b.name,
+    section: b.section,
+    regionId: b.boundaryId,
+    position: position(b, b.z),
+    rotation: b.rotation,
+    width: (b.kind === "rows" ? shape.w : b.w) * scale,
+    depth: (b.kind === "rows" ? shape.h : b.h) * scale,
+    height: b.height,
+    rowSpacing: b.kind === "rows" ? b.step * scale : undefined,
+    styleId: b.band,
+    capacity: b.kind === "standing" ? b.capacity : undefined,
+    appearance: {
+      color: b.color,
+      tableShape: b.tableShape,
+      objectType: b.objectType,
+      fontSize: b.fontSize,
+      mirrored: b.mirrored,
+      fan: b.layout === "fan",
+      stadium: !!b.stadiumId,
+      joined:
+        b.layout === "fan" &&
+        a.blocks.some((other) => other !== b && sameRing(b, other)),
+      caption:
+        b.section ||
+        (b.rows > 1 && (b.start !== 1 || !b.letters) ? b.name : undefined),
+    },
+    outline: polygonPoints(b)?.map((p) => position(world(b, p), b.z)),
+    parametric: parametricOf(b, scale),
+  };
+  const projectedSeats: VenueSeat[] = [];
+  for (const s of shape.list) {
+    if (!styles.has(s.band))
+      throw new VenueError(
+        "INVALID_ARGUMENT",
+        location + " / " + s.id + " 引用了未知样式组",
+      );
+    const point = world(b, s);
+    projectedSeats.push({
+      rowIndex: s.rowIndex,
+      localX: s.x * scale,
+      id: s.id,
+      entityId: b.id,
+      floorId: a.id,
+      position: position(point, s.z),
+      rotation: b.rotation + s.angle,
+      rowLabel: s.row,
+      seatLabel: String(s.num),
+      accessible: !!s.accessible,
+      companion: !!s.companion,
+      aisleBefore: s.aisleBefore,
+      styleId: s.band,
+      autoRow: s.autoRow,
+      customRowLabel: !!s.rowLabel,
+      columnIndex: s.columnIndex,
+      hasNote: !!s.note,
+    });
+  }
+  return { entity, seats: projectedSeats };
+}
+
 // One-way projection. Plan retains the parametric authoring data and style palette.
 export function toVenueDocument(plan: Plan): VenueDocument {
   const styles = checkStructure(plan);
@@ -89,87 +176,127 @@ export function toVenueDocument(plan: Plan): VenueDocument {
   };
   for (const a of plan.areas) {
     doc.floors.push({ id: a.id, name: a.name, elevation: a.elevation });
-    const position = (p: { x: number; y: number }, height: number) => {
-      const point = { x: p.x * scale, y: a.elevation + height, z: p.y * scale };
-      if (
-        !Number.isFinite(point.x) ||
-        !Number.isFinite(point.y) ||
-        !Number.isFinite(point.z)
-      )
-        throw new VenueError("INVALID_ARGUMENT", "空间坐标无效");
-      return point;
-    };
     for (const b of a.blocks) {
-      const location = a.name + " / " + b.name + " / " + b.id;
-      if (b.kind === "standing" && !styles.has(b.band))
-        throw new VenueError(
-          "INVALID_ARGUMENT",
-          location + " 引用了未知样式组",
-        );
-      const shape = geometry(b);
-      doc.entities.push({
-        id: b.id,
-        floorId: a.id,
-        kind: b.kind,
-        name: b.name,
-        section: b.section,
-        regionId: b.boundaryId,
-        position: position(b, b.z),
-        rotation: b.rotation,
-        width: (b.kind === "rows" ? shape.w : b.w) * scale,
-        depth: (b.kind === "rows" ? shape.h : b.h) * scale,
-        height: b.height,
-        rowSpacing: b.kind === "rows" ? b.step * scale : undefined,
-        styleId: b.band,
-        capacity: b.kind === "standing" ? b.capacity : undefined,
-        appearance: {
-          color: b.color,
-          tableShape: b.tableShape,
-          objectType: b.objectType,
-          fontSize: b.fontSize,
-          mirrored: b.mirrored,
-          fan: b.layout === "fan",
-          stadium: !!b.stadiumId,
-          joined:
-            b.layout === "fan" &&
-            a.blocks.some((other) => other !== b && sameRing(b, other)),
-          caption:
-            b.section ||
-            (b.rows > 1 && (b.start !== 1 || !b.letters) ? b.name : undefined),
-        },
-        outline: polygonPoints(b)?.map((p) => position(world(b, p), b.z)),
-        parametric: parametricOf(b, scale),
-      });
-      for (const s of shape.list) {
-        if (!styles.has(s.band))
-          throw new VenueError(
-            "INVALID_ARGUMENT",
-            location + " / " + s.id + " 引用了未知样式组",
-          );
-        const point = world(b, s);
-        doc.seats.push({
-          rowIndex: s.rowIndex,
-          localX: s.x * scale,
-          id: s.id,
-          entityId: b.id,
-          floorId: a.id,
-          position: position(point, s.z),
-          rotation: b.rotation + s.angle,
-          rowLabel: s.row,
-          seatLabel: String(s.num),
-          accessible: !!s.accessible,
-          companion: !!s.companion,
-          aisleBefore: s.aisleBefore,
-          styleId: s.band,
-          autoRow: s.autoRow,
-          customRowLabel: !!s.rowLabel,
-          columnIndex: s.columnIndex,
-          hasNote: !!s.note,
-        });
-      }
+      const { entity, seats } = projectBlock(a, b, scale, styles);
+      doc.entities.push(entity);
+      for (const seat of seats) doc.seats.push(seat);
     }
   }
   return doc;
+}
+
+/**
+ * Incrementally synchronize a `VenueDocument` from an updated `Plan`, recomputing
+ * only entities and seats belonging to `changedBlockIds` while reusing unchanged
+ * entity/seat object references from `previous`. Falls back to `toVenueDocument`
+ * if document identity, scale, or floor elevations changed.
+ */
+export function syncVenueDocumentFromPlan(
+  previous: VenueDocument,
+  plan: Plan,
+  changedBlockIds: Iterable<string>,
+): VenueDocument {
+  const scale = plan.metersPerUnit;
+  if (
+    previous.id !== plan.id ||
+    previous.presentation?.metersPerUnit !== scale ||
+    previous.floors.length !== plan.areas.length ||
+    plan.areas.some(
+      (a, i) =>
+        previous.floors[i]?.id !== a.id ||
+        previous.floors[i]?.elevation !== a.elevation,
+    )
+  ) {
+    return toVenueDocument(plan);
+  }
+  const dirty = new Set(changedBlockIds);
+  if (dirty.size === 0) {
+    return {
+      ...previous,
+      name: plan.name,
+      presentation: {
+        ...previous.presentation,
+        metersPerUnit: scale,
+        palette: plan.bands.map(({ id, color }) => ({ id, color })),
+      },
+      floors: plan.areas.map((a) => ({
+        id: a.id,
+        name: a.name,
+        elevation: a.elevation,
+      })),
+    };
+  }
+  const styles = new Set(plan.bands.map((b) => b.id));
+  const prevEntities = new Map(previous.entities.map((e) => [e.id, e]));
+  const prevSeatsByEntity = new Map<string, VenueSeat[]>();
+  for (const s of previous.seats) {
+    let list = prevSeatsByEntity.get(s.entityId);
+    if (!list) {
+      list = [];
+      prevSeatsByEntity.set(s.entityId, list);
+    }
+    list.push(s);
+  }
+  // Fan blocks share ring adjacency (`appearance.joined`) across siblings in the same area.
+  const dirtyFanAreas = new Set<string>();
+  for (const a of plan.areas) {
+    let prevFanCount = 0;
+    const prevFanIds = new Set<string>();
+    for (const e of previous.entities) {
+      if (e.floorId === a.id && e.appearance?.fan) {
+        prevFanCount++;
+        prevFanIds.add(e.id);
+      }
+    }
+    let nextFanCount = 0;
+    let fanChanged = false;
+    for (const b of a.blocks) {
+      if (b.layout === "fan") {
+        nextFanCount++;
+        if (dirty.has(b.id) || !prevFanIds.has(b.id)) fanChanged = true;
+      }
+    }
+    if (fanChanged || prevFanCount !== nextFanCount) dirtyFanAreas.add(a.id);
+  }
+  const entities: VenueEntity[] = [];
+  const seats: VenueSeat[] = [];
+  for (const a of plan.areas) {
+    const areaFanDirty = dirtyFanAreas.has(a.id);
+    for (const b of a.blocks) {
+      const existing = prevEntities.get(b.id);
+      if (
+        !dirty.has(b.id) &&
+        !(areaFanDirty && b.layout === "fan") &&
+        existing &&
+        existing.floorId === a.id &&
+        existing.kind === b.kind
+      ) {
+        entities.push(existing);
+        const oldSeats = prevSeatsByEntity.get(b.id);
+        if (oldSeats) for (const s of oldSeats) seats.push(s);
+      } else {
+        const projected = projectBlock(a, b, scale, styles);
+        entities.push(projected.entity);
+        for (const s of projected.seats) seats.push(s);
+      }
+    }
+  }
+  return {
+    ...previous,
+    name: plan.name,
+    presentation: {
+      ...previous.presentation,
+      metersPerUnit: scale,
+      palette: plan.bands.map(({ id, color }) => ({ id, color })),
+    },
+    floors: plan.areas.map((a) => ({
+      id: a.id,
+      name: a.name,
+      elevation: a.elevation,
+    })),
+    entities,
+    seats,
+  };
 }
 
 const METER_PARAMS = ["w", "h", "gap", "step", "curve", "rise"] as const;

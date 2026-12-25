@@ -2,6 +2,7 @@ import type { Container } from "pixi.js";
 import type { VenueDocument, VenueSpatialFeature } from "@itagan/venue-model";
 import type { SeatVisualState } from "@itagan/venue-model/seat-state";
 import type { CacheBudget } from "./cache-budget";
+import type { EntityRegistry } from "./entity-registry";
 import type { LayerVisibility } from "./viewer-layers";
 import type {
   ViewerCameraOptions,
@@ -176,6 +177,8 @@ export interface PixiViewerOptions {
   labels?: ViewerLabels;
   /** LOD 切换与栅格化阈值 */
   lod?: ViewerLodOptions;
+  /** 声明式实体渲染与拾取能力注册表 */
+  entityRegistry?: EntityRegistry;
   /** 自定义座位与选中态绘制钩子 */
   renderHooks?: ViewerRenderHooks;
   /** 相机缩放范围与滚轮/捏合/平移开关 */
