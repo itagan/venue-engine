@@ -11,6 +11,7 @@ import {
 import {
   toVenueDocument,
   VenueError,
+  type Kind,
   type Plan,
   type Layout,
 } from "@itagan/venue-model";
@@ -93,6 +94,8 @@ export class VenueEditor {
     gesture?: ViewerGestureOptions;
     /** 图层显隐配置（支持 venue / overlays） */
     layers?: LayerVisibility;
+    /** 自定义默认块名前缀，覆盖 `make()` 的中性英文默认名 */
+    defaultBlockNames?: Partial<Record<Kind, string>>;
     /** 自定义工具栏裁剪、排序与元数据覆写配置 */
     tools?: ResolveToolDescriptorsOptions;
     /** 声明式实体渲染与能力注册表 */
@@ -100,7 +103,10 @@ export class VenueEditor {
     /** 自定义实体绘制钩子，与 Viewer 共享 `ViewerRenderHooks["drawEntity"]` 签名 */
     renderHooks?: Pick<ViewerRenderHooks, "drawEntity">;
   }) {
-    this.core = createEditor(options.data, { notify: options.notify });
+    this.core = createEditor(options.data, {
+      notify: options.notify,
+      defaultBlockNames: options.defaultBlockNames,
+    });
     this.resolvedTools = resolveToolDescriptors(options.tools);
     const renderHooks = options.entityRegistry
       ? options.entityRegistry.toRenderHooks(options.renderHooks)

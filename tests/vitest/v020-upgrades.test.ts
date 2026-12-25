@@ -243,6 +243,86 @@ describe("0.20 incremental document sync, entity registry, lazy 3D floors, and t
     });
     interaction.cancel();
     expect(ed.area.value.blocks[0].x).toBe(startX);
+    expect(b0.x).toBe(startX);
     expect(ed.past.value.length).toBe(0);
+  });
+
+  it("createInteraction seatMove cancel restores both area.value.blocks and original block reference overrides", () => {
+    const plan: Plan = {
+      id: "seat-move-plan",
+      name: "Seat Move",
+      version: 1,
+      metersPerUnit: 0.05,
+      bands: [{ id: "0", name: "Default", color: "#3b82f6" }],
+      areas: [{ id: "f1", name: "Floor 1", elevation: 0, blocks: [] }],
+    };
+    const ed = createEditor(plan);
+    const a = block("rows", "A", 0, 0, "0", {
+      cols: 3,
+      rotation: 90,
+      mirrored: true,
+    });
+    ed.add(a);
+    ed.choose("seat");
+    ed.seatMove.value = true;
+    const seat = ed.shapes.value[0].list[1];
+    ed.select([seat.id]);
+    const origin = { x: seat.y, y: seat.x };
+    const interaction = createInteraction(ed, {
+      worldAt: (e) => ({ x: e.clientX, y: e.clientY }),
+      screenAt: (x, y) => ({ x, y }),
+      scale: () => 1,
+      origin: () => ({ x: 0, y: 0 }),
+      pan: () => {},
+      capture: () => {},
+      release: () => {},
+      hint: () => {},
+      redraw: () => {},
+    });
+    // Use actual world coordinate of the seat to guarantee hit-test hits the seat.
+    const seatWorld = {
+      x: a.x - seat.y,
+      y: a.y + seat.x,
+    };
+    void origin;
+    interaction.down({
+      clientX: seatWorld.x,
+      clientY: seatWorld.y,
+      button: 0,
+      pointerId: 1,
+      shiftKey: false,
+      altKey: false,
+    });
+    expect(interaction.drag?.mode).toBe("seatMove");
+    interaction.move({
+      clientX: seatWorld.x + 36,
+      clientY: seatWorld.y + 34,
+      button: 0,
+      pointerId: 1,
+      shiftKey: false,
+      altKey: false,
+    });
+    expect(Object.keys(a.overrides).length).toBeGreaterThan(0);
+    interaction.cancel();
+    expect(ed.area.value.blocks[0].overrides).toEqual({});
+    expect(a.overrides).toEqual({});
+  });
+
+  it("createEditor supports localized defaultBlockNames with neutral English fallback", () => {
+    const ed = createEditor(makeMultiFloorPlan(), {
+      defaultBlockNames: { rows: "座位排", standing: "站区", text: "   " },
+    });
+    const r1 = ed.make("rows", { x: 0, y: 0 });
+    ed.add(r1);
+    const r2 = ed.make("rows", { x: 10, y: 0 });
+    const st = ed.make("standing", { x: 20, y: 0 });
+    const tb = ed.make("table", { x: 30, y: 0 });
+    const tx = ed.make("text", { x: 40, y: 0 });
+
+    expect(r1.name).toBe("座位排 1");
+    expect(r2.name).toBe("座位排 2");
+    expect(st.name).toBe("站区 1");
+    expect(tb.name).toBe("Table 1");
+    expect(tx.name).toBe("Text 1");
   });
 });

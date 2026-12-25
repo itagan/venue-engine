@@ -201,4 +201,68 @@ describe("diffVenueDocuments (I3)", () => {
       expect(isVenueError(err, "INVALID_ARGUMENT")).toBe(true);
     }
   });
+
+  it("supports ignoreMoved, conflictKinds allowlist, and minEntityCapacity constraints", () => {
+    const before = makeBaseDoc();
+    const after = structuredClone(before);
+    const s0 = after.seats[0];
+    const s1 = after.seats[1];
+    const pit = after.entities[2]; // capacity 100
+
+    s0.position.x += 0.5; // pure coordinate adjustment
+    s1.seatLabel = "999"; // relabelled
+    pit.capacity = 140; // standing zone expansion
+
+    // ignoreMoved + minEntityCapacity (140 >= 60): allows pure move & expansion, keeps relabel conflict
+    const expanded = diffVenueDocuments(before, after, {
+      protectedSeatIds: [s0.id, s1.id],
+      protectedEntityIds: [pit.id],
+      ignoreMoved: true,
+      minEntityCapacity: { [pit.id]: 60 },
+    });
+    expect(expanded.seats.moved).toEqual([s0.id]);
+    expect(expanded.conflicts).toEqual([
+      {
+        target: "seat",
+        id: s1.id,
+        kind: "relabelled",
+        fields: ["seatLabel"],
+      },
+    ]);
+
+    // Shrinking below minEntityCapacity emits capacityChanged conflict (Map form supported)
+    pit.capacity = 50;
+    const shrunk = diffVenueDocuments(before, after, {
+      protectedSeatIds: [s0.id, s1.id],
+      protectedEntityIds: [pit.id],
+      conflictKinds: ["removed", "relabelled", "capacityChanged"],
+      minEntityCapacity: new Map([[pit.id, 60]]),
+    });
+    expect(shrunk.conflicts).toEqual([
+      {
+        target: "seat",
+        id: s1.id,
+        kind: "relabelled",
+        fields: ["seatLabel"],
+      },
+      {
+        target: "entity",
+        id: pit.id,
+        kind: "capacityChanged",
+        fields: ["capacity"],
+      },
+    ]);
+
+    // Validation rejects unknown conflict kind and negative minEntityCapacity
+    expect(() =>
+      diffVenueDocuments(before, after, {
+        conflictKinds: ["unknown" as never],
+      }),
+    ).toThrow();
+    expect(() =>
+      diffVenueDocuments(before, after, {
+        minEntityCapacity: { [pit.id]: -5 },
+      }),
+    ).toThrow();
+  });
 });

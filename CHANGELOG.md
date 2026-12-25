@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+## [0.20.0-alpha.1]
+
+- **P0 — `createInteraction` `seatMove` 取消回滚原块引用**：修复 `cancel()` 在 `activeDrag.tx?.active` 时跳过 `translateSeats(0, 0, true)` 与 `poses` 恢复导致调用方既有块引用 `overrides` 残留脏数据的问题，确保权威状态与既有块引用一致。
+- **P1 — `createEditor` / `VenueEditor` 默认块名本地化入口与迁移说明**：新增可选 `defaultBlockNames?: Partial<Record<Kind, string>>` 覆盖 `make()` 默认中性英文块名前缀（未指定或空白项自动回退默认英文，非空项自动去首尾空白），并在 `docs/guide/migration.md` 补齐 `0.19 → 0.20` 变更说明。
+- **P1 — `diffVenueDocuments` 细粒度冲突过滤与站区最小容量约束**：`DiffVenueOptions` 新增 `conflictKinds`、`ignoreMoved` 与 `minEntityCapacity`（支持 `ReadonlyMap` 与 `Record`），支持忽略纯坐标移动冲突及仅在站区缩容低于已售门槛或删除受保护实体时报告冲突。
+- **P2 — `ResolveToolDescriptorsOptions.groups` 筛选与 JSDoc 清理**：`resolveToolDescriptors` 新增 `groups?: readonly ToolGroup[]` 分组筛选选项，清理 `TOOL_DESCRIPTORS` 指向已移除 `tools` 导出的过期 JSDoc。
+
 ## [0.20.0-alpha.0]
 
 - **破坏性变更（包边界收口、错误基类与历史 API 清理）**：

@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 离线设计器
 
-`@itagan/venue-engine/editor` · `0.20.0-alpha.0` · [使用指南](/guide/editing) · [入口速查](/guide/api)
+`@itagan/venue-engine/editor` · `0.20.0-alpha.1` · [使用指南](/guide/editing) · [入口速查](/guide/api)
 
 ## 运行时导出
 

@@ -770,10 +770,9 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     drag = undefined;
     if (activeDrag.tx?.active) {
       activeDrag.tx.cancel();
-    } else {
-      if (activeDrag.mode === "seatMove") activeDrag.translateSeats(0, 0, true);
-      for (const { b, ...pose } of activeDrag.poses) Object.assign(b, pose);
     }
+    if (activeDrag.mode === "seatMove") activeDrag.translateSeats(0, 0, true);
+    for (const { b, ...pose } of activeDrag.poses) Object.assign(b, pose);
     tooltip.value = "";
     port.release();
     redraw();

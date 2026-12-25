@@ -1,6 +1,13 @@
 # CHANGELOG 版本变更记录
 
-所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.20.0-alpha.0` 为当前预发布版本（`0.11.0-alpha.2` 已发布至 npm dist-tag `alpha`）；此前的 `*-local.0` 均为本地验证版本，未发布。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
+所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.20.0-alpha.1` 为当前预发布版本（`0.11.0-alpha.2` 已发布至 npm dist-tag `alpha`）；此前的 `*-local.0` 均为本地验证版本，未发布。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
+
+## [0.20.0-alpha.1]
+
+- **P0 — `seatMove` 取消回滚修复**：`createInteraction` 的 `cancel()` 在事务取消后同步恢复原块引用的 `overrides` 与位姿，消除取消后既有引用残留。
+- **P1 — 默认块名本地化与文档补齐**：`createEditor` / `VenueEditor` 新增 `defaultBlockNames?: Partial<Record<Kind, string>>`，并在 `migration.md` 补齐 `0.19 → 0.20` 块名中性化说明。
+- **P1 — `diffVenueDocuments` 冲突策略增强**：`DiffVenueOptions` 新增 `conflictKinds`、`ignoreMoved` 与 `minEntityCapacity`（支持 `Map` / `Record`）。
+- **P2 — 工具分组筛选与 JSDoc 清理**：`ResolveToolDescriptorsOptions` 新增 `groups?: readonly ToolGroup[]`，更新 `TOOL_DESCRIPTORS` 过期注释。
 
 ## [0.20.0-alpha.0]
 

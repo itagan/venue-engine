@@ -47,6 +47,7 @@
 | `compareSeats(prevSnap, nextSnap, referenced)` | `diffVenueDocuments(prevSnap.document, nextSnap.document, { protectedSeatIds: referenced })` | 统一使用 `diffVenueDocuments`，冲突项见 `diff.conflicts` |
 | `import { tools, names } from "@itagan/venue-engine/core"` | `import { TOOL_DESCRIPTORS, resolveToolDescriptors } from "@itagan/venue-engine/core"` | 框架无关工具元数据，支持按需筛选、覆盖与扩展 |
 | 自定义 `InteractionHost` 实现 `snapshot()` / `commit(before)` | 实现 `beginTransaction(label?)`（返回 `preview` / `commit` / `cancel`） | 拖拽交互统一由事务驱动并在取消时原子回滚 |
+| `createEditor.make()` 默认中文块名（`"座位排 1"` 等） | 默认中性英文块名（`"Rows 1"` / `"Table 1"` / `"Standing 1"` / `"Stage 1"` / `"Text 1"`） | 如需本地化前缀，通过 `createEditor` / `VenueEditor` 的 `defaultBlockNames` 传入 |
 
 ## 0.9 枚举英文化破坏性迁移表
 

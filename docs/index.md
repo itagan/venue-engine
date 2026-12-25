@@ -4,7 +4,7 @@ layout: home
 hero:
   name: "@itagan/venue-engine"
   text: 通用场馆空间引擎
-  tagline: 0.20.0-alpha.0 · 场馆建模、二维与三维协同编辑、选座及智能排座
+  tagline: 0.20.0-alpha.1 · 场馆建模、二维与三维协同编辑、选座及智能排座
   actions:
     - theme: brand
       text: 快速入门

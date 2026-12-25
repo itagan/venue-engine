@@ -10,6 +10,23 @@ export interface DiffVenueOptions {
   protectedSeatIds?: Iterable<string>;
   /** Host-supplied protected entity IDs (e.g. standing zones with allocations). */
   protectedEntityIds?: Iterable<string>;
+  /**
+   * Optional allowlist of conflict kinds to include in `conflicts`.
+   * When omitted, all conflict kinds are reported.
+   */
+  conflictKinds?: readonly VenueDiffConflict["kind"][];
+  /**
+   * When `true`, excludes `"moved"` conflicts for both seats and entities
+   * (factual movement is still recorded in `seats.moved` / `entities.updated`).
+   */
+  ignoreMoved?: boolean;
+  /**
+   * Optional per-entity minimum capacity constraint (e.g. sold/allocated count).
+   * When provided for an entity ID, a `"capacityChanged"` conflict is emitted
+   * only if the updated capacity is missing or strictly below the minimum.
+   */
+  minEntityCapacity?:
+    ReadonlyMap<string, number> | Readonly<Record<string, number>>;
 }
 
 export type SeatChangeField =
@@ -182,6 +199,35 @@ function diffEntityFields(
   return fields;
 }
 
+const VALID_CONFLICT_KINDS: ReadonlySet<VenueDiffConflict["kind"]> = new Set([
+  "removed",
+  "moved",
+  "relabelled",
+  "attributeChanged",
+  "capacityChanged",
+]);
+
+function normalizeMinCapacity(
+  input: DiffVenueOptions["minEntityCapacity"],
+): Map<string, number> {
+  const result = new Map<string, number>();
+  if (!input) return result;
+  const entries: Iterable<[string, number]> =
+    input instanceof Map
+      ? input.entries()
+      : Object.entries(input as Readonly<Record<string, number>>);
+  for (const [id, min] of entries) {
+    if (typeof min !== "number" || !Number.isFinite(min) || min < 0) {
+      throw new VenueError("INVALID_ARGUMENT", "Invalid minEntityCapacity", {
+        entityId: id,
+        minCapacity: min,
+      });
+    }
+    result.set(id, min);
+  }
+  return result;
+}
+
 /**
  * Pure, headless geometry & structural diff between two validated `VenueDocument`
  * instances, classifying seat/entity changes and reporting conflicts on
@@ -212,6 +258,23 @@ export function diffVenueDocuments(
     });
   }
 
+  const allowedConflictKinds = new Set<VenueDiffConflict["kind"]>(
+    options?.conflictKinds ?? VALID_CONFLICT_KINDS,
+  );
+  if (options?.conflictKinds) {
+    for (const kind of options.conflictKinds) {
+      if (!VALID_CONFLICT_KINDS.has(kind)) {
+        throw new VenueError("INVALID_ARGUMENT", "Invalid conflict kind", {
+          kind,
+        });
+      }
+    }
+  }
+  if (options?.ignoreMoved) {
+    allowedConflictKinds.delete("moved");
+  }
+  const minCapacityMap = normalizeMinCapacity(options?.minEntityCapacity);
+
   const protectedSeats = new Set(options?.protectedSeatIds ?? []);
   const protectedEntities = new Set(options?.protectedEntityIds ?? []);
 
@@ -229,12 +292,17 @@ export function diffVenueDocuments(
   const seatAttributeChanged: SeatDiffEntry[] = [];
   let seatRetained = 0;
   const conflicts: VenueDiffConflict[] = [];
+  const pushConflict = (conflict: VenueDiffConflict) => {
+    if (allowedConflictKinds.has(conflict.kind)) {
+      conflicts.push(conflict);
+    }
+  };
 
   for (const prev of before.seats) {
     if (!afterSeats.has(prev.id)) {
       seatRemoved.push(prev.id);
       if (protectedSeats.has(prev.id)) {
-        conflicts.push({ target: "seat", id: prev.id, kind: "removed" });
+        pushConflict({ target: "seat", id: prev.id, kind: "removed" });
       }
     }
   }
@@ -270,7 +338,7 @@ export function diffVenueDocuments(
     if (moveFields.length > 0) {
       seatMoved.push(next.id);
       if (isProtected) {
-        conflicts.push({
+        pushConflict({
           target: "seat",
           id: next.id,
           kind: "moved",
@@ -281,7 +349,7 @@ export function diffVenueDocuments(
     if (labelFields.length > 0) {
       seatRelabelled.push(next.id);
       if (isProtected) {
-        conflicts.push({
+        pushConflict({
           target: "seat",
           id: next.id,
           kind: "relabelled",
@@ -297,7 +365,7 @@ export function diffVenueDocuments(
         fields: attrFields,
       });
       if (isProtected) {
-        conflicts.push({
+        pushConflict({
           target: "seat",
           id: next.id,
           kind: "attributeChanged",
@@ -322,8 +390,8 @@ export function diffVenueDocuments(
   for (const prev of before.entities) {
     if (!afterEntities.has(prev.id)) {
       entityRemoved.push(prev.id);
-      if (protectedEntities.has(prev.id)) {
-        conflicts.push({ target: "entity", id: prev.id, kind: "removed" });
+      if (protectedEntities.has(prev.id) || minCapacityMap.has(prev.id)) {
+        pushConflict({ target: "entity", id: prev.id, kind: "removed" });
       }
     }
   }
@@ -342,20 +410,33 @@ export function diffVenueDocuments(
         floorId: next.floorId,
         fields,
       });
-      if (protectedEntities.has(next.id)) {
-        if (fields.includes("capacity")) {
-          conflicts.push({
+      const isProtectedEntity = protectedEntities.has(next.id);
+      const minCap = minCapacityMap.get(next.id);
+      if (fields.includes("capacity")) {
+        if (minCap !== undefined) {
+          if (next.capacity === undefined || next.capacity < minCap) {
+            pushConflict({
+              target: "entity",
+              id: next.id,
+              kind: "capacityChanged",
+              fields: ["capacity"],
+            });
+          }
+        } else if (isProtectedEntity) {
+          pushConflict({
             target: "entity",
             id: next.id,
             kind: "capacityChanged",
             fields: ["capacity"],
           });
         }
+      }
+      if (isProtectedEntity) {
         const moveFields = fields.filter(
           (f) => f === "position" || f === "rotation",
         );
         if (moveFields.length > 0) {
-          conflicts.push({
+          pushConflict({
             target: "entity",
             id: next.id,
             kind: "moved",
@@ -366,7 +447,7 @@ export function diffVenueDocuments(
           (f) => f !== "capacity" && f !== "position" && f !== "rotation",
         );
         if (otherFields.length > 0) {
-          conflicts.push({
+          pushConflict({
             target: "entity",
             id: next.id,
             kind: "attributeChanged",

@@ -14,6 +14,8 @@ export interface ToolDescriptor {
 }
 
 export interface ResolveToolDescriptorsOptions {
+  /** Optional allowlist of tool groups to retain (e.g. `["draw"]`). */
+  groups?: readonly ToolGroup[];
   include?: readonly string[];
   exclude?: readonly string[];
   order?: readonly string[];
@@ -39,7 +41,7 @@ function cloneDescriptor(d: Readonly<ToolDescriptor>): ToolDescriptor {
 
 /**
  * Framework-agnostic metadata descriptors for all 11 built-in editor tools,
- * aligned 1-to-1 with `tools` in `editor.ts`.
+ * aligned 1-to-1 with the `Tool` union in `editor.ts`.
  */
 export const TOOL_DESCRIPTORS: readonly ToolDescriptor[] = Object.freeze([
   freezeDescriptor({
@@ -152,7 +154,7 @@ export const TOOL_DESCRIPTORS: readonly ToolDescriptor[] = Object.freeze([
 
 /**
  * Resolve a host toolbar's tool descriptor list from built-in tools plus optional
- * custom descriptors, include/exclude filters, custom ordering, and metadata overrides.
+ * custom descriptors, group/include/exclude filters, custom ordering, and metadata overrides.
  */
 export function resolveToolDescriptors(
   options?: ResolveToolDescriptorsOptions,
@@ -182,6 +184,11 @@ export function resolveToolDescriptors(
       byId.set(copy.id, copy);
       list.push(copy);
     }
+  }
+
+  if (options?.groups) {
+    const groupSet = new Set(options.groups);
+    list = list.filter((d) => groupSet.has(d.group));
   }
 
   if (options?.include) {

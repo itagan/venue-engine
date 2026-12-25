@@ -162,6 +162,48 @@ describe("TOOL_DESCRIPTORS & resolveToolDescriptors (E1)", () => {
     );
   });
 
+  it("supports filtering by groups and combining with custom/exclude", () => {
+    const drawOnly = resolveToolDescriptors({ groups: ["draw"] });
+    expect(drawOnly.map((d) => d.id)).toEqual([
+      "rows",
+      "table",
+      "standing",
+      "stage",
+      "text",
+      "boundary",
+    ]);
+
+    const filtered = resolveToolDescriptors({
+      groups: ["draw", "navigation"],
+      exclude: ["boundary"],
+      custom: [
+        {
+          id: "x-booth",
+          group: "draw",
+          labelKey: "tool.booth",
+          defaultLabel: "Booth",
+          iconKey: "booth",
+        },
+        {
+          id: "x-ruler",
+          group: "utility",
+          labelKey: "tool.ruler",
+          defaultLabel: "Ruler",
+          iconKey: "ruler",
+        },
+      ],
+    });
+    expect(filtered.map((d) => d.id)).toEqual([
+      "pan",
+      "rows",
+      "table",
+      "standing",
+      "stage",
+      "text",
+      "x-booth",
+    ]);
+  });
+
   it("rejects duplicate or empty custom tool IDs with VenueError", () => {
     try {
       resolveToolDescriptors({

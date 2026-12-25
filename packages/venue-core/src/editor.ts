@@ -55,6 +55,8 @@ export interface EditorOptions {
   toggleSeats?: boolean;
   state?: StateFactory;
   notify?: (message: string) => void;
+  /** Optional per-kind default name prefixes used by `make()` (defaults to neutral English names). */
+  defaultBlockNames?: Partial<Record<Kind, string>>;
 }
 export type Tool =
   | "select"
@@ -436,6 +438,16 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
       select(next);
     });
   }
+  const blockNames: Record<Kind, string> = {
+    ...DEFAULT_BLOCK_NAMES,
+    ...(options.defaultBlockNames
+      ? Object.fromEntries(
+          Object.entries(options.defaultBlockNames)
+            .filter(([, v]) => typeof v === "string" && v.trim().length > 0)
+            .map(([k, v]) => [k, (v as string).trim()]),
+        )
+      : {}),
+  };
   function make(kind: Kind, p: Point) {
     const defaults = {
       rows: {
@@ -453,7 +465,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     };
     return block(
       kind,
-      unique(DEFAULT_BLOCK_NAMES[kind], area.value.blocks),
+      unique(blockNames[kind], area.value.blocks),
       p.x,
       p.y,
       band.value,
