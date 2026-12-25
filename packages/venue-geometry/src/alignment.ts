@@ -298,8 +298,8 @@ export function snapBoxTranslation<T = unknown>(
   const rx = resolveAxis(
     "x",
     [
-      { value: moving.minX, edge: "min" },
       { value: (moving.minX + moving.maxX) / 2, edge: "center" },
+      { value: moving.minX, edge: "min" },
       { value: moving.maxX, edge: "max" },
     ],
     movedYMin,
@@ -314,8 +314,8 @@ export function snapBoxTranslation<T = unknown>(
   const ry = resolveAxis(
     "y",
     [
-      { value: moving.minY, edge: "min" },
       { value: (moving.minY + moving.maxY) / 2, edge: "center" },
+      { value: moving.minY, edge: "min" },
       { value: moving.maxY, edge: "max" },
     ],
     movedXMin,
