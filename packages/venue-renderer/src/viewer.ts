@@ -2,9 +2,10 @@ import { resolveRenderResolution } from "./cache-budget";
 export type { CacheBudget } from "./cache-budget";
 import { createViewerLayers, type LayerVisibility } from "./viewer-layers";
 export type { LayerVisibility, WorldLayerOptions } from "./viewer-layers";
-import { bindPointers } from "./pointers";
+import { mountViewerCanvas } from "./viewer-mount";
+import type { bindPointers } from "./pointers";
 import { Application, Container, Graphics } from "pixi.js";
-import { CameraContainer } from "./camera";
+import type { CameraContainer } from "./camera";
 import { createViewer, VenueError } from "@itagan/venue-model/viewer";
 import {
   createSeatStateStore,
@@ -73,7 +74,7 @@ export type {
   ViewerViewportState,
 };
 import { projectDocument } from "./project";
-import { bindViewerCamera } from "./viewer-camera";
+import type { bindViewerCamera } from "./viewer-camera";
 import { createViewerPipeline } from "./viewer-pipeline";
 import { createViewerSpace } from "./viewer-space";
 import { createViewerMarquee } from "./viewer-marquee";
@@ -458,53 +459,38 @@ export function createPixiViewer(
       );
     host = element;
     try {
-      await app.init({
-        autoStart: false,
-        backgroundAlpha: 0,
-        antialias: !compact,
-        autoDensity: true,
-        resolution: resolveRenderResolution(options.maxResolution, compact),
-        preference: "webgl",
-      });
-      if (closed) {
-        app.destroy(true);
-        return;
-      }
-      initialized = true;
-      canvasEl = app.canvas;
-      pipeline.attach(canvasEl);
-      pointerEvents.attach(canvasEl);
-      if (labels?.canvasAriaLabel)
-        canvasEl.setAttribute("aria-label", labels.canvasAriaLabel);
-      host.appendChild(app.canvas);
-      view = new CameraContainer();
-      app.stage.addChild(view);
-      if (options.screenOverlay)
-        app.stage.addChild(options.screenOverlay.layer);
-      app.stage.addChild(marquee.layer);
-      if (theme.background) app.renderer.background.color = theme.background;
-      layers.attach(view);
-      pointers = bindPointers(app.canvas, view, () => redraw(true), {
-        pan: options.camera?.pan,
-        mouseTapSlop: options.gesture?.mouseTapSlop,
-        touchTapSlop: options.gesture?.touchTapSlop,
-        marquee: marquee.port,
-        tap(e) {
+      const mounted = await mountViewerCanvas({
+        app,
+        element,
+        compact,
+        maxResolution: options.maxResolution,
+        canvasAriaLabel: labels?.canvasAriaLabel,
+        background: theme.background,
+        screenOverlayLayer: options.screenOverlay?.layer,
+        marquee,
+        cameraOptions: options.camera,
+        gestureOptions: options.gesture,
+        attachLayers: (v) => layers.attach(v),
+        attachCanvas: (el) => {
+          initialized = true;
+          canvasEl = el;
+          pipeline.attach(el);
+          pointerEvents.attach(el);
+        },
+        getShapes: () => shapes,
+        dropVisible: () => cache.dropVisible(),
+        redraw,
+        onTap(e) {
           const hit = hitTest(e);
           if (options.onBeforePick?.(hit, e) === false) return;
           events.emitTap(hit);
         },
+        isClosed: () => closed,
       });
-      camera = bindViewerCamera(
-        app,
-        view,
-        host,
-        options.camera,
-        () => shapes,
-        () => cache.dropVisible(),
-        () => redraw(true),
-      );
-      redraw(true);
+      if (!mounted) return;
+      view = mounted.view;
+      pointers = mounted.pointers;
+      camera = mounted.camera;
     } catch (error) {
       events.emitError(error);
       destroy();
