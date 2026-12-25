@@ -317,7 +317,14 @@ export function projectViewerRowRail(
   const { floor, entityId, scale, screenHeight, metersPerUnit, seats } = ctx;
   const groups = new Map<
     string,
-    { sumX: number; sumZ: number; count: number }
+    {
+      sumX: number;
+      sumZ: number;
+      minX: number;
+      maxX: number;
+      count: number;
+      entityIds: Set<string>;
+    }
   >();
   for (const s of seats) {
     if (s.floorId !== floor) continue;
@@ -328,10 +335,23 @@ export function projectViewerRowRail(
     const label = rawLabel?.trim();
     if (!label) continue;
     let g = groups.get(label);
-    if (!g) groups.set(label, (g = { sumX: 0, sumZ: 0, count: 0 }));
+    if (!g) {
+      g = {
+        sumX: 0,
+        sumZ: 0,
+        minX: s.position.x,
+        maxX: s.position.x,
+        count: 0,
+        entityIds: new Set<string>(),
+      };
+      groups.set(label, g);
+    }
     g.sumX += s.position.x;
     g.sumZ += s.position.z;
+    if (s.position.x < g.minX) g.minX = s.position.x;
+    if (s.position.x > g.maxX) g.maxX = s.position.x;
     g.count++;
+    g.entityIds.add(s.entityId);
   }
   if (!groups.size) return [];
   const pitch =
@@ -348,15 +368,31 @@ export function projectViewerRowRail(
   );
   const out: ProjectedRowRailItem[] = [];
   for (const [rowLabel, g] of groups) {
+    const worldCenter = { x: g.sumX / g.count, z: g.sumZ / g.count };
+    const centerUnitY = worldCenter.z / metersPerUnit;
     const p = ctx.toGlobal({
-      x: g.sumX / g.count / metersPerUnit,
-      y: g.sumZ / g.count / metersPerUnit,
+      x: worldCenter.x / metersPerUnit,
+      y: centerUnitY,
     });
     if (p.y < -height || p.y > screenHeight + height) continue;
+    const pMin = ctx.toGlobal({
+      x: g.minX / metersPerUnit,
+      y: centerUnitY,
+    });
+    const pMax = ctx.toGlobal({
+      x: g.maxX / metersPerUnit,
+      y: centerUnitY,
+    });
     out.push({
       rowLabel,
+      screenX: p.x,
       screenY: p.y,
+      minScreenX: Math.min(pMin.x, pMax.x),
+      maxScreenX: Math.max(pMin.x, pMax.x),
       height,
+      seatCount: g.count,
+      entityIds: [...g.entityIds],
+      worldCenter,
       floorId: floor,
     });
   }
