@@ -27,6 +27,8 @@ await viewer.mount(container); // container 必须已挂载且具备非零宽高
 |---|---|---|---|
 | `chunkSize` | `number` | 内置分块上限 | 详情视图每个分块的最大座位数（大看台常用 `128`） |
 | `renderProfile` | `"auto" \| "quality" \| "compact"` | `"auto"` | `auto` 在 ≥10,000 席且支持触控或设备内存 ≤4 GB 时启用 `compact` |
+| `renderBackend` | `RenderBackendPreference` | `"auto"` | 渲染后端偏好与降级链；`"auto"` 等价 `["webgl", "canvas"]`，也可传 `"webgl"` / `"webgpu"` / `"canvas"` 或优先级数组 |
+| `onRenderBackendChange` | `(info: RenderBackendInfo) => void` | — | 渲染后端初始化完成或发生自动降级时回调实际命中的后端、失败来源与原因 |
 | `maxResolution` | `number` | `compact`: `1`；普通: `2` | 渲染分辨率 DPR 上限，有效范围 `1`–`4`（同样适用于 `profiles` / `objects` / `editor`） |
 | `textureWarningBytes` | `number` | `compact`: 20 MiB；普通: 56 MiB | 跨过估算纹理预算阈值时触发 `onTexturePressure`（仅告警，不强制限额） |
 | `onTexturePressure` | `(bytes: number) => void` | — | 跨过阈值时通知一次；在 `createSceneViewer` 的 `performance` / `meeting` 预设下默认先执行 `trimCaches()` 再调用此回调 |
@@ -124,9 +126,13 @@ const labels = viewer.projectLabels({
 | `onViewportChange(fn)` | 返回 `{ zoom, scale, center: { x, z } }`（`zoom = 100` 表示适屏） |
 | `pick(event)` / `pickEntity(event)` | 使用 `{ clientX, clientY }` 主动执行命中测试 |
 | `select(ids)` | 更新选中态（单独图层绘制，不重画总览矢量座位） |
-| `focusSeat(id)` / `focusEntity(id, opts?)` | 切至目标所在楼层并平移/缩放居中 |
+| `focusSeat(id, opts?)` / `focusEntity(id, opts?)` | 切至目标所在楼层并平移/缩放居中（支持 `durationMs` 缓动、`easing`、`bottomInset` 避让及 `onComplete` / `onCancel` 回调） |
 | `moveCenter(x, z)` | 将视口中心移至世界坐标（常用于小地图联动） |
-| `fit()` / `scale(k)` / `panBy(dx, dy)` | 适屏、缩放与像素平移 |
+| `fit(opts?)` / `scale(k)` / `panBy(dx, dy)` | 适屏（支持 `padding`、`bottomInset`、`durationMs`）、缩放与像素平移 |
+| `setCameraOptions(next)` / `getCameraOptions()` | 渲染后动态更新 `zoom`、`touchPinch`、`wheel`、`trackpadPinch`、`pan`、`minScale`、`maxScale` |
+| `getViewportMetrics(opts?)` | 返回 `scale`、`baseScale`、内容投影包围盒与 `overflowsX` / `overflowsY` / `overflows` 溢出判定 |
+| `projectRowRail(opts?)` | 投影可见座位排坐标，返回 `rowLabel`、`screenX`、`screenY`、`minScreenX`、`maxScreenX`、`height`、`seatCount`、`entityIds`、`worldCenter` |
+| `getRenderBackend()` | 返回当前实际运行中的渲染后端（`"webgl" \| "webgpu" \| "canvas"`） |
 | `switchFloor(floorId)` | 切换可见楼层 |
 
 ## 小地图双向坐标投影
@@ -349,3 +355,41 @@ aisles.invalidate();
 `releaseInactive` 默认关闭。打开后切换概览与细节时释放非活动缓存，查看器跳过 `prepareOverview()` 预热。可用 `trimCaches()` 主动清理，编辑器会在下次绘制重建当前需要的资源。
 
 `textureBudget().limits` 返回生效限额，`overviewBytes`、`rowBytes`、`staticCanvasBytes` 分别报告当前 RGBA8 像素估算。查看器的 `textureWarningBytes` 仍只对概览与行纹理之和告警。这些限额不覆盖主画布、底图、文字、空间索引、驱动副本或整个应用内存。
+
+## 影院与演出选座增强（0.25–0.26）
+
+针对电影票/演出移动端选座场景，SDK 提供了一套**零 UI 硬编码、全回调配置化**的底层能力组合：
+
+### 1. 平滑缓动聚焦与底部浮层避让
+
+`fit(options?)`、`focusSeat(id, options?)`、`focusSeats` 与 `focusBounds` 统一支持 `bottomInset`（避让底部选座卡片）、`durationMs`（对数缩放平滑补间）、自定义 `easing` 曲线以及 `onComplete` / `onCancel` 回调：
+
+```ts
+viewer.fit({ bottomInset: 140, padding: 16, durationMs: 240 });
+
+// 在业务校验通过后，平滑放大并避开底部购票卡片
+viewer.focusSeat(seatId, {
+  minScale: 2,
+  bottomInset: 140,
+  durationMs: 260,
+  easing: (t) => 1 - Math.pow(1 - t, 3),
+});
+```
+
+### 2. 小厅防误触锁死 / 超屏解锁策略
+
+利用 `getViewportMetrics()` 与运行时 `setCameraOptions()`，宿主可在适配完成后判断内容是否完整落入可用视口，自由决定是否锁定拖拽与手动缩放（含移动端双指捏合 `touchPinch`）：
+
+```ts
+function syncCameraLock() {
+  const m = viewer.getViewportMetrics({ bottomInset: 140, padding: 16 });
+  const interactive = m.overflows || m.scale > m.baseScale * 1.02;
+  viewer.setCameraOptions({ pan: interactive, zoom: interactive });
+}
+```
+
+### 3. 任意位置排号投影与跨后端动态图标
+
+- **`viewer.projectRowRail(opts?)`**：返回每一可见排的 `{ rowLabel, screenX, screenY, minScreenX, maxScreenX, height, seatCount, entityIds, worldCenter, floorId }`，并支持 `filter`、`formatRowLabel` 与 `seatPitchMeters` 定制，宿主可自由在左侧、右侧或排首尾贴边渲染排号栏。
+- **`SeatOverlay.icon`**：在 `setSeatOverlays` / `patchSeatOverlays` 中支持 `{ url, size, shape, offset }`（内置跨 WebGL / WebGPU / Canvas 2D 的 `OverlayIconCache` 去重纹理加载），适合渲染演员头像或联名角标；如需复杂 CSS/Lottie 动画，可继续结合 `projectMarkers()` + HTML 叠层。
+- **多后端降级与 3D 边界**：`createSceneSync` / `createSeatOverlaySync` 已同步从 `@itagan/venue-engine/scene` 导出，H5 可按需懒加载 `@itagan/venue-engine/profiles`；3D 包 `@itagan/venue-three` 当前维持 Three.js WebGL 渲染。

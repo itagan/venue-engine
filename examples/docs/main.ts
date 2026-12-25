@@ -1,5 +1,6 @@
 import { hall } from "./venue";
 import { show } from "./show";
+import { cinema } from "./cinema";
 import { custom } from "./custom";
 import { save } from "./storage";
 import { exportLayout, meeting } from "./edit";
@@ -64,6 +65,13 @@ async function run() {
   await frame();
   check(map.viewer.textureBudget().draws > 0, "绘制");
   map.close();
+  const cine = await cinema(host);
+  check(
+    cine.backend === "webgl" || cine.backend === "canvas" || cine.backend === "webgpu",
+    "多后端挂载",
+  );
+  check(cine.railCount > 0, "排号条投影");
+  cine.close();
   for (const mount of [vue2, vue3, react]) {
     const stop = mount(host);
     const end = performance.now() + 8000;
