@@ -5,7 +5,8 @@
 ## [Unreleased]
 
 - **`@itagan/venue-three`**：
-  - `mountThreeVenue` 新增 `patchMarkers`、`resetInput`、`input`、`onFocus`、`onPickTarget`、`setRoomShellOptions` 与 `LightingPalette` 自定义灯光调色板支持；`update(doc)` 自动重新绑定/解绑输入监听，并通过 `roomKey` 缓存避免房间尺寸未变时重复重建 `RoomShell`。
+  - `mountThreeVenue` 新增 `patchMarkers`、`resetInput`、`input`、`onFocus`、`onPickTarget`、`setRoomShellOptions`、`setMaxPixelRatio` 与 `LightingPalette` 自定义灯光调色板支持；`update(doc)` 自动重新绑定/解绑输入监听，并通过 `roomKey` 缓存避免房间尺寸未变时重复重建 `RoomShell`。
+  - **`@itagan/venue-engine/scene`**：新增 `createMarkerSync(target)` 统一 2D/3D 标记快照增量同步；更新 `docs/guide/quick-integration.md` 补充 `Plan/Block` 2D ↔ 3D 坐标口径。
   - `setCamera(pos, target, false)` 自动清空 `OrbitControls` 残留阻尼惯性；`webglcontextlost` 取消挂起帧并清空动画目标；`getRendererInfo()` 增加 `disposed` 守卫与 `try/catch` 兜底；`onPointerUp` 提前退出前重置 `pointerDown`。
 - **`@itagan/venue-engine/geometry`**：
   - 补齐导出既有的 `formatMeter`、`type RulerTick`、`normalizeAngle`、`quantizeRotation`、`type RotationPoint`；为 `alignment.ts` 中的 `snapTol`/`displayTol` 增加 `Math.max(0, ...)` 下界钳制。
