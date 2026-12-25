@@ -10,6 +10,53 @@ import type {
 } from "./viewer-types";
 import { computeFitSceneFrame, computeSceneWorldBounds } from "./layer";
 
+/**
+ * Ignore DOM Event / non-plain arguments (e.g. `@click="viewer.fit"`) and
+ * normalize numeric `FitOptions` fields so invalid values never corrupt camera state.
+ */
+export function sanitizeFitOptions(
+  fitOptions?: FitOptions,
+): FitOptions | undefined {
+  if (!fitOptions || typeof fitOptions !== "object") return undefined;
+  if (
+    (typeof Event !== "undefined" && fitOptions instanceof Event) ||
+    "isTrusted" in fitOptions ||
+    "currentTarget" in fitOptions
+  ) {
+    return undefined;
+  }
+  const out: FitOptions = {};
+  if (
+    typeof fitOptions.padding === "number" &&
+    Number.isFinite(fitOptions.padding)
+  ) {
+    out.padding = Math.max(0, fitOptions.padding);
+  }
+  if (
+    typeof fitOptions.bottomInset === "number" &&
+    Number.isFinite(fitOptions.bottomInset)
+  ) {
+    out.bottomInset = Math.max(0, fitOptions.bottomInset);
+  }
+  if (
+    typeof fitOptions.maxZoom === "number" &&
+    Number.isFinite(fitOptions.maxZoom) &&
+    fitOptions.maxZoom > 0
+  ) {
+    out.maxZoom = fitOptions.maxZoom;
+  }
+  if (
+    typeof fitOptions.durationMs === "number" &&
+    Number.isFinite(fitOptions.durationMs)
+  ) {
+    out.durationMs = Math.max(0, fitOptions.durationMs);
+  }
+  if (fitOptions.easing !== undefined) {
+    out.easing = fitOptions.easing;
+  }
+  return out;
+}
+
 /** Resize preserves the world centre in detail mode and refits an overview. */
 export function bindViewerCamera(
   app: Application,
@@ -57,9 +104,10 @@ export function bindViewerCamera(
   view.on("zoomed", redraw);
   view.on("moved", redraw);
   function fit(fitOptions?: FitOptions) {
-    const frame = computeFitSceneFrame(app, shapes(), undefined, fitOptions);
+    const safeOptions = sanitizeFitOptions(fitOptions);
+    const frame = computeFitSceneFrame(app, shapes(), undefined, safeOptions);
     base = frame.scale;
-    tween.apply(view, frame, fitOptions);
+    tween.apply(view, frame, safeOptions);
   }
   function resize() {
     const { clientWidth: w, clientHeight: h } = host;

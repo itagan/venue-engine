@@ -1,6 +1,11 @@
 # CHANGELOG 版本变更记录
 
-所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.26.0` 为当前预备发包版本（此前 `0.24.0` 已发布至 npm `latest`）。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
+所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.26.0` 已发布至 npm `latest`。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
+
+## [Unreleased]
+
+- **视口自适应入参守卫**：`viewer.fit(fitOptions?)` 新增 `sanitizeFitOptions`，自动忽略直接绑定 DOM 事件（如 Vue `@click="viewer.fit"`）传入的 `Event` / `PointerEvent` 对象，并对非法数值做安全归一化；在 Vue/React 模板中仍推荐显式使用 `@click="() => viewer.fit()"` 以满足 TypeScript 严格类型校验。
+- **编辑器撤销选区说明**：`createEditor` 的 `undo` / `redo` 在同楼层会保留当前工具（如 `"seat"`）与有效选区，不再强制退回 `"select"` 模式。
 
 ## [0.26.0]
 

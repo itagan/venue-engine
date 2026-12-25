@@ -8,6 +8,7 @@ import {
   computeFitSceneFrame,
   computeSceneWorldBounds,
 } from "../../packages/venue-renderer/src/layer";
+import { sanitizeFitOptions } from "../../packages/venue-renderer/src/viewer-camera";
 import { projectDocument } from "../../packages/venue-renderer/src/project";
 
 describe("runtime camera control and viewport metrics", () => {
@@ -231,5 +232,41 @@ describe("runtime camera control and viewport metrics", () => {
         (globalThis as { window?: unknown }).window = prevWindow;
       }
     }
+  });
+
+  it("ignores DOM Event objects and clamps invalid numeric fields in sanitizeFitOptions", () => {
+    expect(sanitizeFitOptions(undefined)).toBeUndefined();
+    const pointerEventLike = {
+      isTrusted: true,
+      currentTarget: {},
+      type: "click",
+    } as unknown as Parameters<typeof sanitizeFitOptions>[0];
+    expect(sanitizeFitOptions(pointerEventLike)).toBeUndefined();
+
+    expect(
+      sanitizeFitOptions({
+        padding: -8,
+        bottomInset: Number.NaN,
+        maxZoom: 0,
+        durationMs: -120,
+      }),
+    ).toEqual({
+      padding: 0,
+      durationMs: 0,
+    });
+
+    expect(
+      sanitizeFitOptions({
+        padding: 24,
+        bottomInset: 100,
+        maxZoom: 2,
+        durationMs: 260,
+      }),
+    ).toEqual({
+      padding: 24,
+      bottomInset: 100,
+      maxZoom: 2,
+      durationMs: 260,
+    });
   });
 });
