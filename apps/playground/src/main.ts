@@ -131,13 +131,39 @@ async function load(edit: boolean, reset = false) {
     } else {
       doc = toVenueDocument(plan);
       const start = performance.now();
-      viewer = createPixiViewer(doc, { labels });
+      let backendLabel = "WebGL 就绪";
+      viewer = createPixiViewer(doc, {
+        labels,
+        renderBackend: "auto",
+        onRenderBackendChange(info) {
+          backendLabel =
+            info.backend === "canvas"
+              ? "Canvas 2D 降级"
+              : info.backend === "webgpu"
+                ? "WebGPU 就绪"
+                : "WebGL 就绪";
+        },
+      });
+      const syncCinemaLock = () => {
+        if (!viewer || editing) return;
+        if (+size.value !== 120) {
+          viewer.setCameraOptions({ pan: true, zoom: true });
+          return;
+        }
+        const m = viewer.getViewportMetrics({ padding: 24 });
+        const allowMove = m.overflows || m.scale > m.baseScale * 1.02;
+        viewer.setCameraOptions({ pan: allowMove, zoom: allowMove });
+        el("hint").textContent = allowMove
+          ? "当前已放大/超屏，可自由拖动与缩放；点击「适应画布」恢复全览锁定。"
+          : "影院小厅全览完整可见，已自动锁定误触平移/缩放；点击「定位示例座位」体验缓动放大。";
+      };
       viewer.onPick(toggle);
+      viewer.onViewportChange(syncCinemaLock);
       viewer.onHover((id) => {
         if (editing || !viewer) return;
         const seat = id ? viewer.getSeat(id) : undefined;
         if (!seat) {
-          el("hint").textContent = defaultHint;
+          syncCinemaLock();
           return;
         }
         const name = doc.entities.find((e) => e.id === seat.entityId)?.name ?? "";
@@ -147,13 +173,15 @@ async function load(edit: boolean, reset = false) {
       await frame();
       await frame();
       first = performance.now() - start;
+      syncCinemaLock();
       refreshSelection();
+      el("live").textContent = backendLabel;
     }
 
     updateCount();
     metrics();
     message();
-    el("live").textContent = "WebGL 就绪";
+    if (editing) el("live").textContent = "编辑就绪";
   } catch (error) {
     message(String(error));
     el("live").textContent = "载入失败";
@@ -185,8 +213,14 @@ el("clear").onclick = () => {
   refreshSelection();
 };
 el("focus").onclick = () =>
-  viewer?.focusSeat(viewer.selection.at(-1) ?? target());
-el("fit").onclick = el("all").onclick = () => (viewer ?? editor)?.fit();
+  viewer?.focusSeat(viewer.selection.at(-1) ?? target(), {
+    durationMs: 260,
+    minScale: 1.8,
+  });
+el("fit").onclick = el("all").onclick = () => {
+  if (viewer) viewer.fit({ durationMs: 240 });
+  else editor?.fit();
+};
 el("plus").onclick = () => (viewer ?? editor)?.scale(1.25);
 el("minus").onclick = () => (viewer ?? editor)?.scale(0.8);
 el("undo").onclick = () => editor?.undo();

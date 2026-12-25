@@ -5,7 +5,24 @@ export const bands = ["#ec9054", "#169e8f", "#4d88d9", "#8875c9"].map(
 );
 export function fixture(total: number): Plan {
   const blocks: Block[] = [];
-  if (total === 1000) {
+  if (total === 120) {
+    blocks.push(
+      block("stage", "6号激光厅银幕", 0, -200, "0", {
+        w: 320,
+        h: 36,
+        color: "#21404d",
+      }),
+    );
+    blocks.push(
+      block("rows", "中央观影区", 0, 20, "1", {
+        cols: 12,
+        rows: 10,
+        step: 22,
+        gap: 24,
+        letters: false,
+      }),
+    );
+  } else if (total === 1000) {
     blocks.push(
       block("stage", "主 舞 台    /    STAGE", 0, -258, "0", {
         w: 372,

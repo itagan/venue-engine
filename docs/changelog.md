@@ -1,6 +1,14 @@
 # CHANGELOG 版本变更记录
 
-所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.24.0` 为当前稳定预备版本（已完成 14 个公开子入口 API 契约冻结与快照门禁；此前 `0.21.0-alpha.0` 已发布至 npm dist-tag `alpha`）。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
+所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.24.0` 为当前 npm `latest` 发布版本（此前 `0.21.0-alpha.0` 已发布至 `alpha`）；`0.25–0.26` 特性已在 `main` 分支合入就绪。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
+
+## [0.25.0–0.26.0 (main)]
+
+- **多渲染后端与自动降级**：新增 `ViewerRenderAdapter`、`resolveBackendChain`、`renderBackend`（默认 `"auto"` 按 `webgl → canvas` 自动回退，支持 `["webgpu", "webgl", "canvas"]`）、`onRenderBackendChange` 与 `viewer.getRenderBackend()`。
+- **跨后端 `SeatOverlay.icon` 与纹理缓存**：`SeatOverlay` 新增 `icon`（`url` / `size` / `shape` / `offset`）与 `OverlayIconCache`，兼容 WebGL / WebGPU / Canvas 2D 渲染演员头像或联名角标。
+- **运行时相机控制与视口溢出度量**：新增 `viewer.setCameraOptions` / `getCameraOptions`（含总控 `zoom` 与移动端 `touchPinch` 拦截）及 `viewer.getViewportMetrics({ padding, bottomInset })`（输出 `overflowsX / overflowsY / overflows`）。
+- **影院级交互与投影原语**：`fit`、`focusSeat`、`focusSeats`、`focusBounds`、`focusEntity` 统一支持 `durationMs`、`easing`、`onComplete`、`onCancel`；新增 `viewer.projectRowRail()`（输出 `screenX` / `screenY` / `minScreenX` / `maxScreenX` / `height` / `seatCount` / `entityIds` / `worldCenter`）。
+- **DX 与编辑器打磨**：`createSceneSync` / `createSeatOverlaySync` 同步从 `./scene` 导出以支持 H5 懒加载分包；`toSpatialVolumes` / `checkClearance` 补充实体中文名称兜底（`aLabel` / `bLabel`）；2D 站立区支持选中高亮；编辑器 `undo` / `redo` 同楼层保留有效选区。
 
 ## [0.24.0]
 
