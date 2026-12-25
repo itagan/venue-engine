@@ -60,7 +60,7 @@ export function polygonDraft(tool: ObjectTool, active: () => void) {
       if (
         !bounds ||
         ![bounds.x, bounds.y, bounds.w, bounds.h, y].every(Number.isFinite) ||
-        new Set(vertices.map((p) => JSON.stringify(p))).size !==
+        new Set(vertices.map((p) => `${p.x}\0${p.z}`)).size !==
           vertices.length ||
         !id.trim() ||
         !floorId.trim()
