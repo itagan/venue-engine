@@ -782,3 +782,8 @@ export {
   interpolateCamera2D,
   type CameraState2D,
 } from "./camera-tween";
+export {
+  createEntityRegistry,
+  type EntityRegistry,
+  type EntitySpec,
+} from "./entity-registry";

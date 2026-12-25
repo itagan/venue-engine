@@ -45,6 +45,12 @@ import type {
   ViewerTheme,
 } from "./theme";
 export type { EntityRenderContext, ViewerRenderHooks };
+import {
+  createEntityRegistry,
+  type EntityRegistry,
+  type EntitySpec,
+} from "./entity-registry";
+export { createEntityRegistry, type EntityRegistry, type EntitySpec };
 import { type Point } from "@itagan/venue-geometry";
 import { createOverview } from "./overview";
 import { createLayer, fitScene } from "./layer";
@@ -134,6 +140,8 @@ type Options = {
    * 返回 `false`/`void` 回退默认绘制。
    */
   renderHooks?: Pick<ViewerRenderHooks, "drawEntity">;
+  /** Declarative entity capability & 2D draw registry composed with `renderHooks`. */
+  entityRegistry?: EntityRegistry;
   /** `projectMarkers()` 的避让/间距/样式配置，语义同 `createSceneViewer`。 */
   markers?: MarkerOptions;
 };
@@ -293,7 +301,9 @@ export async function mountObjectEditor(
       !!hud,
       undefined,
       undefined,
-      options.renderHooks,
+      options.entityRegistry
+        ? options.entityRegistry.toRenderHooks(options.renderHooks)
+        : options.renderHooks,
     );
     ghosts.draw(activeFloor, scale, zoom);
     const chosen = new Set(ids);

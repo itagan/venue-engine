@@ -12,7 +12,7 @@ import type {
   VenueDocument,
 } from "@itagan/venue-engine/scene";
 import { stepCameraTween3D, type Vec3 } from "./camera-tween.js";
-import { createRoomShell } from "./room-shell.js";
+import { createRoomShell, type RoomShellOptions } from "./room-shell.js";
 import type { Hit, ThreeOptions } from "./index.js";
 
 export type LightingPreset = "neutral" | "light" | "dark";
@@ -64,12 +64,38 @@ export interface MountThreeVenueOptions extends ThreeOptions {
   showRoom?: boolean;
   /** Automatically hide room walls between the camera and center. Defaults to `true`. */
   hideNearWall?: boolean;
+  /** Optional room shell styling pass-through. */
+  roomShell?: RoomShellOptions;
+  /** Optional max polar angle on OrbitControls. Defaults to `Math.PI / 2 - 0.03`. */
+  maxPolarAngle?: number;
+  /** Accessible aria-label applied to the WebGL canvas element. */
+  ariaLabel?: string;
+  /** Called when the user begins dragging/zooming OrbitControls. */
+  onControlsStart?: () => void;
+  /** Called when WebGL context is lost so hosts can gracefully fall back to 2D. */
+  onContextLost?: (event: Event) => void;
   /** Called when the user clicks a pickable entity or seat. */
   onPick?: (hit: Hit) => void;
   /** Called after each rendered frame (useful for syncing DOM marker overlays). */
   onRender?: () => void;
   /** Called if WebGL context creation fails. */
   onError?: (error: unknown) => void;
+}
+
+export interface ProjectedThreeMarker {
+  readonly id: string;
+  readonly label: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly color: string;
+  readonly background: string;
+}
+
+export interface ThreeRendererInfo {
+  readonly label: string;
+  readonly software: boolean;
 }
 
 export interface ThreeVenueInstance {
@@ -82,6 +108,12 @@ export interface ThreeVenueInstance {
       }
     | undefined;
   pick(ndcX: number, ndcY: number, camera: PerspectiveCamera): Hit | undefined;
+  projectMarkers?: (
+    camera: PerspectiveCamera,
+    width: number,
+    height: number,
+    options?: { limit?: number },
+  ) => ProjectedThreeMarker[];
   dispose(): void;
 }
 
@@ -92,6 +124,9 @@ export interface ThreeVenueMount {
   readonly renderer: WebGLRenderer;
   update(doc: VenueDocument): void;
   setLighting(preset: LightingPreset): void;
+  setHideNearWall(enabled: boolean): void;
+  projectMarkers(limit?: number): ProjectedThreeMarker[];
+  getRendererInfo(): ThreeRendererInfo;
   patchSeatStates(
     changes: Iterable<readonly [string, SeatVisualState | null]>,
   ): void;
@@ -122,11 +157,15 @@ export function mountThreeVenueWith(
   });
   const maxDpr = options.maxPixelRatio ?? 2;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+  if (options.ariaLabel) {
+    renderer.domElement.setAttribute("aria-label", options.ariaLabel);
+  }
   host.appendChild(renderer.domElement);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
+  controls.maxPolarAngle = options.maxPolarAngle ?? Math.PI / 2 - 0.03;
 
   const hemiLight = new HemisphereLight();
   const keyLight = new DirectionalLight();
@@ -163,7 +202,11 @@ export function mountThreeVenueWith(
       const { width, depth, height = 8 } = doc.room;
       roomShell = createRoomShell(
         { width, depth, height },
-        { hideNearWall: options.hideNearWall ?? true },
+        {
+          ...options.roomShell,
+          hideNearWall:
+            options.roomShell?.hideNearWall ?? options.hideNearWall ?? true,
+        },
       );
       scene.add(roomShell.group);
       keyLight.position.set(width * 0.6, Math.max(height * 2, 18), depth * 0.8);
@@ -260,6 +303,16 @@ export function mountThreeVenueWith(
     schedule();
   }
 
+  function onControlStart() {
+    goal = undefined;
+    options.onControlsStart?.();
+  }
+
+  function onContextLost(e: Event) {
+    e.preventDefault();
+    options.onContextLost?.(e);
+  }
+
   applyLighting(options.lighting ?? "neutral");
   rebuildRoom(initialDoc);
   const initView = defaultView(initialDoc);
@@ -267,7 +320,9 @@ export function mountThreeVenueWith(
 
   const observer = new ResizeObserver(resize);
   observer.observe(host);
+  controls.addEventListener("start", onControlStart);
   controls.addEventListener("change", onControlChange);
+  renderer.domElement.addEventListener("webglcontextlost", onContextLost);
   renderer.domElement.addEventListener("pointerdown", onPointerDown);
   renderer.domElement.addEventListener("pointerup", onPointerUp);
   resize();
@@ -291,6 +346,29 @@ export function mountThreeVenueWith(
       if (disposed) return;
       applyLighting(preset);
       schedule();
+    },
+    setHideNearWall(enabled) {
+      if (disposed) return;
+      roomShell?.setHideNearWall(enabled);
+      schedule();
+    },
+    projectMarkers(limit = 20) {
+      if (disposed || !venue.projectMarkers) return [];
+      const w = host.clientWidth;
+      const h = host.clientHeight;
+      if (!w || !h) return [];
+      return venue.projectMarkers(camera, w, h, { limit });
+    },
+    getRendererInfo() {
+      const gl = renderer.getContext();
+      const ext = gl.getExtension("WEBGL_debug_renderer_info");
+      const label = ext
+        ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
+        : "WebGL";
+      return {
+        label,
+        software: /swiftshader|llvmpipe|software/i.test(label),
+      };
     },
     patchSeatStates(changes) {
       if (disposed) return;
@@ -324,7 +402,12 @@ export function mountThreeVenueWith(
       disposed = true;
       if (frame) cancelAnimationFrame(frame);
       observer.disconnect();
+      controls.removeEventListener("start", onControlStart);
       controls.removeEventListener("change", onControlChange);
+      renderer.domElement.removeEventListener(
+        "webglcontextlost",
+        onContextLost,
+      );
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
       controls.dispose();

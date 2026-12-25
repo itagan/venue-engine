@@ -655,6 +655,8 @@ export {
   mountThreeVenueWith,
   type LightingPreset,
   type MountThreeVenueOptions,
+  type ProjectedThreeMarker,
+  type ThreeRendererInfo,
   type ThreeVenueInstance,
   type ThreeVenueMount,
 } from "./mount.js";
@@ -688,6 +690,7 @@ export function mountThreeVenue(
           raycaster.setFromCamera(ndc.set(nx, ny), cam);
           return v.pick(raycaster);
         },
+        projectMarkers: (cam, w, h, opts) => v.projectMarkers(cam, w, h, opts),
         dispose: () => v.dispose(),
       };
     },
