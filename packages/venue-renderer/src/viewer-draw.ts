@@ -75,14 +75,7 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
   const overviewMode =
     (ctx.floorSeatCount.get(floor) ?? 0) >= ctx.lodOverviewMinSeats &&
     scale < ctx.lodOverviewMaxScale;
-  const region = JSON.stringify([
-    floor,
-    scale,
-    Math.floor(-view.x / ctx.overscan),
-    Math.floor(-view.y / ctx.overscan),
-    Math.floor((app.screen.width - view.x) / ctx.overscan),
-    Math.floor((app.screen.height - view.y) / ctx.overscan),
-  ]);
+  const region = `${scale}|${Math.floor(-view.x / ctx.overscan)}|${Math.floor(-view.y / ctx.overscan)}|${Math.floor((app.screen.width - view.x) / ctx.overscan)}|${Math.floor((app.screen.height - view.y) / ctx.overscan)}\0${floor}`;
   const drawKey = region + "|" + ctx.paletteVersion + "|" + ctx.contentRevision;
   if (drawKey !== cache.lastDrawKey) {
     marks.clear();

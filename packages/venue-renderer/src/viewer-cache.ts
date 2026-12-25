@@ -67,7 +67,7 @@ export function createViewerCache(
     themeVersion: number,
   ) {
     const index = drawIndices.get(floor);
-    const version = JSON.stringify([floor, paletteVersion, themeVersion]);
+    const version = `${paletteVersion}\0${themeVersion}\0${floor}`;
     if (
       atlasFloor === floor &&
       atlasChanges.size &&

@@ -302,12 +302,7 @@ export function createOverlayTiles(
     const maxY = edge(screenHeight - view.y) + 2 * unitSize;
     const fontFamily = theme.fontFamily ?? DEFAULT_FONT_FAMILY;
     const defaultLabelColor = theme.overlayLabelColor ?? "#17314d";
-    const style = JSON.stringify([
-      scaleX,
-      fontFamily,
-      defaultLabelColor,
-      showLabels,
-    ]);
+    const style = `${scaleX}\0${showLabels ? 1 : 0}\0${defaultLabelColor.length}:${defaultLabelColor}\0${fontFamily}`;
     if (lastFloor !== floor || lastStyle !== style) invalidate();
     lastFloor = floor;
     lastStyle = style;
