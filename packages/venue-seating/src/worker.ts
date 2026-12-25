@@ -24,6 +24,12 @@ type Reply =
   | { requestId?: number; error: { message: string; name: string } };
 
 export type WorkerSolver = Solver & {
+  /** Number of jobs currently waiting in the concurrency queue. */
+  readonly pending: number;
+  /** Number of jobs currently running inside workers. */
+  readonly inFlight: number;
+  /** Reject all queued waiting jobs immediately and return the count cancelled. */
+  cancelPending(reason?: string): number;
   /** Terminate idle workers and reject all queued jobs. In-flight jobs finish and terminate. */
   dispose(): void;
 };
@@ -177,19 +183,41 @@ export function workerSolver(
     }
   };
 
-  return Object.assign(solver, {
-    dispose() {
-      disposed = true;
-      while (queue.length > 0) {
-        const waiter = queue.shift()!;
-        if (waiter.signal && waiter.abort) {
-          waiter.signal.removeEventListener("abort", waiter.abort);
-        }
-        waiter.reject(new VenueError("DISPOSED", "Worker 求解器已释放"));
+  function rejectQueued(error: Error): number {
+    let count = 0;
+    while (queue.length > 0) {
+      const waiter = queue.shift()!;
+      if (waiter.signal && waiter.abort) {
+        waiter.signal.removeEventListener("abort", waiter.abort);
       }
-      for (const w of idle.splice(0)) w.terminate();
+      waiter.reject(error);
+      count++;
+    }
+    return count;
+  }
+
+  return Object.defineProperties(
+    Object.assign(solver, {
+      cancelPending(reason = "Worker queued job cancelled") {
+        return rejectQueued(new VenueError("CONFLICT", reason));
+      },
+      dispose() {
+        disposed = true;
+        rejectQueued(new VenueError("DISPOSED", "Worker 求解器已释放"));
+        for (const w of idle.splice(0)) w.terminate();
+      },
+    }),
+    {
+      pending: {
+        get: () => queue.length,
+        enumerable: true,
+      },
+      inFlight: {
+        get: () => active,
+        enumerable: true,
+      },
     },
-  });
+  ) as WorkerSolver;
 }
 
 export async function solveJob(job: Job, solver: Solver): Promise<Reply> {

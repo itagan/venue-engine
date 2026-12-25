@@ -170,4 +170,37 @@ describe("workerSolver concurrency & requestId fencing", () => {
     );
     expect(reply).toEqual({ requestId: 42, result: okPreview });
   });
+
+  it("reports pending/inFlight counts and cancels queued jobs via cancelPending", async () => {
+    const workers: Array<{ w: FakeWorker; id?: number }> = [];
+    const solver = workerSolver(
+      () =>
+        createDeferredWorker((w, id) =>
+          workers.push({ w, id }),
+        ) as unknown as Worker,
+      () => {},
+      { maxConcurrency: 1, maxQueue: 4 },
+    );
+
+    const p1 = solver(request);
+    const p2 = solver(request);
+    const p3 = solver(request);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(solver.inFlight).toBe(1);
+    expect(solver.pending).toBe(2);
+
+    expect(solver.cancelPending("superseded")).toBe(2);
+    expect(solver.pending).toBe(0);
+    await expect(p2).rejects.toThrow(/superseded/);
+    await expect(p3).rejects.toThrow(/superseded/);
+
+    await Promise.resolve();
+    workers[0].w.onmessage?.({
+      data: { requestId: workers[0].id, result: okPreview },
+    });
+    expect(await p1).toEqual(okPreview);
+    expect(solver.inFlight).toBe(0);
+    solver.dispose();
+  });
 });

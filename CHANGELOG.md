@@ -4,6 +4,20 @@
 
 ## [Unreleased]
 
+## [0.22.0-alpha.0]
+
+- **`@itagan/venue-three`**：
+  - `ThreeVenueMount` 新增只读 `overlayGroup`（挂载宿主动态大屏等自定义三维节点，卸载时自动从场景移除并清空）。
+- **`@itagan/venue-seating`**：
+  - `WorkerSolver` 新增 `pending`、`inFlight` 只读计数与 `cancelPending(reason?)` 一键取消排队任务能力（与 `dispose()` 复用同一队列排空逻辑）。
+- **`@itagan/venue-engine/geometry`**：
+  - 新增 `metricBounds(x, y, width, depth, rotation?)`，统一 2D 平面坐标到 3D 地面 `BoundsInput`（`y ↔ z`）的轻量映射。
+- **`@itagan/venue-engine/viewer` & `./profiles`**：
+  - 新增 `createSeatOverlaySync(target)`（与 `createMarkerSync` 同契约：`size`、`update`、`clear`、`reset`）。
+- **发版稳定性与文档**：
+  - `scripts/publish.mjs` 默认重试窗口放宽至 `maxAttempts = 16` / `maxDelayMs = 10000`（约 125s），并在 `tests/publish.mjs` 补齐连续 10 次 E404 慢传播回归测试。
+  - 更新 `docs/guide/roadmap.md` 与 `docs/guide/quick-integration.md`（补充 `createSeatOverlaySync`、`createVisualFeed` vs `diffSeatStates` 选型与 `mount.scene`/`overlayGroup` 规范）。
+
 ## [0.21.0-alpha.0]
 
 - **`@itagan/venue-three`**：

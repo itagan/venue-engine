@@ -1,6 +1,7 @@
 import {
   Color,
   DirectionalLight,
+  Group,
   HemisphereLight,
   PerspectiveCamera,
   Scene,
@@ -146,6 +147,8 @@ export interface ThreeVenueMount {
   readonly controls: OrbitControls;
   readonly renderer: WebGLRenderer;
   readonly venue: ThreeVenueInstance;
+  /** Dedicated host-managed 3D overlay group (e.g. dynamic screens). Removed on `dispose()`. */
+  readonly overlayGroup: Group;
   update(doc: VenueDocument): void;
   setLighting(preset: LightingPreset | LightingPalette): void;
   setRoomShellOptions(next: RoomShellOptions): void;
@@ -207,7 +210,9 @@ export function mountThreeVenueWith(
   let roomShellOpts: RoomShellOptions | undefined = options.roomShell;
   let roomKey = "";
   let venue = createVenue(initialDoc, options);
-  scene.add(venue.root);
+  const overlayGroup = new Group();
+  overlayGroup.name = "venue-host-overlay";
+  scene.add(venue.root, overlayGroup);
 
   let frame = 0;
   let disposed = false;
@@ -408,6 +413,7 @@ export function mountThreeVenueWith(
     camera,
     controls,
     renderer,
+    overlayGroup,
     get venue() {
       return venue;
     },
@@ -528,6 +534,8 @@ export function mountThreeVenueWith(
         roomShell.dispose();
       }
       scene.remove(venue.root);
+      scene.remove(overlayGroup);
+      overlayGroup.clear();
       venue.dispose();
       renderer.dispose();
       renderer.domElement.remove();
