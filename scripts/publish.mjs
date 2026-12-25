@@ -45,8 +45,9 @@ function lookup(pkg, run) {
 
 export async function publish(packages, directory, run, gitTag, options = {}) {
   const {
-    maxAttempts = 8,
+    maxAttempts = 16,
     baseDelayMs = 1500,
+    maxDelayMs = 10000,
     sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   } = options;
   const version = packages[0]?.version;
@@ -85,7 +86,7 @@ export async function publish(packages, directory, run, gitTag, options = {}) {
       } catch (err) {
         lastError = err;
         if (attempt < maxAttempts) {
-          const delay = Math.min(baseDelayMs * attempt, 8000);
+          const delay = Math.min(baseDelayMs * attempt, maxDelayMs);
           console.log(
             `Waiting for registry consistency (${attempt}/${maxAttempts}) for ${p.name}@${version} (${delay}ms)`,
           );

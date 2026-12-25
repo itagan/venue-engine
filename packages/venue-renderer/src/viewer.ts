@@ -24,6 +24,7 @@ import {
 } from "./viewer-overlays";
 import { createViewerPointerEvents } from "./viewer-hover";
 import { createViewerEvents } from "./viewer-events";
+export { createSeatOverlaySync } from "./viewer-events";
 import { groupRoutesByFloor, projectViewerLabels } from "./viewer-labels";
 import { renderViewerFrame } from "./viewer-draw";
 import type { DrawShape, Palette } from "./shape";

@@ -5,7 +5,7 @@
 
 ## 运行时导出
 
-`createEntityRegistry`、`createMarkerSync`、`createSceneViewer`、`defineSceneProfile`、`diffMarkers`、`listSceneProfiles`、`resolveSceneConfig`
+`createEntityRegistry`、`createMarkerSync`、`createSceneViewer`、`createSeatOverlaySync`、`defineSceneProfile`、`diffMarkers`、`listSceneProfiles`、`resolveSceneConfig`
 
 ## 类型导出
 
