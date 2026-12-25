@@ -28,7 +28,8 @@
         <div class="toolbar">
           <div class="group">
             <button id="view" aria-pressed="true">浏览选座</button
-            ><button id="edit" aria-pressed="false">编辑布局</button>
+            ><button id="edit" aria-pressed="false">编辑布局</button
+            ><button id="view3d" aria-pressed="false">3D 立体</button>
           </div>
           <select id="size" aria-label="演示场景">
             <option value="120">影院小厅 · 120 座</option>
@@ -37,12 +38,19 @@
             <option value="50000">大型场馆 · 50,000 座</option>
             <option value="100000">超大场馆 · 100,000 座</option>
           </select>
+          <select id="backend" aria-label="渲染后端">
+            <option value="auto" selected>后端: 自动</option>
+            <option value="webgl">WebGL</option>
+            <option value="canvas">Canvas 2D</option>
+            <option value="webgpu">WebGPU</option>
+          </select>
           <button id="reset" title="还原当前示例" aria-label="还原当前示例">
             ↺
           </button>
         </div>
         <div class="surface">
           <div id="map"></div>
+          <div id="rail" class="pg-rail" hidden></div>
           <div class="zoom">
             <button aria-label="缩小" id="minus">−</button
             ><output id="zoom">100%</output
@@ -79,6 +87,18 @@
               <button id="focus">定位示例座位</button
               ><button id="all">全场视图</button>
             </div>
+            <div class="actions wrap">
+              <button id="rec2">推荐 2 座</button
+              ><button id="rec3">推荐 3 座</button
+              ><button id="simSold">模拟售控</button
+              ><button id="resetState">重置状态</button>
+            </div>
+            <div class="actions wrap">
+              <button id="railMode" aria-pressed="false">排号条: 关</button
+              ><button id="circleSeat" aria-pressed="false">圆座主题</button
+              ><button id="avatarMode" aria-pressed="false">头像贴纸</button
+              ><button id="routeMode" aria-pressed="false">入场导引</button>
+            </div>
           </div>
           <div id="editor" hidden>
             <div class="actions">
@@ -88,7 +108,8 @@
               ><button data-tool="measure">测距</button>
             </div>
             <div class="actions">
-              <button id="undo">撤销</button><button id="redo">重做</button>
+              <button id="undo">撤销</button><button id="redo">重做</button
+              ><button id="preflight">布局预检</button>
             </div>
           </div>
           <p id="hint"></p>

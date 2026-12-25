@@ -9,7 +9,10 @@
     "test": "node test.mjs"
   },
   "dependencies": {
-    "@itagan/venue-engine": "*"
+    "@itagan/venue-engine": "*",
+    "@itagan/venue-seating": "*",
+    "@itagan/venue-three": "*",
+    "three": "^0.186.1"
   },
   "devDependencies": {
     "playwright": "^1.51.1",
