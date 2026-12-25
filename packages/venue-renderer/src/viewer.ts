@@ -23,6 +23,7 @@ import {
   drawViewerRoutes,
 } from "./viewer-overlays";
 import { createViewerPointerEvents } from "./viewer-hover";
+import { createViewerEvents } from "./viewer-events";
 import { groupRoutesByFloor, projectViewerLabels } from "./viewer-labels";
 import { renderViewerFrame } from "./viewer-draw";
 import type { DrawShape, Palette } from "./shape";
@@ -177,16 +178,10 @@ export function createPixiViewer(
 
   let paletteVersion = 0;
 
-  const picks = new Set<(id: string) => void>();
-  const entityPicks = new Set<(entityId: string, kind: string) => void>();
-  const featurePicks = new Set<
-    (featureId: string, role: VenueSpatialFeature["role"]) => void
-  >();
   const pointerEvents = createViewerPointerEvents(
     (event) => hitTest(event),
     () => closed,
   );
-  const viewportListeners = new Set<(state: ViewerViewportState) => void>();
   let peakBytes = 0,
     pressure = false;
   const pipeline = createViewerPipeline(compact, {
@@ -194,7 +189,7 @@ export function createPixiViewer(
     afterPaint: trackTextures,
     viewport: emitViewport,
     trim: trimCaches,
-    error: emitError,
+    error: (error) => events.emitError(error),
     resetInput() {
       pointers?.cancel();
       marquee.clear();
@@ -209,13 +204,8 @@ export function createPixiViewer(
       layers.invalidate();
     },
   });
-  const {
-    redraw,
-    state,
-    lost: contextLostListeners,
-    restored: restoredListeners,
-  } = pipeline;
-  const errorListeners = new Set<(error: unknown) => void>();
+  const { redraw, state } = pipeline;
+  const events = createViewerEvents(pipeline.lost, pipeline.restored);
 
   let pointers: ReturnType<typeof bindPointers> | undefined;
   let view: CameraContainer | undefined;
@@ -283,7 +273,7 @@ export function createPixiViewer(
   }
 
   function emitViewport() {
-    if (!view || viewportListeners.size === 0) return;
+    if (!view || !events.hasViewportListeners) return;
     const center = view.center;
     const snapshot: ViewerViewportState = {
       zoom: camera?.zoom ?? 100,
@@ -293,7 +283,7 @@ export function createPixiViewer(
         z: center.y * metersPerUnit,
       },
     };
-    viewportListeners.forEach((fn) => fn(snapshot));
+    events.emitViewport(snapshot);
   }
 
   /** Prepaint the CPU atlas at the end of a gesture, without changing the camera. */
@@ -406,10 +396,6 @@ export function createPixiViewer(
     }
   });
 
-  function emitError(error: unknown) {
-    errorListeners.forEach((fn) => fn(error));
-  }
-
   function trimCaches() {
     if (!closed) cache.trimCaches(document.hidden);
   }
@@ -425,11 +411,7 @@ export function createPixiViewer(
     pipeline.destroy();
     pointerEvents.destroy();
     pointers?.destroy();
-    picks.clear();
-    entityPicks.clear();
-    featurePicks.clear();
-    viewportListeners.clear();
-    errorListeners.clear();
+    events.clear();
     model.destroy();
     stateStore.clear();
     cache.destroy();
@@ -509,15 +491,7 @@ export function createPixiViewer(
         tap(e) {
           const hit = hitTest(e);
           if (options.onBeforePick?.(hit, e) === false) return;
-          if (hit.placeId) {
-            picks.forEach((fn) => fn(hit.placeId!));
-          }
-          if (hit.entityId && hit.kind) {
-            entityPicks.forEach((fn) => fn(hit.entityId!, hit.kind!));
-          }
-          if (hit.featureId && hit.featureRole) {
-            featurePicks.forEach((fn) => fn(hit.featureId!, hit.featureRole!));
-          }
+          events.emitTap(hit);
         },
       });
       camera = bindViewerCamera(
@@ -531,7 +505,7 @@ export function createPixiViewer(
       );
       redraw(true);
     } catch (error) {
-      emitError(error);
+      events.emitError(error);
       destroy();
       throw error;
     }
@@ -594,26 +568,9 @@ export function createPixiViewer(
         ...cache.usage(),
       };
     },
-    onPick(fn: (id: string) => void) {
-      picks.add(fn);
-      return () => {
-        picks.delete(fn);
-      };
-    },
-    onPickEntity(fn: (entityId: string, kind: string) => void) {
-      entityPicks.add(fn);
-      return () => {
-        entityPicks.delete(fn);
-      };
-    },
-    onPickFeature(
-      fn: (featureId: string, role: VenueSpatialFeature["role"]) => void,
-    ) {
-      featurePicks.add(fn);
-      return () => {
-        featurePicks.delete(fn);
-      };
-    },
+    onPick: events.onPick,
+    onPickEntity: events.onPickEntity,
+    onPickFeature: events.onPickFeature,
     onHover: pointerEvents.onHover,
     onHoverEntity: pointerEvents.onHoverEntity,
     onDoubleClick: pointerEvents.onDoubleClick,
@@ -621,30 +578,10 @@ export function createPixiViewer(
     getCustomLayer() {
       return customLayer;
     },
-    onViewportChange(fn: (state: ViewerViewportState) => void) {
-      viewportListeners.add(fn);
-      return () => {
-        viewportListeners.delete(fn);
-      };
-    },
-    onContextRestored(fn: () => void) {
-      restoredListeners.add(fn);
-      return () => {
-        restoredListeners.delete(fn);
-      };
-    },
-    onContextLost(fn: () => void) {
-      contextLostListeners.add(fn);
-      return () => {
-        contextLostListeners.delete(fn);
-      };
-    },
-    onRenderError(fn: (error: unknown) => void) {
-      errorListeners.add(fn);
-      return () => {
-        errorListeners.delete(fn);
-      };
-    },
+    onViewportChange: events.onViewportChange,
+    onContextRestored: events.onContextRestored,
+    onContextLost: events.onContextLost,
+    onRenderError: events.onRenderError,
     get zoom() {
       return camera?.zoom ?? 100;
     },
