@@ -227,7 +227,7 @@ export function createSceneSession(
         });
       } else if (edit.kind === "part") {
         const index = entities.get(edit.entityId);
-        const key = JSON.stringify([edit.entityId, edit.partId]);
+        const key = `${edit.entityId.length}:${edit.entityId}:${edit.partId}`;
         if (
           index === undefined ||
           poses.has(index) ||
