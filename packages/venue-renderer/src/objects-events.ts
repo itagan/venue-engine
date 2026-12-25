@@ -10,6 +10,7 @@ export interface ObjectCanvasEventDeps {
   config: AddEventListenerOptions;
   isBusy: () => boolean;
   getToolsPointer: () => number | undefined;
+  downTool: (e: PointerEvent) => boolean;
   routeTool: (e: PointerEvent, end?: boolean) => boolean;
   getSession: () =>
     | {
@@ -28,8 +29,15 @@ export interface ObjectCanvasEventDeps {
         };
       }
     | undefined;
+  startGesture: (e: PointerEvent) => void;
+  moveGesture: (e: PointerEvent) => void;
   getPanPointer: () => number | undefined;
+  startPan: (e: PointerEvent) => void;
+  movePan: (e: PointerEvent) => void;
   getSpace: () => SpaceDragState | undefined;
+  beginSpace: (e: PointerEvent) => boolean;
+  moveSpace: (e: PointerEvent) => void;
+  hasHud: () => boolean;
   hasHold: () => boolean;
   getScale: () => number;
   getZoom: () => number;
@@ -55,11 +63,63 @@ export interface ObjectCanvasEventDeps {
 }
 
 /**
- * Bind pointer-up, cancel, window blur/Escape, and anchored wheel zoom
+ * Bind pointer, cancel, window blur/Escape, and anchored wheel zoom
  * handlers for `mountObjectEditor`.
  */
 export function bindObjectCanvasEvents(deps: ObjectCanvasEventDeps): void {
   const { canvas, config } = deps;
+  canvas.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (
+        deps.isBusy() ||
+        deps.getSession() ||
+        deps.getPanPointer() !== undefined ||
+        deps.getSpace() ||
+        deps.hasHold()
+      ) {
+        deps.cancel();
+        return;
+      }
+      if (e.button === 1) {
+        e.preventDefault();
+        if (e.isTrusted) canvas.setPointerCapture(e.pointerId);
+        deps.startPan(e);
+        return;
+      }
+      if (!e.isPrimary || e.button !== 0 || !deps.isEnabled()) return;
+      canvas.focus({ preventScroll: true });
+      if (e.isTrusted) canvas.setPointerCapture(e.pointerId);
+      if (deps.downTool(e)) return;
+      if (deps.beginSpace(e)) return;
+      deps.startGesture(e);
+    },
+    config,
+  );
+  canvas.addEventListener(
+    "pointermove",
+    (e) => {
+      if (deps.routeTool(e)) return;
+      if (deps.getPanPointer() === e.pointerId) {
+        deps.movePan(e);
+        return;
+      }
+      const space = deps.getSpace();
+      if (
+        deps.hasHud() &&
+        !deps.getSession() &&
+        !deps.hasHold() &&
+        deps.isEnabled() &&
+        (!space || space.pointer === e.pointerId)
+      ) {
+        deps.moveSpace(e);
+        return;
+      }
+      if (deps.getSession()?.pointer !== e.pointerId) return;
+      deps.moveGesture(e);
+    },
+    config,
+  );
   canvas.addEventListener(
     "pointerup",
     (e) => {
