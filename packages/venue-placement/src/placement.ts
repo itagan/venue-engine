@@ -17,6 +17,14 @@ function edgeDistance(p: Point, a: Point, b: Point) {
   );
   return Math.hypot(p.x - a.x - x * t, p.y - a.y - y * t);
 }
+function samePolygon(a?: Point[], b?: Point[]) {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].x !== b[i].x || a[i].y !== b[i].y) return false;
+  }
+  return true;
+}
 function footprint(b: Block) {
   const pts = polygonPoints(b);
   return (point: Point, padding: number) => {
@@ -185,7 +193,7 @@ export function synchronizeFills(plan: FillScene, before: FillScene) {
         old.h === b.h &&
         old.rotation === b.rotation &&
         old.mirrored === b.mirrored &&
-        JSON.stringify(old.polygon) === JSON.stringify(b.polygon) &&
+        samePolygon(old.polygon, b.polygon) &&
         prior.gap === grid.gap &&
         prior.step === grid.step
       )
