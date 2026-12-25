@@ -39,8 +39,8 @@
 
 > **多包同步升级提示**：`@itagan/venue-seating` 与 `@itagan/venue-three` 的 `peerDependencies` 精确锁定同版本 `@itagan/venue-engine`。若手工改完 `package.json` 再执行裸 `npm install`，npm 可能读取旧锁文件并报 `ERESOLVE`；请在同一条命令中同步指定全部已使用的包版本：
 > ```bash
-> npm install @itagan/venue-engine@0.20.0-alpha.1 @itagan/venue-seating@0.20.0-alpha.1
-> # 如使用三维包，一并追加：@itagan/venue-three@0.20.0-alpha.1
+> npm install @itagan/venue-engine@0.20.0-alpha.2 @itagan/venue-seating@0.20.0-alpha.2
+> # 如使用三维包，一并追加：@itagan/venue-three@0.20.0-alpha.2
 > ```
 
 | 旧接口 / 写法（0.19 及更早） | 新接口 / 写法（0.20+） | 说明 |

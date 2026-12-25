@@ -1,6 +1,6 @@
 # 完整公共 API 参考手册
 
-本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.20.0-alpha.1`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
+本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.20.0-alpha.2`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
 
 每个入口的完整自动同步导出列表与原始 TypeScript `.d.ts` 声明，请点击下表对应链接。
 

@@ -1,6 +1,12 @@
 # CHANGELOG 版本变更记录
 
-所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.20.0-alpha.1` 为当前预发布版本（`0.11.0-alpha.2` 已发布至 npm dist-tag `alpha`）；此前的 `*-local.0` 均为本地验证版本，未发布。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
+所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.20.0-alpha.2` 为当前预发布版本（`0.11.0-alpha.2` 已发布至 npm dist-tag `alpha`）；此前的 `*-local.0` 均为本地验证版本，未发布。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
+
+## [0.20.0-alpha.2]
+
+- **P1 — `compact` 概览纹理面积上限平滑**：新增并导出 `computeOverviewSize`，在 `compact` 模式（`maxSide >= 768`）下施加 `maxSide² × 0.55` 像素面积上限，避免近方形场馆概览显存陡增。
+- **P1 — `diffVenueDocuments` 楼层差异报告**：`VenueDocumentDiff` 新增 `floors`（`added` / `removed` / `updated` / `retained`），根入口 `.` 与 `./scene` 导出 `FloorChangeField` / `FloorDiffEntry`。
+- **P2 — 本地联调与多包升级文档**：新增 `scripts/local-aliases.mjs`，补充 `getting-started.md` 与 `migration.md` 多包升级说明。
 
 ## [0.20.0-alpha.1]
 

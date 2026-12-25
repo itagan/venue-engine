@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 排座求解与预设
 
-`@itagan/venue-seating` · `0.20.0-alpha.1` · [使用指南](/guide/seating) · [入口速查](/guide/api)
+`@itagan/venue-seating` · `0.20.0-alpha.2` · [使用指南](/guide/seating) · [入口速查](/guide/api)
 
 ## 运行时导出
 

@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 席位布局
 
-`@itagan/venue-engine/layout` · `0.20.0-alpha.1` · [使用指南](/guide/editing) · [入口速查](/guide/api)
+`@itagan/venue-engine/layout` · `0.20.0-alpha.2` · [使用指南](/guide/editing) · [入口速查](/guide/api)
 
 ## 运行时导出
 

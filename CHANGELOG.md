@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [0.20.0-alpha.2]
+
+- **P1 — `compact` 概览纹理面积上限平滑（`overview.ts`）**：新增并导出 `computeOverviewSize`，在 `compact` 模式且 `maxSide >= 768` 时施加 `maxSide² × 0.55` 像素面积上限，避免近方形中等规模场馆（如 10k 席）概览显存高于宽幅高密度场馆。
+- **P1 — `diffVenueDocuments` 楼层差异报告（`diff.ts`）**：`VenueDocumentDiff` 新增 `floors: { added, removed, updated, retained }`，并从根入口 `.` 与 `./scene` 导出 `FloorChangeField` 与 `FloorDiffEntry`。
+- **P2 — 本地多包联调辅助与升级文档**：新增 `scripts/local-aliases.mjs` 本地多包 alias 辅助脚本，并完善 `docs/guide/getting-started.md` 与 `docs/guide/migration.md` 中的多包升级说明。
+
 ## [0.20.0-alpha.1]
 
 - **P0 — `createInteraction` `seatMove` 取消回滚原块引用**：修复 `cancel()` 在 `activeDrag.tx?.active` 时跳过 `translateSeats(0, 0, true)` 与 `poses` 恢复导致调用方既有块引用 `overrides` 残留脏数据的问题，确保权威状态与既有块引用一致。
