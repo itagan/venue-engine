@@ -7,12 +7,15 @@ export * from "./alignment";
 export * from "./minimap";
 export { visibleSvgViewport, type Viewport } from "./fit";
 export { pointDistance } from "./measure";
-export { rulerTicks } from "./ruler";
+export { rulerTicks, formatMeter, type RulerTick } from "./ruler";
 export { fitViewport, focusViewport, viewportCull, gridStep } from "./fit";
 export {
   pointerRotation,
+  normalizeAngle,
+  quantizeRotation,
   clockwiseDegToYawRad,
   yawRadToClockwiseDeg,
+  type RotationPoint,
 } from "./rotation";
 export type Point = { x: number; y: number };
 export function transform(p: Point, angle: number) {
