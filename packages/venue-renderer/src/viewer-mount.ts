@@ -1,6 +1,11 @@
 import type { Application, Container } from "pixi.js";
 import { CameraContainer } from "./camera";
 import { resolveRenderResolution } from "./cache-budget";
+import {
+  initPixiAppWithFallback,
+  type RenderBackendInfo,
+  type RenderBackendPreference,
+} from "./render-adapter";
 import { bindPointers } from "./pointers";
 import { bindViewerCamera } from "./viewer-camera";
 import type { DrawShape } from "./shape";
@@ -12,6 +17,8 @@ export interface ViewerMountParams {
   element: HTMLElement;
   compact: boolean;
   maxResolution?: number;
+  renderBackend?: RenderBackendPreference;
+  onRenderBackendChange?: (info: RenderBackendInfo) => void;
   canvasAriaLabel?: string;
   background?: string;
   screenOverlayLayer?: Container;
@@ -34,18 +41,16 @@ export interface ViewerMountParams {
  */
 export async function mountViewerCanvas(params: ViewerMountParams) {
   const { app, element } = params;
-  await app.init({
-    autoStart: false,
-    backgroundAlpha: 0,
-    antialias: !params.compact,
-    autoDensity: true,
+  const backendInfo = await initPixiAppWithFallback(app, {
+    compact: params.compact,
     resolution: resolveRenderResolution(params.maxResolution, params.compact),
-    preference: "webgl",
+    preference: params.renderBackend,
   });
   if (params.isClosed()) {
     app.destroy(true);
     return undefined;
   }
+  params.onRenderBackendChange?.(backendInfo);
   const canvas = app.canvas;
   params.attachCanvas(canvas);
   if (params.canvasAriaLabel) {
@@ -80,7 +85,7 @@ export async function mountViewerCanvas(params: ViewerMountParams) {
     () => params.redraw(true),
   );
   params.redraw(true);
-  return { canvas, view, pointers, camera };
+  return { canvas, view, pointers, camera, backendInfo };
 }
 
 export function buildViewerTextureBudget<
