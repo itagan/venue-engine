@@ -10,6 +10,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type {
   SeatVisualState,
   VenueDocument,
+  VenueMarker,
 } from "@itagan/venue-engine/scene";
 import { stepCameraTween3D, type Vec3 } from "./camera-tween.js";
 import { createRoomShell, type RoomShellOptions } from "./room-shell.js";
@@ -108,6 +109,10 @@ export interface ThreeVenueInstance {
       }
     | undefined;
   pick(ndcX: number, ndcY: number, camera: PerspectiveCamera): Hit | undefined;
+  patchMarkers?: (
+    changes: Iterable<readonly [string, VenueMarker | null]>,
+  ) => void;
+  resetInput?: () => void;
   projectMarkers?: (
     camera: PerspectiveCamera,
     width: number,
@@ -126,6 +131,8 @@ export interface ThreeVenueMount {
   update(doc: VenueDocument): void;
   setLighting(preset: LightingPreset): void;
   setHideNearWall(enabled: boolean): void;
+  patchMarkers(changes: Iterable<readonly [string, VenueMarker | null]>): void;
+  resetInput(): void;
   projectMarkers(limit?: number): ProjectedThreeMarker[];
   getRendererInfo(): ThreeRendererInfo;
   patchSeatStates(
@@ -234,8 +241,16 @@ export function mountThreeVenueWith(
       return;
     }
     goal = undefined;
-    camera.position.set(pos.x, pos.y, pos.z);
-    controls.target.set(target.x, target.y, target.z);
+    // Flush any residual OrbitControls damping inertia before jumping to a pose.
+    const damping = controls.enableDamping;
+    controls.enableDamping = false;
+    try {
+      controls.update();
+    } finally {
+      controls.enableDamping = damping;
+      camera.position.set(pos.x, pos.y, pos.z);
+      controls.target.set(target.x, target.y, target.z);
+    }
     controls.update();
     schedule();
   }
@@ -286,12 +301,10 @@ export function mountThreeVenueWith(
   }
 
   function onPointerUp(e: PointerEvent) {
-    if (!options.onPick || !pointerDown || disposed) return;
-    const moved = Math.hypot(
-      e.clientX - pointerDown.x,
-      e.clientY - pointerDown.y,
-    );
+    const start = pointerDown;
     pointerDown = undefined;
+    if (!options.onPick || !start || disposed) return;
+    const moved = Math.hypot(e.clientX - start.x, e.clientY - start.y);
     if (moved > 6) return;
     const rect = renderer.domElement.getBoundingClientRect();
     const ndcX = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
@@ -360,6 +373,15 @@ export function mountThreeVenueWith(
       if (disposed) return;
       roomShell?.setHideNearWall(enabled);
       schedule();
+    },
+    patchMarkers(changes) {
+      if (disposed || !venue.patchMarkers) return;
+      venue.patchMarkers(changes);
+      schedule();
+    },
+    resetInput() {
+      if (disposed) return;
+      venue.resetInput?.();
     },
     projectMarkers(limit = 20) {
       if (disposed || !venue.projectMarkers) return [];

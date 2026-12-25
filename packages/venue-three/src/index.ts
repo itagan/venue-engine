@@ -690,6 +690,8 @@ export function mountThreeVenue(
           raycaster.setFromCamera(ndc.set(nx, ny), cam);
           return v.pick(raycaster);
         },
+        patchMarkers: (changes) => v.patchMarkers(changes),
+        resetInput: () => v.resetInput(),
         projectMarkers: (cam, w, h, opts) => v.projectMarkers(cam, w, h, opts),
         dispose: () => v.dispose(),
       };
