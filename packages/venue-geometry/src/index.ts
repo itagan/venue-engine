@@ -3,6 +3,7 @@ export * from "./errors";
 export * from "./hit";
 export * from "./path";
 export * from "./spatial-index";
+export * from "./alignment";
 export * from "./minimap";
 export { visibleSvgViewport, type Viewport } from "./fit";
 export { pointDistance } from "./measure";

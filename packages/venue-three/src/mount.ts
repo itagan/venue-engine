@@ -1,0 +1,424 @@
+import {
+  Color,
+  DirectionalLight,
+  HemisphereLight,
+  PerspectiveCamera,
+  Scene,
+  WebGLRenderer,
+} from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import type {
+  SeatVisualState,
+  VenueDocument,
+} from "@itagan/venue-engine/scene";
+import { stepCameraTween3D, type Vec3 } from "./camera-tween.js";
+import { createRoomShell, type RoomShellOptions } from "./room-shell.js";
+import type { Hit, ThreeOptions } from "./index.js";
+
+export type LightingPreset = "neutral" | "light" | "dark";
+
+interface LightingPalette {
+  background: string;
+  hemiSky: string;
+  hemiGround: string;
+  hemiIntensity: number;
+  keyColor: string;
+  keyIntensity: number;
+}
+
+const LIGHTING_PRESETS: Record<LightingPreset, LightingPalette> = {
+  neutral: {
+    background: "#f1f5f9",
+    hemiSky: "#ffffff",
+    hemiGround: "#94a3b8",
+    hemiIntensity: 1.2,
+    keyColor: "#fffdf8",
+    keyIntensity: 1.35,
+  },
+  light: {
+    background: "#f8fafc",
+    hemiSky: "#ffffff",
+    hemiGround: "#cbd5e1",
+    hemiIntensity: 1.35,
+    keyColor: "#ffffff",
+    keyIntensity: 1.5,
+  },
+  dark: {
+    background: "#0f172a",
+    hemiSky: "#94a3b8",
+    hemiGround: "#1e293b",
+    hemiIntensity: 0.9,
+    keyColor: "#e2e8f0",
+    keyIntensity: 1.4,
+  },
+};
+
+export interface MountThreeVenueOptions extends ThreeOptions {
+  /** Neutral built-in lighting preset. Defaults to `"neutral"`. */
+  lighting?: LightingPreset;
+  /** Disable WebGL antialiasing for low-end devices. Defaults to `true`. */
+  antialias?: boolean;
+  /** Max pixel ratio clamp. Defaults to `2`. */
+  maxPixelRatio?: number;
+  /** Automatically render room shell when `doc.room` is present. Defaults to `true`. */
+  showRoom?: boolean;
+  /** Automatically hide room walls between the camera and center. Defaults to `true`. */
+  hideNearWall?: boolean;
+  /** Optional room shell styling pass-through. */
+  roomShell?: RoomShellOptions;
+  /** Optional max polar angle on OrbitControls. Defaults to `Math.PI / 2 - 0.03`. */
+  maxPolarAngle?: number;
+  /** Accessible aria-label applied to the WebGL canvas element. */
+  ariaLabel?: string;
+  /** Called when the user begins dragging/zooming OrbitControls. */
+  onControlsStart?: () => void;
+  /** Called when WebGL context is lost so hosts can gracefully fall back to 2D. */
+  onContextLost?: (event: Event) => void;
+  /** Called when the user clicks a pickable entity or seat. */
+  onPick?: (hit: Hit) => void;
+  /** Called after each rendered frame (useful for syncing DOM marker overlays). */
+  onRender?: () => void;
+  /** Called if WebGL context creation fails. */
+  onError?: (error: unknown) => void;
+}
+
+export interface ProjectedThreeMarker {
+  readonly id: string;
+  readonly label: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly color: string;
+  readonly background: string;
+}
+
+export interface ThreeRendererInfo {
+  readonly label: string;
+  readonly software: boolean;
+}
+
+export interface ThreeVenueInstance {
+  readonly root: import("three").Group;
+  patch(changes: Iterable<readonly [string, SeatVisualState | null]>): void;
+  focus(id: string):
+    | {
+        center: Vec3;
+        radius: number;
+      }
+    | undefined;
+  pick(ndcX: number, ndcY: number, camera: PerspectiveCamera): Hit | undefined;
+  projectMarkers?: (
+    camera: PerspectiveCamera,
+    width: number,
+    height: number,
+    options?: { limit?: number },
+  ) => ProjectedThreeMarker[];
+  dispose(): void;
+}
+
+export interface ThreeVenueMount {
+  readonly scene: Scene;
+  readonly camera: PerspectiveCamera;
+  readonly controls: OrbitControls;
+  readonly renderer: WebGLRenderer;
+  update(doc: VenueDocument): void;
+  setLighting(preset: LightingPreset): void;
+  setHideNearWall(enabled: boolean): void;
+  projectMarkers(limit?: number): ProjectedThreeMarker[];
+  getRendererInfo(): ThreeRendererInfo;
+  patchSeatStates(
+    changes: Iterable<readonly [string, SeatVisualState | null]>,
+  ): void;
+  setCamera(pos: Vec3, target: Vec3, animate?: boolean): void;
+  focus(id: string, animate?: boolean): boolean;
+  fit(animate?: boolean): void;
+  redraw(): void;
+  dispose(): void;
+}
+
+/**
+ * Turnkey 3D venue mount helper managing WebGLRenderer, PerspectiveCamera,
+ * OrbitControls, neutral lighting presets, room shell, ResizeObserver,
+ * on-demand RAF rendering, smooth camera tweening, and full disposal.
+ *
+ * Low-level `createThreeVenue` remains available for custom render loops.
+ */
+export function mountThreeVenueWith(
+  createVenue: (doc: VenueDocument, opts?: ThreeOptions) => ThreeVenueInstance,
+  host: HTMLElement,
+  initialDoc: VenueDocument,
+  options: MountThreeVenueOptions = {},
+): ThreeVenueMount {
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(45, 1, 0.05, 10000);
+  const renderer = new WebGLRenderer({
+    antialias: options.antialias ?? true,
+  });
+  const maxDpr = options.maxPixelRatio ?? 2;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+  if (options.ariaLabel) {
+    renderer.domElement.setAttribute("aria-label", options.ariaLabel);
+  }
+  host.appendChild(renderer.domElement);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.maxPolarAngle = options.maxPolarAngle ?? Math.PI / 2 - 0.03;
+
+  const hemiLight = new HemisphereLight();
+  const keyLight = new DirectionalLight();
+  scene.add(hemiLight, keyLight);
+
+  let currentDoc = initialDoc;
+  let roomShell: ReturnType<typeof createRoomShell> | undefined;
+  let venue = createVenue(initialDoc, options);
+  scene.add(venue.root);
+
+  let frame = 0;
+  let disposed = false;
+  let lastTime = 0;
+  let goal: { pos: Vec3; target: Vec3 } | undefined;
+  let pointerDown: { x: number; y: number } | undefined;
+
+  function applyLighting(preset: LightingPreset) {
+    const p = LIGHTING_PRESETS[preset] ?? LIGHTING_PRESETS.neutral;
+    scene.background = new Color(p.background);
+    hemiLight.color.set(p.hemiSky);
+    hemiLight.groundColor.set(p.hemiGround);
+    hemiLight.intensity = p.hemiIntensity;
+    keyLight.color.set(p.keyColor);
+    keyLight.intensity = p.keyIntensity;
+  }
+
+  function rebuildRoom(doc: VenueDocument) {
+    if (roomShell) {
+      scene.remove(roomShell.group);
+      roomShell.dispose();
+      roomShell = undefined;
+    }
+    if ((options.showRoom ?? true) && doc.room) {
+      const { width, depth, height = 8 } = doc.room;
+      roomShell = createRoomShell(
+        { width, depth, height },
+        {
+          ...options.roomShell,
+          hideNearWall:
+            options.roomShell?.hideNearWall ?? options.hideNearWall ?? true,
+        },
+      );
+      scene.add(roomShell.group);
+      keyLight.position.set(width * 0.6, Math.max(height * 2, 18), depth * 0.8);
+    } else {
+      keyLight.position.set(20, 30, 20);
+    }
+  }
+
+  function defaultView(doc: VenueDocument): { pos: Vec3; target: Vec3 } {
+    const width = doc.room?.width ?? 24;
+    const depth = doc.room?.depth ?? 18;
+    const span = Math.max(width, depth, 8);
+    return {
+      pos: { x: width * 0.5, y: span * 0.85, z: depth * 1.45 },
+      target: { x: width * 0.5, y: 0, z: depth * 0.5 },
+    };
+  }
+
+  function setCamera(pos: Vec3, target: Vec3, animate = false) {
+    if (disposed) return;
+    if (animate) {
+      goal = { pos: { ...pos }, target: { ...target } };
+      schedule();
+      return;
+    }
+    goal = undefined;
+    camera.position.set(pos.x, pos.y, pos.z);
+    controls.target.set(target.x, target.y, target.z);
+    controls.update();
+    schedule();
+  }
+
+  function draw(now = performance.now()) {
+    frame = 0;
+    if (disposed) return;
+    const dt = lastTime ? (now - lastTime) / 1000 : 1 / 60;
+    lastTime = now;
+    let needsMore = false;
+    if (goal) {
+      const next = stepCameraTween3D(
+        camera.position,
+        controls.target,
+        goal.pos,
+        goal.target,
+        dt,
+      );
+      camera.position.set(next.pos.x, next.pos.y, next.pos.z);
+      controls.target.set(next.target.x, next.target.y, next.target.z);
+      if (next.done) goal = undefined;
+      else needsMore = true;
+    }
+    controls.update();
+    roomShell?.update(camera);
+    renderer.render(scene, camera);
+    options.onRender?.();
+    if (needsMore) schedule();
+  }
+
+  function schedule() {
+    if (disposed || frame) return;
+    frame = requestAnimationFrame(draw);
+  }
+
+  function resize() {
+    if (disposed) return;
+    const w = Math.max(1, host.clientWidth);
+    const h = Math.max(1, host.clientHeight);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false);
+    schedule();
+  }
+
+  function onPointerDown(e: PointerEvent) {
+    pointerDown = { x: e.clientX, y: e.clientY };
+  }
+
+  function onPointerUp(e: PointerEvent) {
+    if (!options.onPick || !pointerDown || disposed) return;
+    const moved = Math.hypot(
+      e.clientX - pointerDown.x,
+      e.clientY - pointerDown.y,
+    );
+    pointerDown = undefined;
+    if (moved > 6) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    const ndcX = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+    const ndcY = -(((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1);
+    const hit = venue.pick(ndcX, ndcY, camera);
+    if (hit) options.onPick(hit);
+  }
+
+  function onControlChange() {
+    schedule();
+  }
+
+  function onControlStart() {
+    goal = undefined;
+    options.onControlsStart?.();
+  }
+
+  function onContextLost(e: Event) {
+    e.preventDefault();
+    options.onContextLost?.(e);
+  }
+
+  applyLighting(options.lighting ?? "neutral");
+  rebuildRoom(initialDoc);
+  const initView = defaultView(initialDoc);
+  setCamera(initView.pos, initView.target, false);
+
+  const observer = new ResizeObserver(resize);
+  observer.observe(host);
+  controls.addEventListener("start", onControlStart);
+  controls.addEventListener("change", onControlChange);
+  renderer.domElement.addEventListener("webglcontextlost", onContextLost);
+  renderer.domElement.addEventListener("pointerdown", onPointerDown);
+  renderer.domElement.addEventListener("pointerup", onPointerUp);
+  resize();
+
+  return {
+    scene,
+    camera,
+    controls,
+    renderer,
+    update(doc) {
+      if (disposed) return;
+      currentDoc = doc;
+      scene.remove(venue.root);
+      venue.dispose();
+      venue = createVenue(doc, options);
+      scene.add(venue.root);
+      rebuildRoom(doc);
+      schedule();
+    },
+    setLighting(preset) {
+      if (disposed) return;
+      applyLighting(preset);
+      schedule();
+    },
+    setHideNearWall(enabled) {
+      if (disposed) return;
+      roomShell?.setHideNearWall(enabled);
+      schedule();
+    },
+    projectMarkers(limit = 20) {
+      if (disposed || !venue.projectMarkers) return [];
+      const w = host.clientWidth;
+      const h = host.clientHeight;
+      if (!w || !h) return [];
+      return venue.projectMarkers(camera, w, h, { limit });
+    },
+    getRendererInfo() {
+      const gl = renderer.getContext();
+      const ext = gl.getExtension("WEBGL_debug_renderer_info");
+      const label = ext
+        ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
+        : "WebGL";
+      return {
+        label,
+        software: /swiftshader|llvmpipe|software/i.test(label),
+      };
+    },
+    patchSeatStates(changes) {
+      if (disposed) return;
+      venue.patch(changes);
+      schedule();
+    },
+    setCamera,
+    focus(id, animate = true) {
+      if (disposed) return false;
+      const target = venue.focus(id);
+      if (!target) return false;
+      const dist = Math.max(target.radius * 3.2, 4);
+      setCamera(
+        {
+          x: target.center.x,
+          y: target.center.y + dist * 0.65,
+          z: target.center.z + dist * 0.9,
+        },
+        target.center,
+        animate,
+      );
+      return true;
+    },
+    fit(animate = true) {
+      const v = defaultView(currentDoc);
+      setCamera(v.pos, v.target, animate);
+    },
+    redraw: schedule,
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      if (frame) cancelAnimationFrame(frame);
+      observer.disconnect();
+      controls.removeEventListener("start", onControlStart);
+      controls.removeEventListener("change", onControlChange);
+      renderer.domElement.removeEventListener(
+        "webglcontextlost",
+        onContextLost,
+      );
+      renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+      renderer.domElement.removeEventListener("pointerup", onPointerUp);
+      controls.dispose();
+      if (roomShell) {
+        scene.remove(roomShell.group);
+        roomShell.dispose();
+      }
+      scene.remove(venue.root);
+      venue.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+    },
+  };
+}

@@ -36,25 +36,29 @@ function fakeNpm([command, target, ...args]) {
     "dist-tags": { alpha: version },
   });
 }
-const retry = () => publish(packages, ".", fakeNpm, "v" + version);
-assert.throws(retry, /second package interrupted/);
+const retry = () =>
+  publish(packages, ".", fakeNpm, "v" + version, {
+    maxAttempts: 1,
+    sleep: async () => {},
+  });
+await assert.rejects(retry, /second package interrupted/);
 interrupt = false;
-retry();
-retry();
+await retry();
+await retry();
 assert.deepEqual(attempts, [
   "engine.tgz",
   "seating.tgz",
   "seating.tgz",
   "three.tgz",
 ]);
-assert.throws(() => publish(packages, ".", fakeNpm, "v1.0.0"), /tag/);
+await assert.rejects(() => publish(packages, ".", fakeNpm, "v1.0.0"), /tag/);
 const record = registry.values().next().value;
 record["dist-tags"].alpha = "0.15.0-alpha.0";
-assert.throws(retry, /dist-tag mismatch/);
+await assert.rejects(retry, /dist-tag mismatch/);
 record["dist.integrity"] = "other";
-assert.throws(retry, /integrity mismatch/);
+await assert.rejects(retry, /integrity mismatch/);
 for (const stdout of ["", JSON.stringify({ error: { code: "E401" } })]) {
-  assert.throws(
+  await assert.rejects(
     () =>
       publish(packages, ".", ([cmd]) => {
         assert.equal(cmd, "view");
@@ -64,4 +68,32 @@ for (const stdout of ["", JSON.stringify({ error: { code: "E401" } })]) {
   );
 }
 assert.equal(attempts.length, 4);
+
+// Eventual-consistency retry succeeds when registry lags behind publish.
+let laggingViews = 2;
+const slept = [];
+await publish(
+  packages,
+  ".",
+  ([cmd, target]) => {
+    if (cmd === "view") {
+      if (target.startsWith(packages[0].name) && laggingViews > 0) {
+        laggingViews--;
+        throw Object.assign(Error("not found"), {
+          stdout: JSON.stringify({ error: { code: "E404" } }),
+        });
+      }
+      const p = packages.find((item) => target.startsWith(item.name));
+      return JSON.stringify({
+        "dist.integrity": p.integrity,
+        "dist-tags": { alpha: version },
+      });
+    }
+    return "";
+  },
+  "v" + version,
+  { maxAttempts: 4, baseDelayMs: 10, sleep: async (ms) => slept.push(ms) },
+);
+assert.equal(laggingViews, 0);
+assert.ok(slept.length >= 1);
 console.log("publish retry simulation passed");

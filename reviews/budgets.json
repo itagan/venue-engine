@@ -6,14 +6,14 @@
     "./editor": 52056,
     "./viewer": 37523,
     "./profiles": 46498,
-    "./geometry": 5457,
+    "./geometry": 6529,
     "./objects": 40800,
     "./layout": 18843,
     "./interaction": 10913,
     "./scene": 30339,
     "./space": 4556,
     "./routing": 12423,
-    "@itagan/venue-three": 16316,
+    "@itagan/venue-three": 19601,
     "@itagan/venue-seating": 17462
   },
   "perf": {

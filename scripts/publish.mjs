@@ -43,7 +43,12 @@ function lookup(pkg, run) {
   return JSON.parse(json);
 }
 
-export function publish(packages, directory, run, gitTag) {
+export async function publish(packages, directory, run, gitTag, options = {}) {
+  const {
+    maxAttempts = 8,
+    baseDelayMs = 1500,
+    sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  } = options;
   const version = packages[0]?.version;
   const match = /^\d+\.\d+\.\d+(?:-(alpha|beta|rc)\.\d+)?$/.exec(version);
   if (!match || (gitTag && gitTag !== "v" + version))
@@ -71,6 +76,25 @@ export function publish(packages, directory, run, gitTag) {
       throw Error(id + " dist-tag mismatch: " + tag);
     return true;
   }
+  async function checkWithRetry(p) {
+    let lastError;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        check(p, true);
+        return;
+      } catch (err) {
+        lastError = err;
+        if (attempt < maxAttempts) {
+          const delay = Math.min(baseDelayMs * attempt, 8000);
+          console.log(
+            `Waiting for registry consistency (${attempt}/${maxAttempts}) for ${p.name}@${version} (${delay}ms)`,
+          );
+          await sleep(delay);
+        }
+      }
+    }
+    throw lastError;
+  }
   // Validate every existing package before writing anything.
   const pending = packages.filter((p) => !check(p, false));
   for (const p of pending) {
@@ -85,7 +109,7 @@ export function publish(packages, directory, run, gitTag) {
       tag,
     ]);
   }
-  for (const p of packages) check(p, true);
+  for (const p of packages) await checkWithRetry(p);
   console.log("Verified three packages", version, tag);
 }
 
@@ -110,7 +134,7 @@ if (
         )[0],
     );
     const ref = process.env.GITHUB_REF;
-    publish(
+    await publish(
       packages,
       directory,
       npm,

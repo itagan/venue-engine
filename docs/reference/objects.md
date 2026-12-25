@@ -5,11 +5,11 @@
 
 ## 运行时导出
 
-`mountObjectEditor`
+`createEntityRegistry`、`mountObjectEditor`
 
 ## 类型导出
 
-`CacheBudget`、`DraftEvent`、`DraftTools`、`DraftingTheme`、`EditorHandleTheme`、`EditorTool`、`EntityRenderContext`、`FocusEntityOptions`、`MarkerOptions`、`ObjectEditorViewportState`、`ObjectIntent`、`ObjectPreviewShape`、`ObjectPreviewStyle`、`ObjectSnapshot`、`ProjectedMarker`、`ToolPoint`、`VenueMarker`、`ViewerBounds`、`ViewerRenderHooks`
+`CacheBudget`、`DraftEvent`、`DraftTools`、`DraftingTheme`、`EditorHandleTheme`、`EditorTool`、`EntityRegistry`、`EntityRenderContext`、`EntitySpec`、`FocusEntityOptions`、`MarkerOptions`、`ObjectEditorViewportState`、`ObjectIntent`、`ObjectPreviewShape`、`ObjectPreviewStyle`、`ObjectSnapshot`、`ProjectedMarker`、`ToolPoint`、`VenueMarker`、`ViewerBounds`、`ViewerRenderHooks`
 
 ## 完整声明
 
