@@ -203,4 +203,57 @@ describe("workerSolver concurrency & requestId fencing", () => {
     expect(solver.inFlight).toBe(0);
     solver.dispose();
   });
+
+  it("recovers cleanly after a cancellation storm with interleaved aborts and cancelPending", async () => {
+    const active: Array<{ w: FakeWorker; id?: number }> = [];
+    const solver = workerSolver(
+      () =>
+        createDeferredWorker((w, id) =>
+          active.push({ w, id }),
+        ) as unknown as Worker,
+      () => {},
+      { poolSize: 2, maxConcurrency: 2, maxQueue: 8 },
+    );
+
+    const rejected: Promise<unknown>[] = [];
+    for (let wave = 0; wave < 5; wave++) {
+      const ac = new AbortController();
+      const first = solver(request, { signal: ac.signal });
+      const second = solver(request);
+      const queued = Array.from({ length: 4 }, () => solver(request));
+
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(solver.inFlight).toBeLessThanOrEqual(2);
+
+      // Drop queued tasks via cancelPending and abort one in-flight job.
+      solver.cancelPending(`wave-${wave}`);
+      ac.abort(new DOMException(`abort-${wave}`, "AbortError"));
+      rejected.push(first.catch(() => "aborted"));
+      for (const q of queued) rejected.push(q.catch(() => "cancelled"));
+
+      // Drain any remaining active worker replies.
+      while (active.length) {
+        const job = active.shift()!;
+        job.w.onmessage?.({ data: { requestId: job.id, result: okPreview } });
+        await Promise.resolve();
+      }
+      await second.catch(() => "cancelled");
+    }
+
+    await Promise.all(rejected);
+    expect(solver.pending).toBe(0);
+    expect(solver.inFlight).toBe(0);
+
+    // Final healthy job must execute cleanly with zero leaked slots.
+    const finalJob = solver(request);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(solver.inFlight).toBe(1);
+    const tail = active.shift()!;
+    tail.w.onmessage?.({ data: { requestId: tail.id, result: okPreview } });
+    expect(await finalJob).toEqual(okPreview);
+    expect(solver.inFlight).toBe(0);
+    solver.dispose();
+  });
 });
