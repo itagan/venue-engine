@@ -21,6 +21,7 @@ const TESTS = [
   { cmd: "node", file: "tests/venue-error.mjs" },
   { cmd: "node", file: "tests/polygon-holes.mjs" },
   { cmd: "node", file: "tests/docs-facts.mjs" },
+  { cmd: "node", file: "tests/api-surface.mjs" },
   { cmd: "node", file: "tests/package-boundaries.mjs" },
   { cmd: "node", file: "examples/performance-ticketing/demo.mjs" },
   { cmd: "node", file: "examples/exhibition-booths/demo.mjs" },

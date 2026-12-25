@@ -35,6 +35,26 @@
 | 0.15（`0.15.0-alpha.0`） | 三包统一升至 `0.15.0-alpha.0` 并解除 `venue-seating` / `venue-three` 私有标记；`mountObjectEditor` 新增 `focusBounds` / `focusEntity` / `scale` / `getViewport` / `setViewport` 与适屏态 `ResizeObserver`；`VenueEntity.parametric` 放开 `x-*` 命名空间并落地 Phase B `rebuildEntityFromParametric` 与 `VenueSeat.anchorId`；`viewer` / `profiles` 新增默认关闭的 `pickableFeatures` / `onPickFeature` | 全部向后兼容；首次通过 OIDC 发布 `venue-seating` / `venue-three` 需先在 npmjs.com 创建包并绑定 Trusted Publisher |
 | 0.20（`0.20.0-alpha.0`） | 排座求解器物理迁入 `@itagan/venue-seating` 并移除 `@itagan/venue-engine/seating`；`ScenePreset`/`preset` 升级为 `ScaleProfile`/`profile` 与 `defineSceneProfile`；`VenueError` 改为 `extends Error` 且默认文案中性英文；移除 `compareSeats` 与旧 `tools`/`names` | 按下方 0.19 → 0.20 迁移表逐项替换导入、配置键与断言 |
 
+## `0.21 → 0.24` 增量演进与 SemVer 契约
+
+### SemVer 兼容矩阵（自 `0.24.0` 起）
+
+| 版本位 | 变更范围 | 兼容性承诺 |
+|---|---|---|
+| `MAJOR`（`x.0.0`） | 移除/重命名公开导出、改变坐标系或校验语义 | 提前至少 **1 个次版本** 在文档标注弃用，附迁移对照表 |
+| `MINOR`（`0.x.0`） | 新增向后兼容子入口/API、可选配置项、性能优化 | 不破坏已有 14 个公开子入口与类型签名（由 `tests/api-surface.mjs` 守卫） |
+| `PATCH`（`0.0.x`） | Bug 修复、内存/帧率微调、文档与类型注释修正 | 完全向后兼容，可直接升级 |
+
+### `0.21 → 0.24` 新增能力对照
+
+| 能力 | 推荐用法 | 说明 |
+|---|---|---|
+| 统一状态增量同步 | `createSceneSync(viewerOrMount)`（`./profiles`） | 将 `markers`、`seatStates` 与可选 `seatOverlays` 收口为统一 `update / clear / reset` |
+| 单一状态同步 | `createSeatStateSync` / `createSeatOverlaySync` / `createMarkerSync` | 可按需单独引入；无 `revision` 的本地计算无需构造 `VisualFeed` |
+| 3D 挂载扩展与聚焦 | `mount.overlayGroup`、`mount.focusBounds(bounds, animate?)`、`computeBoundsFocus` | 业务覆盖层不直接操作 `mount.scene`；`update(doc)` 保留，`dispose()` 自动清理 |
+| Worker 队列治理 | `solver.pending`、`solver.inFlight`、`solver.cancelPending(reason?)` | 快速调参时直接丢弃排队任务且不泄漏执行槽位 |
+| 几何与发版 | `metricBounds`（`./geometry`）、14 个公开子入口 API 快照门禁 | `tests/api-surface.mjs` 锁定公开导出面 |
+
 ## 0.19 → 0.20 破坏性变更迁移清单
 
 > **多包同步升级提示**：`@itagan/venue-seating` 与 `@itagan/venue-three` 的 `peerDependencies` 精确锁定同版本 `@itagan/venue-engine`。若手工改完 `package.json` 再执行裸 `npm install`，npm 可能读取旧锁文件并报 `ERESOLVE`；请在同一条命令中同步指定全部已使用的包版本：

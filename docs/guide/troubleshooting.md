@@ -65,9 +65,15 @@
 
 **解决方案**：确认 `packages/venue-engine/src/space.ts` 存在，先执行 `npm run build`，再运行 `npm run docs:sync && npm run docs:check`。
 
-## 10. `easy-events` 整库验证时 `test:docs` 和 `test:data` 失败
+## 10. 双应用联调基线说明
 
-**说明**：这两项为原 `easy-events` 仓库基线既有问题（旧 README 引用已移除的 `packages/venue-core/src/editor.ts`；PC `App.vue` 直接访问 `localStorage`），与 SDK 本身重构无直接关系，在联调文档中保留原状、未放宽断言。
+`easy-events` 与 `smart-seating-platform` 均已纳入 `venue-engine` 本地 `.tgz` 联调与回归门禁；若切换本地版本，请确保双应用工作区内全部 `package.json` 指向同一版本包并清除 `node_modules/.vite` 缓存。
+
+## 11. `mountThreeVenue` 覆盖层与资源释放
+
+- **业务节点挂载**：动态大屏（`CanvasTexture`）等自定义 3D 节点请挂载到 `mount.overlayGroup` 而非 `mount.scene`；`mount.update(doc)` 期间会自动保留该分组，`mount.dispose()` 会将分组移除并 `clear()`。
+- **宿主纹理/材质释放**：`mount.dispose()` 仅释放 SDK 自建资源，宿主注入的 `CanvasTexture`、自定义 `Material` / `BufferGeometry` 仍需在宿主卸载时显式调用 `dispose()`。
+- **Worker 取消风暴**：高频调参时优先调用 `solver.cancelPending("superseded")` 清理排队任务，已入池的执行中任务配合 `AbortSignal` 取消。
 
 ## 结构化错误码（`VenueError`）
 

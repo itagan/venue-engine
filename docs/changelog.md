@@ -1,6 +1,12 @@
 # CHANGELOG 版本变更记录
 
-所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.23.0-alpha.0` 为当前预发布版本（`0.21.0-alpha.0` 已发布至 npm dist-tag `alpha`）；此前的 `*-local.0` 均为本地验证版本，未发布。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
+所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.24.0` 为当前稳定预备版本（已完成 14 个公开子入口 API 契约冻结与快照门禁；此前 `0.21.0-alpha.0` 已发布至 npm dist-tag `alpha`）。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
+
+## [0.24.0]
+
+- **契约冻结与门禁**：新增 `tests/api-surface.mjs` 与 `reviews/public-api-surface.json`，锁定 14 个公开入口导出清单。
+- **DX 与 2D/3D 对齐**：落地 `createSeatStateSync`、`createSceneSync`、`mount.focusBounds` / `computeBoundsFocus`。
+- **架构与文档**：完成 `venue-core`、`venue-interaction`、`venue-renderer`、`venue-three` 大模块拆分，补齐 SemVer 兼容矩阵与 `0.21–0.24` 迁移排障指南。
 
 ## [0.23.0-alpha.0]
 

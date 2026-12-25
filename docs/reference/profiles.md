@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 场景预设与虚拟标记
 
-`@itagan/venue-engine/profiles` · `0.23.0-alpha.0` · [使用指南](/guide/viewer) · [入口速查](/guide/api)
+`@itagan/venue-engine/profiles` · `0.24.0` · [使用指南](/guide/viewer) · [入口速查](/guide/api)
 
 ## 运行时导出
 

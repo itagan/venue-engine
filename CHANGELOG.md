@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+## [0.24.0]
+
+- **公开 API 契约冻结与自动化门禁**：新增 [tests/api-surface.mjs](tests/api-surface.mjs) 与 [reviews/public-api-surface.json](reviews/public-api-surface.json)，锁定 14 个公开子入口与全部导出值/类型清单并接入 `npm run test:unit`，防止意外破坏性变更。
+- **组合与状态同步原语收口**：补齐 `createSeatStateSync`（`@itagan/venue-engine` / `./scene` / `./profiles`）与 `createSceneSync`（`./profiles`），将标记、席位着色与覆盖层统一为单生命周期。
+- **@itagan/venue-three 2D/3D 对齐与拆分**：新增 `mount.focusBounds` 与 `computeBoundsFocus`；抽离 `geometry.ts`，消除构建热路径临时数组与重复查找。
+- **核心模块拆分与交互修复**：抽离 `venue-core/src/stands.ts#createStandActions`、`venue-interaction/src/editor-modes.ts#createDrawingModes`、`venue-renderer/src/viewer-mount.ts` 与 `objects-events.ts`，全仓核心大模块完成收口；修复 `move()` 中隐式 `cursor` 全局引用。
+- **SemVer 兼容矩阵与迁移/排障文档**：在 `docs/guide/migration.md` 与 `docs/guide/troubleshooting.md` 补充 SemVer 兼容矩阵、0.21–0.24 增量对照及 3D/Worker 排障指南。
+
 ## [0.23.0-alpha.0]
 
 - **@itagan/venue-three 性能优化**：`ensureFloorBuilt()` 与 `patch()` 复用共享 `tmpColor` 实例消除逐席临时 `Color` 分配；`refs` 写入合并为单次 Map 查找；`patch()` 按受影响 `InstancedMesh` 批末统一触发 `instanceColor.needsUpdate`。
