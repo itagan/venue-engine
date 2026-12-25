@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`HandleAxis`、`HandleTarget`、`Hit`、`LightingPreset`、`MountThreeVenueOptions`、`ProjectedThreeMarker`、`RoomShellDimensions`、`RoomShellOptions`、`ThreeAsset`、`ThreeOptions`、`ThreeRendererInfo`、`ThreeVenueInstance`、`ThreeVenueMount`、`Vec3`
+`HandleAxis`、`HandleTarget`、`Hit`、`LightingPalette`、`LightingPreset`、`MountThreeVenueOptions`、`ProjectedThreeMarker`、`RoomShellDimensions`、`RoomShellOptions`、`ThreeAsset`、`ThreeOptions`、`ThreeRendererInfo`、`ThreeVenueInstance`、`ThreeVenueMount`、`Vec3`
 
 ## 完整声明
 
