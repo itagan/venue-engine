@@ -1,6 +1,6 @@
 # SDK 迭代路线图与重构计划
 
-当前版本为 `0.22.0-alpha.0`。本轮完成排座求解器物理迁入 `@itagan/venue-seating`（移除 `./seating`）、场景预设去业务化为通用规模档位（`ScaleProfile` + `defineSceneProfile`）、声明式实体注册表（`createEntityRegistry`）、`VenueError` 基类收口、编辑器模块拆分与热路径零序列化（含 3D 按需楼层构建与 `syncVenueDocumentFromPlan` 增量文档同步）。后续进入性能验证和公开 API 冻结。
+当前版本为 `0.23.0-alpha.0`。本轮完成排座求解器物理迁入 `@itagan/venue-seating`（移除 `./seating`）、场景预设去业务化为通用规模档位（`ScaleProfile` + `defineSceneProfile`）、声明式实体注册表（`createEntityRegistry`）、`VenueError` 基类收口、编辑器模块拆分与热路径零序列化（含 3D 按需楼层构建与 `syncVenueDocumentFromPlan` 增量文档同步）。后续进入性能验证和公开 API 冻结。
 
 > 以下为 0.9 阶段的历史评审和备选方案。当前架构与迁移方式见[架构指南](./architecture)和[迁移说明](./migration)。
 
