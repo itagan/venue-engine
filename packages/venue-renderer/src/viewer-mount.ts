@@ -1,0 +1,82 @@
+import type { Application, Container } from "pixi.js";
+import { CameraContainer } from "./camera";
+import { resolveRenderResolution } from "./cache-budget";
+import { bindPointers } from "./pointers";
+import { bindViewerCamera } from "./viewer-camera";
+import type { DrawShape } from "./shape";
+import type { ViewerCameraOptions, ViewerGestureOptions } from "./theme";
+import type { ViewerMarqueeController } from "./viewer-marquee";
+
+export interface ViewerMountParams {
+  app: Application;
+  element: HTMLElement;
+  compact: boolean;
+  maxResolution?: number;
+  canvasAriaLabel?: string;
+  background?: string;
+  screenOverlayLayer?: Container;
+  marquee: ViewerMarqueeController;
+  cameraOptions?: ViewerCameraOptions;
+  gestureOptions?: ViewerGestureOptions;
+  attachLayers: (view: CameraContainer) => void;
+  attachCanvas: (canvas: HTMLCanvasElement) => void;
+  getShapes: () => DrawShape[];
+  dropVisible: () => void;
+  redraw: (notify?: boolean) => void;
+  onTap: (e: { clientX: number; clientY: number }) => void;
+  isClosed: () => boolean;
+}
+
+/**
+ * Initialize the PixiJS WebGL canvas, stage hierarchy, pointer bindings,
+ * and camera controller for `createPixiViewer`.
+ */
+export async function mountViewerCanvas(params: ViewerMountParams) {
+  const { app, element } = params;
+  await app.init({
+    autoStart: false,
+    backgroundAlpha: 0,
+    antialias: !params.compact,
+    autoDensity: true,
+    resolution: resolveRenderResolution(params.maxResolution, params.compact),
+    preference: "webgl",
+  });
+  if (params.isClosed()) {
+    app.destroy(true);
+    return undefined;
+  }
+  const canvas = app.canvas;
+  params.attachCanvas(canvas);
+  if (params.canvasAriaLabel) {
+    canvas.setAttribute("aria-label", params.canvasAriaLabel);
+  }
+  element.appendChild(canvas);
+  const view = new CameraContainer();
+  app.stage.addChild(view);
+  if (params.screenOverlayLayer) {
+    app.stage.addChild(params.screenOverlayLayer);
+  }
+  app.stage.addChild(params.marquee.layer);
+  if (params.background) {
+    app.renderer.background.color = params.background;
+  }
+  params.attachLayers(view);
+  const pointers = bindPointers(canvas, view, () => params.redraw(true), {
+    pan: params.cameraOptions?.pan,
+    mouseTapSlop: params.gestureOptions?.mouseTapSlop,
+    touchTapSlop: params.gestureOptions?.touchTapSlop,
+    marquee: params.marquee.port,
+    tap: params.onTap,
+  });
+  const camera = bindViewerCamera(
+    app,
+    view,
+    element,
+    params.cameraOptions,
+    params.getShapes,
+    params.dropVisible,
+    () => params.redraw(true),
+  );
+  params.redraw(true);
+  return { canvas, view, pointers, camera };
+}
