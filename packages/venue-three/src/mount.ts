@@ -122,6 +122,7 @@ export interface ThreeVenueMount {
   readonly camera: PerspectiveCamera;
   readonly controls: OrbitControls;
   readonly renderer: WebGLRenderer;
+  readonly venue: ThreeVenueInstance;
   update(doc: VenueDocument): void;
   setLighting(preset: LightingPreset): void;
   setHideNearWall(enabled: boolean): void;
@@ -332,6 +333,9 @@ export function mountThreeVenueWith(
     camera,
     controls,
     renderer,
+    get venue() {
+      return venue;
+    },
     update(doc) {
       if (disposed) return;
       currentDoc = doc;
