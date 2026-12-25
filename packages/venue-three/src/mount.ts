@@ -148,6 +148,7 @@ export interface ThreeVenueMount {
   readonly venue: ThreeVenueInstance;
   update(doc: VenueDocument): void;
   setLighting(preset: LightingPreset | LightingPalette): void;
+  setRoomShellOptions(next: RoomShellOptions): void;
   setHideNearWall(enabled: boolean): void;
   patchMarkers(changes: Iterable<readonly [string, VenueMarker | null]>): void;
   resetInput(): void;
@@ -199,6 +200,7 @@ export function mountThreeVenueWith(
 
   let currentDoc = initialDoc;
   let roomShell: ReturnType<typeof createRoomShell> | undefined;
+  let roomShellOpts: RoomShellOptions | undefined = options.roomShell;
   let roomKey = "";
   let venue = createVenue(initialDoc, options);
   scene.add(venue.root);
@@ -261,9 +263,9 @@ export function mountThreeVenueWith(
       roomShell = createRoomShell(
         { width, depth, height },
         {
-          ...options.roomShell,
+          ...roomShellOpts,
           hideNearWall:
-            options.roomShell?.hideNearWall ?? options.hideNearWall ?? true,
+            roomShellOpts?.hideNearWall ?? options.hideNearWall ?? true,
         },
       );
       scene.add(roomShell.group);
@@ -422,8 +424,16 @@ export function mountThreeVenueWith(
       applyLighting(preset);
       schedule();
     },
+    setRoomShellOptions(next) {
+      if (disposed) return;
+      roomShellOpts = { ...next };
+      roomKey = "";
+      rebuildRoom(currentDoc);
+      schedule();
+    },
     setHideNearWall(enabled) {
       if (disposed) return;
+      roomShellOpts = { ...roomShellOpts, hideNearWall: enabled };
       roomShell?.setHideNearWall(enabled);
       schedule();
     },
