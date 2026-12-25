@@ -17,6 +17,7 @@ export interface ViewerMountParams {
   screenOverlayLayer?: Container;
   marquee: ReturnType<typeof createViewerMarquee>;
   cameraOptions?: ViewerCameraOptions;
+  getCameraOptions?: () => ViewerCameraOptions | undefined;
   gestureOptions?: ViewerGestureOptions;
   attachLayers: (view: CameraContainer) => void;
   attachCanvas: (canvas: HTMLCanvasElement) => void;
@@ -63,6 +64,7 @@ export async function mountViewerCanvas(params: ViewerMountParams) {
   params.attachLayers(view);
   const pointers = bindPointers(canvas, view, () => params.redraw(true), {
     pan: params.cameraOptions?.pan,
+    getCameraOptions: () => params.getCameraOptions?.() ?? params.cameraOptions,
     mouseTapSlop: params.gestureOptions?.mouseTapSlop,
     touchTapSlop: params.gestureOptions?.touchTapSlop,
     marquee: params.marquee.port,

@@ -35,6 +35,30 @@ export interface ViewerViewportState {
   center: { x: number; z: number };
 }
 
+export interface ViewerViewportMetrics {
+  /** 相对初始适屏的缩放百分比（100 = 适屏） */
+  zoom: number;
+  /** 当前原始视口缩放比例 */
+  scale: number;
+  /** 当前楼层适屏基准倍率 */
+  baseScale: number;
+  /** 画布容器宽高（CSS px） */
+  screen: { width: number; height: number };
+  /** 扣除 padding 与 bottomInset 后的可用视口宽高（CSS px） */
+  availableScreen: { width: number; height: number };
+  /** 当前楼层内容在世界坐标系（米）与当前屏幕坐标系（CSS px）下的投影尺寸 */
+  content: {
+    worldBounds: ViewerBounds;
+    screenBounds: { minX: number; maxX: number; minY: number; maxY: number };
+    screenWidth: number;
+    screenHeight: number;
+  };
+  /** 当前缩放下内容是否超出可用视口 */
+  overflowsX: boolean;
+  overflowsY: boolean;
+  overflows: boolean;
+}
+
 export interface FocusEntityOptions {
   /** 适屏四周留白像素，默认 48 */
   padding?: number;

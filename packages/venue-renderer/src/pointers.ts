@@ -1,5 +1,6 @@
 import { createGestures, type GesturePort } from "@itagan/venue-interaction";
 import type { CameraContainer } from "./camera";
+import type { ViewerCameraOptions } from "./theme";
 
 const PENDING_TAP_MAX_AGE_MS = 500;
 const PENDING_TAP_MAX_DIST_PX = 24;
@@ -28,9 +29,10 @@ export function bindPointers(
   sync: () => void,
   options: Omit<GesturePort<PointerEvent>, "camera"> & {
     marquee?: PointerMarqueePort;
+    getCameraOptions?: () => ViewerCameraOptions | undefined;
   },
 ) {
-  const { marquee, ...gestureOptions } = options;
+  const { marquee, getCameraOptions, ...gestureOptions } = options;
   const events = new AbortController();
   const config = { signal: events.signal };
   // Decouple gesture recognition (pointerup) from pick commitment (click):
@@ -48,21 +50,37 @@ export function bindPointers(
   }
   const gestures = createGestures<PointerEvent>({
     ...gestureOptions,
+    get pan() {
+      return getCameraOptions?.()?.pan ?? gestureOptions.pan;
+    },
     tap: options.tap
       ? (e) => {
           pendingTap = { event: e, time: Date.now() };
         }
       : undefined,
     camera({ from, to, factor }) {
+      const cam = getCameraOptions?.();
+      const allowPan = (cam?.pan ?? gestureOptions.pan) !== false;
+      const allowTouchPinch = cam?.touchPinch ?? cam?.zoom ?? true;
+      const effectiveFactor = allowTouchPinch ? factor : 1;
+      if (!allowPan && effectiveFactor === 1) return;
       const bounds = canvas.getBoundingClientRect();
       const start = view.local(bounds, from.x, from.y);
       const end = view.local(bounds, to.x, to.y);
       const anchor = view.toWorld(start.x, start.y);
-      if (factor !== 1) view.setZoom(view.scale.x * factor, false);
-      view.position.set(
-        end.x - anchor.x * view.scale.x,
-        end.y - anchor.y * view.scale.y,
-      );
+      if (effectiveFactor !== 1)
+        view.setZoom(view.scale.x * effectiveFactor, false);
+      if (allowPan) {
+        view.position.set(
+          end.x - anchor.x * view.scale.x,
+          end.y - anchor.y * view.scale.y,
+        );
+      } else {
+        view.position.set(
+          start.x - anchor.x * view.scale.x,
+          start.y - anchor.y * view.scale.y,
+        );
+      }
       sync();
     },
   });

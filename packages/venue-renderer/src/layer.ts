@@ -197,12 +197,10 @@ export function createLayer(
     },
   };
 }
-export function computeFitSceneFrame(
-  app: Application,
+export function computeSceneWorldBounds(
   blocks: DrawShape[],
   room?: { x: number; y: number; w: number; h: number },
-  options?: { padding?: number; bottomInset?: number; maxZoom?: number },
-): { scale: number; cx: number; cy: number } {
+): { minX: number; maxX: number; minY: number; maxY: number } {
   // Include the visible room and any objects beyond its walls.
   let minX = room?.x ?? Infinity,
     maxX = room ? room.x + room.w : -Infinity,
@@ -218,6 +216,16 @@ export function computeFitSceneFrame(
         maxY = Math.max(maxY, p.y);
       }
   }
+  return { minX, maxX, minY, maxY };
+}
+
+export function computeFitSceneFrame(
+  app: Application,
+  blocks: DrawShape[],
+  room?: { x: number; y: number; w: number; h: number },
+  options?: { padding?: number; bottomInset?: number; maxZoom?: number },
+): { scale: number; cx: number; cy: number } {
+  const { minX, maxX, minY, maxY } = computeSceneWorldBounds(blocks, room);
   const { width, height } = app.screen;
   const inset = Math.max(0, Math.min(height * 0.7, options?.bottomInset ?? 0));
   const padX = options?.padding !== undefined ? options.padding * 2 : 32;
