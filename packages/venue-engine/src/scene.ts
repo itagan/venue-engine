@@ -109,6 +109,7 @@ export type {
 } from "@itagan/venue-model";
 export {
   createSeatStateStore,
+  createSeatStateSync,
   diffSeatStates,
 } from "@itagan/venue-model/seat-state";
 
