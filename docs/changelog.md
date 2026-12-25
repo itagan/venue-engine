@@ -1,8 +1,8 @@
 # CHANGELOG 版本变更记录
 
-所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.24.0` 为当前 npm `latest` 发布版本（此前 `0.21.0-alpha.0` 已发布至 `alpha`）；`0.25–0.26` 特性已在 `main` 分支合入就绪。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
+所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.26.0` 为当前预备发包版本（此前 `0.24.0` 已发布至 npm `latest`）。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
 
-## [0.25.0–0.26.0 (main)]
+## [0.26.0]
 
 - **多渲染后端与自动降级**：新增 `ViewerRenderAdapter`、`resolveBackendChain`、`renderBackend`（默认 `"auto"` 按 `webgl → canvas` 自动回退，支持 `["webgpu", "webgl", "canvas"]`）、`onRenderBackendChange` 与 `viewer.getRenderBackend()`。
 - **跨后端 `SeatOverlay.icon` 与纹理缓存**：`SeatOverlay` 新增 `icon`（`url` / `size` / `shape` / `offset`）与 `OverlayIconCache`，兼容 WebGL / WebGPU / Canvas 2D 渲染演员头像或联名角标。

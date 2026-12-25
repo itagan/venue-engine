@@ -3,6 +3,8 @@ import { Assets, type Texture } from "pixi.js";
 export interface OverlayIconCache {
   /** Return a ready Texture synchronously, or trigger background load and invoke `onLoaded` once ready. */
   get(url: string): Texture | undefined;
+  /** Evict a single URL (including failed state) so the next `get()` can retry loading. */
+  evict(url: string): void;
   /** Release all cached texture references and clear pending loads. */
   clear(): void;
   readonly size: number;
@@ -14,6 +16,8 @@ export interface OverlayIconCache {
  */
 export function createOverlayIconCache(
   onLoaded: (url: string) => void,
+  loader: (url: string) => Promise<Texture | undefined> = (url) =>
+    Assets.load<Texture>(url),
 ): OverlayIconCache {
   const ready = new Map<string, Texture>();
   const pending = new Set<string>();
@@ -30,18 +34,31 @@ export function createOverlayIconCache(
       if (hit) return hit;
       if (pending.has(url)) return undefined;
       pending.add(url);
-      void Assets.load<Texture>(url)
+      void loader(url)
         .then((texture) => {
           pending.delete(url);
-          if (cleared || !texture) return;
+          if (
+            cleared ||
+            !texture ||
+            texture.width <= 0 ||
+            texture.height <= 0
+          ) {
+            if (!cleared) failed.add(url);
+            return;
+          }
           ready.set(url, texture);
           onLoaded(url);
         })
         .catch(() => {
           pending.delete(url);
-          failed.add(url);
+          if (!cleared) failed.add(url);
         });
       return undefined;
+    },
+    evict(url: string) {
+      ready.delete(url);
+      failed.delete(url);
+      pending.delete(url);
     },
     clear() {
       cleared = true;
