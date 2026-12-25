@@ -1,0 +1,120 @@
+import type { Point } from "@itagan/venue-geometry";
+import type {
+  Block,
+  FanGrip,
+  Kind,
+  Layout,
+  Seat,
+  Shape,
+  joinTargets,
+  obstacles,
+} from "@itagan/venue-placement";
+import type { bounds } from "./guides";
+
+export interface InteractionTransaction {
+  readonly active: boolean;
+  preview(fn: () => void): void;
+  commit(): unknown;
+  cancel(): void;
+}
+
+// The host maps screen coordinates to the venue and implements camera/pointer capture.
+export interface PointerInput {
+  clientX: number;
+  clientY: number;
+  button: number;
+  pointerId: number;
+  shiftKey: boolean;
+  altKey: boolean;
+}
+
+export interface KeyboardInput {
+  key: string;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  preventDefault(): void;
+}
+
+export interface InteractionPort {
+  worldAt: (event: PointerInput) => Point;
+  screenAt: (x: number, y: number) => Point;
+  scale: () => number;
+  origin: () => Point;
+  pan: (x: number, y: number) => void;
+  capture: (id: number) => void;
+  release: () => void;
+  hint: (title: string, cursor: string) => void;
+  redraw: () => void;
+}
+
+export type HitResult = {
+  o: Shape;
+  seat?: Seat;
+  grip?: FanGrip;
+  bend?: boolean;
+  vertex?: number;
+  rotate?: boolean;
+  corner?: Point;
+};
+
+export type GesturePose = {
+  b: Block;
+  x: number;
+  y: number;
+  rotation: number;
+  w: number;
+  h: number;
+  rows: number;
+  cols: number;
+  polygon?: Point[];
+  curve: number;
+  gap: number;
+  fanAngle?: number;
+  layout?: Block["layout"];
+};
+
+export type GestureBase = {
+  from: Point;
+  to: Point;
+  tx?: InteractionTransaction;
+  screen: Point;
+  poses: GesturePose[];
+  base: string[];
+  id: number;
+};
+
+export type MeasureGesture = GestureBase & {
+  mode: "measure";
+  secondPoint?: boolean;
+};
+
+export type CreateGesture = GestureBase & { mode: "create"; draft: Block };
+export type BendGesture = GestureBase & { mode: "bend"; grip?: FanGrip };
+export type VertexGesture = GestureBase & { mode: "vertex"; vertex: number };
+export type ResizeGesture = GestureBase & { mode: "resize"; corner: Point };
+
+export type MoveGesture = GestureBase & {
+  mode: "move";
+  last?: PointerInput;
+  join?: ReturnType<typeof joinTargets>;
+  moving?: ReturnType<typeof bounds>;
+  targets?: ReturnType<typeof bounds>[];
+  blocked?: ReturnType<typeof obstacles>;
+};
+
+export type SeatMoveGesture = GestureBase & {
+  mode: "seatMove";
+  translateSeats: (dx: number, dy: number, restore?: boolean) => void;
+};
+
+export type Gesture =
+  | (GestureBase & { mode: "pan" | "box" | "rotate" | "brush" })
+  | MeasureGesture
+  | CreateGesture
+  | BendGesture
+  | VertexGesture
+  | ResizeGesture
+  | MoveGesture
+  | SeatMoveGesture;
+
+export type { Kind, Layout };

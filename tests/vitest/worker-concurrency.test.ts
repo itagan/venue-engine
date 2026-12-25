@@ -1,0 +1,173 @@
+import { describe, expect, it } from "vitest";
+import {
+  solveJob,
+  workerSolver,
+} from "../../packages/venue-seating/src/worker";
+import type {
+  AllocationPreview,
+  AllocationRequest,
+} from "../../packages/venue-seating/src/seating";
+
+const request: AllocationRequest = {
+  people: ["p1"],
+  candidates: { p1: ["s1"] },
+  cost: () => 0,
+};
+
+const okPreview: AllocationPreview = {
+  assignments: [{ personId: "p1", seatId: "s1" }],
+  totalCost: 0,
+  unassigned: [],
+};
+
+interface FakeWorker {
+  onmessage: ((ev: { data: unknown }) => void) | null;
+  onerror: ((ev: { message: string }) => void) | null;
+  onmessageerror: (() => void) | null;
+  postMessage: (job: { requestId?: number }) => void;
+  terminate: () => void;
+  terminated: boolean;
+}
+
+function createDeferredWorker(onPost: (w: FakeWorker, id?: number) => void) {
+  const w: FakeWorker = {
+    onmessage: null,
+    onerror: null,
+    onmessageerror: null,
+    terminated: false,
+    postMessage(job) {
+      onPost(w, job.requestId);
+    },
+    terminate() {
+      w.terminated = true;
+    },
+  };
+  return w;
+}
+
+describe("workerSolver concurrency & requestId fencing", () => {
+  it("caps active concurrency and drains queued jobs cleanly", async () => {
+    let created = 0;
+    let active = 0;
+    let maxSeen = 0;
+    const pending: Array<{ w: FakeWorker; id?: number }> = [];
+
+    const solver = workerSolver(
+      () => {
+        created++;
+        return createDeferredWorker((w, id) => {
+          active++;
+          maxSeen = Math.max(maxSeen, active);
+          pending.push({ w, id });
+        }) as unknown as Worker;
+      },
+      () => {},
+      { poolSize: 2, maxConcurrency: 2, maxQueue: 4 },
+    );
+
+    const p1 = solver(request);
+    const p2 = solver(request);
+    const p3 = solver(request);
+    const p4 = solver(request);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(maxSeen).toBe(2);
+    expect(created).toBe(2);
+
+    while (pending.length) {
+      const next = pending.shift()!;
+      active--;
+      next.w.onmessage?.({ data: { requestId: next.id, result: okPreview } });
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+
+    const results = await Promise.all([p1, p2, p3, p4]);
+    expect(results).toHaveLength(4);
+    expect(maxSeen).toBe(2);
+    solver.dispose();
+  });
+
+  it("rejects immediately when queue exceeds maxQueue", async () => {
+    const pending: Array<{ w: FakeWorker; id?: number }> = [];
+    const solver = workerSolver(
+      () =>
+        createDeferredWorker((w, id) =>
+          pending.push({ w, id }),
+        ) as unknown as Worker,
+      () => {},
+      { maxConcurrency: 1, maxQueue: 1 },
+    );
+
+    const p1 = solver(request);
+    const p2 = solver(request);
+    await expect(solver(request)).rejects.toThrow(/queue limit/i);
+
+    while (pending.length) {
+      const next = pending.shift()!;
+      next.w.onmessage?.({ data: { requestId: next.id, result: okPreview } });
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+    await Promise.all([p1, p2]);
+    solver.dispose();
+  });
+
+  it("cancels queued jobs without occupying a worker slot", async () => {
+    const pending: Array<{ w: FakeWorker; id?: number }> = [];
+    const solver = workerSolver(
+      () =>
+        createDeferredWorker((w, id) =>
+          pending.push({ w, id }),
+        ) as unknown as Worker,
+      () => {},
+      { maxConcurrency: 1, maxQueue: 2 },
+    );
+
+    const p1 = solver(request);
+    const ac = new AbortController();
+    const p2 = solver(request, { signal: ac.signal });
+    ac.abort(new DOMException("cancelled", "AbortError"));
+    await expect(p2).rejects.toThrow(/cancelled/i);
+
+    const next = pending.shift()!;
+    next.w.onmessage?.({ data: { requestId: next.id, result: okPreview } });
+    await p1;
+    solver.dispose();
+  });
+
+  it("ignores stale replies with mismatched requestId", async () => {
+    let target: FakeWorker | undefined;
+    let currentId: number | undefined;
+    const solver = workerSolver(
+      () =>
+        (target = createDeferredWorker((_, id) => {
+          currentId = id;
+        })) as unknown as Worker,
+      () => {},
+    );
+
+    const promise = solver(request);
+    await Promise.resolve();
+    await Promise.resolve();
+    // Stale reply from an earlier requestId is ignored.
+    target!.onmessage?.({
+      data: {
+        requestId: (currentId ?? 0) + 99,
+        error: { name: "Error", message: "stale" },
+      },
+    });
+    target!.onmessage?.({ data: { requestId: currentId, result: okPreview } });
+    expect(await promise).toEqual(okPreview);
+    solver.dispose();
+  });
+
+  it("echoes requestId in solveJob replies", async () => {
+    const reply = await solveJob(
+      { input: request, timeoutMs: 1000, requestId: 42 },
+      async () => okPreview,
+    );
+    expect(reply).toEqual({ requestId: 42, result: okPreview });
+  });
+});

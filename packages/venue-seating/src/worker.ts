@@ -5,34 +5,127 @@ import type {
 } from "./seating.js";
 import { VenueError } from "@itagan/venue-engine";
 
-type Job = { input: AllocationRequest; timeoutMs: number };
+export type WorkerSolverOptions = {
+  /** Maximum idle workers kept for reuse (defaults to `0`, terminate immediately). */
+  poolSize?: number;
+  /** Maximum active concurrent workers (defaults to `0` / unlimited for backward compat). */
+  maxConcurrency?: number;
+  /** Maximum queued jobs waiting when at `maxConcurrency` (defaults to unlimited). */
+  maxQueue?: number;
+};
+
+type Job = {
+  input: AllocationRequest;
+  timeoutMs: number;
+  requestId?: number;
+};
 type Reply =
-  { result: AllocationPreview } | { error: { message: string; name: string } };
+  | { requestId?: number; result: AllocationPreview }
+  | { requestId?: number; error: { message: string; name: string } };
 
 export type WorkerSolver = Solver & {
-  /** 终止所有空闲 Worker。进行中的请求不受影响，结束后会被直接终止。 */
+  /** Terminate idle workers and reject all queued jobs. In-flight jobs finish and terminate. */
   dispose(): void;
 };
 
+type Waiter = {
+  resolve: () => void;
+  reject: (reason: unknown) => void;
+  abort?: () => void;
+  signal?: AbortSignal;
+};
+
 /**
- * 默认每个请求独占一个 Worker，结束即终止。
- * 设置 `poolSize > 0` 后，成功完成的 Worker 会回到空闲池复用（最多保留 `poolSize` 个），
- * 避免频繁启动开销。超时、取消、异常或响应无效的 Worker 状态不可信，一律终止，不进池。
+ * Worker-backed allocation solver with optional idle pooling (`poolSize`),
+ * active concurrency limiting (`maxConcurrency`), bounded waiting queue (`maxQueue`),
+ * and monotonic `requestId` reply fencing.
  */
 export function workerSolver(
   factory: () => Worker,
   validate: (request: AllocationRequest, result: AllocationPreview) => void,
-  { poolSize = 0 }: { poolSize?: number } = {},
+  {
+    poolSize = 0,
+    maxConcurrency = 0,
+    maxQueue = Infinity,
+  }: WorkerSolverOptions = {},
 ): WorkerSolver {
   if (!Number.isSafeInteger(poolSize) || poolSize < 0)
     throw new VenueError("INVALID_ARGUMENT", "Worker 池大小无效");
+  if (!Number.isSafeInteger(maxConcurrency) || maxConcurrency < 0)
+    throw new VenueError("INVALID_ARGUMENT", "Worker 并发上限无效");
+  if (
+    maxQueue !== Infinity &&
+    (!Number.isSafeInteger(maxQueue) || maxQueue < 0)
+  )
+    throw new VenueError("INVALID_ARGUMENT", "Worker 队列上限无效");
+
   const idle: Worker[] = [];
+  const queue: Waiter[] = [];
+  let active = 0;
+  let nextRequestId = 1;
   let disposed = false;
+
+  function acquireSlot(signal?: AbortSignal): Promise<void> {
+    if (maxConcurrency === 0 || active < maxConcurrency) {
+      active++;
+      return Promise.resolve();
+    }
+    if (queue.length >= maxQueue) {
+      return Promise.reject(
+        new VenueError("CONFLICT", "Worker queue limit exceeded", {
+          maxConcurrency,
+          maxQueue,
+        }),
+      );
+    }
+    return new Promise<void>((resolve, reject) => {
+      const waiter: Waiter = { resolve, reject, signal };
+      if (signal) {
+        const onAbort = () => {
+          const idx = queue.indexOf(waiter);
+          if (idx >= 0) queue.splice(idx, 1);
+          reject(signal.reason);
+        };
+        waiter.abort = onAbort;
+        signal.addEventListener("abort", onAbort, { once: true });
+      }
+      queue.push(waiter);
+    });
+  }
+
+  function releaseSlot() {
+    while (queue.length > 0) {
+      const next = queue.shift()!;
+      if (next.signal && next.abort) {
+        next.signal.removeEventListener("abort", next.abort);
+      }
+      if (next.signal?.aborted) {
+        next.reject(next.signal.reason);
+        continue;
+      }
+      if (disposed) {
+        next.reject(new VenueError("DISPOSED", "Worker 求解器已释放"));
+        continue;
+      }
+      next.resolve();
+      return;
+    }
+    active = Math.max(0, active - 1);
+  }
+
   const solver: Solver = async (input, { signal, timeoutMs = 5000 } = {}) => {
     if (disposed) throw new VenueError("DISPOSED", "Worker 求解器已释放");
     signal?.throwIfAborted();
     if (!Number.isFinite(timeoutMs) || timeoutMs < 0 || timeoutMs > 2147483647)
       throw new VenueError("INVALID_ARGUMENT", "超时时间无效");
+
+    await acquireSlot(signal);
+    if (disposed) {
+      releaseSlot();
+      throw new VenueError("DISPOSED", "Worker 求解器已释放");
+    }
+
+    const requestId = nextRequestId++;
     const worker = idle.pop() ?? factory();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let abort = () => {};
@@ -45,14 +138,24 @@ export function workerSolver(
           () => reject(new DOMException("排座超时", "TimeoutError")),
           timeoutMs,
         );
-        worker.onmessage = ({ data }) => resolve(data);
+        worker.onmessage = ({ data }: { data: Reply }) => {
+          // Ignore stale replies from earlier aborted/timed-out requests.
+          if (
+            data &&
+            typeof data === "object" &&
+            data.requestId !== undefined &&
+            data.requestId !== requestId
+          ) {
+            return;
+          }
+          resolve(data);
+        };
         worker.onerror = (e) => reject(new Error(e.message));
         worker.onmessageerror = () => reject(new Error("排座响应无法反序列化"));
-        worker.postMessage({ input, timeoutMs } satisfies Job);
+        worker.postMessage({ input, timeoutMs, requestId } satisfies Job);
       });
       signal?.throwIfAborted();
       if ("error" in response) {
-        // 求解器已正常返回错误，线程本身仍可用。
         healthy = true;
         throw Object.assign(new Error(response.error.message), {
           name: response.error.name,
@@ -67,21 +170,37 @@ export function workerSolver(
       if (healthy && !disposed && idle.length < poolSize) {
         worker.onmessage = worker.onerror = worker.onmessageerror = null;
         idle.push(worker);
-      } else worker.terminate();
+      } else {
+        worker.terminate();
+      }
+      releaseSlot();
     }
   };
+
   return Object.assign(solver, {
     dispose() {
       disposed = true;
+      while (queue.length > 0) {
+        const waiter = queue.shift()!;
+        if (waiter.signal && waiter.abort) {
+          waiter.signal.removeEventListener("abort", waiter.abort);
+        }
+        waiter.reject(new VenueError("DISPOSED", "Worker 求解器已释放"));
+      }
       for (const w of idle.splice(0)) w.terminate();
     },
   });
 }
+
 export async function solveJob(job: Job, solver: Solver): Promise<Reply> {
   try {
-    return { result: await solver(job.input, { timeoutMs: job.timeoutMs }) };
+    return {
+      ...(job.requestId !== undefined ? { requestId: job.requestId } : {}),
+      result: await solver(job.input, { timeoutMs: job.timeoutMs }),
+    };
   } catch (error) {
     return {
+      ...(job.requestId !== undefined ? { requestId: job.requestId } : {}),
       error: {
         name: error instanceof Error ? error.name : "Error",
         message: String(error),
