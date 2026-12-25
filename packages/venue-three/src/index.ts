@@ -332,6 +332,7 @@ function build(doc: VenueDocument, options: ThreeOptions) {
       (key.startsWith("#") ? key : item.color)
     );
   }
+  const tmpColor = new Color();
   function ensureFloorBuilt(floorId: string) {
     if (builtFloors.has(floorId)) return;
     builtFloors.add(floorId);
@@ -357,9 +358,14 @@ function build(doc: VenueDocument, options: ThreeOptions) {
         write(mesh, index, item);
         const id = item.seatId ?? item.entityId;
         pendingItems.delete(id);
-        mesh.setColorAt(index, new Color(resolveColor(id, item)));
-        if (!refs.has(id)) refs.set(id, []);
-        refs.get(id)!.push({ mesh, index, item });
+        tmpColor.set(resolveColor(id, item));
+        mesh.setColorAt(index, tmpColor);
+        let list = refs.get(id);
+        if (!list) {
+          list = [];
+          refs.set(id, list);
+        }
+        list.push({ mesh, index, item });
       });
       mesh.computeBoundingSphere();
       mesh.computeBoundingBox();
@@ -514,22 +520,26 @@ function build(doc: VenueDocument, options: ThreeOptions) {
     },
     patch(changes: Iterable<readonly [string, SeatVisualState | null]>) {
       if (disposed) throw new VenueError("DISPOSED", "场景已释放");
+      const dirty = new Set<InstancedMesh>();
       for (const [id, raw] of new Map(changes)) {
         if (raw === null) pendingColors.delete(id);
         else pendingColors.set(id, raw);
         const state = raw && (options.style?.(id, raw) ?? raw);
-        for (const { mesh, index, item } of refs.get(id) ?? []) {
+        const list = refs.get(id);
+        if (!list) continue;
+        for (const { mesh, index, item } of list) {
           const key = state?.colorKey ?? "";
-          mesh.setColorAt(
-            index,
-            new Color(
-              state?.color ??
-                palette.get(key) ??
-                (key.startsWith("#") ? key : item.color),
-            ),
+          tmpColor.set(
+            state?.color ??
+              palette.get(key) ??
+              (key.startsWith("#") ? key : item.color),
           );
-          mesh.instanceColor!.needsUpdate = true;
+          mesh.setColorAt(index, tmpColor);
+          dirty.add(mesh);
         }
+      }
+      for (const mesh of dirty) {
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
     },
     dispose() {
