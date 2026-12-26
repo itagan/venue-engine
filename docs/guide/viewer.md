@@ -41,7 +41,7 @@ await viewer.mount(container); // container 必须已挂载且具备非零宽高
 | `validate` / `style` / `label` | 回调 | — | 可直接传入 `createExtensions(...)` 的对应属性 |
 
 ::: warning 启发式 `compact` 判断提醒
-`renderProfile: "auto"` 使用触控能力做启发式判断，带触控屏的桌面笔记本也可能触发 `compact`（关闭 MSAA，绘制缓冲上限降为 CSS 1x，总览纹理长边上限降至 1280 像素）。高分屏桌面若追求锐利边缘，请显式传入 `"quality"` 或通过 `maxResolution` 放宽 DPR 上限（最高 `4`）。
+`renderProfile: "auto"` 使用触控能力做启发式判断，带触控屏的桌面笔记本也可能触发 `compact`（关闭 MSAA，绘制缓冲上限降为 CSS 1x，总览纹理长边上限降至 1024 像素）。高分屏桌面若追求锐利边缘，请显式传入 `"quality"` 或通过 `maxResolution` 放宽 DPR 上限（最高 `4`）。
 :::
 
 ## 增量状态、覆盖层与调色板
@@ -346,9 +346,9 @@ aisles.invalidate();
 
 | 字段 | 紧凑模式 | 质量模式和编辑器 |
 | --- | --- | --- |
-| overviewBytes | 1280² × 4 | 3072² × 4 |
-| rowBytes | 16 MiB | 24 MiB |
-| stampBytes | 4 MiB | 0 |
+| overviewBytes | 1024² × 4 | 3072² × 4 |
+| rowBytes | 12 MiB | 24 MiB |
+| stampBytes | 2 MiB | 0 |
 
 字节数取非负安全整数。概览至少 262144 字节，按可容纳的最大正方形整数边长向下取整。行纹理不足时回到矢量绘制，静态图章不足时回到普通重绘，两者均可设为零。降低预算可能降低概览清晰度或增加绘制耗时。
 
@@ -393,3 +393,7 @@ function syncCameraLock() {
 - **`viewer.projectRowRail(opts?)`**：返回每一可见排的 `{ rowLabel, screenX, screenY, minScreenX, maxScreenX, height, seatCount, entityIds, worldCenter, floorId }`，并支持 `filter`、`formatRowLabel` 与 `seatPitchMeters` 定制，宿主可自由在左侧、右侧或排首尾贴边渲染排号栏。
 - **`SeatOverlay.icon`**：在 `setSeatOverlays` / `patchSeatOverlays` 中支持 `{ url, size, shape, offset }`（内置跨 WebGL / WebGPU / Canvas 2D 的 `OverlayIconCache` 去重纹理加载），适合渲染演员头像或联名角标；如需复杂 CSS/Lottie 动画，可继续结合 `projectMarkers()` + HTML 叠层。
 - **多后端降级与 3D 边界**：`createSceneSync` / `createSeatOverlaySync` 已同步从 `@itagan/venue-engine/scene` 导出，H5 可按需懒加载 `@itagan/venue-engine/profiles`；3D 包 `@itagan/venue-three` 当前维持 Three.js WebGL 渲染。
+
+### 0.35 概览一致性与恢复
+
+概览纹理采用适合读回的 Canvas2D 上下文，减少局部裁剪与全量绘制之间的抗锯齿差异。渲染器仍使用所选图形后端。compact 与 high-density 的概览、行、印章上限分别为 4、12、2 MiB，可通过 cacheBudget 继续下调。它们不包含浏览器和驱动的所有分配。低内存时先 trimCaches，切回总览前可调用 prepareOverview。上下文丢失时暂停交互，恢复后核对选中态。无法恢复时由宿主重新挂载并重放完整视觉快照，持续失败时切换列表。

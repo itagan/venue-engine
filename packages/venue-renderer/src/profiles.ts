@@ -136,9 +136,7 @@ const BUILTIN_PROFILES: Readonly<Record<ScaleProfile, SceneConfig>> = {
   "high-density": {
     renderProfile: "compact",
     cacheBudget: {
-      overviewBytes: 4 * 1024 ** 2,
-      rowBytes: 16 * 1024 ** 2,
-      stampBytes: 2 * 1024 ** 2,
+      ...DEFAULT_PRESSURE_CACHE_BUDGET,
       releaseInactive: true,
     },
     textureWarningBytes: 28 * 1024 * 1024,

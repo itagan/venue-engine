@@ -47,8 +47,9 @@ export function createOverview(
 ) {
   const image = document.createElement("canvas");
   const sprite = new Sprite();
-  // Frequent small texture uploads read back the canvas. Avoid GPU round-trips on constrained devices.
-  const context = image.getContext("2d", { willReadFrequently: compact })!;
+  // Use the same readback raster path for clipped and full atlas draws.
+  // Accelerated Canvas2D can antialias clipped edges differently.
+  const context = image.getContext("2d", { willReadFrequently: true })!;
   sprite.visible = false;
   let key: string | undefined;
   let currentTheme: ViewerTheme | undefined;

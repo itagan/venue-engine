@@ -116,7 +116,10 @@ describe("scale profiles, custom profiles, and pressure defaults", () => {
       rowBytes: 12 * 1024 ** 2,
       stampBytes: 2 * 1024 ** 2,
     });
-    expect(dense.cacheBudget?.releaseInactive).toBe(true);
+    expect(dense.cacheBudget).toEqual({
+      ...compact.cacheBudget,
+      releaseInactive: true,
+    });
 
     const overridden = resolveSceneConfig("balanced", {
       cacheBudget: { rowBytes: 8 * 1024 ** 2 },

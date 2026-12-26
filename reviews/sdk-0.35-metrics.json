@@ -1,0 +1,354 @@
+[
+  {
+    "count": 50000,
+    "mobile": false,
+    "curved": true,
+    "mixed": true,
+    "samples": [],
+    "usage": {
+      "compact": false,
+      "status": "ready",
+      "draws": 66,
+      "losses": 2,
+      "restores": 2,
+      "peakBytes": 62767184,
+      "warningBytes": 5000000,
+      "canvasBytes": 1228800,
+      "limits": {
+        "overviewBytes": 37748736,
+        "rowBytes": 25165824,
+        "stampBytes": 0,
+        "releaseInactive": false
+      },
+      "overviewBytes": 37748736,
+      "rowBytes": 23468940,
+      "staticCanvasBytes": 0
+    },
+    "budget": {
+      "compact": false,
+      "status": "ready",
+      "draws": 1,
+      "losses": 0,
+      "restores": 0,
+      "peakBytes": 37748736,
+      "warningBytes": 5000000,
+      "canvasBytes": 1228800,
+      "limits": {
+        "overviewBytes": 37748736,
+        "rowBytes": 25165824,
+        "stampBytes": 0,
+        "releaseInactive": false
+      },
+      "overviewBytes": 37748736,
+      "rowBytes": 0,
+      "staticCanvasBytes": 0
+    },
+    "detailBudget": {
+      "compact": false,
+      "status": "ready",
+      "draws": 3,
+      "losses": 0,
+      "restores": 0,
+      "peakBytes": 56917520,
+      "warningBytes": 5000000,
+      "canvasBytes": 1228800,
+      "limits": {
+        "overviewBytes": 37748736,
+        "rowBytes": 25165824,
+        "stampBytes": 0,
+        "releaseInactive": false
+      },
+      "overviewBytes": 37748736,
+      "rowBytes": 19168784,
+      "staticCanvasBytes": 0
+    },
+    "dpr": 1,
+    "buffer": [
+      640,
+      480
+    ],
+    "uploads": 321,
+    "uploadPixels": 1319265,
+    "fullPixels": 188743680,
+    "gpuDelta": 1,
+    "sourceDelta": 0,
+    "maxPixelDelta": 1,
+    "atlasDiff": 129,
+    "atlasOps": [
+      369,
+      683,
+      369,
+      683
+    ],
+    "atlasFrameP95": 22.399999618530273,
+    "overviewUpdateP95": 35.30000019073486,
+    "heapReady": 53960113,
+    "heapEnd": 203917012,
+    "load": 85.5,
+    "patch": 30.200000286102295,
+    "repainted": 17,
+    "panP95": 21.300000190734863,
+    "floorHits": [
+      "s25125",
+      "s48750",
+      "s25125"
+    ],
+    "cycles": {
+      "samples": [
+        27904563,
+        27584375,
+        27573567,
+        27676867,
+        27739483,
+        27757895,
+        27694623,
+        27767959,
+        27784835,
+        27715315,
+        27798439,
+        27796887
+      ],
+      "created": 1068,
+      "deleted": 1068
+    }
+  },
+  {
+    "count": 100000,
+    "mobile": false,
+    "curved": true,
+    "mixed": true,
+    "samples": [],
+    "usage": {
+      "compact": false,
+      "status": "ready",
+      "draws": 66,
+      "losses": 2,
+      "restores": 2,
+      "peakBytes": 62767184,
+      "warningBytes": 5000000,
+      "canvasBytes": 1228800,
+      "limits": {
+        "overviewBytes": 37748736,
+        "rowBytes": 25165824,
+        "stampBytes": 0,
+        "releaseInactive": false
+      },
+      "overviewBytes": 37748736,
+      "rowBytes": 23468940,
+      "staticCanvasBytes": 0
+    },
+    "budget": {
+      "compact": false,
+      "status": "ready",
+      "draws": 1,
+      "losses": 0,
+      "restores": 0,
+      "peakBytes": 37748736,
+      "warningBytes": 5000000,
+      "canvasBytes": 1228800,
+      "limits": {
+        "overviewBytes": 37748736,
+        "rowBytes": 25165824,
+        "stampBytes": 0,
+        "releaseInactive": false
+      },
+      "overviewBytes": 37748736,
+      "rowBytes": 0,
+      "staticCanvasBytes": 0
+    },
+    "detailBudget": {
+      "compact": false,
+      "status": "ready",
+      "draws": 3,
+      "losses": 0,
+      "restores": 0,
+      "peakBytes": 56917520,
+      "warningBytes": 5000000,
+      "canvasBytes": 1228800,
+      "limits": {
+        "overviewBytes": 37748736,
+        "rowBytes": 25165824,
+        "stampBytes": 0,
+        "releaseInactive": false
+      },
+      "overviewBytes": 37748736,
+      "rowBytes": 19168784,
+      "staticCanvasBytes": 0
+    },
+    "dpr": 1,
+    "buffer": [
+      640,
+      480
+    ],
+    "uploads": 351,
+    "uploadPixels": 1459504,
+    "fullPixels": 188743680,
+    "gpuDelta": 1,
+    "sourceDelta": 0,
+    "maxPixelDelta": 1,
+    "atlasDiff": 139,
+    "atlasOps": [
+      465,
+      1308,
+      465,
+      1308
+    ],
+    "atlasFrameP95": 25.5,
+    "overviewUpdateP95": 34.69999980926514,
+    "heapReady": 80593336,
+    "heapEnd": 77790891,
+    "load": 131.69999980926514,
+    "patch": 32.59999990463257,
+    "repainted": 17,
+    "panP95": 22.5,
+    "floorHits": [
+      "s50125",
+      "s98750",
+      "s50125"
+    ],
+    "cycles": {
+      "samples": [
+        37693562,
+        37326978,
+        37403806,
+        37392246,
+        37485930,
+        37484982,
+        37426786,
+        37502346,
+        37505270,
+        37463982,
+        37517862,
+        37549858
+      ],
+      "created": 1068,
+      "deleted": 1068
+    }
+  },
+  {
+    "count": 50000,
+    "mobile": true,
+    "curved": true,
+    "coldReturn": 39.40000009536743,
+    "warmP95": 0.20000028610229492,
+    "combinedP95": 19.5,
+    "returnP95": 19.399999618530273,
+    "returnMax": 19.699999809265137,
+    "mixed": true,
+    "samples": [],
+    "usage": {
+      "compact": true,
+      "status": "ready",
+      "draws": 117,
+      "losses": 2,
+      "restores": 2,
+      "peakBytes": 14703940,
+      "warningBytes": 5000000,
+      "canvasBytes": 1185600,
+      "limits": {
+        "overviewBytes": 4194304,
+        "rowBytes": 12582912,
+        "stampBytes": 2097152,
+        "releaseInactive": false
+      },
+      "overviewBytes": 2310400,
+      "rowBytes": 12393540,
+      "staticCanvasBytes": 12288
+    },
+    "budget": {
+      "compact": true,
+      "status": "ready",
+      "draws": 1,
+      "losses": 0,
+      "restores": 0,
+      "peakBytes": 2310400,
+      "warningBytes": 5000000,
+      "canvasBytes": 1185600,
+      "limits": {
+        "overviewBytes": 4194304,
+        "rowBytes": 12582912,
+        "stampBytes": 2097152,
+        "releaseInactive": false
+      },
+      "overviewBytes": 2310400,
+      "rowBytes": 0,
+      "staticCanvasBytes": 12288
+    },
+    "detailBudget": {
+      "compact": true,
+      "status": "ready",
+      "draws": 3,
+      "losses": 0,
+      "restores": 0,
+      "peakBytes": 13728144,
+      "warningBytes": 5000000,
+      "canvasBytes": 1185600,
+      "limits": {
+        "overviewBytes": 4194304,
+        "rowBytes": 12582912,
+        "stampBytes": 2097152,
+        "releaseInactive": false
+      },
+      "overviewBytes": 2310400,
+      "rowBytes": 11417744,
+      "staticCanvasBytes": 12288
+    },
+    "dpr": 3,
+    "buffer": [
+      390,
+      760
+    ],
+    "uploads": 91,
+    "uploadPixels": 318010,
+    "fullPixels": 11552000,
+    "gpuDelta": 1,
+    "sourceDelta": 0,
+    "maxPixelDelta": 1,
+    "atlasDiff": 1238,
+    "atlasOps": [
+      1160,
+      1172,
+      1160,
+      1172
+    ],
+    "atlasFrameP95": 20.59999990463257,
+    "overviewUpdateP95": 35.299999713897705,
+    "heapReady": 81875378,
+    "heapEnd": 84874575,
+    "load": 75.40000009536743,
+    "patch": 133.69999980926514,
+    "repainted": 17,
+    "panP95": 20.5,
+    "floorHits": [
+      "s25125",
+      "s48750",
+      "s25125"
+    ],
+    "cycles": {
+      "samples": [
+        28232871,
+        27935503,
+        28015267,
+        27993047,
+        28064615,
+        28115951,
+        28061215,
+        28092463,
+        28162723,
+        28092751,
+        28132479,
+        28176007,
+        28155511,
+        28162235,
+        28220779,
+        28182603,
+        28230027,
+        28256967,
+        28219691,
+        28246647
+      ],
+      "created": 1180,
+      "deleted": 1180
+    }
+  }
+]

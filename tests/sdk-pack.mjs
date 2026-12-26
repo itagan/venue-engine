@@ -325,7 +325,8 @@ try {
    kit.activate("local.coordinates");
    const sample=()=>{
      const r=canvas.getBoundingClientRect();
-     const init={clientX:r.left+r.width/4,clientY:r.top+r.height/4,pointerType:"mouse",pointerId:42,isPrimary:true,button:0};
+     // WheelEvent rounds fractional client coordinates. Use a shared integer anchor before and after CSS scaling.
+     const init={clientX:r.left+r.width*96/canvas.clientWidth,clientY:r.top+r.height*120/canvas.clientHeight,pointerType:"mouse",pointerId:42,isPrimary:true,button:0};
      for(const type of ["pointerdown","pointerup"])canvas.dispatchEvent(new PointerEvent(type,init));
      return init;
    };
@@ -498,7 +499,7 @@ try {
  await big.mount(container);await frames();
  const load=performance.now()-started;
  const budget=big.textureBudget()
- if(mobile&&(!budget.compact||budget.overviewBytes>1280*1280*4||!budget.overviewBytes))throw Error("overview budget")
+ if(mobile&&(!budget.compact||budget.overviewBytes>4*1024**2||budget.limits.stampBytes>2*1024**2||budget.staticCanvasBytes>2*1024**2||!budget.overviewBytes))throw Error("overview budget")
 
  big.focusSeat(("s"+center));await frames();
  rendered.length=0;
@@ -511,7 +512,7 @@ try {
  const detailBudget=big.textureBudget()
  if(mobile){
    big.trimCaches()
-   if(big.textureBudget().overviewBytes||detailBudget.rowBytes>4*1024*1024*4)throw Error("trim failed")
+   if(big.textureBudget().overviewBytes||detailBudget.rowBytes>12*1024**2)throw Error("trim failed")
  }
  if(mobile){
    const canvas=container.querySelector("canvas")!
@@ -519,11 +520,11 @@ try {
    const taps:string[]=[]
    const stop=big.onPick(id=>taps.push(id))
    const touch=(type:string,pointerId:number,x:number)=>canvas.dispatchEvent(new PointerEvent(type,{pointerId,pointerType:"touch",clientX:box.left+box.width/2+x,clientY:box.top+box.height/2,buttons:type==="pointerup"?0:1,bubbles:true}))
-   touch("pointerdown",1,0);touch("pointerup",1,0)
+   touch("pointerdown",1,0);touch("pointerup",1,0);touch("lostpointercapture",1,0);touch("click",1,0)
    touch("pointerdown",2,-20);touch("pointerdown",3,20)
    touch("pointermove",2,-50);touch("pointermove",3,50)
-   touch("pointercancel",2,-50);touch("pointerup",3,50)
-   if(taps.length!==1||taps[0]!=="s"+center)throw Error("tap or pinch cancellation mismatch")
+   touch("pointercancel",2,-50);touch("pointerup",3,50);touch("click",3,50)
+   if(taps.length!==1||taps[0]!=="s"+center)throw Error("tap or pinch cancellation mismatch "+JSON.stringify({taps,box,rect,hit:big.pick({clientX:box.left+box.width/2,clientY:box.top+box.height/2})}))
    stop();big.focusSeat("s"+center);await frames()
  }
  const heap=()=> (performance as any).memory?.usedJSHeapSize
@@ -619,7 +620,7 @@ try {
    const full=pixels()
    const checkGPU=gpuPixels()
    for(let i=0;i<gpu.length;i++)gpuDelta=Math.max(gpuDelta,Math.abs(gpu[i]-checkGPU[i]))
-   if((mobile||params.has("pixels"))&&gpuDelta>1){const dif=gpu.findIndex((v,i)=>Math.abs(v-checkGPU[i])===gpuDelta);throw Error("GPU texture mismatch "+[gpuDelta,Math.floor(dif/4)%raster!.canvas.width,Math.floor(dif/4/raster!.canvas.width),gpu[dif],checkGPU[dif]])}
+   if(gpuDelta>1){const dif=gpu.findIndex((v,i)=>Math.abs(v-checkGPU[i])===gpuDelta);throw Error("GPU texture mismatch "+[gpuDelta,Math.floor(dif/4)%raster!.canvas.width,Math.floor(dif/4/raster!.canvas.width),gpu[dif],checkGPU[dif]])}
    for(let i=0;i<full.length;i++)if(full[i]!==incremental[i])atlasDiff++
    if(atlasOps.some(n=>n<=0||n>=count))throw Error("expected sparse atlas updates")
    // Canvas 裁剪边缘的预乘颜色取整允许相差一个 8 位色阶。
@@ -628,7 +629,7 @@ try {
       maxPixelDelta=Math.max(maxPixelDelta,Math.abs(a-b))
       for(let c=i;c<i+3;c++)maxPixelDelta=Math.max(maxPixelDelta,Math.abs(Math.round(full[c]*a/255)-Math.round(incremental[c]*b/255)))
    }
-   if(new URLSearchParams(location.search).has("pixels")&&maxPixelDelta>1)throw Error("atlas mismatch: "+maxPixelDelta)
+   if(maxPixelDelta>1)throw Error("atlas mismatch: "+maxPixelDelta)
    // 重置超过稀疏更新上限的座位，必须回退至全层。
    fills=0
    big.patchSeatStates(Array.from({length:300},(_,i)=>["s"+i,{color:"#776655"}] as const))
@@ -770,7 +771,7 @@ try {
      }
    }
    try{
-     for(let cycle=0;cycle<12;cycle++){
+     for(let cycle=0;cycle<(mobile?20:12);cycle++){
         const instance=createPixiViewer(large,{chunkSize:128})
         await instance.mount(container);await frames()
         instance.focusSeat("s"+center);await frames()

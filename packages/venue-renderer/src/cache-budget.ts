@@ -10,9 +10,9 @@ export interface CacheBudget {
 
 export function cacheLimits(compact: boolean, options: CacheBudget = {}) {
   const mib = 1024 * 1024;
-  const max = compact ? 1280 : 3072;
+  const max = compact ? 1024 : 3072;
   const overview = max * max * 4;
-  const rows = (compact ? 16 : 24) * mib;
+  const rows = (compact ? 12 : 24) * mib;
   if (
     !options ||
     typeof options !== "object" ||
@@ -32,7 +32,7 @@ export function cacheLimits(compact: boolean, options: CacheBudget = {}) {
   return {
     overviewBytes: side * side * 4,
     rowBytes: Math.min(options.rowBytes ?? rows, rows),
-    stampBytes: compact ? Math.min(options.stampBytes ?? 4 * mib, 4 * mib) : 0,
+    stampBytes: compact ? Math.min(options.stampBytes ?? 2 * mib, 2 * mib) : 0,
     releaseInactive: options.releaseInactive ?? false,
   };
 }
