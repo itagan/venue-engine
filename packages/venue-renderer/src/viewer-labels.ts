@@ -330,10 +330,11 @@ export function projectViewerRowRail(
       entityIds: Set<string>;
     }
   >();
+  const floorEntityIds = new Set<string>();
   for (const s of seats) {
-    if (s.floorId !== floor) continue;
+    if (s.floorId !== floor || !ctx.placeOwner.has(s.id)) continue;
+    floorEntityIds.add(s.entityId);
     if (entityId !== undefined && s.entityId !== entityId) continue;
-    if (!ctx.placeOwner.has(s.id)) continue;
     if (ctx.filter && !ctx.filter(s)) continue;
     const rawLabel = ctx.formatRowLabel ? ctx.formatRowLabel(s) : s.rowLabel;
     const label = rawLabel?.trim();
@@ -371,15 +372,26 @@ export function projectViewerRowRail(
     Math.min(maxH, (pitch / Math.max(1e-6, metersPerUnit)) * scale),
   );
   const out: ProjectedRowRailItem[] = [];
-  const floorSeatPoints: { entityId: string; x: number; y: number }[] = [];
-  for (const s of seats) {
-    if (s.floorId !== floor || !ctx.placeOwner.has(s.id)) continue;
-    const sp = ctx.toGlobal({
-      x: s.position.x / metersPerUnit,
-      y: s.position.z / metersPerUnit,
-    });
-    if (sp.y < -height || sp.y > screenHeight + height) continue;
-    floorSeatPoints.push({ entityId: s.entityId, x: sp.x, y: sp.y });
+  const bandH = Math.max(1, height);
+  const yBand = (y: number) => Math.floor(y / bandH);
+  const seatBands =
+    floorEntityIds.size > 1
+      ? new Map<number, { entityId: string; x: number; y: number }[]>()
+      : undefined;
+  if (seatBands) {
+    for (const s of seats) {
+      if (s.floorId !== floor || !ctx.placeOwner.has(s.id)) continue;
+      if (entityId !== undefined && s.entityId === entityId) continue;
+      const sp = ctx.toGlobal({
+        x: s.position.x / metersPerUnit,
+        y: s.position.z / metersPerUnit,
+      });
+      if (sp.y < -height || sp.y > screenHeight + height) continue;
+      const b = yBand(sp.y);
+      let row = seatBands.get(b);
+      if (!row) seatBands.set(b, (row = []));
+      row.push({ entityId: s.entityId, x: sp.x, y: sp.y });
+    }
   }
   for (const [rowLabel, g] of groups) {
     const worldCenter = { x: g.sumX / g.count, z: g.sumZ / g.count };
@@ -401,14 +413,22 @@ export function projectViewerRowRail(
     const maxScreenX = Math.max(pMin.x, pMax.x);
     let clearLeft = Infinity;
     let clearRight = Infinity;
-    const yTol = height * 0.75;
-    for (const pt of floorSeatPoints) {
-      if (g.entityIds.has(pt.entityId)) continue;
-      if (Math.abs(pt.y - p.y) > yTol) continue;
-      if (pt.x < minScreenX) {
-        clearLeft = Math.min(clearLeft, minScreenX - pt.x);
-      } else if (pt.x > maxScreenX) {
-        clearRight = Math.min(clearRight, pt.x - maxScreenX);
+    if (seatBands) {
+      const yTol = height * 0.75;
+      const minB = yBand(p.y - yTol);
+      const maxB = yBand(p.y + yTol);
+      for (let b = minB; b <= maxB; b++) {
+        const pts = seatBands.get(b);
+        if (!pts) continue;
+        for (const pt of pts) {
+          if (g.entityIds.has(pt.entityId)) continue;
+          if (Math.abs(pt.y - p.y) > yTol) continue;
+          if (pt.x < minScreenX) {
+            clearLeft = Math.min(clearLeft, minScreenX - pt.x);
+          } else if (pt.x > maxScreenX) {
+            clearRight = Math.min(clearRight, pt.x - maxScreenX);
+          }
+        }
       }
     }
     const clearLeftPx = Number.isFinite(clearLeft) ? clearLeft : undefined;
