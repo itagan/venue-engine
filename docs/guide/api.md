@@ -1,6 +1,6 @@
 # 完整公共 API 参考手册
 
-本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.33.0-alpha.0`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
+本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.34.0-alpha.0`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
 
 每个入口的完整自动同步导出列表与原始 TypeScript `.d.ts` 声明，请点击下表对应链接。
 
@@ -355,3 +355,15 @@
 - 排座求解与检索：`solveAllocation`、`solveWithDiagnostics`、`diagnoseAllocation`、`contiguousRun`、`createLookup`、`validatePreview`、`createRemoteSolver`、`createWorkerSolver`、`solveWorkerJob`、`adjacentRun`、`createSolverRegistry`、`expandCandidates`、`MAX_EXPANDED_CANDIDATES`。
 - 绘图单位预设工厂（宿主显式传入 `name`）：`createRowBlock`、`createRoundTable`、`createRectTable`、`createStandingZone`、`createStage`。
 - 米制 `VenueEntity` 预设工厂（直接用于 `VenueDocument`）：`createStageEntity`、`createStandingZoneEntity`、`createRoundTableEntity`、`createRectTableEntity`。
+
+## 只替换已知对象的投影
+
+`createPlanProjection` 从 core 导入。传入可结构化克隆的普通 Plan 数据，响应式代理先由宿主转换。投影器保存独立副本，文档递归冻结，编辑权仍在宿主。只在对象集合、顺序、楼层、比例与样式表不变且变更块完整时使用。
+
+```ts
+const projection = createPlanProjection(plan)
+const base = projection.document
+const next = projection.replace(base, [changedBlock])
+```
+
+基准必须是当前实例返回的原引用。过期、克隆或其他实例的基准会触发 CONFLICT。批次包含同一对象两次、未知对象或隐藏槽位 ID 冲突时整批拒绝。允许同批交换 ID。扇形联动自动全量投影。更换数据源、结构调整、丢失变更记录时，传入最新完整 Plan 重建实例。无法保证完整性时继续用 toVenueDocument 或 syncVenueDocumentFromPlan。增量更新仍需按顺序复制引用，耗时随总席数增加。

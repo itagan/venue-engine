@@ -130,3 +130,4 @@ export type {
   ToolGroup,
   VertexGesture,
 } from "@itagan/venue-core";
+export { createPlanProjection } from "./projection";

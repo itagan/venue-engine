@@ -2,6 +2,10 @@
 
 所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
 
+## 0.34.0-alpha.0 本地开发版
+
+- core 增加 createPlanProjection，按当前冻结文档替换完整对象，校验隐藏槽位和跨楼层 ID，批次失败保留旧投影。
+
 ## 0.33.0-alpha.0 本地开发版
 
 - core 改用显式导出。增加 selectionBounds、footprintBounds 和 resolveEditorShortcut，保留旧名称。新增 14 个入口的包外编译、同名符号与声明检查。
