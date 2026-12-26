@@ -83,7 +83,10 @@ assert.deepEqual(
 );
 
 created = terminated = 0;
-const pooled = createWorkerSolver(() => new FakeWorker(), { poolSize: 2 });
+const pooled = createWorkerSolver(() => new FakeWorker(), {
+  poolSize: 2,
+  maxConcurrency: 3,
+});
 await pooled(dense);
 await pooled(sparse);
 await pooled(dense);

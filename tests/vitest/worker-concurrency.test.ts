@@ -326,3 +326,62 @@ it("discards a pooled worker with an untagged reply and recovers the slot", asyn
   expect(samples).toHaveLength(2);
   solver.dispose();
 });
+
+it("times out waiting separately and snapshots the request before dispatch", async () => {
+  const done: Array<() => void> = [];
+  const jobs: string[] = [];
+  const solver = workerSolver(
+    () =>
+      createDeferredWorker((w, requestId) =>
+        done.push(() =>
+          w.onmessage?.({ data: { requestId, result: okPreview } }),
+        ),
+      ) as unknown as Worker,
+    (input) => jobs.push(input.revision),
+    { maxConcurrency: 1, queueTimeoutMs: 10 },
+  );
+  const first = solver(request);
+  await expect(solver(request)).rejects.toThrow("排队超时");
+  expect(solver.pending).toBe(0);
+  const mutable = { ...request };
+  const second = solver(mutable);
+  mutable.revision = "changed";
+  done.shift()!();
+  await first;
+  await Promise.resolve();
+  done.shift()!();
+  await second;
+  expect(jobs).toEqual(["r1", "r1"]);
+  solver.dispose();
+});
+it("bounds defaults, cancels pending jobs, and accepts new work after overload", async () => {
+  const solver = workerSolver(
+    () =>
+      createDeferredWorker((w, requestId) =>
+        w.onmessage?.({ data: { requestId, result: okPreview } }),
+      ) as unknown as Worker,
+    () => {},
+  );
+  const jobs = Array.from({ length: 10 }, () => solver(request));
+  expect([solver.inFlight, solver.pending]).toEqual([2, 8]);
+  const rejected = solver(request);
+  expect(solver.cancelPending()).toBe(8);
+  const results = await Promise.allSettled(jobs);
+  expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(2);
+  await expect(rejected).rejects.toThrow("limit");
+  await expect(solver(request)).resolves.toEqual(okPreview);
+  solver.dispose();
+});
+it("rejects a still-feasible preview after lock or rule revision changes", async () => {
+  const { allocationRevision, solveAllocation, validatePreview } =
+    await import("../../packages/venue-seating/src/seating");
+  const parts = { geometry: "g", people: "p", locks: "l", rules: "r" };
+  const input = { ...request, revision: allocationRevision(parts) };
+  const preview = await solveAllocation(input);
+  for (const k of ["locks", "rules"]) {
+    const revision = allocationRevision({ ...parts, [k]: "next" });
+    expect(() => validatePreview({ ...input, revision }, preview)).toThrow(
+      "过期",
+    );
+  }
+});

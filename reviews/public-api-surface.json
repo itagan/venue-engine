@@ -1,5 +1,5 @@
 {
-  "version": "0.36.0-alpha.0",
+  "version": "0.37.0-alpha.0",
   "entryCount": 14,
   "entries": {
     "@itagan/venue-engine": {
@@ -706,6 +706,7 @@
         "MAX_EXPANDED_CANDIDATES",
         "adjacentRun",
         "adjustGroupCount",
+        "allocationRevision",
         "contiguousRun",
         "countSeatBlocks",
         "createDiagnosticIssue",

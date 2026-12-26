@@ -25,6 +25,7 @@ export {
 export {
   contiguousRun,
   createLookup,
+  allocationRevision,
   solveAllocation,
   solveWithDiagnostics,
   diagnoseAllocation,

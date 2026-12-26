@@ -102,3 +102,17 @@ const request = {
 ```
 
 求解前由 `expandCandidates()` 展开，展开后总数不得超过 `MAX_EXPANDED_CANDIDATES`。块与显式 `candidates` 重复同一人座组合会报错。
+
+## 0.37 负载与采纳
+
+默认最多同时运行 2 个 Worker、排队 8 个任务、等待 5000 ms。空闲复用仍默认关闭。旧配置 maxConcurrency 为 0 或 maxQueue 为 Infinity 时，改为正整数并发和非负整数队列长度。maxQueue 为 0 时繁忙即拒绝。队满返回 CONFLICT，释放槽位后可重新提交。queueTimeoutMs 单独控制等待，timeoutMs 从派发起控制执行。两种超时均为 TimeoutError，排队超时不会创建 Worker。入队复制普通数据，避免宿主原地修改改变已提交请求。
+
+业务可直接沿用覆盖所有输入的 revision。独立管理多个修订时，从 @itagan/venue-seating 导入 allocationRevision 和 validatePreview。
+
+```ts
+const revision = allocationRevision({ geometry, people, locks, rules })
+const candidate = await solver({ ...input, revision }, { signal })
+validatePreview(currentRequest(), candidate)
+```
+
+每个字段使用非空字符串。计价、优先级和可用性变更也要递增对应修订。采纳时读取实时请求，服务端在同一事务内复核。远程后端原样回传 revision。diagnoseAllocation 可说明候选缺失、预留、容量和耦合约束，超时不代表不可行。

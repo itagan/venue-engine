@@ -1,0 +1,119 @@
+[
+  {
+    "n": 2000,
+    "mode": "locked",
+    "ms": 6.103583,
+    "cost": 0,
+    "missing": 0,
+    "rssKiB": 54640
+  },
+  {
+    "n": 2000,
+    "mode": "capacity",
+    "ms": 3.825499999999998,
+    "cost": 0,
+    "missing": 200,
+    "reason": "no-candidate",
+    "rssKiB": 59568
+  },
+  {
+    "n": 2000,
+    "mode": "coupled",
+    "ms": 7.382082999999998,
+    "cost": 0,
+    "missing": 0,
+    "rssKiB": 64496
+  },
+  {
+    "n": 2000,
+    "mode": "contest",
+    "ms": 20.939584000000004,
+    "cost": 2000,
+    "missing": 0,
+    "rssKiB": 78128
+  },
+  {
+    "n": 5000,
+    "mode": "locked",
+    "ms": 12.789833000000002,
+    "cost": 0,
+    "missing": 0,
+    "rssKiB": 92512
+  },
+  {
+    "n": 5000,
+    "mode": "capacity",
+    "ms": 11.129709000000005,
+    "cost": 0,
+    "missing": 500,
+    "reason": "no-candidate",
+    "rssKiB": 103744
+  },
+  {
+    "n": 5000,
+    "mode": "coupled",
+    "ms": 21.467084,
+    "cost": 0,
+    "missing": 0,
+    "rssKiB": 113552
+  },
+  {
+    "n": 5000,
+    "mode": "contest",
+    "ms": 33.31654099999999,
+    "cost": 5000,
+    "missing": 0,
+    "rssKiB": 120432
+  },
+  {
+    "n": 10000,
+    "mode": "locked",
+    "ms": 17.032584000000014,
+    "cost": 0,
+    "missing": 0,
+    "rssKiB": 128832
+  },
+  {
+    "n": 10000,
+    "mode": "capacity",
+    "ms": 15.406499999999994,
+    "cost": 0,
+    "missing": 1000,
+    "reason": "no-candidate",
+    "rssKiB": 134240
+  },
+  {
+    "n": 10000,
+    "mode": "coupled",
+    "ms": 32.029375000000016,
+    "cost": 0,
+    "missing": 0,
+    "rssKiB": 156112
+  },
+  {
+    "n": 10000,
+    "mode": "contest",
+    "ms": 62.441,
+    "cost": 10000,
+    "missing": 0,
+    "rssKiB": 167408
+  },
+  {
+    "maxConcurrency": 1,
+    "ms": 89.38325000000003,
+    "cancelMs": 0.49774999999999636,
+    "rssKiB": 200176
+  },
+  {
+    "maxConcurrency": 2,
+    "ms": 69.34537499999999,
+    "cancelMs": 0.09441700000002129,
+    "rssKiB": 200688
+  },
+  {
+    "maxConcurrency": 4,
+    "ms": 60.15416700000003,
+    "cancelMs": 0.05899999999996908,
+    "rssKiB": 230768
+  }
+]

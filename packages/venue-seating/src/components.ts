@@ -15,7 +15,7 @@ export async function solveComponents(
   remaining: () => number,
   signal?: AbortSignal,
 ): Promise<AllocationPreview | undefined> {
-  const rules = input.rules!;
+  const rules: SeatingRules = input.rules ?? { pairs: [], tableBySeat: {} };
   const parent = new Map(input.people.map((id) => [id, id]));
   function root(id: string): string {
     while (parent.get(id) !== id) {
@@ -75,7 +75,7 @@ export async function solveComponents(
     if (person) {
       const part = byPerson(person);
       part.seats.push(id);
-      part.tables.add(rules.tableBySeat[id]);
+      if (input.rules) part.tables.add(rules.tableBySeat[id]);
     }
   }
   for (const edge of input.candidates)

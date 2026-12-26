@@ -106,6 +106,18 @@ export interface Assignment {
   personId: string;
   seatId: string;
 }
+/** Opaque application revisions. Include all domains even when the selected seats remain valid. */
+export function allocationRevision(parts: {
+  geometry: string;
+  people: string;
+  locks: string;
+  rules: string;
+}): string {
+  const tokens = [parts.geometry, parts.people, parts.locks, parts.rules];
+  if (tokens.some((t) => typeof t !== "string" || !t.trim()))
+    throw new VenueError("INVALID_ARGUMENT", "排座修订不能为空");
+  return JSON.stringify(tokens);
+}
 export interface AllocationRequest {
   /** 同时绑定几何、人员和规则版本，由调用方生成。 */
   revision: string;
@@ -227,6 +239,14 @@ export function validatePreview(
     input.locked?.some((a) => assigned.get(a.personId) !== a.seatId)
   )
     throw new VenueError("INVALID_ARGUMENT", "代价或锁定不符");
+  if (
+    result.unassigned.some(
+      ({ personId, reason }) =>
+        !["constraint", "capacity", "no-candidate"].includes(reason) ||
+        (reason === "no-candidate" && costs.has(personId)),
+    )
+  )
+    throw new VenueError("SOLVER_ERROR", "未排原因无效");
   const missing = unique(result.unassigned.map((a) => a.personId));
   if (
     missing.size + assigned.size !== input.people.length ||
@@ -342,6 +362,21 @@ export const solveAllocation: Solver = async (
       assigned.push({ personId, seatId });
     }
     return finish(assigned);
+  }
+  // Independent contention groups have additive cardinality, priority and cost.
+  if (input.people.length >= 256) {
+    const split = await solveComponents(
+      input,
+      solveAllocation,
+      check,
+      () => end - performance.now(),
+      signal,
+    );
+    if (split) {
+      validatePreview(input, split);
+      check();
+      return split;
+    }
   }
   const priority = new Set(input.priority);
   // 在不改变最大流量的条件下，一个非优先人员的惩罚大于所有候选成本的和上界。

@@ -8,10 +8,12 @@ import { VenueError } from "@itagan/venue-engine";
 export type WorkerSolverOptions = {
   /** Maximum idle workers kept for reuse (defaults to `0`, terminate immediately). */
   poolSize?: number;
-  /** Maximum active concurrent workers (defaults to `0` / unlimited for backward compat). */
+  /** Maximum active concurrent workers (defaults to 2). */
   maxConcurrency?: number;
-  /** Maximum queued jobs waiting when at `maxConcurrency` (defaults to unlimited). */
+  /** Maximum queued jobs waiting when at `maxConcurrency` (defaults to 8). */
   maxQueue?: number;
+  /** Waiting deadline in ms, independent of execution timeout. Zero rejects waiting. */
+  queueTimeoutMs?: number;
   /** Called for dispatched jobs after releasing their slot, including rejected jobs. */
   onTiming?: (sample: { queueMs: number; executionMs: number }) => void;
 };
@@ -39,7 +41,7 @@ export type WorkerSolver = Solver & {
 type Waiter = {
   resolve: () => void;
   reject: (reason: unknown) => void;
-  abort?: () => void;
+  cleanup: () => void;
   signal?: AbortSignal;
 };
 
@@ -53,21 +55,25 @@ export function workerSolver(
   validate: (request: AllocationRequest, result: AllocationPreview) => void,
   {
     poolSize = 0,
-    maxConcurrency = 0,
-    maxQueue = Infinity,
+    maxConcurrency = 2,
+    maxQueue = 8,
+    queueTimeoutMs = 5000,
     onTiming,
   }: WorkerSolverOptions = {},
 ): WorkerSolver {
   if (!Number.isSafeInteger(poolSize) || poolSize < 0)
     throw new VenueError("INVALID_ARGUMENT", "Worker 池大小无效");
-  if (!Number.isSafeInteger(maxConcurrency) || maxConcurrency < 0)
+  if (!Number.isSafeInteger(maxConcurrency) || maxConcurrency < 1)
     throw new VenueError("INVALID_ARGUMENT", "Worker 并发上限无效");
-  if (
-    maxQueue !== Infinity &&
-    (!Number.isSafeInteger(maxQueue) || maxQueue < 0)
-  )
+  if (!Number.isSafeInteger(maxQueue) || maxQueue < 0)
     throw new VenueError("INVALID_ARGUMENT", "Worker 队列上限无效");
 
+  if (
+    !Number.isFinite(queueTimeoutMs) ||
+    queueTimeoutMs < 0 ||
+    queueTimeoutMs > 2147483647
+  )
+    throw new VenueError("INVALID_ARGUMENT", "Worker 排队时限无效");
   const idle: Worker[] = [];
   const queue: Waiter[] = [];
   let active = 0;
@@ -75,7 +81,7 @@ export function workerSolver(
   let disposed = false;
 
   function acquireSlot(signal?: AbortSignal): Promise<void> {
-    if (maxConcurrency === 0 || active < maxConcurrency) {
+    if (active < maxConcurrency) {
       active++;
       return Promise.resolve();
     }
@@ -88,16 +94,31 @@ export function workerSolver(
       );
     }
     return new Promise<void>((resolve, reject) => {
-      const waiter: Waiter = { resolve, reject, signal };
-      if (signal) {
-        const onAbort = () => {
-          const idx = queue.indexOf(waiter);
-          if (idx >= 0) queue.splice(idx, 1);
-          reject(signal.reason);
-        };
-        waiter.abort = onAbort;
-        signal.addEventListener("abort", onAbort, { once: true });
+      const expire = () =>
+        cancel(new DOMException("Worker 排队超时", "TimeoutError"));
+      if (!queueTimeoutMs) {
+        reject(new DOMException("Worker 排队超时", "TimeoutError"));
+        return;
       }
+      const timer = setTimeout(expire, queueTimeoutMs);
+      const abort = () => cancel(signal?.reason);
+      function cancel(reason: unknown) {
+        const idx = queue.indexOf(waiter);
+        if (idx < 0) return;
+        queue.splice(idx, 1);
+        waiter.cleanup();
+        reject(reason);
+      }
+      const waiter: Waiter = {
+        resolve,
+        reject,
+        signal,
+        cleanup() {
+          clearTimeout(timer);
+          signal?.removeEventListener("abort", abort);
+        },
+      };
+      signal?.addEventListener("abort", abort, { once: true });
       queue.push(waiter);
     });
   }
@@ -105,9 +126,7 @@ export function workerSolver(
   function releaseSlot() {
     while (queue.length > 0) {
       const next = queue.shift()!;
-      if (next.signal && next.abort) {
-        next.signal.removeEventListener("abort", next.abort);
-      }
+      next.cleanup();
       if (next.signal?.aborted) {
         next.reject(next.signal.reason);
         continue;
@@ -129,6 +148,14 @@ export function workerSolver(
       throw new VenueError("INVALID_ARGUMENT", "超时时间无效");
 
     const queued = performance.now();
+    // Reject overload before copying a potentially large request.
+    if (active >= maxConcurrency && queue.length >= maxQueue)
+      throw new VenueError("CONFLICT", "Worker queue limit exceeded", {
+        maxConcurrency,
+        maxQueue,
+      });
+    input = structuredClone(input);
+    signal?.throwIfAborted();
     await acquireSlot(signal);
     const dispatched = performance.now();
     // Acquiring a slot yields even when capacity is immediately available.
@@ -220,9 +247,7 @@ export function workerSolver(
     let count = 0;
     while (queue.length > 0) {
       const waiter = queue.shift()!;
-      if (waiter.signal && waiter.abort) {
-        waiter.signal.removeEventListener("abort", waiter.abort);
-      }
+      waiter.cleanup();
       waiter.reject(error);
       count++;
     }

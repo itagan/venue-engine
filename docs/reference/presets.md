@@ -1,11 +1,11 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 排座求解与预设
 
-`@itagan/venue-seating` · `0.36.0-alpha.0` · [使用指南](/guide/seating) · [入口速查](/guide/api)
+`@itagan/venue-seating` · `0.37.0-alpha.0` · [使用指南](/guide/seating) · [入口速查](/guide/api)
 
 ## 运行时导出
 
-`MAX_EXPANDED_CANDIDATES`、`adjacentRun`、`adjustGroupCount`、`contiguousRun`、`countSeatBlocks`、`createDiagnosticIssue`、`createLookup`、`createRectTable`、`createRectTableEntity`、`createRemoteSolver`、`createRoundTable`、`createRoundTableEntity`、`createRowBlock`、`createSolverRegistry`、`createStage`、`createStageEntity`、`createStandingZone`、`createStandingZoneEntity`、`createWorkerSolver`、`diagnoseAllocation`、`expandCandidates`、`findGroupAvoidanceConflicts`、`solveAllocation`、`solveWithDiagnostics`、`solveWorkerJob`、`validatePreview`
+`MAX_EXPANDED_CANDIDATES`、`adjacentRun`、`adjustGroupCount`、`allocationRevision`、`contiguousRun`、`countSeatBlocks`、`createDiagnosticIssue`、`createLookup`、`createRectTable`、`createRectTableEntity`、`createRemoteSolver`、`createRoundTable`、`createRoundTableEntity`、`createRowBlock`、`createSolverRegistry`、`createStage`、`createStageEntity`、`createStandingZone`、`createStandingZoneEntity`、`createWorkerSolver`、`diagnoseAllocation`、`expandCandidates`、`findGroupAvoidanceConflicts`、`solveAllocation`、`solveWithDiagnostics`、`solveWorkerJob`、`validatePreview`
 
 ## 类型导出
 
