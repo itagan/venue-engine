@@ -64,9 +64,11 @@ vi.mock("pixi.js", () => {
     Container: MockContainer,
     Graphics: MockGraphics,
     Text: MockText,
+    BitmapText: class extends MockText {},
   };
 });
 
+import { BitmapText, Text } from "pixi.js";
 import { paintShape } from "../../packages/venue-renderer/src/render";
 import type { DrawShape } from "../../packages/venue-renderer/src/shape";
 
@@ -150,5 +152,31 @@ describe("renderHooks.drawEntity", () => {
     );
     expect(drawEntity).toHaveBeenCalledTimes(1);
     expect(group.children[0]).toHaveProperty("roundRectCalls.length", 1);
+  });
+});
+
+describe("seat number rendering", () => {
+  it("shares numeric glyphs on ordinary blocks and keeps text labels intact", () => {
+    const shape = makeCustomShape("rows");
+    shape.list = ["12", "105", "A2", "4"].map((num, i) => ({
+      id: String(i),
+      key: String(i),
+      angle: 0,
+      autoRow: "",
+      columnIndex: i,
+      x: i * 20,
+      y: 0,
+      num,
+      band: "default",
+    }));
+    const draw = (detail: boolean) =>
+      paintShape(shape, [], new Set(["3"]), detail).children.slice(1);
+    expect(draw(false)).toHaveLength(0);
+    const labels = draw(true);
+    expect(labels.map((label) => label.constructor)).toEqual([
+      BitmapText,
+      BitmapText,
+      Text,
+    ]);
   });
 });

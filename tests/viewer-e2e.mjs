@@ -219,10 +219,39 @@ try {
       ovHolePixel: px(200 + 12, 200),
       ovRingPixel: px(200 + 35, 200),
     };
-    window.__e2e.viewer.destroy();
+
     return res;
   }, overviewPng);
 
+  // Check composited pixels instead of counting Canvas calls. Bitmap fonts
+  // can reuse cached glyphs without issuing a fillText for each seat.
+  for (const zoom of [3, 1, 3]) {
+    await page.evaluate(async (maxZoom) => {
+      const { viewer, waitRaf } = window.__e2e;
+      viewer.focusBounds(
+        { minX: -2, minZ: -2, maxX: 2, maxZ: 2 },
+        { padding: 0, maxZoom },
+      );
+      await waitRaf();
+    }, zoom);
+    const center = await page.screenshot({
+      clip: { x: 195, y: 195, width: 10, height: 10 },
+    });
+    const white = await page.evaluate(async (png) => {
+      const image = new Image();
+      image.src = "data:image/png;base64," + png;
+      await image.decode();
+      const ctx = document.createElement("canvas").getContext("2d");
+      ctx.drawImage(image, 0, 0);
+      const pixels = ctx.getImageData(0, 0, 10, 10).data;
+      return pixels.filter(
+        (r, i) =>
+          i % 4 === 0 && r > 200 && pixels[i + 1] > 200 && pixels[i + 2] > 200,
+      ).length;
+    }, center.toString("base64"));
+    assert.equal(white > 0, zoom === 3, "center seat number at zoom " + zoom);
+  }
+  await page.evaluate(() => window.__e2e.viewer.destroy());
   assert.deepEqual(errors, [], "console/page errors: " + errors.join("; "));
   assert.equal(
     result.pickHole,

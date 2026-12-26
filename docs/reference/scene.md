@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 场景与扩展
 
-`@itagan/venue-engine/scene` · `0.30.0-rc.1` · [使用指南](/guide/scene) · [入口速查](/guide/api)
+`@itagan/venue-engine/scene` · `0.30.0-rc.2` · [使用指南](/guide/scene) · [入口速查](/guide/api)
 
 ## 运行时导出
 

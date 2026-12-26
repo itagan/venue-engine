@@ -118,10 +118,11 @@ export function paintShape(
     color: string,
     size = 13,
     limit = Infinity,
+    seatNumber = false,
   ) {
     if (reuse || hideLabels || !value) return;
-    // 高密度数字席号共享字形，避免平移时为每个号码新建 Canvas 纹理。
-    const digits = o.chunk && size === 8 && /^[0-9]+$/.test(value);
+    // 普通块和分块共用数字字形，避免跨过缩放阈值时逐席生成文字纹理。
+    const digits = seatNumber && /^[0-9]+$/.test(value);
     const Label = digits ? BitmapText : Text;
     const t = new Label({
       text: value,
@@ -325,7 +326,8 @@ export function paintShape(
       if (s.companion) label(companionText, s.x, s.y, "white", 10, 12);
       else if (s.accessible)
         g.circle(s.x, s.y, 3.6).stroke({ color: "white", width: 1.5 });
-      else if (showNumbers) label(String(s.num), s.x, s.y, "white", 8, 13);
+      else if (showNumbers)
+        label(String(s.num), s.x, s.y, "white", 8, 13, true);
     }
     if (s.note && !customSeat)
       g.circle(s.x + 5, s.y - 5, 2.4)
