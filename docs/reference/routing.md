@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 多楼层空间寻路
 
-`@itagan/venue-engine/routing` · `0.28.0-alpha.0` · [使用指南](/guide/space) · [入口速查](/guide/api)
+`@itagan/venue-engine/routing` · `0.28.0` · [使用指南](/guide/space) · [入口速查](/guide/api)
 
 ## 运行时导出
 

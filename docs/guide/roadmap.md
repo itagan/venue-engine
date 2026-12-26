@@ -1,6 +1,6 @@
 # SDK 迭代路线图
 
-当前版本为 `0.28.0-alpha.0`。核心架构已完成主包与 `@itagan/venue-seating` / `@itagan/venue-three` 物理边界切清、通用空间策略与视线/净距检查下沉、多渲染后端自动降级（WebGPU / WebGL / Canvas 2D）、运行时相机控制与视口度量，以及面向移动端的低倍率热区与宿主外框适屏支持。
+当前版本为 `0.28.0`。核心架构已完成主包与 `@itagan/venue-seating` / `@itagan/venue-three` 物理边界切清、通用空间策略与视线/净距检查下沉、多渲染后端自动降级（WebGPU / WebGL / Canvas 2D）、运行时相机控制与视口度量，以及面向移动端的低倍率热区与宿主外框适屏支持。
 
 - **核心设计原则**：`@itagan/venue-engine` 只提供通用底层能力（几何、空间策略、文档与命令会话、布局原语、渲染与交互状态机），**不包含任何业务规则、售卖逻辑或硬编码业务名称**；领域预设与排座便利层由 `@itagan/venue-seating` 或宿主应用承载。
 
@@ -8,7 +8,7 @@
 
 | 版本 | 核心里程碑 |
 |---|---|
-| **0.28.0-alpha.0** | `ViewerOptions.minHitRadiusPx` 低倍率全景最小命中热区、`FitOptions.bounds` 宿主自绘外框参与适屏、`viewer.fit(FitOptions \| Event)` 与 `mountObjectEditor.fit` 事件守卫、`ObjectEditorOptions.clearSelectionOnEscape` 空闲 `Esc` 清空选区 |
+| **0.28.0** | `ViewerOptions.minHitRadiusPx` 低倍率全景最小命中热区、`FitOptions.bounds` 宿主自绘外框参与适屏、`viewer.fit(FitOptions \| Event)` 与 `mountObjectEditor.fit` 事件守卫、`ObjectEditorOptions.clearSelectionOnEscape` 空闲 `Esc` 清空选区 |
 | **0.26.0** | 多渲染后端 `renderBackend: "auto"` 自动降级与 `getRenderBackend()`、`SeatOverlay.icon` 与 `OverlayIconCache`、`setCameraOptions` / `getCameraOptions`、`getViewportMetrics` 视口溢出度量、`projectRowRail` 排号条投影、`toSpatialVolumes` / `checkClearance` 实体中文名兜底 |
 | **0.24.0** | 14 个公开入口 API 契约冻结（`tests/api-surface.mjs`）、`createSeatStateSync` / `createSceneSync` / `focusBounds`、2D/3D 模块拆分与 SemVer 兼容矩阵 |
 
