@@ -1,11 +1,11 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 手势和制图
 
-`@itagan/venue-engine/interaction` · `0.32.0-alpha.0` · [使用指南](/guide/editing) · [入口速查](/guide/api)
+`@itagan/venue-engine/interaction` · `0.33.0-alpha.0` · [使用指南](/guide/editing) · [入口速查](/guide/api)
 
 ## 运行时导出
 
-`align`、`bounds`、`box`、`constrainDrag`、`constrainFeature`、`createGestures`、`createSceneInput`、`drawFeature`、`editorCommand`、`featureAt`、`nudgeDelta`、`objectAt`、`objectGesture`、`objectHandle`、`placeCaptions`
+`align`、`bounds`、`box`、`constrainDrag`、`constrainFeature`、`createGestures`、`createSceneInput`、`drawFeature`、`editorCommand`、`featureAt`、`nudgeDelta`、`objectAt`、`objectGesture`、`objectHandle`、`placeCaptions`、`resolveEditorShortcut`、`selectionBounds`
 
 ## 类型导出
 

@@ -2,6 +2,10 @@
 
 所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
 
+## 0.33.0-alpha.0 本地开发版
+
+- core 改用显式导出。增加 selectionBounds、footprintBounds 和 resolveEditorShortcut，保留旧名称。新增 14 个入口的包外编译、同名符号与声明检查。
+
 ## 0.32.0-alpha.0 本地开发版
 
 - `createSceneSync` 增加 `patch` 和 `snapshot`。标记、座位状态和 2D 覆盖层统一处理增量、全量、清理和重置。3D 期间保留覆盖层数据，返回 2D 后可恢复。

@@ -1,11 +1,11 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 离线编辑核心
 
-`@itagan/venue-engine/core` · `0.32.0-alpha.0` · [使用指南](/guide/editing) · [入口速查](/guide/api)
+`@itagan/venue-engine/core` · `0.33.0-alpha.0` · [使用指南](/guide/editing) · [入口速查](/guide/api)
 
 ## 运行时导出
 
-`TOOL_DESCRIPTORS`、`aisleCuts`、`align`、`block`、`bounds`、`box`、`buildStands`、`canSplitGrid`、`canSplitRows`、`capacity`、`clearPosition`、`clone`、`constrainDrag`、`constrainFeature`、`createEditor`、`createGestures`、`createInteraction`、`createSceneInput`、`describeRow`、`diffPlanChanges`、`drawFeature`、`editorCommand`、`fanCenter`、`fanControls`、`fanHandle`、`fanMetrics`、`fanTips`、`featureAt`、`fillBoundary`、`fitFanArc`、`geometry`、`joinTargets`、`joinWithAisle`、`layoutOf`、`mergeCurved`、`mergeGrids`、`nudgeDelta`、`numberConflict`、`numberingPreview`、`objectAt`、`objectGesture`、`objectHandle`、`obstacles`、`overlapsFan`、`placeCaptions`、`placeFan`、`plainState`、`reconcilePlanBlocks`、`resetSeatIds`、`reshapeFan`、`resolveToolDescriptors`、`ringTemplate`、`rowCount`、`rowIndex`、`rowMode`、`rowSlots`、`rowText`、`sameRing`、`seatId`、`seatNumber`、`seats`、`splitGrid`、`splitRows`、`stadiumLayers`、`standEdge`、`synchronizeFills`、`uid`、`uniformRing`、`validate`
+`TOOL_DESCRIPTORS`、`aisleCuts`、`align`、`block`、`bounds`、`box`、`buildStands`、`canSplitGrid`、`canSplitRows`、`capacity`、`clearPosition`、`clone`、`constrainDrag`、`constrainFeature`、`createEditor`、`createGestures`、`createInteraction`、`createSceneInput`、`describeRow`、`diffPlanChanges`、`drawFeature`、`editorCommand`、`fanCenter`、`fanControls`、`fanHandle`、`fanMetrics`、`fanTips`、`featureAt`、`fillBoundary`、`fitFanArc`、`geometry`、`joinTargets`、`joinWithAisle`、`layoutOf`、`mergeCurved`、`mergeGrids`、`nudgeDelta`、`numberConflict`、`numberingPreview`、`objectAt`、`objectGesture`、`objectHandle`、`obstacles`、`overlapsFan`、`placeCaptions`、`placeFan`、`plainState`、`reconcilePlanBlocks`、`resetSeatIds`、`reshapeFan`、`resolveEditorShortcut`、`resolveToolDescriptors`、`ringTemplate`、`rowCount`、`rowIndex`、`rowMode`、`rowSlots`、`rowText`、`sameRing`、`seatId`、`seatNumber`、`seats`、`selectionBounds`、`splitGrid`、`splitRows`、`stadiumLayers`、`standEdge`、`synchronizeFills`、`uid`、`uniformRing`、`validate`
 
 ## 类型导出
 

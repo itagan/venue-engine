@@ -1,5 +1,5 @@
 {
-  "version": "0.32.0-alpha.0",
+  "version": "0.33.0-alpha.0",
   "entryCount": 14,
   "entries": {
     "@itagan/venue-engine": {
@@ -119,6 +119,7 @@
         "reconcilePlanBlocks",
         "resetSeatIds",
         "reshapeFan",
+        "resolveEditorShortcut",
         "resolveToolDescriptors",
         "ringTemplate",
         "rowCount",
@@ -130,6 +131,7 @@
         "seatId",
         "seatNumber",
         "seats",
+        "selectionBounds",
         "splitGrid",
         "splitRows",
         "stadiumLayers",
@@ -329,7 +331,9 @@
         "objectAt",
         "objectGesture",
         "objectHandle",
-        "placeCaptions"
+        "placeCaptions",
+        "resolveEditorShortcut",
+        "selectionBounds"
       ],
       "types": [
         "Caption",
@@ -626,6 +630,7 @@
         "contains",
         "evaluateBoxClearances",
         "footprint",
+        "footprintBounds",
         "intersects",
         "isPickable",
         "isProtected",

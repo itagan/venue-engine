@@ -8,6 +8,7 @@ export {
   rotate,
   footprint,
   bounds,
+  bounds as footprintBounds,
   overlaps,
   separation,
   contains,

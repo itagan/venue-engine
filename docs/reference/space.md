@@ -1,11 +1,11 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 通用空间对象
 
-`@itagan/venue-engine/space` · `0.32.0-alpha.0` · [使用指南](/guide/space) · [入口速查](/guide/api)
+`@itagan/venue-engine/space` · `0.33.0-alpha.0` · [使用指南](/guide/space) · [入口速查](/guide/api)
 
 ## 运行时导出
 
-`blocksSight`、`bounds`、`canStackOn`、`checkClearance`、`checkSightlines`、`contactMode`、`contains`、`evaluateBoxClearances`、`footprint`、`intersects`、`isPickable`、`isProtected`、`overlaps`、`rotate`、`separation`
+`blocksSight`、`bounds`、`canStackOn`、`checkClearance`、`checkSightlines`、`contactMode`、`contains`、`evaluateBoxClearances`、`footprint`、`footprintBounds`、`intersects`、`isPickable`、`isProtected`、`overlaps`、`rotate`、`separation`
 
 ## 类型导出
 

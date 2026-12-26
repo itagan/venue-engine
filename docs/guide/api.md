@@ -1,6 +1,6 @@
 # 完整公共 API 参考手册
 
-本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.32.0-alpha.0`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
+本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.33.0-alpha.0`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
 
 每个入口的完整自动同步导出列表与原始 TypeScript `.d.ts` 声明，请点击下表对应链接。
 
@@ -22,6 +22,19 @@
 | `@itagan/venue-three` | [@itagan/venue-three](/reference/three) | 三维只读查看（支持 `lazyFloors`）、编辑、变换手柄 |
 
 ---
+
+## 跨入口选择与迁移
+
+按上表的任务选择入口。排位统一从 layout 导入 `seats`，注册表统一从 profiles 导入 `createEntityRegistry`，编辑器写入从 core 导入 `EditorCommand`。同一功能的兼容导出保留。三个包的安装示例见仓库 tests/fixtures/public-contracts.ts。
+
+| 既有写法 | 推荐写法 | 数据语义 |
+|---|---|---|
+| core 或 interaction 的 bounds | interaction 的 selectionBounds | 选区形状集合 |
+| space 的 bounds | space 的 footprintBounds | XZ 平面轮廓 |
+| geometry 与 space 同时导入 Point | 分别使用 `type Point as PointXY`、`type Point as PointXZ` | 前者使用 x/y，后者使用 x/z，调用方明确坐标转换 |
+| core 或 interaction 的 editorCommand | interaction 的 resolveEditorShortcut | 解释键盘输入 |
+
+发布前在构建后运行 `node tests/api-contracts.mjs`。它核对跨入口引用、双向类型兼容性、泛型声明与去注释后的声明文件摘要。变更后先核对声明页差异，再通过 `--write` 更新清单。摘要变化需要审查，不能直接据此判断破坏性。
 
 ## 核心 API 详细规范
 

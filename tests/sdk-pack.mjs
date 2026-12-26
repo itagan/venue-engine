@@ -805,6 +805,10 @@ try {
  void test();
  `,
   );
+  writeFileSync(
+    join(cwd, "contracts.ts"),
+    readFileSync("tests/fixtures/public-contracts.ts"),
+  );
   run(resolve("node_modules/.bin/tsc"), [
     "--strict",
     "--noEmit",
@@ -815,6 +819,7 @@ try {
     "--target",
     "es2022",
     "main.ts",
+    "contracts.ts",
   ]);
   server = await createServer({
     root: cwd,
