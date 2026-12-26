@@ -11,7 +11,7 @@ assert.deepEqual(
   }),
   {
     overviewBytes: mib,
-    rowBytes: 16 * mib,
+    rowBytes: 12 * mib,
     stampBytes: 0,
     releaseInactive: false,
   },

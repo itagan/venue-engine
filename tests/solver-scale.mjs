@@ -43,13 +43,11 @@ else {
               tableBySeat: Object.fromEntries(
                 seats.map((s, i) => [s, String(i >> 1)]),
               ),
-              pairs: people
-                .slice(0, n / 2)
-                .map((_, i) => ({
-                  left: people[i * 2],
-                  right: people[i * 2 + 1],
-                  kind: "together",
-                })),
+              pairs: people.slice(0, n / 2).map((_, i) => ({
+                left: people[i * 2],
+                right: people[i * 2 + 1],
+                kind: "together",
+              })),
             }
           : undefined,
     };

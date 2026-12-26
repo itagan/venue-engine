@@ -86,8 +86,28 @@ writeFileSync("result.json",JSON.stringify(rows));
 import {viewToVenueDocument} from "./src/venue/meeting-sdk-bridge.ts";
 import {writeFileSync} from "node:fs";
 ${fixture.slice(fixture.indexOf("const sampleView:"), fixture.indexOf("describe("))}
-const {document,seatStates}=viewToVenueDocument(sampleView,{occupiedSeats:["s-1"]});
-writeFileSync("result.json",JSON.stringify([{document,states:[...seatStates]}]));
+const expanded=structuredClone(sampleView);
+expanded.objects=Array.from({length:16},(_,i)=>{
+  const item=structuredClone(sampleView.objects[0]);
+  item.businessId=item.entityId="table-"+i;
+  const e=item.entity;
+  e.x=3+(i%4)*4;
+  e.z=1.5+Math.floor(i/4)*3;
+  e.rotationY=i*Math.PI/8;
+  e.seats=Array.from({length:8},(_,j)=>({
+    ...e.seats[0],seatId:"s-"+(i*8+j),anchorId:"a-"+(i*8+j),slot:"A"+j,
+    code:String(j+1),x:Math.cos(j*Math.PI/4),z:Math.sin(j*Math.PI/4),locked:j===2
+  }));
+  return item;
+});
+expanded.objectCount=16;
+expanded.seatCount=128;
+const rows=[sampleView,expanded].map(view=>{
+  const {document,seatStates}=viewToVenueDocument(view,{occupiedSeats:["s-1"]});
+  if(document.seats.length!==view.seatCount || seatStates.size!==view.seatCount)throw Error("meeting seat count changed");
+  return {document,states:[...seatStates]};
+});
+writeFileSync("result.json",JSON.stringify(rows));
 `,
     );
   }
@@ -129,5 +149,14 @@ writeFileSync("result.json",JSON.stringify([{document,states:[...seatStates]}]))
       console.log("FAIL", sub, check);
     }
   }
+  for (const pkg of manifest.packages) {
+    const dir = join(cwd, "node_modules", pkg.name);
+    if (!existsSync(dir + "-baseline")) continue;
+    renameSync(dir, dir + "-candidate");
+    renameSync(dir + "-baseline", dir);
+    assert.equal(JSON.parse(read(join(dir, "package.json"))).version, "0.30.0");
+  }
+  assert.deepEqual(snapshot(), original);
+  console.log("PASS", sub, "rollback");
 }
 assert.deepEqual(failures, []);

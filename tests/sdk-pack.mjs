@@ -705,7 +705,7 @@ try {
      const start=performance.now(),elapsed=start-begin;
      if(params.has("hour")&&elapsed>=minute*60000){
        const usage=big.textureBudget()
-       if(usage.rowBytes>16777216||usage.overviewBytes>6553600)throw Error("texture budget exceeded")
+       if(usage.rowBytes>usage.limits.rowBytes||usage.overviewBytes>usage.limits.overviewBytes||usage.staticCanvasBytes>usage.limits.stampBytes)throw Error("texture budget exceeded")
        const sample={minute,elapsed,frames:framesMs.length,heap:heap(),...usage}
        samples.push(sample);console.log("minute "+JSON.stringify(sample))
        if(minute%2===1)big.fit();else big.focusSeat("s"+center)
