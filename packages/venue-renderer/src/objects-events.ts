@@ -59,6 +59,7 @@ export interface ObjectCanvasEventDeps {
     degrees: number;
   }) => void;
   cancel: () => void;
+  onEscapeIdle?: () => void;
   draw: () => void;
 }
 
@@ -178,7 +179,18 @@ export function bindObjectCanvasEvents(deps: ObjectCanvasEventDeps): void {
   window.addEventListener(
     "keydown",
     (e) => {
-      if (e.key === "Escape") deps.cancel();
+      if (e.key !== "Escape") return;
+      if (
+        deps.hasHold() ||
+        deps.getSession() ||
+        deps.getPanPointer() !== undefined ||
+        deps.getSpace() ||
+        deps.getToolsPointer() !== undefined
+      ) {
+        deps.cancel();
+      } else {
+        deps.onEscapeIdle?.();
+      }
     },
     config,
   );

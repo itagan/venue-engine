@@ -261,7 +261,12 @@ export function fitScene(
   view: CameraContainer,
   blocks: DrawShape[],
   room?: { x: number; y: number; w: number; h: number },
-  options?: { padding?: number; bottomInset?: number; maxZoom?: number },
+  options?: {
+    padding?: number;
+    bottomInset?: number;
+    maxZoom?: number;
+    bounds?: { minX: number; maxX: number; minZ: number; maxZ: number };
+  },
 ) {
   const frame = computeFitSceneFrame(app, blocks, room, options);
   view.setZoom(frame.scale, false);

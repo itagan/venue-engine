@@ -64,8 +64,18 @@ import {
   shouldRefitOnResize,
   type ObjectEditorViewportState,
 } from "./objects-viewport";
-import type { FocusEntityOptions, ViewerBounds } from "./viewer-types";
-export type { FocusEntityOptions, ObjectEditorViewportState, ViewerBounds };
+import type {
+  FitOptions,
+  FocusEntityOptions,
+  ViewerBounds,
+} from "./viewer-types";
+export type {
+  FitOptions,
+  FocusEntityOptions,
+  ObjectEditorViewportState,
+  ViewerBounds,
+};
+import { sanitizeFitOptions } from "./viewer-camera";
 
 import {
   type ObjectEditorOptions,
@@ -286,14 +296,27 @@ export async function mountObjectEditor(
       ? roomRectPx(room, scale)
       : undefined;
   }
-  function fit() {
+  function fit(fitOptions?: FitOptions | Event) {
     cancel();
+    const safeOptions = sanitizeFitOptions(fitOptions);
+    const scaledOptions =
+      safeOptions?.bounds && scale > 0
+        ? {
+            ...safeOptions,
+            bounds: {
+              minX: safeOptions.bounds.minX * scale,
+              maxX: safeOptions.bounds.maxX * scale,
+              minZ: safeOptions.bounds.minZ * scale,
+              maxZ: safeOptions.bounds.maxZ * scale,
+            },
+          }
+        : safeOptions;
     const width = Math.max(1, host.clientWidth);
     const height = Math.max(1, host.clientHeight);
     if (app.screen.width !== width || app.screen.height !== height)
       app.renderer.resize(width, height);
     view.resize(app.screen.width, app.screen.height);
-    baseScale = fitScene(app, view, shapes, visibleRoom());
+    baseScale = fitScene(app, view, shapes, visibleRoom(), scaledOptions);
   }
   function select(ids: readonly string[]) {
     if (hold || session || space) cancel();
@@ -600,6 +623,15 @@ export async function mountObjectEditor(
     onSelect: options.select,
     onCommit: options.commit,
     cancel,
+    onEscapeIdle() {
+      if (
+        options.clearSelectionOnEscape &&
+        selection.length > 0 &&
+        options.enabled()
+      ) {
+        options.select([]);
+      }
+    },
     draw,
   });
   const viewport = createObjectEditorViewport({

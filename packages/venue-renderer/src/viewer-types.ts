@@ -267,6 +267,8 @@ export interface PixiViewerOptions {
   showFeatures?: boolean;
   /** 允许点击拾取 doc.features 空间要素（默认 false，零破坏现有行为） */
   pickableFeatures?: boolean;
+  /** 低倍率全景下座位/区域的最小屏幕命中半径（CSS 像素，默认不额外扩大；移动端推荐 10–14） */
+  minHitRadiusPx?: number;
   /**
    * 座位覆盖层文本（SeatOverlay.label）渲染模式（默认 "canvas"）：
    * - "canvas"：画布内按 lod.overlayLabelMinScale 渲染 Pixi 文本，且 projectLabels() 可投影；

@@ -1,13 +1,13 @@
 {
-  "version": "0.26.0",
+  "version": "0.27.0-alpha.0",
   "sizes": {
     ".": 24453,
     "./core": 45126,
-    "./editor": 54549,
-    "./viewer": 43074,
-    "./profiles": 52001,
+    "./editor": 54590,
+    "./viewer": 43576,
+    "./profiles": 52506,
     "./geometry": 6595,
-    "./objects": 43710,
+    "./objects": 45733,
     "./layout": 20026,
     "./interaction": 12051,
     "./scene": 33432,
@@ -17,8 +17,8 @@
     "@itagan/venue-seating": 18972
   },
   "perf": {
-    "createViewer50k": 0.2028,
+    "createViewer50k": 0.224,
     "patch100AndClear": 0.0008,
-    "solve2000x3": 0.0733
+    "solve2000x3": 0.0783
   }
 }

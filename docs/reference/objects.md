@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 受控编辑器
 
-`@itagan/venue-engine/objects` · `0.26.0` · [使用指南](/guide/editing) · [入口速查](/guide/api)
+`@itagan/venue-engine/objects` · `0.27.0-alpha.0` · [使用指南](/guide/editing) · [入口速查](/guide/api)
 
 ## 运行时导出
 
@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`CacheBudget`、`DraftEvent`、`DraftTools`、`DraftingTheme`、`EditorHandleTheme`、`EditorTool`、`EntityRegistry`、`EntityRenderContext`、`EntitySpec`、`FocusEntityOptions`、`MarkerOptions`、`ObjectEditorOptions`、`ObjectEditorViewportState`、`ObjectIntent`、`ObjectPreviewShape`、`ObjectPreviewStyle`、`ObjectSnapshot`、`ProjectedMarker`、`ToolPoint`、`VenueMarker`、`ViewerBounds`、`ViewerRenderHooks`
+`CacheBudget`、`DraftEvent`、`DraftTools`、`DraftingTheme`、`EditorHandleTheme`、`EditorTool`、`EntityRegistry`、`EntityRenderContext`、`EntitySpec`、`FitOptions`、`FocusEntityOptions`、`MarkerOptions`、`ObjectEditorOptions`、`ObjectEditorViewportState`、`ObjectIntent`、`ObjectPreviewShape`、`ObjectPreviewStyle`、`ObjectSnapshot`、`ProjectedMarker`、`ToolPoint`、`VenueMarker`、`ViewerBounds`、`ViewerRenderHooks`
 
 ## 完整声明
 

@@ -250,4 +250,35 @@ describe("hitSpatialFeature & viewer-space feature picking", () => {
       featureRole: "boundary",
     });
   });
+
+  it("expands seat hit reach when minHitRadiusWorld exceeds default seat half-size", () => {
+    const doc = makeDoc([]);
+    doc.seats = [
+      {
+        id: "seat-1",
+        floorId: "f1",
+        entityId: "rows-1",
+        position: { x: 0, y: 0, z: 6 },
+        rowLabel: "A",
+        seatLabel: "1",
+        accessible: false,
+        companion: false,
+        aisleBefore: false,
+      },
+    ];
+    const { floors, metersPerUnit } = projectDocument(doc);
+    const space = createViewerSpace(
+      doc,
+      floors,
+      16,
+      { getSeat: (id) => doc.seats?.find((s) => s.id === id) },
+      {},
+      metersPerUnit,
+    );
+    // Seat world position: x = 0, y = 6 / 0.1 = 60. Point 15 units away misses with default radius (9),
+    // but hits when minHitRadiusWorld = 20.
+    const pt = { x: 15, y: 60 };
+    expect(space.hit("f1", pt, {}, false, 0).placeId).toBeUndefined();
+    expect(space.hit("f1", pt, {}, false, 20).placeId).toBe("seat-1");
+  });
 });

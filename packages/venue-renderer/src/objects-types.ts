@@ -73,4 +73,6 @@ export type ObjectEditorOptions = {
   entityRegistry?: EntityRegistry;
   /** `projectMarkers()` 的避让/间距/样式配置，语义同 `createSceneViewer`。 */
   markers?: MarkerOptions;
+  /** 未处于拖拽/绘制/微调预览时按下 `Escape`，是否自动触发 `select([])` 清空选区（默认 false）。 */
+  clearSelectionOnEscape?: boolean;
 };
