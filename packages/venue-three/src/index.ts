@@ -94,7 +94,25 @@ export function createThreeVenue(
   };
 }
 function build(doc: VenueDocument, options: ThreeOptions) {
-  const solids = new Set<BufferGeometry>();
+  const owned = new Set<{ dispose(): void }>();
+  function release() {
+    for (const resource of owned) resource.dispose();
+    owned.clear();
+  }
+  try {
+    return buildOwned(doc, options, owned, release);
+  } catch (error) {
+    release();
+    throw error;
+  }
+}
+
+function buildOwned(
+  doc: VenueDocument,
+  options: ThreeOptions,
+  owned: Set<{ dispose(): void }>,
+  release: () => void,
+) {
   const error = validateVenueDocument(doc);
   if (error) throw new VenueError("INVALID_DOCUMENT", error);
   const issues = options.validate?.(doc);
@@ -116,7 +134,7 @@ function build(doc: VenueDocument, options: ThreeOptions) {
   const builtFloors = new Set<string>();
   const floorBatches = new Map<string, Instance[][]>();
   const pendingItems = new Map<string, Instance[]>();
-  const pendingColors = new Map<string, SeatVisualState | null>();
+  const pendingColors = new Map<string, SeatVisualState>();
   let disposed = false;
   function add(item: Instance) {
     const { x, z } = item.position;
@@ -169,7 +187,7 @@ function build(doc: VenueDocument, options: ThreeOptions) {
     let solid: BufferGeometry | undefined;
     if (e.outline && !parts?.length && !hasCustomGeo) {
       solid = extrudeEntitySolid(e, c, s);
-      solids.add(solid);
+      owned.add(solid);
     }
     for (const part of parts?.length
       ? parts
@@ -224,6 +242,8 @@ function build(doc: VenueDocument, options: ThreeOptions) {
     round = new CylinderGeometry(0.5, 0.5, 1, 24),
     chair = chairGeometry(),
     material = new MeshBasicMaterial();
+  for (const resource of [geometry, round, chair, material])
+    owned.add(resource);
   for (const items of batches.values()) {
     const fid = items[0].floorId;
     let list = floorBatches.get(fid);
@@ -244,9 +264,8 @@ function build(doc: VenueDocument, options: ThreeOptions) {
   }
   batches.clear();
   function resolveColor(id: string, item: Instance) {
-    const raw = pendingColors.get(id);
-    if (raw === undefined) return item.color;
-    const state = raw && (options.style?.(id, raw) ?? raw);
+    const state = pendingColors.get(id);
+    if (!state) return item.color;
     const key = state?.colorKey ?? "";
     return (
       state?.color ??
@@ -275,6 +294,7 @@ function build(doc: VenueDocument, options: ThreeOptions) {
         first.customMaterial ?? asset?.material ?? material,
         items.length,
       );
+      owned.add(mesh);
       identities.set(mesh, items);
       items.forEach((item, index) => {
         write(mesh, index, item);
@@ -443,19 +463,22 @@ function build(doc: VenueDocument, options: ThreeOptions) {
     patch(changes: Iterable<readonly [string, SeatVisualState | null]>) {
       if (disposed) throw new VenueError("DISPOSED", "场景已释放");
       const dirty = new Set<InstancedMesh>();
+      // Run host code before mutating active or lazy floors.
+      const resolved = new Map<string, SeatVisualState | null>();
       for (const [id, raw] of new Map(changes)) {
-        if (raw === null) pendingColors.delete(id);
-        else pendingColors.set(id, raw);
-        const state = raw && (options.style?.(id, raw) ?? raw);
+        if (centers.has(id))
+          resolved.set(
+            id,
+            raw === null ? null : { ...(options.style?.(id, raw) ?? raw) },
+          );
+      }
+      for (const [id, state] of resolved) {
+        if (state === null) pendingColors.delete(id);
+        else pendingColors.set(id, state);
         const list = refs.get(id);
         if (!list) continue;
         for (const { mesh, index, item } of list) {
-          const key = state?.colorKey ?? "";
-          tmpColor.set(
-            state?.color ??
-              palette.get(key) ??
-              (key.startsWith("#") ? key : item.color),
-          );
+          tmpColor.set(resolveColor(id, item));
           mesh.setColorAt(index, tmpColor);
           dirty.add(mesh);
         }
@@ -469,16 +492,8 @@ function build(doc: VenueDocument, options: ThreeOptions) {
       disposed = true;
       plans.clear();
       group.removeFromParent();
-      for (const layer of visibleFloors.values()) {
-        for (const mesh of layer.children) (mesh as InstancedMesh).dispose();
-        layer.clear();
-      }
-      for (const g of solids) g.dispose();
-      solids.clear();
-      geometry.dispose();
-      chair.dispose();
-      round.dispose();
-      material.dispose();
+      for (const layer of visibleFloors.values()) layer.clear();
+      release();
       group.clear();
       visibleFloors.clear();
       builtFloors.clear();

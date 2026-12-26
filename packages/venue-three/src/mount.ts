@@ -221,13 +221,18 @@ export function mountThreeVenueWith(
     1,
     Number.isFinite(options.maxPixelRatio) ? options.maxPixelRatio! : 2,
   );
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
-  if (options.ariaLabel) {
-    renderer.domElement.setAttribute("aria-label", options.ariaLabel);
+  let controls: OrbitControls;
+  try {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+    if (options.ariaLabel)
+      renderer.domElement.setAttribute("aria-label", options.ariaLabel);
+    host.appendChild(renderer.domElement);
+    controls = new OrbitControls(camera, renderer.domElement);
+  } catch (error) {
+    renderer.dispose();
+    renderer.domElement.remove();
+    throw error;
   }
-  host.appendChild(renderer.domElement);
-
-  const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.maxPolarAngle = options.maxPolarAngle ?? Math.PI / 2 - 0.03;
@@ -436,8 +441,9 @@ export function mountThreeVenueWith(
   function onContextRestored() {
     if (!disposed) schedule();
   }
-  const observer = new ResizeObserver(resize);
+  let observer: ResizeObserver | undefined;
   try {
+    observer = new ResizeObserver(resize);
     applyLighting(options.lighting ?? "neutral");
     rebuildRoom(initialDoc);
     const initView = defaultView(initialDoc);
@@ -464,7 +470,7 @@ export function mountThreeVenueWith(
     disposed = true;
     clearVenueInput();
     if (frame) cancelAnimationFrame(frame);
-    observer.disconnect();
+    observer?.disconnect();
     renderer.domElement.removeEventListener(
       "webglcontextrestored",
       onContextRestored,

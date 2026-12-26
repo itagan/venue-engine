@@ -392,7 +392,14 @@ try {
  outgoing.patch(delta);
  const savedVisual=outgoing.snapshot();
  viewer.destroy();
+ let rejectedMount=false;
+ try{mountThreeVenue(container,doc,{validate:()=>["reject"]})}catch{rejectedMount=true}
+ if(!rejectedMount||container.querySelector("canvas"))throw Error("failed mount retained canvas");
  const spatial=mountThreeVenue(container,doc);
+ const live=spatial.venue;
+ let rejectedUpdate=false;
+ try{spatial.update({...doc,seats:[...doc.seats,doc.seats[0]]})}catch{rejectedUpdate=true}
+ if(!rejectedUpdate||spatial.venue!==live||!live.focus(id))throw Error("failed update lost live scene");
  const middle=createSceneSync(spatial);
  middle.update(savedVisual);
  spatial.fit(false);
@@ -400,7 +407,13 @@ try {
  if(!spatial.projectMarkers().some(m=>m.id==="state"))throw Error("3D marker missing after replay");
  middle.patch({seatStates:[[id,{flags:2,color:"#123456"}]]});
  const restoredVisual=middle.snapshot();
- spatial.dispose();
+ if(spatial.venue!==live)throw Error("color patch rebuilt venue");
+ const replacement=structuredClone(doc);
+ replacement.seats.at(-1)!.id="replacement";
+ spatial.update(replacement);
+ if(spatial.venue===live||spatial.venue.focus(id)||!spatial.venue.focus("replacement"))throw Error("same-count seat replacement failed");
+ spatial.dispose();spatial.dispose();
+ if(container.querySelector("canvas"))throw Error("3D canvas retained");
  const restoredViewer=createSceneViewer(snapshot,{profile:"high-density"});
  await restoredViewer.mount(container);
  const incoming=createSceneSync(restoredViewer);

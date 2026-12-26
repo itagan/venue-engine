@@ -138,3 +138,9 @@ venue3d.patchMarkers([["mine", null]])
 ### 画布输入
 
 创建场景后调用 `const unbind = venue.bindInput(renderer.domElement, camera, { mouseTapSlop: 5 })`，配合 [统一输入](./viewer#统一输入) 的 onInteraction 和 onPickTarget。3D 的拖动阈值直接传给 bindInput。宿主继续管理相机、渲染和标记投影，镜头切换时调用 `venue.resetInput()` 清除旧焦点。方向键导航使用当前投影与可见楼层对象的中心，不逐个做遮挡检测。重新绑定或 dispose 自动解除旧绑定，也可主动调用 unbind。
+
+## 更新与所有权
+
+仅状态、锁定色和选中变化调用 patchSeatStates，编辑器调用 patch。换图、换座或更改几何使用挂载实例的 update，即使数量相同也要按新 ID 建立拾取索引。更换文档后以新 ID 重放有效状态。构建或绑定失败时原场景保留。样式钩子在写入颜色前执行，延迟楼层复用已解析颜色。
+
+由 SDK 创建的材质、几何体、实例、画布与监听器由 SDK 回收。通过 assets、entityMaterial、entityGeometry 和 overlayGroup 提供的资源由宿主释放，多个实例共享时在最后一个使用者退出后释放。各宿主应单独创建实体注册表，按同一个 x-* 类型键关联 2D 绘制和 3D 资产。

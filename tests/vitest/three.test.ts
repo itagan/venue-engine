@@ -318,3 +318,72 @@ describe("createThreeVenue", () => {
     scene.dispose();
   });
 });
+
+it("isolates two hosts using the same device kind and borrowed resources", async () => {
+  const { createEntityRegistry } =
+    await import("../../packages/venue-renderer/src/entity-registry");
+  const doc = makeBaseDoc();
+  doc.seats = [];
+  doc.entities = [
+    {
+      ...doc.entities[0],
+      kind: "x-console",
+      extension: { type: "console", version: 1, fields: {} },
+    },
+  ];
+  const makeHost = (name: string) => {
+    const registry = createEntityRegistry({
+      "x-console": { metadata: { name } },
+    });
+    const geometry = new BoxGeometry();
+    let disposed = 0;
+    geometry.addEventListener("dispose", () => disposed++);
+    const scene = createThreeVenue(doc, {
+      assets: new Map([["x-console", { geometry }]]),
+    });
+    return { registry, scene, geometry, disposals: () => disposed };
+  };
+  const a = makeHost("ticketing"),
+    b = makeHost("conference");
+  a.registry.unregister("x-console");
+  a.scene.dispose();
+  a.scene.dispose();
+  expect(a.disposals()).toBe(0);
+  expect(b.registry.get("x-console")?.metadata?.name).toBe("conference");
+  expect(b.scene.focus(doc.entities[0].id)).toBeDefined();
+  b.scene.dispose();
+  for (const host of [a, b]) {
+    host.geometry.dispose();
+    expect(host.disposals()).toBe(1);
+  }
+});
+
+it("resolves lazy floor colors once and rolls back a throwing style batch", () => {
+  const doc = makeBaseDoc();
+  let calls = 0;
+  const scene = createThreeVenue(doc, {
+    lazyFloors: true,
+    style: (id, state) => {
+      calls++;
+      if (state.flags === 7) throw Error("invalid style");
+      return state;
+    },
+  });
+  const mesh = scene.group.children[0].children[0] as InstancedMesh;
+  const before = mesh.instanceColor!.array.slice();
+  expect(() =>
+    scene.patch([
+      ["seata", { color: "#ff0000" }],
+      ["seatb", { flags: 7 }],
+    ]),
+  ).toThrow("invalid style");
+  expect(mesh.instanceColor!.array).toEqual(before);
+  const color = { color: "#ff0000" };
+  scene.patch([["seatb", color]]);
+  color.color = "#00ff00";
+  scene.switchFloor("b");
+  const lazy = scene.group.children[1].children[0] as InstancedMesh;
+  expect(Array.from(lazy.instanceColor!.array).slice(0, 3)).toEqual([1, 0, 0]);
+  expect(calls).toBe(3);
+  scene.dispose();
+});

@@ -65,10 +65,22 @@ export function createThreeEditorWith<T extends ThreeBuiltModel>(
   function structural(next: VenueDocument) {
     return (
       next.entities.length !== displayed.entities.length ||
+      (next.seats !== displayed.seats &&
+        (next.seats.length !== displayed.seats.length ||
+          next.seats.some((seat, i) => {
+            const old = displayed.seats[i];
+            return (
+              old.id !== seat.id ||
+              old.entityId !== seat.entityId ||
+              old.floorId !== seat.floorId
+            );
+          }))) ||
       next.entities.some((e, i) => {
         const old = displayed.entities[i];
         return (
           old.id !== e.id ||
+          old.floorId !== e.floorId ||
+          old.kind !== e.kind ||
           old.extension !== e.extension ||
           old.layerId !== e.layerId ||
           old.spatial?.pickable !== e.spatial?.pickable
