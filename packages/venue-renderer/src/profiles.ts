@@ -275,9 +275,14 @@ export function resolveSceneConfig(
     [config.textureWarningBytes, config.chunkSize].some(
       (v) => v !== undefined && (!Number.isSafeInteger(v) || v < 1),
     ) ||
-    [...Object.values(config.lod!), ...Object.values(config.gesture!)].some(
-      (v) => !Number.isFinite(v) || v < 0,
+    Object.entries(config.lod!).some(([key, v]) =>
+      key === "seatLabelPolicy"
+        ? !["auto", "settle", "never"].includes(v as string)
+        : key === "deferDetailDuringTransition"
+          ? typeof v !== "boolean"
+          : typeof v !== "number" || !Number.isFinite(v) || v < 0,
     ) ||
+    Object.values(config.gesture!).some((v) => !Number.isFinite(v) || v < 0) ||
     !Number.isSafeInteger(limit) ||
     limit! < 0 ||
     !Number.isFinite(gap) ||
@@ -446,7 +451,9 @@ export function createSceneViewer(
         },
         activate: interaction.dispatch,
       });
-    if (viewport && !unchanged) input.reset();
+    // Camera changes invalidate input synchronously in the viewer. A delayed
+    // overlay draw must not cancel a press that began after the last movement.
+    if (viewport && viewport.floorId !== frame.floorId) input.reset();
     surface = canvas;
     viewport = frame;
     for (const [sprite, floor] of plans)

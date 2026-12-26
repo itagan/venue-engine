@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+  copyFileSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -54,6 +55,22 @@ for (const [sub, checks] of [
 ]) {
   const cwd = join(root, sub);
   const run = (cmd, args) => execFileSync(cmd, args, { cwd, stdio: "inherit" });
+  const lock = JSON.parse(read(join(cwd, "package-lock.json"))).packages;
+  const baseline = new Map();
+  for (const { name } of manifest.packages) {
+    const meta = lock["node_modules/" + name];
+    if (!meta) continue;
+    baseline.set(name, meta.version);
+    const file = meta.resolved?.match(
+      /^file:\.\.\/(\.sdk-local\/[\w.-]+\/itagan-venue-[\w.-]+\.tgz)$/,
+    )?.[1];
+    if (file) {
+      mkdirSync(join(root, file, ".."), { recursive: true });
+      copyFileSync(resolve("..", file), join(root, file));
+    }
+  }
+  assert.ok(baseline.has("@itagan/venue-engine"));
+  console.log("baseline", sub, Object.fromEntries(baseline));
   run("npm", [
     "ci",
     "--ignore-scripts",
@@ -123,8 +140,11 @@ writeFileSync("result.json",JSON.stringify(rows));
   const original = snapshot();
   for (const pkg of manifest.packages) {
     const dir = join(cwd, "node_modules", pkg.name);
-    if (!existsSync(dir)) continue;
-    assert.equal(JSON.parse(read(join(dir, "package.json"))).version, "0.30.0");
+    if (!baseline.has(pkg.name)) continue;
+    assert.equal(
+      JSON.parse(read(join(dir, "package.json"))).version,
+      baseline.get(pkg.name),
+    );
     renameSync(dir, dir + "-baseline");
     mkdirSync(dir);
     run("tar", [
@@ -140,6 +160,7 @@ writeFileSync("result.json",JSON.stringify(rows));
     );
   }
   assert.deepEqual(snapshot(), original);
+  if (sub === "easy-events") run("node", ["apps/h5/tests/bench.mjs"]);
   for (const check of checks) {
     try {
       run("npm", ["run", check]);
@@ -154,7 +175,10 @@ writeFileSync("result.json",JSON.stringify(rows));
     if (!existsSync(dir + "-baseline")) continue;
     renameSync(dir, dir + "-candidate");
     renameSync(dir + "-baseline", dir);
-    assert.equal(JSON.parse(read(join(dir, "package.json"))).version, "0.30.0");
+    assert.equal(
+      JSON.parse(read(join(dir, "package.json"))).version,
+      baseline.get(pkg.name),
+    );
   }
   assert.deepEqual(snapshot(), original);
   console.log("PASS", sub, "rollback");

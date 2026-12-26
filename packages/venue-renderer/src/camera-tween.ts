@@ -165,5 +165,11 @@ export function createCameraTweenRunner(
     rafId = requestAnimationFrame(tick);
   }
 
-  return { apply, cancel };
+  return {
+    apply,
+    cancel,
+    get active() {
+      return activeView !== undefined;
+    },
+  };
 }

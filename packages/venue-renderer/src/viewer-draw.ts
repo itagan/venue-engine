@@ -33,6 +33,8 @@ export interface ViewerFrameContext {
   renderHooks?: ViewerRenderHooks;
   lodOverviewMinSeats: number;
   lodOverviewMaxScale: number;
+  holdOverview: boolean;
+  hideNumbers: boolean;
   lodDetailLabelMinScale: number;
   lodOverlayLabelMinScale: number;
   lodRasterMaxScale: number;
@@ -74,9 +76,10 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
   const scale = view.scale.x;
   const overviewMode =
     (ctx.floorSeatCount.get(floor) ?? 0) >= ctx.lodOverviewMinSeats &&
-    scale < ctx.lodOverviewMaxScale;
+    (ctx.holdOverview || scale < ctx.lodOverviewMaxScale);
   const region = `${scale}|${Math.floor(-view.x / ctx.overscan)}|${Math.floor(-view.y / ctx.overscan)}|${Math.floor((app.screen.width - view.x) / ctx.overscan)}|${Math.floor((app.screen.height - view.y) / ctx.overscan)}\0${floor}`;
-  const drawKey = `${ctx.paletteVersion}|${ctx.contentRevision}|${region}`;
+  const detail = !ctx.hideNumbers && scale >= ctx.lodDetailLabelMinScale;
+  const drawKey = `${ctx.paletteVersion}|${ctx.contentRevision}|${overviewMode}|${detail}|${region}`;
   if (drawKey !== cache.lastDrawKey) {
     marks.clear();
     if (overviewMode) {
@@ -120,7 +123,7 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
         cache.visibleBlocks(floor, view, region),
         ctx.colors,
         ctx.selected,
-        scale >= ctx.lodDetailLabelMinScale,
+        detail,
         undefined,
         false,
         theme,

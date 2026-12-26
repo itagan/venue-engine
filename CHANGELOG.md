@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## 0.39.0-rc.1 本地开发版
+
+- 修复原生按下打断定位动画后，上一帧绘制取消新长按的问题。Viewer 默认在缩放过渡期间保留已有概览，新增 lod.seatLabelPolicy 和 lod.deferDetailDuringTransition。
+
 ## 0.39.0-rc.0 本地开发版
 
 - 冻结 SDK 候选。补齐旧图读取、原始输入回退、断档重拉和隔离包回滚验证。发布仍需独立授权。

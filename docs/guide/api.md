@@ -1,6 +1,6 @@
 # 完整公共 API 参考手册
 
-本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.39.0-rc.0`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
+本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.39.0-rc.1`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
 
 每个入口的完整自动同步导出列表与原始 TypeScript `.d.ts` 声明，请点击下表对应链接。
 
@@ -24,6 +24,8 @@
 ---
 
 ## 跨入口选择与迁移
+
+H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 createSceneSync。使用动态 import 加载 profiles 下的 createSceneViewer。若将 profiles 同时作为静态入口，打包器可能把渲染依赖带入首屏。
 
 按上表的任务选择入口。排位统一从 layout 导入 `seats`，注册表统一从 profiles 导入 `createEntityRegistry`，编辑器写入从 core 导入 `EditorCommand`。同一功能的兼容导出保留。三个包的安装示例见仓库 tests/fixtures/public-contracts.ts。
 
@@ -184,6 +186,8 @@
 - **适用业务场景**：音控台/导播台自定义绘制、多租户样式覆盖与业务校验注入。
 
 ### 6. `createVisualFeed`
+
+创建和 reset 后 revision 为 -1，表示尚未收到全量，0 是合法的首版。reset 只重置作用域与修订，宿主需清理旧视图并重拉全量。收到 resync 时合并同作用域重拉请求，使用 push(snapshot, true) 恢复。业务库存事件须先由宿主转换为完整的座位视觉值。
 
 - **功能描述**：管理单场次、单几何版本的有序座位视觉状态流，处理迟到包去重与缺口断档重拉。
 - **导入路径**：`@itagan/venue-engine/scene`

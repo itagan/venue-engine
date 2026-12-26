@@ -7,6 +7,7 @@ import {
   type RenderBackendPreference,
 } from "./render-adapter";
 import { bindPointers } from "./pointers";
+import type { createCameraTweenRunner } from "./camera-tween";
 import { bindViewerCamera } from "./viewer-camera";
 import type { DrawShape } from "./shape";
 import type { ViewerCameraOptions, ViewerGestureOptions } from "./theme";
@@ -15,6 +16,8 @@ import type { createViewerMarquee } from "./viewer-marquee";
 export interface ViewerMountParams {
   app: Application;
   element: HTMLElement;
+  tween: ReturnType<typeof createCameraTweenRunner>;
+  gestureMotion: () => void;
   compact: boolean;
   maxResolution?: number;
   renderBackend?: RenderBackendPreference;
@@ -69,14 +72,23 @@ export async function mountViewerCanvas(params: ViewerMountParams) {
     app.renderer.background.color = params.background;
   }
   params.attachLayers(view);
-  const pointers = bindPointers(canvas, view, () => params.redraw(true), {
-    pan: params.cameraOptions?.pan,
-    getCameraOptions: () => params.getCameraOptions?.() ?? params.cameraOptions,
-    mouseTapSlop: params.gestureOptions?.mouseTapSlop,
-    touchTapSlop: params.gestureOptions?.touchTapSlop,
-    marquee: params.marquee.port,
-    tap: params.onTap,
-  });
+  const pointers = bindPointers(
+    canvas,
+    view,
+    () => {
+      params.gestureMotion();
+      params.redraw(true);
+    },
+    {
+      pan: params.cameraOptions?.pan,
+      getCameraOptions: () =>
+        params.getCameraOptions?.() ?? params.cameraOptions,
+      mouseTapSlop: params.gestureOptions?.mouseTapSlop,
+      touchTapSlop: params.gestureOptions?.touchTapSlop,
+      marquee: params.marquee.port,
+      tap: params.onTap,
+    },
+  );
   const camera = bindViewerCamera(
     app,
     view,
@@ -86,6 +98,7 @@ export async function mountViewerCanvas(params: ViewerMountParams) {
     params.dropVisible,
     () => params.redraw(true),
     params.metersPerUnit,
+    params.tween,
   );
   params.redraw(true);
   return { canvas, view, pointers, camera, backendInfo };

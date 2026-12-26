@@ -97,6 +97,10 @@ export interface ViewerLodOptions {
   overviewMinSeats?: number;
   overviewMaxScale?: number;
   detailLabelMinScale?: number;
+  /** Hold a visible overview during camera animation or continuous zoom. Defaults to true. */
+  deferDetailDuringTransition?: boolean;
+  /** Ordinary seat numbers only. Settle waits for motion to stop. Default auto. */
+  seatLabelPolicy?: "auto" | "settle" | "never";
   overlayLabelMinScale?: number;
   rasterMaxScale?: number;
 }

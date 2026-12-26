@@ -672,6 +672,21 @@ try {
   assert.ok((await read()).includes("contextMenu/pin/mouse"));
   await page.mouse.click(150, 150, { delay: 250 });
   assert.deepEqual(await read(), ["longPress/pin/mouse"]);
+  // A native press during focus must interrupt the tween. A queued paint
+  // from the preceding frame cannot cancel the new long-press timer.
+  await page.evaluate(async () => {
+    const { v, log } = window.inputs;
+    v.focusSeat("s1", {
+      minScale: 4,
+      durationMs: 1000,
+      onCancel: () => log.push("interrupted"),
+    });
+    await window.__custom.waitRaf();
+  });
+  await page.mouse.click(150, 150, { delay: 250 });
+  assert.deepEqual(await read(), ["interrupted", "longPress/pin/mouse"]);
+  await page.mouse.click(150, 150);
+  assert.deepEqual(await read(), ["activate/pin/mouse", "pick/pin"]);
   await page.mouse.down();
   await page.mouse.move(175, 150);
   await page.waitForTimeout(180);
@@ -722,6 +737,56 @@ try {
   await client.detach();
   await page.evaluate(() => window.inputs.v.destroy());
 
+  const policies = await page.evaluate(async () => {
+    const { doc, createSceneViewer, waitRaf } = window.__custom;
+    const result = [];
+    for (const seatLabelPolicy of ["settle", "never", "auto"]) {
+      let complete = false;
+      const numbers = [];
+      const v = createSceneViewer(doc, {
+        lod: { seatLabelPolicy, detailLabelMinScale: 0 },
+        renderHooks: {
+          drawSeat({ showNumber }) {
+            numbers.push([complete, showNumber]);
+          },
+        },
+      });
+      await v.mount(document.getElementById("host"));
+      await waitRaf();
+      v.focusSeat("s1", { minScale: 3 });
+      await waitRaf();
+      numbers.length = 0;
+      // Force a paint even when the existing vector chunk is reusable.
+      const done = new Promise((resolve) =>
+        v.focusSeat("s1", {
+          minScale: 5,
+          durationMs: 200,
+          onComplete() {
+            complete = true;
+            resolve();
+          },
+        }),
+      );
+      await waitRaf();
+      v.patchSeatStates([["s1", { color: "#ff3355" }]]);
+      await done;
+      await waitRaf();
+      if (!numbers.some(([end]) => !end))
+        throw Error("missing animation sample");
+      result.push([
+        seatLabelPolicy,
+        numbers.some(([end, show]) => !end && show),
+        numbers.at(-1)?.[1],
+      ]);
+      v.destroy();
+    }
+    return result;
+  });
+  assert.deepEqual(policies, [
+    ["settle", false, true],
+    ["never", false, false],
+    ["auto", true, true],
+  ]);
   // Verify pickableFeatures, onPickFeature, onBeforePick interception, and hidden features layer.
   const featurePick = await page.evaluate(async () => {
     const { doc, createPixiViewer, waitRaf } = window.__custom;

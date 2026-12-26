@@ -166,6 +166,22 @@ export function createPixiViewer(
   const lodOverviewMinSeats = options.lod?.overviewMinSeats ?? 2000;
   const lodOverviewMaxScale = options.lod?.overviewMaxScale ?? 0.42;
   const lodDetailLabelMinScale = options.lod?.detailLabelMinScale ?? 1.65;
+  const deferDetail = options.lod?.deferDetailDuringTransition ?? true;
+  const labelPolicy = options.lod?.seatLabelPolicy ?? "auto";
+  let settleTimer: ReturnType<typeof setTimeout> | undefined;
+  function gestureMotion(event?: WheelEvent) {
+    if (event && !event.defaultPrevented) return;
+    if (!(deferDetail && overview.sprite.visible) && labelPolicy !== "settle")
+      return;
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => {
+      settleTimer = undefined;
+      redraw();
+    }, 100);
+  }
+  function cameraMoved() {
+    options.screenOverlay?.resetInput?.();
+  }
   const lodOverlayLabelMinScale = options.lod?.overlayLabelMinScale ?? 0.85;
   const lodRasterMaxScale = options.lod?.rasterMaxScale ?? 4;
   const overlayLabelMode: OverlayLabelMode =
@@ -362,6 +378,7 @@ export function createPixiViewer(
   }
   function draw() {
     if (!closed && view && !state.lost) {
+      const moving = focusTween.active || settleTimer !== undefined;
       ({ renderedGridKey, renderedRouteKey, renderedSpatialKey } =
         renderViewerFrame({
           app,
@@ -383,6 +400,9 @@ export function createPixiViewer(
           lodOverviewMinSeats,
           lodOverviewMaxScale,
           lodDetailLabelMinScale,
+          holdOverview: moving && deferDetail && overview.sprite.visible,
+          hideNumbers:
+            labelPolicy === "never" || (labelPolicy === "settle" && moving),
           lodOverlayLabelMinScale,
           lodRasterMaxScale,
           overlayLabelMode,
@@ -456,7 +476,13 @@ export function createPixiViewer(
     unsubscribe?.();
     if (closed) return;
     closed = true;
+    clearTimeout(settleTimer);
+    view?.off("zoomed", cameraMoved);
+    view?.off("moved", cameraMoved);
     if (canvasEl) {
+      canvasEl.removeEventListener("wheel", gestureMotion);
+      canvasEl.removeEventListener("pointerdown", interrupt, true);
+      canvasEl.removeEventListener("wheel", interrupt, true);
       pointerEvents.detach(canvasEl);
       canvasEl = undefined;
     }
@@ -522,6 +548,8 @@ export function createPixiViewer(
     host = element;
     try {
       const mounted = await mountViewerCanvas({
+        tween: focusTween,
+        gestureMotion,
         app,
         element,
         compact,
@@ -539,6 +567,11 @@ export function createPixiViewer(
         attachCanvas: (el) => {
           initialized = true;
           canvasEl = el;
+          // Pixi stage events are not guaranteed on a passive Canvas. Interrupt
+          // focus and fit from native input before a pending RAF moves the target.
+          el.addEventListener("pointerdown", interrupt, true);
+          el.addEventListener("wheel", interrupt, true);
+          el.addEventListener("wheel", gestureMotion, { passive: true });
           pipeline.attach(el);
           pointerEvents.attach(el);
         },
@@ -555,6 +588,8 @@ export function createPixiViewer(
       });
       if (!mounted) return;
       view = mounted.view;
+      view.on("zoomed", cameraMoved);
+      view.on("moved", cameraMoved);
       pointers = mounted.pointers;
       camera = mounted.camera;
       backendInfo = mounted.backendInfo;
@@ -570,6 +605,12 @@ export function createPixiViewer(
     () => ({ width: app.screen.width, height: app.screen.height }),
     (force) => redraw(force),
   );
+  function interrupt() {
+    if (focusTween.active) {
+      focusTween.cancel();
+      redraw();
+    }
+  }
   const focus = createViewerFocus({
     app,
     view: () => view,
@@ -642,6 +683,7 @@ export function createPixiViewer(
     },
     panBy(dx: number, dy: number) {
       if (view && Number.isFinite(dx) && Number.isFinite(dy)) {
+        cameraMoved();
         view.position.set(view.x + dx, view.y + dy);
         redraw(true);
       }

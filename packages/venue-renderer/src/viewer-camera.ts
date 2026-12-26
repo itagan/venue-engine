@@ -83,14 +83,14 @@ export function bindViewerCamera(
   invalidate: () => void,
   redraw: (force?: boolean) => void,
   metersPerUnit = 1,
+  tween = createCameraTweenRunner(
+    () => ({ width: app.screen.width, height: app.screen.height }),
+    redraw,
+  ),
 ) {
   let width = 0,
     height = 0,
     base = 1;
-  const tween = createCameraTweenRunner(
-    () => ({ width: app.screen.width, height: app.screen.height }),
-    redraw,
-  );
   function applyCameraOptions(next?: ViewerCameraOptions) {
     const zoomEnabled = next?.zoom ?? true;
     const allowWheel = next?.wheel ?? zoomEnabled;

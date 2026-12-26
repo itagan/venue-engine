@@ -397,3 +397,22 @@ function syncCameraLock() {
 ### 0.35 概览一致性与恢复
 
 概览纹理采用适合读回的 Canvas2D 上下文，减少局部裁剪与全量绘制之间的抗锯齿差异。渲染器仍使用所选图形后端。compact 与 high-density 的概览、行、印章上限分别为 4、12、2 MiB，可通过 cacheBudget 继续下调。它们不包含浏览器和驱动的所有分配。低内存时先 trimCaches，切回总览前可调用 prepareOverview。上下文丢失时暂停交互，恢复后核对选中态。无法恢复时由宿主重新挂载并重放完整视觉快照，持续失败时切换列表。
+
+## 0.39 RC.1 缩放与长按
+
+以下设置用于 createSceneViewer 和 createPixiViewer。高密度 H5 需要显示座号时可使用以下配置。
+
+```ts
+const options = {
+  lod: {
+    deferDetailDuringTransition: true,
+    seatLabelPolicy: "settle",
+    detailLabelMinScale: 1.65,
+  },
+} as const
+```
+
+- `deferDetailDuringTransition` 默认为 true。已经显示概览时，定位、适屏动画和连续手势复用概览纹理。动画完成或手势变化停止约 100 ms 后按当前视口构建详情。放大途中纹理可能暂时模糊。需要在过渡中显示详情的应用可以设为 false。
+- `seatLabelPolicy` 默认 auto，按倍率决定普通座号。settle 在运动时隐藏普通座号，停稳后仍遵守 detailLabelMinScale。never 一直隐藏普通座号。独立标记与覆盖层不受此选项控制。
+- 原生按下或滚轮会中断定位或适屏动画。应用使用 onCancel 结束自己的动画状态。长按监听器可调用 focusSeat，松开后不会追加一次选座。
+- 5,000 席以上的全景仍建议先选看台再进入分区。停稳后的详情绘制、低端设备和低倍率结束时的大视口仍可能出现慢帧。此版本不保证分帧构建或真机帧率。

@@ -91,7 +91,10 @@ export class VenueEditor {
     /** 相机缩放范围与滚轮/捏合/平移开关 */
     camera?: ViewerCameraOptions;
     /** LOD 切换阈值 */
-    lod?: ViewerLodOptions;
+    lod?: Omit<
+      ViewerLodOptions,
+      "seatLabelPolicy" | "deferDetailDuringTransition"
+    >;
     /** 手势点击容差配置 */
     gesture?: ViewerGestureOptions;
     /** 图层显隐配置（支持 venue / overlays） */
