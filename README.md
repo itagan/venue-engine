@@ -1,6 +1,6 @@
 # venue-engine
 
-独立维护的场馆空间模型、几何、布局、交互与 PixiJS / Three.js 渲染引擎仓库（当前版本 **`0.30.0-rc.3`**）。包含 3 个对外发布包：`@itagan/venue-engine`、`@itagan/venue-seating` 与 `@itagan/venue-three`。历史评审记录见 `reviews/` 目录。
+独立维护的场馆空间模型、几何、布局、交互与 PixiJS / Three.js 渲染引擎仓库（当前版本 **`0.30.0`**）。包含 3 个对外发布包：`@itagan/venue-engine`、`@itagan/venue-seating` 与 `@itagan/venue-three`。历史评审记录见 `reviews/` 目录。
 
 - **文档站点**：https://itagan.github.io/venue-engine/
 - **在线 Playground**：https://itagan.github.io/venue-engine/playground/
@@ -75,10 +75,10 @@ npm run pack:all          # 校验三包版本与发布元数据并打包至临�
 
 ```bash
 # 1. 同步更新 packages/{venue-engine,venue-seating,venue-three}/package.json 的 version 与 peerDependencies
-#    例如 0.28.0 或 0.20.0
+#    例如 0.30.0
 # 2. 提交并打 tag 推送（tag 必须与三包 version 完全一致）
-git tag v0.28.0
-git push origin main --tags
+git tag v0.30.0 main
+git push origin main refs/tags/v0.30.0
 ```
 
 - 含 `-alpha.` / `-beta.` / `-rc.` 的版本会自动发布到对应 dist-tag（`alpha` / `beta` / `rc`），无后缀正式版发布到 `latest`。
