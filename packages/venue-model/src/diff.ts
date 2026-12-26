@@ -121,31 +121,39 @@ function optionalNumChanged(
   return Math.abs(a - b) > eps;
 }
 
-function pointsChanged(
-  a: readonly Position3[] | undefined,
-  b: readonly Position3[] | undefined,
+function sequenceChanged<T>(
+  a: readonly T[] | undefined,
+  b: readonly T[] | undefined,
   eps: number,
+  changed: (before: T, after: T, epsilon: number) => boolean,
 ): boolean {
   if (a === b) return false;
   if (!a || !b || a.length !== b.length) return true;
-  for (let i = 0; i < a.length; i++) {
-    if (posChanged(a[i], b[i], eps)) return true;
-  }
+  for (let i = 0; i < a.length; i++) if (changed(a[i], b[i], eps)) return true;
   return false;
 }
 
-function ringsChanged(
-  a: readonly (readonly Position3[])[] | undefined,
-  b: readonly (readonly Position3[])[] | undefined,
+const pointsChanged = (
+  a: readonly Position3[] | undefined,
+  b: readonly Position3[] | undefined,
   eps: number,
-): boolean {
-  if (a === b) return false;
-  if (!a || !b || a.length !== b.length) return true;
-  for (let i = 0; i < a.length; i++) {
-    if (pointsChanged(a[i], b[i], eps)) return true;
-  }
-  return false;
-}
+) => sequenceChanged(a, b, eps, posChanged);
+
+const entityKeys = [
+  "floorId",
+  "kind",
+  "name",
+  "section",
+  "regionId",
+  "layerId",
+] as const;
+const dimensions = ["width", "depth", "height"] as const;
+const attributes = [
+  "spatial",
+  "appearance",
+  "extension",
+  "parametric",
+] as const;
 
 function diffEntityFields(
   before: VenueEntity,
@@ -154,32 +162,24 @@ function diffEntityFields(
   rotEps: number,
 ): string[] {
   const fields: string[] = [];
-  if (before.floorId !== after.floorId) fields.push("floorId");
-  if (before.kind !== after.kind) fields.push("kind");
-  if (before.name !== after.name) fields.push("name");
-  if (before.section !== after.section) fields.push("section");
-  if (before.regionId !== after.regionId) fields.push("regionId");
-  if (before.layerId !== after.layerId) fields.push("layerId");
+  for (const key of entityKeys)
+    if (before[key] !== after[key]) fields.push(key);
   if (posChanged(before.position, after.position, posEps))
     fields.push("position");
   if (numChanged(before.rotation, after.rotation, rotEps))
     fields.push("rotation");
-  if (numChanged(before.width, after.width, posEps)) fields.push("width");
-  if (numChanged(before.depth, after.depth, posEps)) fields.push("depth");
-  if (numChanged(before.height, after.height, posEps)) fields.push("height");
+  for (const key of dimensions)
+    if (numChanged(before[key], after[key], posEps)) fields.push(key);
   if (before.styleId !== after.styleId) fields.push("styleId");
   if (before.capacity !== after.capacity) fields.push("capacity");
   if (optionalNumChanged(before.rowSpacing, after.rowSpacing, posEps))
     fields.push("rowSpacing");
   if (pointsChanged(before.outline, after.outline, posEps))
     fields.push("outline");
-  if (ringsChanged(before.holes, after.holes, posEps)) fields.push("holes");
-  if (!sameValue(before.spatial, after.spatial)) fields.push("spatial");
-  if (!sameValue(before.appearance, after.appearance))
-    fields.push("appearance");
-  if (!sameValue(before.extension, after.extension)) fields.push("extension");
-  if (!sameValue(before.parametric, after.parametric))
-    fields.push("parametric");
+  if (sequenceChanged(before.holes, after.holes, posEps, pointsChanged))
+    fields.push("holes");
+  for (const key of attributes)
+    if (!sameValue(before[key], after[key])) fields.push(key);
   return fields;
 }
 

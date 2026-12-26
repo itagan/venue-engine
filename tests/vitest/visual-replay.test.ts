@@ -1,0 +1,249 @@
+import { describe, it, expect, vi } from "vitest";
+import {
+  createSceneSync,
+  type SceneSyncTarget,
+  type SceneSyncPatch,
+} from "../../packages/venue-model/src/scene-sync";
+import {
+  createSeatStateSync,
+  type SeatVisualState,
+  type SeatOverlay,
+} from "../../packages/venue-model/src/seat-state";
+import type { VenueMarker } from "../../packages/venue-model/src/markers";
+
+function apply<T>(
+  values: Map<string, T>,
+  changes: Iterable<readonly [string, T | null]>,
+) {
+  for (const [id, value] of changes)
+    if (value === null) values.delete(id);
+    else values.set(id, value);
+}
+function renderer(overlays = true) {
+  const markers = new Map<string, VenueMarker>();
+  const seatStates = new Map<string, SeatVisualState>();
+  const seatOverlays = new Map<string, SeatOverlay>();
+  const target: SceneSyncTarget = {
+    patchMarkers: (delta) => apply(markers, delta),
+    patchSeatStates: (delta) => apply(seatStates, delta),
+    patchSeatOverlays: overlays
+      ? (delta) => apply(seatOverlays, delta)
+      : undefined,
+  };
+  return { target, markers, seatStates, seatOverlays };
+}
+function sample(n: number) {
+  const pin: VenueMarker = {
+    id: "p",
+    label: String(n),
+    anchor: { kind: "seat", id: "s" },
+    offset: { x: n, y: 0 },
+  };
+  return {
+    markers: new Map([["p", pin]]),
+    seatStates: new Map([["s", { flags: n }]]),
+    seatOverlays: new Map([
+      ["s", { icon: { url: "avatar", offset: { x: n, y: 0 } } }],
+    ]),
+  };
+}
+
+describe("visual synchronization recovery", () => {
+  it("repairs partial target writes even when the next snapshot equals the previous one", () => {
+    const r = renderer();
+    let fail = false;
+    const patchSeatStates = vi.fn<SceneSyncTarget["patchSeatStates"]>(
+      (changes) => {
+        apply(r.seatStates, changes);
+        if (fail) throw Error("after write");
+      },
+    );
+    const sync = createSceneSync({ ...r.target, patchSeatStates });
+    sync.update(sample(1));
+    fail = true;
+    expect(() =>
+      sync.patch({
+        markers: sample(2).markers,
+        seatStates: [
+          ["extra", { flags: 9 }],
+          ["s", null],
+        ],
+        seatOverlays: sample(2).seatOverlays,
+      }),
+    ).toThrow();
+    expect(sync.snapshot().seatStates).toEqual(sample(1).seatStates);
+    expect(sync.snapshot().markers).toEqual(sample(2).markers);
+    expect(r.seatOverlays).toEqual(sample(1).seatOverlays);
+    fail = false;
+    expect(sync.update(sample(1))).toBe(true);
+    expect(r.seatStates).toEqual(sample(1).seatStates);
+    expect(sync.update(sample(1))).toBe(false);
+    expect(patchSeatStates).toHaveBeenCalledTimes(3);
+  });
+  it("repairs only failed IDs and a fresh patch, including a failed clear", () => {
+    const r = renderer();
+    let fail = false;
+    const sent: string[][] = [];
+    const channel = createSeatStateSync({
+      patchSeatStates(changes) {
+        const delta = new Map(changes);
+        sent.push([...delta.keys()].sort());
+        apply(r.seatStates, delta);
+        if (fail) throw Error("offline");
+      },
+    });
+    const all = new Map(
+      Array.from(
+        { length: 50000 },
+        (_, i) => [String(i), { flags: 1 }] as const,
+      ),
+    );
+    channel.update(all);
+    fail = true;
+    expect(() => channel.patch([["0", null]])).toThrow();
+    fail = false;
+    channel.patch([
+      ["2", { flags: 5 }],
+      ["2", { flags: 6 }],
+    ]);
+    expect(sent.at(-1)).toEqual(["0", "2"]);
+    expect(r.seatStates.get("0")?.flags).toBe(1);
+    expect(r.seatStates.get("2")?.flags).toBe(6);
+    fail = true;
+    expect(() => channel.clear()).toThrow();
+    fail = false;
+    channel.update(all);
+    expect(r.seatStates.size).toBe(50000);
+    channel.clear();
+    expect(r.seatStates.size).toBe(0);
+  });
+  it("clears a failed initial replacement and handles a late retry", () => {
+    const r = renderer();
+    let fail = true;
+    const sync = createSeatStateSync({
+      ...r.target,
+      setSeatStates(values) {
+        r.seatStates.clear();
+        apply(r.seatStates, values);
+        if (fail) throw Error("offline");
+      },
+    });
+    expect(() => sync.update(sample(1).seatStates)).toThrow();
+    expect(sync.size).toBe(0);
+    fail = false;
+    sync.clear();
+    expect(r.seatStates.size).toBe(0);
+    sync.update(sample(2).seatStates);
+    expect(r.seatStates.get("s")?.flags).toBe(2);
+  });
+  it("rejects reentrant calls before touching any sibling, including through iterators", () => {
+    const r = renderer();
+    const sync = createSceneSync({
+      ...r.target,
+      patchSeatStates(changes) {
+        for (const fn of [
+          sync.reset,
+          sync.clear,
+          () => sync.markers.clear(),
+          () => sync.patch({ markers: sample(2).markers }),
+        ]) {
+          expect(fn).toThrow(expect.objectContaining({ code: "CONFLICT" }));
+        }
+        apply(r.seatStates, changes);
+      },
+    });
+    sync.update(sample(1));
+    function* delta() {
+      expect(sync.reset).toThrow();
+      yield ["s", { flags: 2 }] as const;
+    }
+    sync.seatStates.patch(delta());
+    expect(r.markers).toEqual(sample(1).markers);
+    expect(sync.seatStates.size).toBe(1);
+    sync.reset();
+    expect(sync.markers.size).toBe(0);
+    expect(r.markers.size).toBe(1);
+  });
+  it("retains detached 2D icons through a 3D round trip, including partial updates", () => {
+    const a = createSceneSync(renderer().target);
+    const b = createSceneSync(renderer(false).target);
+    const c = renderer();
+    a.update(sample(1));
+    const detached = a.snapshot();
+    detached.seatOverlays.get("s")!.icon!.offset!.x = 42;
+    detached.markers.clear();
+    expect(a.snapshot()).toEqual(sample(1));
+    b.update(a.snapshot());
+    expect(b.seatOverlays).toBeUndefined();
+    const delta: SceneSyncPatch = {
+      seatStates: sample(2).seatStates,
+      markers: [["p", null]],
+    };
+    b.patch(delta);
+    const next = createSceneSync(c.target);
+    next.update(b.snapshot());
+    expect(c.seatStates).toEqual(sample(2).seatStates);
+    expect(c.seatOverlays).toEqual(sample(1).seatOverlays);
+    expect(c.markers.size).toBe(0);
+    next.patch({ seatOverlays: [["s", null]] });
+    expect(next.update({ seatOverlays: new Map() })).toBe(false);
+    expect(c.seatOverlays.size).toBe(0);
+  });
+});
+
+it("keeps mixed snapshots, patches, duplicate IDs and target changes equivalent", () => {
+  let r = renderer(),
+    sync = createSceneSync(r.target);
+  const expected = renderer();
+  let seed = 32;
+  function next(n: number) {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return Math.floor((seed / 4294967296) * n);
+  }
+  for (let step = 0; step < 1000; step++) {
+    const id = String(next(12));
+    const op = next(10);
+    if (op === 0) {
+      const saved = sync.snapshot();
+      r = renderer(next(2) === 0);
+      sync = createSceneSync(r.target);
+      sync.update(saved);
+    } else if (op === 1) {
+      sync.clear();
+      expected.markers.clear();
+      expected.seatOverlays.clear();
+      expected.seatStates.clear();
+    } else if (op === 2) {
+      sync.update({
+        markers: expected.markers,
+        seatStates: expected.seatStates,
+        seatOverlays: expected.seatOverlays,
+      });
+    } else {
+      const value = step % 4;
+      const remove = op === 3;
+      const pin: VenueMarker = {
+        id,
+        label: String(value),
+        anchor: { kind: "seat", id },
+      };
+      const delta: Required<SceneSyncPatch> = {
+        seatStates: [
+          [id, { flags: 99 }],
+          [id, remove ? null : { flags: value }],
+        ],
+        markers: [[id, remove ? null : pin]],
+        seatOverlays: [[id, remove ? null : { label: String(value) }]],
+      };
+      sync.patch(delta);
+      apply(expected.seatStates, delta.seatStates);
+      apply(expected.markers, delta.markers);
+      apply(expected.seatOverlays, delta.seatOverlays);
+    }
+    expect(r.markers).toEqual(expected.markers);
+    expect(r.seatStates).toEqual(expected.seatStates);
+    if (r.target.patchSeatOverlays)
+      expect(r.seatOverlays).toEqual(expected.seatOverlays);
+    expect(sync.snapshot().seatOverlays).toEqual(expected.seatOverlays);
+  }
+});

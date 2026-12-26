@@ -1,5 +1,5 @@
 {
-  "version": "0.31.0-alpha.0",
+  "version": "0.32.0-alpha.0",
   "entryCount": 14,
   "entries": {
     "@itagan/venue-engine": {
@@ -469,6 +469,7 @@
         "SceneInputEvent",
         "SceneInputOptions",
         "SceneInputType",
+        "SceneSyncPatch",
         "SceneSyncSnapshot",
         "SceneSyncTarget",
         "SceneTarget",
@@ -585,6 +586,7 @@
         "SceneFocusPoint",
         "SceneIssue",
         "SceneSnapshot",
+        "SceneSyncPatch",
         "SceneSyncSnapshot",
         "SceneSyncTarget",
         "SceneTarget",

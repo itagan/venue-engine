@@ -1,17 +1,123 @@
-/** Stage only changed values before calling host code. A failed delivery leaves
- * the previous acknowledgement intact, so callers can retry the same input. */
-export function deliverChanges<T>(
-  applied: Map<string, T>,
-  changes: Iterable<readonly [string, T | null]>,
-  copy: (value: T) => T,
-  deliver: () => void,
-) {
-  const pending = new Map<string, T | null>();
-  for (const [id, value] of changes)
-    pending.set(id, value === null ? null : copy(value));
-  deliver();
-  for (const [id, value] of pending) {
-    if (value === null) applied.delete(id);
-    else applied.set(id, value);
+import { VenueError } from "./errors";
+
+type Snapshot<T> = ReadonlyMap<string, T>;
+type Changes<T> = Iterable<readonly [string, T | null]>;
+type Equal<T> = (a: T, b: T) => boolean;
+
+/** Keep the guard active while reading iterators as well as during delivery. */
+export function exclusive() {
+  let busy = false;
+  return function run<R>(operation: () => R): R {
+    if (busy) throw new VenueError("CONFLICT", "视觉同步期间不可重入");
+    busy = true;
+    try {
+      return operation();
+    } finally {
+      busy = false;
+    }
+  };
+}
+
+export function diffValues<T extends object>(
+  previous: Snapshot<T>,
+  next: Snapshot<T>,
+  same: Equal<T>,
+): Array<[string, T | null]> {
+  const changes: Array<[string, T | null]> = [];
+  if (previous === next) return changes;
+  for (const [id, value] of next) {
+    const old = previous.get(id);
+    if (!old || !same(old, value)) changes.push([id, value]);
   }
+  for (const id of previous.keys()) if (!next.has(id)) changes.push([id, null]);
+  return changes;
+}
+
+/** A synchronous renderer can fail after applying any prefix. Keep confirmed
+ * values and the possibly touched IDs separate. The next write repairs only
+ * those IDs plus the actual delta, even if the next snapshot is unchanged. */
+export function createVisualChannel<T extends object>(
+  copy: (value: T) => T,
+  same: Equal<T>,
+  send: (changes: Map<string, T | null>) => void,
+  replace?: (values: Snapshot<T>) => void,
+) {
+  let applied = new Map<string, T>();
+  const uncertain = new Set<string>();
+  const run = exclusive();
+  let initialized = false;
+
+  function snapshot(values: Snapshot<T>) {
+    const result = new Map<string, T>();
+    for (const [id, value] of values) result.set(id, copy(value));
+    return result;
+  }
+
+  function attempt(values: ReadonlyMap<string, unknown>, write: () => void) {
+    try {
+      write();
+    } catch (error) {
+      for (const id of values.keys()) uncertain.add(id);
+      throw error;
+    }
+    uncertain.clear();
+    initialized = true;
+  }
+
+  function deliver(input: Changes<T>, full?: Snapshot<T>) {
+    const changes = new Map(input);
+    for (const id of uncertain)
+      if (!changes.has(id)) changes.set(id, (full ?? applied).get(id) ?? null);
+    for (const [id, value] of changes) {
+      const old = applied.get(id);
+      if (!full && old && value && same(old, value) && !uncertain.has(id))
+        changes.delete(id);
+      else if (value) changes.set(id, copy(value));
+    }
+    if (!changes.size) return false;
+    attempt(changes, () => send(changes));
+    for (const [id, value] of changes) {
+      if (value === null) applied.delete(id);
+      else applied.set(id, value);
+    }
+    return true;
+  }
+
+  function update(next: Snapshot<T>) {
+    if (initialized || !replace)
+      return deliver(diffValues(applied, next, same), next);
+    const pending = snapshot(next);
+    const changed = !!(pending.size || uncertain.size);
+    attempt(pending, () => replace(new Map(pending)));
+    applied = pending;
+    return changed;
+  }
+  function reset() {
+    applied.clear();
+    uncertain.clear();
+    initialized = false;
+  }
+  return {
+    get size() {
+      return applied.size;
+    },
+    snapshot() {
+      return run(() => snapshot(applied));
+    },
+    patch(input: Changes<T>) {
+      return run(() => deliver(input));
+    },
+    update(next: Snapshot<T>) {
+      return run(() => update(next));
+    },
+    clear() {
+      run(() => {
+        if (applied.size || uncertain.size) update(new Map());
+        reset();
+      });
+    },
+    reset() {
+      run(reset);
+    },
+  };
 }

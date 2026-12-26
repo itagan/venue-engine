@@ -55,6 +55,7 @@ export {
   createSceneSync,
   type SceneSyncTarget,
   type SceneSyncSnapshot,
+  type SceneSyncPatch,
 } from "@itagan/venue-model/scene-sync";
 export type {
   SceneTarget,

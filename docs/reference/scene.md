@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 场景与扩展
 
-`@itagan/venue-engine/scene` · `0.31.0-alpha.0` · [使用指南](/guide/scene) · [入口速查](/guide/api)
+`@itagan/venue-engine/scene` · `0.32.0-alpha.0` · [使用指南](/guide/scene) · [入口速查](/guide/api)
 
 ## 运行时导出
 
@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`AssemblyCollision`、`AssemblyMove`、`AssemblyTarget`、`BuiltinEntityKind`、`BuiltinParametricGenerator`、`ClearanceIssue`、`ComponentEdit`、`ContactMode`、`CustomEntityKind`、`CustomParametricGenerator`、`DiffVenueOptions`、`EntityDiffEntry`、`EntityKind`、`ExtensionPrimitive`、`ExtensionValue`、`FloorChangeField`、`FloorDiffEntry`、`MarkerAnchor`、`MarkerOptions`、`MarkerStyle`、`MarkerViewport`、`ObjectEdit`、`ObjectTool`、`OcclusionIssue`、`ParametricGenerator`、`ParametricSeatBuilder`、`ParametricSeatDraft`、`ParametricSpec`、`PoseEdit`、`Position3`、`ProjectedMarker`、`RebuildParametricOptions`、`RebuildParametricResult`、`SceneCommand`、`SceneExtension`、`SceneFocusPoint`、`SceneIssue`、`SceneSnapshot`、`SceneSyncSnapshot`、`SceneSyncTarget`、`SceneTarget`、`SeatChangeField`、`SeatDiffEntry`、`SeatOverlay`、`SeatOverlayIcon`、`SeatQueryFilter`、`SeatVisualState`、`Sightline`、`SightlinePoint`、`SpatialPolicy`、`SpatialVolume`、`VenueDiffConflict`、`VenueDocument`、`VenueDocumentDiff`、`VenueEntity`、`VenueErrorCode`、`VenueGroup`、`VenueLayer`、`VenueMarker`、`VenueRoomBounds`、`VenueSeat`、`VenueSpatialFeature`、`VenueUnderlay`、`VisualBatch`
+`AssemblyCollision`、`AssemblyMove`、`AssemblyTarget`、`BuiltinEntityKind`、`BuiltinParametricGenerator`、`ClearanceIssue`、`ComponentEdit`、`ContactMode`、`CustomEntityKind`、`CustomParametricGenerator`、`DiffVenueOptions`、`EntityDiffEntry`、`EntityKind`、`ExtensionPrimitive`、`ExtensionValue`、`FloorChangeField`、`FloorDiffEntry`、`MarkerAnchor`、`MarkerOptions`、`MarkerStyle`、`MarkerViewport`、`ObjectEdit`、`ObjectTool`、`OcclusionIssue`、`ParametricGenerator`、`ParametricSeatBuilder`、`ParametricSeatDraft`、`ParametricSpec`、`PoseEdit`、`Position3`、`ProjectedMarker`、`RebuildParametricOptions`、`RebuildParametricResult`、`SceneCommand`、`SceneExtension`、`SceneFocusPoint`、`SceneIssue`、`SceneSnapshot`、`SceneSyncPatch`、`SceneSyncSnapshot`、`SceneSyncTarget`、`SceneTarget`、`SeatChangeField`、`SeatDiffEntry`、`SeatOverlay`、`SeatOverlayIcon`、`SeatQueryFilter`、`SeatVisualState`、`Sightline`、`SightlinePoint`、`SpatialPolicy`、`SpatialVolume`、`VenueDiffConflict`、`VenueDocument`、`VenueDocumentDiff`、`VenueEntity`、`VenueErrorCode`、`VenueGroup`、`VenueLayer`、`VenueMarker`、`VenueRoomBounds`、`VenueSeat`、`VenueSpatialFeature`、`VenueUnderlay`、`VisualBatch`
 
 ## 完整声明
 

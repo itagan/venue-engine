@@ -104,6 +104,23 @@ const issue = createDiagnosticIssue("p1", "SCOPE_FULL", { seatBlocks: blocks });
 
 ## 5. 标记增量同步与 2D/3D 坐标口径
 
+组合同步器可以在同一份文档的两个新建视图之间传递显示状态。详细的失败恢复规则见[迁移说明](./migration)。
+
+```ts
+import { createSceneSync, type SceneSyncTarget } from "@itagan/venue-engine/scene";
+
+export function switchView(viewer: SceneSyncTarget, mounted: SceneSyncTarget, id: string) {
+  const source = createSceneSync(viewer);
+  source.patch({
+    seatStates: [[id, { color: "#2563eb" }]],
+    seatOverlays: [[id, { label: "A" }]],
+  });
+  const destination = createSceneSync(mounted);
+  destination.update(source.snapshot());
+  return destination;
+}
+```
+
 对于同时支持选座序号、高亮标记或可点击标签的 2D/3D 查看器，可使用 `createMarkerSync` 替代手写 `appliedMarkers` + `diffMarkers` 快照模板：
 
 ```ts

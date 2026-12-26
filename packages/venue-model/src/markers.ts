@@ -1,4 +1,4 @@
-import { deliverChanges } from "./visual-snapshot";
+import { createVisualChannel, diffValues } from "./visual-snapshot";
 import {
   createMarkerIndex,
   type MarkerCellTest,
@@ -383,38 +383,33 @@ export function diffMarkers(
   previous: ReadonlyMap<string, VenueMarker>,
   next: ReadonlyMap<string, VenueMarker>,
 ): Array<[string, VenueMarker | null]> {
-  const changes: Array<[string, VenueMarker | null]> = [];
-  if (previous === next) return changes;
-  for (const [id, m] of next) {
-    const old = previous.get(id);
-    if (old === m) continue;
-    const a = old?.anchor,
-      b = m.anchor;
-    const sameAnchor =
-      a?.kind === "point"
-        ? b.kind === "point" &&
-          a.x === b.x &&
-          a.z === b.z &&
-          a.y === b.y &&
-          a.floorId === b.floorId
-        : a && b.kind !== "point" && a.kind === b.kind && a.id === b.id;
-    if (
-      !old ||
-      !sameAnchor ||
-      m.id !== old.id ||
-      m.label !== old.label ||
-      m.priority !== old.priority ||
-      m.style !== old.style ||
-      m.interactive !== old.interactive ||
-      m.minScale !== old.minScale ||
-      m.maxScale !== old.maxScale ||
-      m.offset?.x !== old.offset?.x ||
-      m.offset?.y !== old.offset?.y
-    )
-      changes.push([id, m]);
-  }
-  for (const id of previous.keys()) if (!next.has(id)) changes.push([id, null]);
-  return changes;
+  return diffValues(previous, next, sameMarker);
+}
+
+function sameMarker(old: VenueMarker, m: VenueMarker) {
+  if (old === m) return true;
+  const a = old.anchor,
+    b = m.anchor;
+  const sameAnchor =
+    a?.kind === "point"
+      ? b.kind === "point" &&
+        a.x === b.x &&
+        a.z === b.z &&
+        a.y === b.y &&
+        a.floorId === b.floorId
+      : a && b.kind !== "point" && a.kind === b.kind && a.id === b.id;
+  return !(
+    !sameAnchor ||
+    m.id !== old.id ||
+    m.label !== old.label ||
+    m.priority !== old.priority ||
+    m.style !== old.style ||
+    m.interactive !== old.interactive ||
+    m.minScale !== old.minScale ||
+    m.maxScale !== old.maxScale ||
+    m.offset?.x !== old.offset?.x ||
+    m.offset?.y !== old.offset?.y
+  );
 }
 
 /**
@@ -424,39 +419,9 @@ export function diffMarkers(
 export function createMarkerSync(target: {
   patchMarkers(changes: Iterable<readonly [string, VenueMarker | null]>): void;
 }) {
-  const applied = new Map<string, VenueMarker>();
-  return {
-    get size() {
-      return applied.size;
-    },
-    /** Acknowledge a sparse patch only after delivery. Keep full snapshot diff coherent. */
-    patch(input: Iterable<readonly [string, VenueMarker | null]>): boolean {
-      const changes = new Map(input);
-      if (!changes.size) return false;
-      deliverChanges(applied, changes, copyMarker, () =>
-        target.patchMarkers(changes),
-      );
-      return true;
-    },
-    update(next: ReadonlyMap<string, VenueMarker>): boolean {
-      const changes = diffMarkers(applied, next);
-      if (!changes.length) return false;
-      deliverChanges(applied, changes, copyMarker, () =>
-        target.patchMarkers(changes),
-      );
-      return true;
-    },
-    clear() {
-      if (!applied.size) return;
-      const removals: Array<[string, null]> = [];
-      for (const id of applied.keys()) removals.push([id, null]);
-      target.patchMarkers(removals);
-      applied.clear();
-    },
-    reset() {
-      applied.clear();
-    },
-  };
+  return createVisualChannel<VenueMarker>(copyMarker, sameMarker, (changes) =>
+    target.patchMarkers([...changes]),
+  );
 }
 
 export interface SceneFocusPoint {

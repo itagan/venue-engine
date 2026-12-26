@@ -101,6 +101,8 @@ export default defineConfig({
               return transformWithEsbuild(code, chunk.fileName, {
                 format: "esm",
                 minifyWhitespace: true,
+                minifySyntax: true,
+                target: "es2020",
                 treeShaking: false,
                 legalComments: "inline",
               });

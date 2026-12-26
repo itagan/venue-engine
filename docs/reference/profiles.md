@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 场景预设与虚拟标记
 
-`@itagan/venue-engine/profiles` · `0.31.0-alpha.0` · [使用指南](/guide/viewer) · [入口速查](/guide/api)
+`@itagan/venue-engine/profiles` · `0.32.0-alpha.0` · [使用指南](/guide/viewer) · [入口速查](/guide/api)
 
 ## 运行时导出
 
@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`CacheBudget`、`EntityRegistry`、`EntitySpec`、`LayerVisibility`、`MarkerAnchor`、`MarkerOptions`、`MarkerStyle`、`OverlayLabelMode`、`ProjectLabelsOptions`、`ProjectedMarker`、`ScaleProfile`、`SceneAppearance`、`SceneConfig`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`SceneSyncSnapshot`、`SceneSyncTarget`、`SceneTarget`、`SceneViewerOptions`、`SeatOverlay`、`SeatOverlayIcon`、`VenueMarker`、`WorldLayerOptions`
+`CacheBudget`、`EntityRegistry`、`EntitySpec`、`LayerVisibility`、`MarkerAnchor`、`MarkerOptions`、`MarkerStyle`、`OverlayLabelMode`、`ProjectLabelsOptions`、`ProjectedMarker`、`ScaleProfile`、`SceneAppearance`、`SceneConfig`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`SceneSyncPatch`、`SceneSyncSnapshot`、`SceneSyncTarget`、`SceneTarget`、`SceneViewerOptions`、`SeatOverlay`、`SeatOverlayIcon`、`VenueMarker`、`WorldLayerOptions`
 
 ## 完整声明
 

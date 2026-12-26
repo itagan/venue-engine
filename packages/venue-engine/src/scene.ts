@@ -119,6 +119,7 @@ export {
   createSceneSync,
   type SceneSyncTarget,
   type SceneSyncSnapshot,
+  type SceneSyncPatch,
 } from "@itagan/venue-model/scene-sync";
 
 import { polygonDraft, type ObjectTool } from "./drawing";

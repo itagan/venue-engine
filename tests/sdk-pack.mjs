@@ -267,9 +267,9 @@ try {
  import {createWorkerSolver, createRoundTable, type RoundTableOptions} from "@itagan/venue-seating";
  const tableOptions: RoundTableOptions = {name:"A", seats:8};
  if(createRoundTable(tableOptions).block.capacity!==8) throw Error("packed presets");
- import {createThreeVenue} from "@itagan/venue-three";
+ import {createThreeVenue,mountThreeVenue} from "@itagan/venue-three";
  import {WebGLRenderer,Scene,PerspectiveCamera} from "three";
- import {createExtensions,openSceneCheckpoints,sceneSnapshot} from "@itagan/venue-engine/scene";
+ import {createExtensions,openSceneCheckpoints,sceneSnapshot,createSceneSync,type SceneSyncPatch} from "@itagan/venue-engine/scene";
  import {VenueEditor} from "@itagan/venue-engine/editor";
  async function test(){
  const allocate=createWorkerSolver(()=>new Worker(new URL("./solver.js",import.meta.url),{type:"module"}),{poolSize:1,maxConcurrency:2,maxQueue:4});
@@ -381,7 +381,37 @@ try {
  const hit=viewer.pick({clientX:rect.left+320,clientY:rect.top+240});
  if(viewer.projectMarkers()[0]?.id!=="pin")throw Error("marker projection mismatch");
  if(hit!==id||viewer.selection[0]!==id||"undo" in viewer)throw Error("focus or selection mismatch");
+ // Carry visual state through a real Pixi -> Three -> Pixi remount.
+ const outgoing=createSceneSync(viewer);
+ const delta:SceneSyncPatch={
+   markers:[["state",{id:"state",label:"A",anchor:{kind:"seat",id}}]],
+   seatStates:[[id,{flags:1,color:"#123456"}]],
+   seatOverlays:[[id,{label:"A"}]]
+ };
+ outgoing.patch(delta);
+ const savedVisual=outgoing.snapshot();
  viewer.destroy();
+ const spatial=mountThreeVenue(container,doc);
+ const middle=createSceneSync(spatial);
+ middle.update(savedVisual);
+ spatial.fit(false);
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ if(!spatial.projectMarkers().some(m=>m.id==="state"))throw Error("3D marker missing after replay");
+ middle.patch({seatStates:[[id,{flags:2,color:"#123456"}]]});
+ const restoredVisual=middle.snapshot();
+ spatial.dispose();
+ const restoredViewer=createSceneViewer(snapshot,{profile:"high-density"});
+ await restoredViewer.mount(container);
+ const incoming=createSceneSync(restoredViewer);
+ incoming.update(restoredVisual);
+ restoredViewer.focusSeat(id);
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ const restoredState=incoming.snapshot();
+ if(!restoredViewer.projectMarkers().some(m=>m.id==="state")||
+   restoredState.seatStates.get(id)?.flags!==2||restoredState.seatOverlays.get(id)?.label!=="A")throw Error("2D visual replay mismatch");
+ incoming.clear();
+ if(restoredViewer.projectMarkers().length)throw Error("2D marker remained after clear");
+ restoredViewer.destroy();
  // Standalone document with room bounds and spatial features (no authoring parameters).
  const origin={x:0,y:1,z:0};
  const room:VenueRoomBounds={width:20,depth:16,height:6,origin:"northwest-floor"};

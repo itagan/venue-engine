@@ -1,3 +1,4 @@
+import { exclusive, type createVisualChannel } from "./visual-snapshot";
 import { createMarkerSync, type VenueMarker } from "./markers";
 import {
   createSeatOverlaySync,
@@ -23,41 +24,90 @@ export interface SceneSyncSnapshot {
   seatOverlays?: ReadonlyMap<string, SeatOverlay>;
 }
 
-/**
- * Unified incremental synchronizer combining `createMarkerSync`, `createSeatStateSync`,
- * and optional `createSeatOverlaySync` under one `update` / `clear` / `reset` lifecycle.
- * Works identically for 2D `createSceneViewer` and 3D `mountThreeVenue` targets.
- */
+export interface SceneSyncPatch {
+  markers?: Iterable<readonly [string, VenueMarker | null]>;
+  seatStates?: Iterable<readonly [string, SeatVisualState | null]>;
+  seatOverlays?: Iterable<readonly [string, SeatOverlay | null]>;
+}
+
+/** Direct child calls share the scene lock. Reject reentry before any sibling
+ * can be changed, including a nested reset or clear during target delivery. */
+function guarded<T extends object>(
+  channel: ReturnType<typeof createVisualChannel<T>>,
+  run: ReturnType<typeof exclusive>,
+): typeof channel {
+  return {
+    get size() {
+      return channel.size;
+    },
+    snapshot: () => run(channel.snapshot),
+    update: (input) => run(() => channel.update(input)),
+    patch: (input) => run(() => channel.patch(input)),
+    clear: () => run(channel.clear),
+    reset: () => run(channel.reset),
+  };
+}
+
+/** Channels are acknowledged in order. Retry a failed write with fresh
+ * iterables or an authoritative snapshot. Omitted channels are untouched. */
 export function createSceneSync(target: SceneSyncTarget) {
+  const run = exclusive();
   const markers = createMarkerSync(target);
   const seatStates = createSeatStateSync(target);
-  const seatOverlays = target.patchSeatOverlays
-    ? createSeatOverlaySync({
-        patchSeatOverlays: target.patchSeatOverlays.bind(target),
-      })
-    : undefined;
+  // Keep optional 2D data while a 3D target is active, without claiming that
+  // the target can render overlays or exposing an unsupported child adapter.
+  const seatOverlays = createSeatOverlaySync({
+    patchSeatOverlays: target.patchSeatOverlays?.bind(target) ?? (() => {}),
+  });
   return {
-    markers,
-    seatStates,
-    seatOverlays,
+    markers: guarded(markers, run),
+    seatStates: guarded(seatStates, run),
+    seatOverlays: target.patchSeatOverlays
+      ? guarded(seatOverlays, run)
+      : undefined,
+    snapshot() {
+      return run(() => ({
+        markers: markers.snapshot(),
+        seatStates: seatStates.snapshot(),
+        seatOverlays: seatOverlays.snapshot(),
+      }));
+    },
     update(snapshot: SceneSyncSnapshot): boolean {
-      let changed = false;
-      if (snapshot.markers && markers.update(snapshot.markers)) changed = true;
-      if (snapshot.seatStates && seatStates.update(snapshot.seatStates))
-        changed = true;
-      if (snapshot.seatOverlays && seatOverlays?.update(snapshot.seatOverlays))
-        changed = true;
-      return changed;
+      return run(() => {
+        let changed = false;
+        if (snapshot.markers && markers.update(snapshot.markers))
+          changed = true;
+        if (snapshot.seatStates && seatStates.update(snapshot.seatStates))
+          changed = true;
+        if (snapshot.seatOverlays && seatOverlays.update(snapshot.seatOverlays))
+          changed = true;
+        return changed;
+      });
+    },
+    patch(delta: SceneSyncPatch): boolean {
+      return run(() => {
+        let changed = false;
+        if (delta.markers && markers.patch(delta.markers)) changed = true;
+        if (delta.seatStates && seatStates.patch(delta.seatStates))
+          changed = true;
+        if (delta.seatOverlays && seatOverlays.patch(delta.seatOverlays))
+          changed = true;
+        return changed;
+      });
     },
     clear() {
-      markers.clear();
-      seatStates.clear();
-      seatOverlays?.clear();
+      run(() => {
+        markers.clear();
+        seatStates.clear();
+        seatOverlays.clear();
+      });
     },
     reset() {
-      markers.reset();
-      seatStates.reset();
-      seatOverlays?.reset();
+      run(() => {
+        markers.reset();
+        seatStates.reset();
+        seatOverlays.reset();
+      });
     },
   };
 }
