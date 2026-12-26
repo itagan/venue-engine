@@ -75,6 +75,12 @@ export function renderRowRail(
     pill.textContent = item.rowLabel;
     pill.style.top = `${item.screenY}px`;
     pill.style.height = `${Math.round(item.height)}px`;
+    if (item.recommendedSide) {
+      pill.dataset.recommendedSide = item.recommendedSide;
+    }
+    if (item.clearLeftPx !== undefined || item.clearRightPx !== undefined) {
+      pill.title = `推荐侧: ${item.recommendedSide ?? "left"} (左隙 ${item.clearLeftPx !== undefined ? Math.round(item.clearLeftPx) + "px" : "无遮挡"}, 右隙 ${item.clearRightPx !== undefined ? Math.round(item.clearRightPx) + "px" : "无遮挡"})`;
+    }
     railEl.appendChild(pill);
   }
 }

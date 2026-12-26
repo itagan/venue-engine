@@ -281,6 +281,7 @@ async function load(nextMode: ViewMode, reset = false) {
       let backendLabel = "WebGL 就绪";
       viewer = createPixiViewer(doc, {
         labels,
+        minHitRadiusPx: 10,
         renderBackend: backendSel.value as RenderBackendPreference,
         theme: circleSeat ? { seat: { shape: "circle", size: 15 } } : undefined,
         onRenderBackendChange(info) {
