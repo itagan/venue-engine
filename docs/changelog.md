@@ -2,7 +2,7 @@
 
 所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.26.0` 已发布至 npm `latest`。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
 
-## [0.27.0-alpha.0]
+## [0.27.0]
 
 - **低倍率全景最小命中热区**：`ViewerOptions` 新增 `minHitRadiusPx`（推荐移动端传 `10`–`14`），在全景低倍率缩放时按 `minHitRadiusPx / scale` 动态扩大世界坐标拾取容差，提升手机端全景直点选座命中率。
 - **宿主自绘外框适屏与事件守卫**：`FitOptions` 新增 `bounds?: ViewerBounds`，`viewer.fit(fitOptions?: FitOptions | Event)` 与 `mountObjectEditor.fit(fitOptions?: FitOptions | Event)` 均支持传入宿主外框边界并自动忽略 DOM `Event` 入参。
