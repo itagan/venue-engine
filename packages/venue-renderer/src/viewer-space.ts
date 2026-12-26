@@ -174,6 +174,7 @@ export function createViewerSpace(
     p: { x: number; y: number },
     theme: ViewerTheme,
     featuresEnabled = false,
+    minHitRadiusWorld = 0,
   ): {
     placeId?: string;
     entityId?: string;
@@ -183,7 +184,11 @@ export function createViewerSpace(
   } {
     const shapes = floors.get(floor)!;
     const spatial = floorSpatial.get(floor);
-    const half = Math.max(9, (theme.seat?.size ?? 0) / 2);
+    const minWorld =
+      Number.isFinite(minHitRadiusWorld) && minHitRadiusWorld > 0
+        ? minHitRadiusWorld
+        : 0;
+    const half = Math.max(9, (theme.seat?.size ?? 0) / 2, minWorld);
     const circle = theme.seat?.shape === "circle";
     const reach = half * Math.SQRT2;
     const pad = half > 9 ? reach : 0;

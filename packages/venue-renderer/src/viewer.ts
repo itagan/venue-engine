@@ -491,7 +491,15 @@ export function createPixiViewer(
     );
     const canPickFeatures =
       !!options.pickableFeatures && featuresLayer.renderable;
-    return space.hit(floor, p, theme, canPickFeatures);
+    const minHitPx = options.minHitRadiusPx;
+    const minHitRadiusWorld =
+      minHitPx !== undefined &&
+      Number.isFinite(minHitPx) &&
+      minHitPx > 0 &&
+      view.scale.x > 0
+        ? Math.min(80, minHitPx / view.scale.x)
+        : 0;
+    return space.hit(floor, p, theme, canPickFeatures, minHitRadiusWorld);
   }
 
   async function mount(element: HTMLElement) {
