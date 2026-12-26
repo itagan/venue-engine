@@ -50,7 +50,14 @@ describe("normalizePreviewShapes", () => {
       { kind: "circle", x: 0, z: 0, radius: 1, dash: [4, 2] },
     ]);
     points[0].x = 99;
-    expect((out[0] as { points: { x: number }[] }).points[0].x).toBe(0);
+    expect(out[0]).toMatchObject({
+      kind: "polygon",
+      points: [
+        { x: 0, z: 0 },
+        { x: 1, z: 0 },
+        { x: 0, z: 1 },
+      ],
+    });
     expect(out[1].dash).toEqual([4, 2]);
   });
   it.each([

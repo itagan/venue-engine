@@ -21,7 +21,6 @@ function makeDoc(): VenueDocument {
       { id: "f1", name: "F1", elevation: 0 },
       { id: "f2", name: "F2", elevation: 5 },
     ],
-    bands: [],
     entities: [],
     seats: [
       {
@@ -29,7 +28,10 @@ function makeDoc(): VenueDocument {
         entityId: "stand-f1",
         floorId: "f1",
         position: { x: 0, y: 0, z: 0 },
-        angle: 0,
+        rotation: 0,
+        accessible: false,
+        companion: false,
+        aisleBefore: false,
         rowLabel: "A",
         seatLabel: "1",
       },
@@ -38,7 +40,10 @@ function makeDoc(): VenueDocument {
         entityId: "stand-f2",
         floorId: "f2",
         position: { x: 10, y: 5, z: 0 },
-        angle: 0,
+        rotation: 0,
+        accessible: false,
+        companion: false,
+        aisleBefore: false,
         rowLabel: "B",
         seatLabel: "1",
       },
@@ -261,7 +266,7 @@ describe("findRoute", () => {
         width: 3,
         depth: 3,
         height: 0.75,
-        appearance: { tableShape: "circle" },
+        appearance: { tableShape: "circle", color: "#008877" },
       },
     ];
     const res = findRoute(

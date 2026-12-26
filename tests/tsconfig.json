@@ -1,0 +1,8 @@
+{
+  "extends": "../packages/tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"]
+  },
+  "include": ["vitest/**/*.test.ts"]
+}

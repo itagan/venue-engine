@@ -66,24 +66,28 @@ export type {
 } from "@itagan/venue-model/markers";
 
 type ViewerOptions = NonNullable<Parameters<typeof createPixiViewer>[1]>;
-export type SceneConfig = Pick<
-  ViewerOptions,
-  | "renderProfile"
-  | "maxResolution"
-  | "cacheBudget"
-  | "textureWarningBytes"
-  | "chunkSize"
-  | "theme"
-  | "layers"
-  | "grid"
-  | "showRoom"
-  | "showFeatures"
-  | "pickableFeatures"
-  | "overlayLabelMode"
-  | "lod"
-  | "camera"
-  | "gesture"
-> & { markers?: MarkerOptions };
+const configKeys = [
+  "renderProfile",
+  "maxResolution",
+  "cacheBudget",
+  "textureWarningBytes",
+  "chunkSize",
+  "theme",
+  "layers",
+  "grid",
+  "showRoom",
+  "showFeatures",
+  "pickableFeatures",
+  "overlayLabelMode",
+  "lod",
+  "camera",
+  "gesture",
+  "minHitRadiusPx",
+  "renderBackend",
+] as const satisfies readonly (keyof ViewerOptions)[];
+export type SceneConfig = Pick<ViewerOptions, (typeof configKeys)[number]> & {
+  markers?: MarkerOptions;
+};
 export type SceneAppearance = Pick<
   SceneConfig,
   "theme" | "grid" | "markers" | "layers"
@@ -141,75 +145,93 @@ const BUILTIN_PROFILES: Readonly<Record<ScaleProfile, SceneConfig>> = {
   },
 };
 
-const customProfiles = new Map<string, SceneConfig>();
-
-/** Register a reusable, pure-data custom scene profile for `resolveSceneConfig` / `createSceneViewer`. */
-export function defineSceneProfile(
-  name: string,
-  config: SceneConfig,
-): SceneConfig {
-  const key = typeof name === "string" ? name.trim() : "";
-  if (!key || Object.hasOwn(BUILTIN_PROFILES, key)) {
-    throw new VenueError(
-      "INVALID_ARGUMENT",
-      "Invalid or reserved scene profile name",
-      { profile: name },
-    );
+/** A host owns the registry. No mutable process-wide configuration is consulted. */
+export function createSceneProfiles() {
+  const custom = new Map<string, SceneConfig>();
+  function resolve(name: string = "auto", ...layers: SceneConfig[]) {
+    const registered = custom.get(name);
+    return registered
+      ? resolveSceneConfig("auto", registered, ...layers)
+      : resolveSceneConfig(name, ...layers);
   }
-  const validated = resolveSceneConfig("auto", config);
-  customProfiles.set(key, validated);
-  return validated;
+  return {
+    define(name: string, config: SceneConfig) {
+      const key = typeof name === "string" ? name.trim() : "";
+      if (!key || Object.hasOwn(BUILTIN_PROFILES, key) || custom.has(key))
+        throw new VenueError("INVALID_ARGUMENT", "档位名称无效或重复", {
+          profile: name,
+        });
+      custom.set(key, resolveSceneConfig("auto", config));
+      return resolve(key);
+    },
+    resolve,
+    list: () => [...Object.keys(BUILTIN_PROFILES), ...custom.keys()],
+    remove: (name: string) => custom.delete(name),
+    clear: () => custom.clear(),
+  };
 }
 
-/** List all available built-in and host-registered scene profile names. */
-export function listSceneProfiles(): string[] {
-  return [...Object.keys(BUILTIN_PROFILES), ...customProfiles.keys()];
+/** Copy plain data only. Undefined leaves a previous layer intact. */
+function copyData(value: unknown, depth = 0): unknown {
+  if (depth > 12) throw new VenueError("INVALID_ARGUMENT", "场景配置嵌套过深");
+  if (
+    typeof value === "string" ||
+    typeof value === "boolean" ||
+    Number.isFinite(value)
+  )
+    return value;
+  if (Array.isArray(value)) return value.map((v) => copyData(v, depth + 1));
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  )
+    throw new VenueError("INVALID_ARGUMENT", "场景配置应为纯数据");
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, v]) => v !== undefined)
+      .map(([key, v]) => {
+        if (["__proto__", "constructor", "prototype"].includes(key))
+          throw new VenueError("INVALID_ARGUMENT", "场景配置键无效");
+        return [key, copyData(v, depth + 1)];
+      }),
+  );
 }
 
-function lookupProfile(name: string): SceneConfig | undefined {
-  if (Object.hasOwn(BUILTIN_PROFILES, name)) {
-    return BUILTIN_PROFILES[name as ScaleProfile];
-  }
-  return customProfiles.get(name);
-}
-
-/** Merge only data, keeping callbacks and rendering resources outside the profile. */
 export function resolveSceneConfig(
-  profile: ScaleProfile | (string & {}) = "auto",
+  profile: string = "auto",
   ...layers: SceneConfig[]
 ): SceneConfig {
-  const resolved = lookupProfile(profile);
-  if (!resolved)
+  if (!Object.hasOwn(BUILTIN_PROFILES, profile))
     throw new VenueError("INVALID_ARGUMENT", "Unknown scene profile", {
       profile,
     });
+  const resolved = BUILTIN_PROFILES[profile as ScaleProfile];
   let config: SceneConfig = {};
-  for (const next of [BUILTIN_PROFILES.auto, resolved, ...layers]) {
+  for (const layer of [BUILTIN_PROFILES.auto, resolved, ...layers]) {
+    const next = copyData(layer) as SceneConfig;
     if (
       !next ||
-      Object.keys(next).some(
-        (k) =>
-          ![
-            "renderProfile",
-            "maxResolution",
-            "cacheBudget",
-            "textureWarningBytes",
-            "chunkSize",
-            "theme",
-            "grid",
-            "showRoom",
-            "showFeatures",
-            "pickableFeatures",
-            "overlayLabelMode",
-            "layers",
-            "lod",
-            "camera",
-            "gesture",
-            "markers",
-          ].includes(k),
-      )
+      typeof next !== "object" ||
+      Array.isArray(next) ||
+      Object.keys(next).some((k) => ![...configKeys, "markers"].includes(k))
     )
       throw new VenueError("INVALID_ARGUMENT", "未知场景配置项");
+    if (
+      next.minHitRadiusPx !== undefined &&
+      (!Number.isFinite(next.minHitRadiusPx) || next.minHitRadiusPx < 0)
+    )
+      throw new VenueError("INVALID_ARGUMENT", "命中半径无效");
+    const backend = next.renderBackend;
+    if (backend !== undefined && backend !== "auto") {
+      const chain = typeof backend === "string" ? [backend] : backend;
+      if (
+        !Array.isArray(chain) ||
+        !chain.length ||
+        chain.some((k) => !["webgl", "webgpu", "canvas"].includes(k))
+      )
+        throw new VenueError("INVALID_ARGUMENT", "渲染后端无效");
+    }
     if (next.cacheBudget !== undefined) cacheLimits(false, next.cacheBudget);
     if (next.maxResolution !== undefined)
       resolveRenderResolution(next.maxResolution, false, 1);
@@ -296,6 +318,7 @@ export type SceneViewerOptions = Omit<ViewerOptions, "screenOverlay"> & {
     focusable?: (target: SceneTarget) => boolean;
   };
   profile?: ScaleProfile | (string & {});
+  profiles?: ReturnType<typeof createSceneProfiles>;
   config?: SceneConfig;
   markers?: MarkerOptions;
   entityRegistry?: EntityRegistry;
@@ -319,53 +342,30 @@ export function createSceneViewer(
     profile = "auto",
     input: inputOptions,
     config: base = {},
-    markers,
+    profiles,
     entityRegistry,
     autoTrimOnPressure,
-    theme,
-    grid,
-    showRoom,
-    showFeatures,
-    pickableFeatures,
-    overlayLabelMode,
-    layers,
-    camera,
-    gesture,
-    lod,
-    chunkSize,
-    textureWarningBytes,
-    cacheBudget,
-    renderProfile,
-    maxResolution,
     renderHooks,
-    ...hooks
+    ...creation
   } = options;
+  const hooks = { ...creation };
+  const override: SceneConfig = { markers: creation.markers };
+  delete hooks.markers;
+  for (const key of configKeys) {
+    if (creation[key] !== undefined)
+      Object.assign(override, { [key]: creation[key] });
+    delete hooks[key];
+  }
   const shouldAutoTrim =
     autoTrimOnPressure ??
     (profile === "compact" ||
       profile === "balanced" ||
       profile === "high-density");
-  const override = Object.fromEntries(
-    Object.entries({
-      markers,
-      theme,
-      grid,
-      showRoom,
-      showFeatures,
-      pickableFeatures,
-      overlayLabelMode,
-      layers,
-      camera,
-      gesture,
-      lod,
-      chunkSize,
-      textureWarningBytes,
-      cacheBudget,
-      renderProfile,
-      maxResolution,
-    }).filter(([, v]) => v !== undefined),
+  let config = (profiles?.resolve ?? resolveSceneConfig)(
+    profile,
+    base,
+    override,
   );
-  let config = resolveSceneConfig(profile, base, override);
   const background = new Container();
   background.eventMode = "none";
   const unit = doc.presentation?.metersPerUnit ?? 0.03;

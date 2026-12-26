@@ -60,7 +60,12 @@ describe("0.20 incremental document sync, entity registry, lazy 3D floors, and t
     const origSeatsB = doc1.seats.filter((s) => s.entityId === blockB.id);
 
     blockA.x += 40;
-    const doc2 = syncVenueDocumentFromPlan(doc1, plan, [blockA.id]);
+    const doc2 = syncVenueDocumentFromPlan(doc1, plan, {
+      documentId: plan.id,
+      baseRevision: 0,
+      revision: 1,
+      blockIds: [blockA.id],
+    });
 
     expect(
       doc2.entities.find((e) => e.id === blockA.id)!.position.x,
@@ -203,7 +208,7 @@ describe("0.20 incremental document sync, entity registry, lazy 3D floors, and t
     ) as InstancedMesh | undefined;
     expect(stageMesh).toBeDefined();
     const pos = editor.focus(stageF2.id);
-    expect(pos.x).toBeCloseTo(origX + 12);
+    expect(pos?.x).toBeCloseTo(origX + 12);
     // Verify the built InstancedMesh matrix also received the synced position.
     const mat = stageMesh!.instanceMatrix.array;
     expect(mat[12]).toBeCloseTo(origX + 12);
@@ -348,7 +353,7 @@ describe("0.20 incremental document sync, entity registry, lazy 3D floors, and t
   });
 
   it("createLocalVenueAliases dynamically maps all public exports with subpaths before root", () => {
-    const aliases = createLocalVenueAliases(process.cwd());
+    const aliases = createLocalVenueAliases(".");
     const finds = aliases.map((a) => a.find);
     expect(finds).toContain("@itagan/venue-engine");
     expect(finds).toContain("@itagan/venue-engine/core");

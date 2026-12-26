@@ -1,3 +1,10 @@
+import {
+  rowX,
+  rowY,
+  seatNumber,
+  rowText,
+  aisleCuts,
+} from "@itagan/venue-geometry/rows";
 import type {
   CustomParametricGenerator,
   ParametricSpec,
@@ -27,6 +34,8 @@ export interface RebuildParametricOptions {
   generators?: Readonly<
     Record<CustomParametricGenerator, ParametricSeatBuilder>
   >;
+  /** IDs reserved by other entities, hidden slots and earlier releases. */
+  reservedIds?: ReadonlySet<string>;
   /** Optional deterministic ID generator for newly added seats. */
   createSeatId?: (
     entity: Readonly<VenueEntity>,
@@ -213,6 +222,55 @@ function buildRows(
   const rowOffsets = numArray(p.rowOffsets);
   const rowWidths = stadium ? numArray(p.rowWidths) : [];
 
+  if (entity.parametric?.version === 2) {
+    if (
+      typeof p.aisles !== "string" ||
+      !Number.isSafeInteger(start) ||
+      !Number.isSafeInteger(first) ||
+      gap <= 0 ||
+      step <= 0 ||
+      curve !== 0
+    )
+      throw new VenueError("INVALID_ARGUMENT", "直排参数无效");
+    const cuts = aisleCuts(p.aisles);
+    const mode =
+      typeof p.rowMode === "string" && p.rowMode
+        ? p.rowMode
+        : letters
+          ? "letter"
+          : "number";
+    const numbering = {
+      first,
+      reverse,
+      rowOffsets,
+      numbering: String(p.numbering),
+    };
+    const seats: ParametricSeatDraft[] = [];
+    for (let r = 0, offset = 0; r < rows; r++) {
+      const n = cols + r * extra,
+        gaps = cuts.filter((k) => k < n);
+      const label = rowText(mode, start + r);
+      for (let c = 0; c < n; c++) {
+        const x = rowX(c, n, gaps, gap) * (mirrored ? -1 : 1);
+        seats.push(
+          makeDraft(
+            entity,
+            r,
+            c,
+            x,
+            r * rise,
+            rowY(r, rows, step),
+            0,
+            label,
+            String(seatNumber(numbering, r, c, n, offset)),
+            gaps.includes(c),
+          ),
+        );
+      }
+      offset += n;
+    }
+    return seats;
+  }
   const out: ParametricSeatDraft[] = [];
   for (let r = 0; r < rows; r++) {
     const rowCols = cols + r * extra;
@@ -423,6 +481,32 @@ export function rebuildEntityFromParametric(
       entityId: entity.id,
     });
   }
+  const custom = isCustomParametricGenerator(spec.generator);
+  if (
+    spec.sourceOnly ||
+    (spec.version === 2
+      ? spec.generator !== "rows"
+      : spec.version !== 1 ||
+        (!custom && typeof spec.params.aisles === "string"))
+  ) {
+    throw new VenueError(
+      "INVALID_ARGUMENT",
+      "该来源或生成器版本仅支持读取展开快照",
+      { entityId: entity.id, generator: spec.generator, version: spec.version },
+    );
+  }
+  if (!custom) {
+    for (const field of ["rows", "cols"] as const) {
+      const count = spec.params[field];
+      if (
+        count !== undefined &&
+        (typeof count !== "number" ||
+          !Number.isSafeInteger(count) ||
+          count <= 0)
+      )
+        throw new VenueError("INVALID_ARGUMENT", "行列数无效", { field });
+    }
+  }
   let drafts: ParametricSeatDraft[];
   switch (spec.generator) {
     case "rows":
@@ -457,18 +541,60 @@ export function rebuildEntityFromParametric(
         );
       }
       drafts = builder(entity, spec);
+      if (!Array.isArray(drafts) || !drafts.length)
+        throw new VenueError("INVALID_ARGUMENT", "自定义生成器未返回座位");
       assertSeatLimit(entity.id, spec.generator, drafts.length);
       break;
     }
   }
 
-  const existingIds = new Set<string>();
+  const anchors = new Set<string>();
+  const grid = new Set<string>();
+  for (const d of drafts) {
+    const key =
+      d?.rowIndex === undefined || d.columnIndex === undefined
+        ? undefined
+        : d.rowIndex + ":" + d.columnIndex;
+    if (
+      !d ||
+      ![d.position?.x, d.position?.y, d.position?.z, d.rotation].every(
+        Number.isFinite,
+      ) ||
+      (d.anchorId !== undefined &&
+        (typeof d.anchorId !== "string" ||
+          !d.anchorId.trim() ||
+          anchors.has(d.anchorId))) ||
+      (key && grid.has(key))
+    )
+      throw new VenueError(
+        "INVALID_ARGUMENT",
+        "生成座位的坐标、锚点或行列无效",
+      );
+    if (d.anchorId) anchors.add(d.anchorId);
+    if (key) grid.add(key);
+  }
+  const existingIds = new Set<string>(options?.reservedIds);
+  existingIds.add(entity.id);
   const byAnchor = new Map<string, VenueSeat>();
   const byGridNoAnchor = new Map<string, VenueSeat>();
   for (const s of existingSeats) {
+    if (
+      s.entityId !== entity.id ||
+      s.floorId !== entity.floorId ||
+      typeof s.id !== "string" ||
+      !s.id.trim() ||
+      existingIds.has(s.id) ||
+      (s.anchorId !== undefined &&
+        (typeof s.anchorId !== "string" ||
+          !s.anchorId.trim() ||
+          byAnchor.has(s.anchorId)))
+    )
+      throw new VenueError("CONFLICT", "已有座位身份冲突或归属不符", {
+        seatId: s.id,
+      });
     existingIds.add(s.id);
     if (s.anchorId) {
-      if (!byAnchor.has(s.anchorId)) byAnchor.set(s.anchorId, s);
+      byAnchor.set(s.anchorId, s);
     } else if (
       typeof s.rowIndex === "number" &&
       typeof s.columnIndex === "number" &&
@@ -476,7 +602,9 @@ export function rebuildEntityFromParametric(
       Number.isFinite(s.columnIndex)
     ) {
       const k = `${s.rowIndex}:${s.columnIndex}`;
-      if (!byGridNoAnchor.has(k)) byGridNoAnchor.set(k, s);
+      if (byGridNoAnchor.has(k))
+        throw new VenueError("CONFLICT", "无锚座位行列重复");
+      byGridNoAnchor.set(k, s);
     }
   }
 
@@ -550,6 +678,8 @@ export function rebuildEntityFromParametric(
       const explicitId = options?.createSeatId?.(entity, draft, i) ?? draft.id;
       let id: string;
       if (explicitId !== undefined) {
+        if (typeof explicitId !== "string" || !explicitId.trim())
+          throw new VenueError("INVALID_ARGUMENT", "新座位 ID 无效");
         if (existingIds.has(explicitId) || allocatedIds.has(explicitId)) {
           if (retiredIdPolicy !== "reassign") {
             throw new VenueError("CONFLICT", "座位 ID 与已有或退休座位冲突", {

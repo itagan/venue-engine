@@ -63,6 +63,11 @@ function makeView(scale = 1.5): CameraContainer {
 const seat: VenueSeat = {
   id: "s1",
   entityId: "e1",
+  rowLabel: "A",
+  seatLabel: "1",
+  accessible: false,
+  companion: false,
+  aisleBefore: false,
   floorId: "f1",
   position: { x: 100, y: 0, z: 100 },
   rotation: 0,

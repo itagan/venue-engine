@@ -1,15 +1,11 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   DEFAULT_VENUE_ERROR_MESSAGES,
   formatVenueError,
   isVenueError,
-  setVenueErrorMessages,
+  createVenueErrorFormatter,
   VenueError,
 } from "@itagan/venue-model/viewer";
-
-afterEach(() => {
-  setVenueErrorMessages(null);
-});
 
 describe("VenueError", () => {
   it("extends Error (not RangeError) and freezes context metadata", () => {
@@ -41,17 +37,16 @@ describe("VenueError", () => {
     expect(DEFAULT_VENUE_ERROR_MESSAGES.SOLVER_ERROR).toBeTruthy();
   });
 
-  it("formatVenueError respects per-call dictionary > global override > error.message", () => {
+  it("isolates instance dictionaries and per-call translations", () => {
     const err = new VenueError("DISPOSED", "original");
     expect(formatVenueError(err)).toBe("original");
 
-    setVenueErrorMessages({ DISPOSED: "global override" });
-    expect(formatVenueError(err)).toBe("global override");
+    const local = createVenueErrorFormatter({ DISPOSED: "local" });
+    expect(local(err)).toBe("local");
     expect(formatVenueError(err, { DISPOSED: "local override" })).toBe(
       "local override",
     );
 
-    setVenueErrorMessages(null);
     expect(formatVenueError(err)).toBe("original");
   });
 

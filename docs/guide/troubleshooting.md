@@ -93,4 +93,4 @@
 | `EXTENSION_INVALID` | 扩展键或绘制工具定义重复/非法 |
 | `DISPOSED` | 实例已释放（`dispose()` / `destroy()` 后再次调用） |
 
-> `0.18` 起，关键路径的 `VenueError.context` 携带机器可读的结构化上下文（如 `entityId`、`seatId`、`partId`、`layerId`、`generator`、`limit`、`baseRevision`、`currentRevision`、`floorId`），宿主可直接用于精准提示与监控聚合；配合 `setVenueErrorMessages` / `formatVenueError` 可按错误码本地化文案。
+> `0.18` 起，关键路径的 `VenueError.context` 携带机器可读的结构化上下文（如 `entityId`、`seatId`、`partId`、`layerId`、`generator`、`limit`、`baseRevision`、`currentRevision`、`floorId`），宿主可直接用于精准提示与监控聚合；配合 `createVenueErrorFormatter` / `formatVenueError` 可按错误码本地化文案。

@@ -1,23 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { VenueDocument } from "../../packages/venue-renderer/src/viewer";
+import type { PixiViewerOptions } from "../../packages/venue-renderer/src/viewer-types";
 
 const mockTrimCaches = vi.fn();
-const mockCreatePixiViewer = vi.fn(() => ({
-  floorId: "f1",
-  destroy: vi.fn(),
-  trimCaches: mockTrimCaches,
-  getSeat: vi.fn(),
-  invalidate: vi.fn(),
-  setLayerVisible: vi.fn(),
-  setTheme: vi.fn(),
-  setGrid: vi.fn(),
-  hitTest: vi.fn(() => ({})),
-  textureBudget: vi.fn(() => ({ status: "ready" })),
-  visitTargets: vi.fn(),
-}));
+const mockCreatePixiViewer = vi.fn(
+  (_doc: VenueDocument, _options: PixiViewerOptions) => ({
+    floorId: "f1",
+    destroy: vi.fn(),
+    trimCaches: mockTrimCaches,
+    getSeat: vi.fn(),
+    invalidate: vi.fn(),
+    setLayerVisible: vi.fn(),
+    setTheme: vi.fn(),
+    setGrid: vi.fn(),
+    hitTest: vi.fn(() => ({})),
+    textureBudget: vi.fn(() => ({ status: "ready" })),
+    visitTargets: vi.fn(),
+  }),
+);
 
 vi.mock("../../packages/venue-renderer/src/viewer", () => ({
-  createPixiViewer: (...args: unknown[]) => mockCreatePixiViewer(...args),
+  createPixiViewer: (...args: [VenueDocument, PixiViewerOptions]) =>
+    mockCreatePixiViewer(...args),
 }));
 
 vi.mock("pixi.js", () => {
@@ -75,8 +79,7 @@ vi.mock("pixi.js", () => {
 import {
   createEntityRegistry,
   createSceneViewer,
-  defineSceneProfile,
-  listSceneProfiles,
+  createSceneProfiles,
   resolveSceneConfig,
 } from "../../packages/venue-renderer/src/profiles";
 
@@ -84,7 +87,14 @@ const doc: VenueDocument = {
   id: "v1",
   name: "Venue",
   schemaVersion: 2,
-  floors: [{ id: "f1", name: "Floor 1", width: 20, depth: 20, elevation: 0 }],
+  coordinates: {
+    unit: "m",
+    up: "Y",
+    plane: "XZ",
+    rotation: "clockwise-degrees",
+  },
+  seats: [],
+  floors: [{ id: "f1", name: "Floor 1", elevation: 0 }],
   entities: [],
 };
 
@@ -120,19 +130,15 @@ describe("scale profiles, custom profiles, and pressure defaults", () => {
 
   it("attaches default onTexturePressure trimming for compact, balanced, and high-density profiles", () => {
     createSceneViewer(doc, { profile: "compact" });
-    const compactOpts = mockCreatePixiViewer.mock.calls[0]?.[1] as {
-      onTexturePressure?: () => void;
-    };
+    const compactOpts = mockCreatePixiViewer.mock.calls[0]?.[1];
     expect(typeof compactOpts.onTexturePressure).toBe("function");
-    compactOpts.onTexturePressure?.();
+    compactOpts.onTexturePressure?.(42);
     expect(mockTrimCaches).toHaveBeenCalledTimes(1);
 
     createSceneViewer(doc, { profile: "balanced" });
-    const balancedOpts = mockCreatePixiViewer.mock.calls[1]?.[1] as {
-      onTexturePressure?: () => void;
-    };
+    const balancedOpts = mockCreatePixiViewer.mock.calls[1]?.[1];
     expect(typeof balancedOpts.onTexturePressure).toBe("function");
-    balancedOpts.onTexturePressure?.();
+    balancedOpts.onTexturePressure?.(42);
     expect(mockTrimCaches).toHaveBeenCalledTimes(2);
   });
 
@@ -144,9 +150,7 @@ describe("scale profiles, custom profiles, and pressure defaults", () => {
       profile: "balanced",
       onTexturePressure: customPressure,
     });
-    const chainedOpts = mockCreatePixiViewer.mock.calls[0]?.[1] as {
-      onTexturePressure?: (bytes: number) => void;
-    };
+    const chainedOpts = mockCreatePixiViewer.mock.calls[0]?.[1];
     chainedOpts.onTexturePressure?.(42);
     expect(order).toEqual(["trim", "custom"]);
     expect(mockTrimCaches).toHaveBeenCalledTimes(1);
@@ -160,18 +164,14 @@ describe("scale profiles, custom profiles, and pressure defaults", () => {
       autoTrimOnPressure: false,
       onTexturePressure: customPressure,
     });
-    const manualOpts = mockCreatePixiViewer.mock.calls[0]?.[1] as {
-      onTexturePressure?: (bytes: number) => void;
-    };
+    const manualOpts = mockCreatePixiViewer.mock.calls[0]?.[1];
     expect(manualOpts.onTexturePressure).toBe(customPressure);
     manualOpts.onTexturePressure?.(99);
     expect(customPressure).toHaveBeenCalledWith(99);
     expect(mockTrimCaches).not.toHaveBeenCalled();
 
     createSceneViewer(doc, { profile: "auto" });
-    const defaultOpts = mockCreatePixiViewer.mock.calls[1]?.[1] as {
-      onTexturePressure?: (bytes: number) => void;
-    };
+    const defaultOpts = mockCreatePixiViewer.mock.calls[1]?.[1];
     expect(defaultOpts.onTexturePressure).toBeUndefined();
   });
 
@@ -182,33 +182,46 @@ describe("scale profiles, custom profiles, and pressure defaults", () => {
       autoTrimOnPressure: true,
       onTexturePressure: customPressure,
     });
-    const opts = mockCreatePixiViewer.mock.calls[0]?.[1] as {
-      onTexturePressure?: (bytes: number) => void;
-    };
+    const opts = mockCreatePixiViewer.mock.calls[0]?.[1];
     opts.onTexturePressure?.(123);
     expect(mockTrimCaches).toHaveBeenCalledTimes(1);
     expect(customPressure).toHaveBeenCalledWith(123);
   });
 
+  it("isolates registered data from mutations to the returned profile", () => {
+    const profiles = createSceneProfiles();
+    const profile = profiles.define("isolated", {
+      markers: { limit: 8, styles: { vip: { color: "red" } } },
+    });
+    profile.markers!.limit = 9;
+    profile.markers!.styles!.vip.color = "blue";
+    expect(profiles.resolve("isolated").markers).toMatchObject({
+      limit: 8,
+      styles: { vip: { color: "red" } },
+    });
+  });
+
   it("supports defineSceneProfile, listSceneProfiles, and entityRegistry hook composition", () => {
-    defineSceneProfile("custom-arena", {
+    const profiles = createSceneProfiles();
+    profiles.define("custom-arena", {
       grid: true,
       renderProfile: "compact",
       markers: { limit: 35 },
     });
-    expect(listSceneProfiles()).toContain("custom-arena");
-    const cfg = resolveSceneConfig("custom-arena");
+    expect(profiles.list()).toContain("custom-arena");
+    const cfg = profiles.resolve("custom-arena");
     expect(cfg.grid).toBe(true);
     expect(cfg.renderProfile).toBe("compact");
     expect(cfg.markers?.limit).toBe(35);
 
-    expect(() => defineSceneProfile("auto", { grid: true })).toThrow();
+    expect(() => profiles.define("auto", { grid: true })).toThrow();
 
     const registry = createEntityRegistry({
       "x-booth": { draw2D: () => true },
     });
     const fallback = vi.fn(() => false);
     createSceneViewer(doc, {
+      profiles,
       profile: "custom-arena",
       entityRegistry: registry,
       renderHooks: { drawEntity: fallback },
@@ -277,9 +290,25 @@ describe("scale profiles, custom profiles, and pressure defaults", () => {
       profile: "balanced",
       overlayLabelMode: "external",
     });
-    const opts = mockCreatePixiViewer.mock.calls[0]?.[1] as {
-      overlayLabelMode?: string;
-    };
+    const opts = mockCreatePixiViewer.mock.calls[0]?.[1];
     expect(opts.overlayLabelMode).toBe("external");
   });
+});
+it("scopes equal names, preserves explicit false and zero, and ignores undefined", () => {
+  const a = createSceneProfiles(),
+    b = createSceneProfiles();
+  a.define("hall", {
+    grid: true,
+    minHitRadiusPx: 8,
+    renderBackend: ["webgl", "canvas"],
+  });
+  b.define("hall", { grid: false });
+  const cfg = a.resolve("hall", { grid: undefined, minHitRadiusPx: 0 });
+  expect(cfg.grid).toBe(true);
+  expect(cfg.minHitRadiusPx).toBe(0);
+  expect(a.resolve("hall", { grid: false }).grid).toBe(false);
+  expect(() => a.define("hall", {})).toThrow();
+  a.clear();
+  expect(() => a.resolve("hall")).toThrow();
+  expect(b.resolve("hall").grid).toBe(false);
 });

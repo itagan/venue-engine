@@ -27,6 +27,7 @@ export function projectDocument(
         .map((x) => x.e)
     : doc.entities;
   for (const e of orderedEntities) {
+    validateRegistration(e, entityRegistry);
     const v = e.appearance;
     const b: DrawShape["b"] = {
       ...point(e.position),
@@ -47,8 +48,11 @@ export function projectDocument(
         h: r.depth / scale,
       })),
       objectType: v?.objectType ?? v?.symbol,
-      pickable:
-        e.spatial?.pickable ?? entityRegistry?.get(e.kind)?.defaultPickable,
+      get pickable() {
+        return (
+          e.spatial?.pickable ?? entityRegistry?.get(e.kind)?.defaultPickable
+        );
+      },
       fontSize: v?.fontSize,
       mirrored: v?.mirrored,
       section: v?.caption ?? e.section,
@@ -118,4 +122,18 @@ export function projectDocument(
   for (const shape of entities.values())
     Object.assign(shape, shapeBounds(shape.b, shape.list));
   return { floors, scale };
+}
+
+export function validateRegistration(
+  e: VenueDocument["entities"][number],
+  registry?: EntityRegistry,
+) {
+  const spec = registry?.get(e.kind);
+  if (!spec) return;
+  const error =
+    spec.version !== undefined && spec.version !== e.extension?.version
+      ? "实体扩展版本不匹配"
+      : spec.validate?.(e);
+  if (error)
+    throw new VenueError("EXTENSION_INVALID", error, { entityId: e.id });
 }

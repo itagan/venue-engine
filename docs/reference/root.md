@@ -1,11 +1,11 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 数据模型与查询
 
-`@itagan/venue-engine` · `0.28.0` · [使用指南](/guide/concepts) · [入口速查](/guide/api)
+`@itagan/venue-engine` · `0.30.0-rc.1` · [使用指南](/guide/concepts) · [入口速查](/guide/api)
 
 ## 运行时导出
 
-`DEFAULT_VENUE_ERROR_MESSAGES`、`MAX_PARAMETRIC_SEATS`、`VenueError`、`createSeatStateStore`、`createSeatStateSync`、`createViewer`、`diffSeatStates`、`diffVenueDocuments`、`findStandingOverlaps`、`formatVenueError`、`identityError`、`isCustomParametricGenerator`、`isVenueError`、`querySeatIds`、`querySeats`、`readPlan`、`rebuildEntityFromParametric`、`seatId`、`setVenueErrorMessages`、`summarizeVenueEntities`、`syncVenueDocumentFromPlan`、`toVenueDocument`、`validateVenueDocument`
+`DEFAULT_VENUE_ERROR_MESSAGES`、`MAX_PARAMETRIC_SEATS`、`VenueError`、`createSeatStateStore`、`createSeatStateSync`、`createVenueErrorFormatter`、`createViewer`、`diffSeatStates`、`diffVenueDocuments`、`findStandingOverlaps`、`formatVenueError`、`identityError`、`isCustomParametricGenerator`、`isVenueError`、`querySeatIds`、`querySeats`、`readPlan`、`rebuildEntityFromParametric`、`seatId`、`summarizeVenueEntities`、`syncVenueDocumentFromPlan`、`toVenueDocument`、`validateVenueDocument`
 
 ## 类型导出
 

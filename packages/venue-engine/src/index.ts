@@ -33,7 +33,7 @@ export {
   type ParametricSpec,
   VenueError,
   isVenueError,
-  setVenueErrorMessages,
+  createVenueErrorFormatter,
   formatVenueError,
   DEFAULT_VENUE_ERROR_MESSAGES,
   type VenueErrorCode,

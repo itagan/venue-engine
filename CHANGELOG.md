@@ -4,6 +4,19 @@
 
 ## [Unreleased]
 
+### 0.30.0-rc.1 本地候选
+
+- 明确投影来源、直排重建版本和隐藏槽位身份。编辑命令支持基准修订与原子提交，Session 提供变更范围。
+- 档位及错误文案迁移至实例。增加视觉差量、资源回收、3D 替换失败保护与池化 Worker 响应校验。
+- [迁移说明](docs/guide/migration.md) · [RC 验证与限制](reviews/sdk-0.30-rc-validation.md)
+
+
+- 编辑器提交核对宿主原地写入与嵌套缓存，edit、preview 回调抛错时回滚。常用内置操作保留浅比较。SceneSession 使用现有实体索引校验锁层。
+- 移动端扩大命中热区时优先最近席，等距保留原顺序。对象编辑器遵循注册表拾取默认值。自定义档位返回独立配置，首帧席位同步异常可重试。
+- Worker 创建或销毁异常释放并发槽位，排队交接后再次检查取消。公开 createWorkerSolver 类型接受 maxConcurrency 和 maxQueue。
+- 把 Vitest 测试代码纳入 `npm run typecheck`，修复过期的实体、几何、Worker 请求和 Viewer 模拟数据。
+- [双宿主审查和性能实测](reviews/sdk-0.30-review.md) · [0.30.0 迭代计划](docs/plan-0.30-iteration.md)
+
 ## [0.24.0]
 
 - **公开 API 契约冻结与自动化门禁**：新增 [tests/api-surface.mjs](tests/api-surface.mjs) 与 [reviews/public-api-surface.json](reviews/public-api-surface.json)，锁定 14 个公开子入口与全部导出值/类型清单并接入 `npm run test:unit`，防止意外破坏性变更。

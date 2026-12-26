@@ -85,6 +85,12 @@ describe("createSceneSession", () => {
 
     const committed = session.commit(cmd);
     expect(committed.geometryRevision).toBe(1);
+    expect(committed.change).toMatchObject({
+      baseRevision: 0,
+      revision: 1,
+      entityIds: expect.arrayContaining([rowEntity.id]),
+      seatIds: expect.arrayContaining([childSeat.id]),
+    });
     expect(
       committed.document.seats.find((s) => s.id === childSeat.id)!.position.x,
     ).toBeCloseTo(initialSeatX + 10, 6);

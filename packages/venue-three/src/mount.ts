@@ -240,7 +240,15 @@ export function mountThreeVenueWith(
   let roomShell: ReturnType<typeof createRoomShell> | undefined;
   let roomShellOpts: RoomShellOptions | undefined = options.roomShell;
   let roomKey = "";
-  let venue = createVenue(initialDoc, options);
+  let venue: ThreeVenueInstance;
+  try {
+    venue = createVenue(initialDoc, options);
+  } catch (error) {
+    controls.dispose();
+    renderer.dispose();
+    renderer.domElement.remove();
+    throw error;
+  }
   const overlayGroup = new Group();
   overlayGroup.name = "venue-host-overlay";
   scene.add(venue.root, overlayGroup);
@@ -257,19 +265,18 @@ export function mountThreeVenueWith(
     detachVenueInput = [];
   }
 
-  function bindVenueInput() {
-    clearVenueInput();
+  function bindVenueInput(candidate = venue) {
     if (!options.input && !options.onFocus && !options.onPickTarget) return;
-    if (venue.bindInput) {
+    if (candidate.bindInput) {
       detachVenueInput.push(
-        venue.bindInput(renderer.domElement, camera, options.input ?? {}),
+        candidate.bindInput(renderer.domElement, camera, options.input ?? {}),
       );
     }
-    if (options.onFocus && venue.onInteraction) {
-      detachVenueInput.push(venue.onInteraction("focus", options.onFocus));
+    if (options.onFocus && candidate.onInteraction) {
+      detachVenueInput.push(candidate.onInteraction("focus", options.onFocus));
     }
-    if (options.onPickTarget && venue.onPickTarget) {
-      detachVenueInput.push(venue.onPickTarget(options.onPickTarget));
+    if (options.onPickTarget && candidate.onPickTarget) {
+      detachVenueInput.push(candidate.onPickTarget(options.onPickTarget));
     }
   }
 
@@ -293,21 +300,23 @@ export function mountThreeVenueWith(
     const height = doc.room?.height ?? 8;
     const nextKey = show ? `${width}:${depth}:${height}` : "none";
     if (nextKey === roomKey) return;
+    const replacement = show
+      ? createRoomShell(
+          { width, depth, height },
+          {
+            ...roomShellOpts,
+            hideNearWall:
+              roomShellOpts?.hideNearWall ?? options.hideNearWall ?? true,
+          },
+        )
+      : undefined;
     roomKey = nextKey;
     if (roomShell) {
       scene.remove(roomShell.group);
       roomShell.dispose();
-      roomShell = undefined;
     }
-    if (show) {
-      roomShell = createRoomShell(
-        { width, depth, height },
-        {
-          ...roomShellOpts,
-          hideNearWall:
-            roomShellOpts?.hideNearWall ?? options.hideNearWall ?? true,
-        },
-      );
+    roomShell = replacement;
+    if (roomShell) {
       scene.add(roomShell.group);
       keyLight.position.set(width * 0.6, Math.max(height * 2, 18), depth * 0.8);
     } else {
@@ -424,21 +433,59 @@ export function mountThreeVenueWith(
     options.onContextLost?.(e);
   }
 
-  applyLighting(options.lighting ?? "neutral");
-  rebuildRoom(initialDoc);
-  const initView = defaultView(initialDoc);
-  setCamera(initView.pos, initView.target, false);
-  bindVenueInput();
-
+  function onContextRestored() {
+    if (!disposed) schedule();
+  }
   const observer = new ResizeObserver(resize);
-  observer.observe(host);
-  controls.addEventListener("start", onControlStart);
-  controls.addEventListener("change", onControlChange);
-  renderer.domElement.addEventListener("webglcontextlost", onContextLost);
-  renderer.domElement.addEventListener("pointerdown", onPointerDown);
-  renderer.domElement.addEventListener("pointerup", onPointerUp);
-  resize();
+  try {
+    applyLighting(options.lighting ?? "neutral");
+    rebuildRoom(initialDoc);
+    const initView = defaultView(initialDoc);
+    setCamera(initView.pos, initView.target, false);
+    bindVenueInput();
 
+    observer.observe(host);
+    controls.addEventListener("start", onControlStart);
+    controls.addEventListener("change", onControlChange);
+    renderer.domElement.addEventListener("webglcontextlost", onContextLost);
+    renderer.domElement.addEventListener(
+      "webglcontextrestored",
+      onContextRestored,
+    );
+    renderer.domElement.addEventListener("pointerdown", onPointerDown);
+    renderer.domElement.addEventListener("pointerup", onPointerUp);
+    resize();
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    clearVenueInput();
+    if (frame) cancelAnimationFrame(frame);
+    observer.disconnect();
+    renderer.domElement.removeEventListener(
+      "webglcontextrestored",
+      onContextRestored,
+    );
+    controls.removeEventListener("start", onControlStart);
+    controls.removeEventListener("change", onControlChange);
+    renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
+    renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+    renderer.domElement.removeEventListener("pointerup", onPointerUp);
+    controls.dispose();
+    if (roomShell) {
+      scene.remove(roomShell.group);
+      roomShell.dispose();
+    }
+    scene.remove(venue.root);
+    scene.remove(overlayGroup);
+    overlayGroup.clear();
+    venue.dispose();
+    renderer.dispose();
+    renderer.domElement.remove();
+  }
   return {
     scene,
     camera,
@@ -450,14 +497,26 @@ export function mountThreeVenueWith(
     },
     update(doc) {
       if (disposed) return;
+      // Stage resources and subscriptions before retiring the live scene.
+      const next = createVenue(doc, options);
+      const oldBindings = detachVenueInput;
+      detachVenueInput = [];
+      try {
+        bindVenueInput(next);
+        rebuildRoom(doc);
+      } catch (error) {
+        clearVenueInput();
+        detachVenueInput = oldBindings;
+        next.dispose();
+        throw error;
+      }
+      const old = venue;
       currentDoc = doc;
-      clearVenueInput();
-      scene.remove(venue.root);
-      venue.dispose();
-      venue = createVenue(doc, options);
-      scene.add(venue.root);
-      rebuildRoom(doc);
-      bindVenueInput();
+      venue = next;
+      scene.add(next.root);
+      scene.remove(old.root);
+      for (const off of oldBindings) off();
+      old.dispose();
       schedule();
     },
     setLighting(preset) {
@@ -562,31 +621,6 @@ export function mountThreeVenueWith(
       setCamera(v.pos, v.target, animate);
     },
     redraw: schedule,
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-      clearVenueInput();
-      if (frame) cancelAnimationFrame(frame);
-      observer.disconnect();
-      controls.removeEventListener("start", onControlStart);
-      controls.removeEventListener("change", onControlChange);
-      renderer.domElement.removeEventListener(
-        "webglcontextlost",
-        onContextLost,
-      );
-      renderer.domElement.removeEventListener("pointerdown", onPointerDown);
-      renderer.domElement.removeEventListener("pointerup", onPointerUp);
-      controls.dispose();
-      if (roomShell) {
-        scene.remove(roomShell.group);
-        roomShell.dispose();
-      }
-      scene.remove(venue.root);
-      scene.remove(overlayGroup);
-      overlayGroup.clear();
-      venue.dispose();
-      renderer.dispose();
-      renderer.domElement.remove();
-    },
+    dispose,
   };
 }

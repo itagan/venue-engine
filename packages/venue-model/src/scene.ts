@@ -61,6 +61,8 @@ export type ParametricGenerator =
  * meters (never drawing units); `seats[]` remains the single source of truth.
  */
 export interface ParametricSpec {
+  /** Source-only layouts remain viewable but cannot be safely regenerated. */
+  sourceOnly?: boolean;
   generator: ParametricGenerator;
   /** Generator algorithm version for future compatible migrations. */
   version: number;

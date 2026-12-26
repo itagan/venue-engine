@@ -2,6 +2,10 @@
 
 所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.26.0` 已发布至 npm `latest`。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
 
+## [0.30.0-rc.1] 本地候选
+
+直排支持版本化重建，增量投影校验修订与隐藏槽位。新增批量编辑命令和实例档位，收紧 Worker 回包校验。详见[迁移指南](./guide/migration)。
+
 ## [0.28.0]
 
 - **排号条邻区避让感知**：`projectViewerRowRail` 新增跨区块同行间隙计算，在 `ProjectedRowRailItem` 输出 `clearLeftPx`、`clearRightPx` 与 `recommendedSide`，方便宿主在多分区紧邻时自动选择无遮挡一侧放置排号。

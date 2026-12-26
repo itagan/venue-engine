@@ -234,5 +234,34 @@ export function resolveToolDescriptors(
     });
   }
 
+  // Validate the effective bindings after group filtering and local overrides.
+  const bindings = new Map<string, string>();
+  for (const tool of list) {
+    if (tool.shortcut === undefined || tool.shortcut === "") continue;
+    const parts =
+      typeof tool.shortcut === "string"
+        ? tool.shortcut
+            .toLowerCase()
+            .split("+")
+            .map((part) => part.trim())
+        : [];
+    if (
+      !parts.length ||
+      parts.some((part) => !part) ||
+      new Set(parts).size !== parts.length
+    )
+      throw new VenueError("INVALID_ARGUMENT", "工具快捷键无效", {
+        toolId: tool.id,
+      });
+    const key = parts.sort().join("+");
+    const prior = bindings.get(key);
+    if (prior)
+      throw new VenueError("CONFLICT", "工具快捷键重复", {
+        toolId: tool.id,
+        conflictingToolId: prior,
+        shortcut: tool.shortcut,
+      });
+    bindings.set(key, tool.id);
+  }
   return list;
 }

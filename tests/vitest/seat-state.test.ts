@@ -37,6 +37,25 @@ describe("SeatStateStore", () => {
 });
 
 describe("createSeatStateSync", () => {
+  it.each([true, false])(
+    "retries an initial snapshot after target failure (setter %s)",
+    (withSetter) => {
+      let attempts = 0;
+      function deliver() {
+        if (++attempts === 1) throw new Error("not ready");
+      }
+      const sync = createSeatStateSync({
+        setSeatStates: withSetter ? deliver : undefined,
+        patchSeatStates: deliver,
+      });
+      const states = new Map([["a", { flags: 1 }]]);
+      expect(() => sync.update(states)).toThrow("not ready");
+      expect(sync.size).toBe(0);
+      expect(sync.update(states)).toBe(true);
+      expect(attempts).toBe(2);
+    },
+  );
+
   it("uses setSeatStates on first snapshot, diffs patches afterwards, and handles clear/reset", () => {
     const calls: string[] = [];
     const sync = createSeatStateSync({
@@ -155,4 +174,28 @@ describe("createSeatStateSync", () => {
     expect(statePatches.at(-1)).toEqual(["s1", null]);
     expect(overlayPatches.at(-1)).toEqual(["s1", null]);
   });
+});
+
+it("keeps sparse writes coherent with subsequent snapshots, even on delivery failure", () => {
+  const target = createSeatStateStore();
+  let fail = false;
+  const sync = createSeatStateSync({
+    patchSeatStates(changes) {
+      if (fail) throw Error("offline");
+      target.patch(changes);
+    },
+  });
+  const full = new Map([
+    ["a", { flags: 1 }],
+    ["b", { flags: 2 }],
+  ]);
+  sync.update(full);
+  sync.patch([["b", null]]);
+  expect(sync.size).toBe(1);
+  fail = true;
+  expect(() => sync.patch([["a", null]])).toThrow();
+  expect(sync.size).toBe(1);
+  fail = false;
+  expect(sync.update(full)).toBe(true);
+  expect(target.get("b")?.flags).toBe(2);
 });

@@ -21,6 +21,7 @@ export default Object.entries({
         strict: true,
         baseUrl: process.cwd(),
         paths: {
+          "@itagan/venue-geometry/rows": ["../venue-geometry/src/rows.ts"],
           "@itagan/venue-interaction/editor": [
             "../venue-interaction/src/editor.ts",
           ],

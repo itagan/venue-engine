@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 二维查看器
 
-`@itagan/venue-engine/viewer` · `0.28.0` · [使用指南](/guide/show) · [入口速查](/guide/api)
+`@itagan/venue-engine/viewer` · `0.30.0-rc.1` · [使用指南](/guide/show) · [入口速查](/guide/api)
 
 ## 运行时导出
 

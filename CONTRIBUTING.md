@@ -2,7 +2,7 @@
 
 ## 分支
 
-- `main` 始终可发布：合并前必须通过 `npm run verify`（含 lint、类型检查、单测、打包、预算）。
+- 为保持 `main` 可发布，合并前必须通过 `npm run verify`（源码与 Vitest 用例类型检查、单测、打包、预算）。其中 `tsc -p tests` 检查测试代码。lint 和格式检查单独运行，完整发布检查使用 `npm run verify:release`。
 - 每个独立主题一条分支，命名：`feat/*`、`fix/*`、`refactor/*`、`docs/*`、`chore/*`、`release/*`。
 - **主题无关时，先把当前分支合并到 `main`，再从最新 `main` 切新分支**，不要在同一分支上堆叠无关改动。
 - 同一主题的连续步骤（例如同一文件的分步拆分）可留在同一分支，但每步独立提交。

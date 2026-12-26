@@ -420,6 +420,18 @@ export function createMarkerSync(target: {
     get size() {
       return applied.size;
     },
+    /** Acknowledge a sparse patch only after delivery. Keep full snapshot diff coherent. */
+    patch(input: Iterable<readonly [string, VenueMarker | null]>): boolean {
+      const changes = new Map(input);
+      if (!changes.size) return false;
+      target.patchMarkers(changes);
+
+      for (const [id, value] of changes) {
+        if (value === null) applied.delete(id);
+        else applied.set(id, value);
+      }
+      return true;
+    },
     update(next: ReadonlyMap<string, VenueMarker>): boolean {
       const changes = diffMarkers(applied, next);
       if (!changes.length) return false;

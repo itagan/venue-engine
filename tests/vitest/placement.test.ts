@@ -4,36 +4,23 @@ import {
   joinTargets,
   standEdge,
 } from "../../packages/venue-placement/src/join";
-import type { Block } from "../../packages/venue-placement/src/base";
+import { block, type Block } from "../../packages/venue-placement/src/base";
 
 function makeRowBlock(overrides: Partial<Block> = {}): Block {
-  return {
+  return block("rows", "A", 0, 0, "0", {
     id: "b1",
-    kind: "rows",
-    name: "A",
-    x: 0,
-    y: 0,
-    z: 0,
+    seatNamespace: "b1",
     w: 0,
     h: 0,
     height: 1,
-    rotation: 0,
     rows: 2,
     cols: 4,
     gap: 20,
     step: 24,
-    curve: 0,
-    extra: 0,
-    aisles: "",
-    start: 1,
-    first: 1,
-    letters: false,
-    reverse: false,
-    band: "0",
     color: "#008877",
     capacity: 8,
     ...overrides,
-  };
+  });
 }
 
 describe("numberingPreview", () => {
@@ -124,7 +111,6 @@ describe("standEdge and joinTargets", () => {
       id: "fan",
       layout: "fan",
       fanAngle: 90,
-      inner: 120,
       rows: 3,
       cols: 6,
     });

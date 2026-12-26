@@ -35,16 +35,12 @@ export const DEFAULT_VENUE_ERROR_MESSAGES: Readonly<
   SOLVER_ERROR: "Seating solver failed",
 });
 
-let overrides: VenueErrorMessages | undefined;
-
-/** 设置或清除全局 VenueError 错误码文案覆盖（传 null/undefined 恢复默认）。 */
-export function setVenueErrorMessages(
-  messages?: VenueErrorMessages | null,
-): void {
-  overrides = messages ? { ...messages } : undefined;
+/** Bind a copy of the caller's translations to an independent formatter. */
+export function createVenueErrorFormatter(messages: VenueErrorMessages) {
+  const local = { ...messages };
+  return (error: unknown) => formatVenueError(error, local);
 }
 
-/** 按错误码解析本地化文案，优先使用传入字典，其次全局覆盖，最后回退原 message。 */
 export function formatVenueError(
   error: unknown,
   messages?: VenueErrorMessages,
@@ -52,7 +48,6 @@ export function formatVenueError(
   if (isVenueError(error)) {
     return (
       messages?.[error.code] ??
-      overrides?.[error.code] ??
       error.message ??
       DEFAULT_VENUE_ERROR_MESSAGES[error.code]
     );

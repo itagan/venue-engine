@@ -78,7 +78,12 @@ describe("Task 1.1 contract consistency", () => {
       id: "asm-1",
       name: "Assembly",
       floors: [{ id: "f1", name: "F1", elevation: 0 }],
-      bands: [],
+      coordinates: {
+        unit: "m",
+        up: "Y",
+        plane: "XZ",
+        rotation: "clockwise-degrees",
+      },
       seats: [],
       entities: [
         {

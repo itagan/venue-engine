@@ -1,4 +1,13 @@
 import {
+  rowX,
+  rowY,
+  aisleCuts,
+  rowText,
+  alphabet,
+  seatNumber,
+} from "@itagan/venue-geometry/rows";
+export { rowText, seatNumber };
+import {
   shapeBounds,
   samplePath,
   ovalTurn,
@@ -119,22 +128,6 @@ export function block(
 export function rowMode(b: Block) {
   return b.rowMode || (b.letters ? "letter" : "number");
 }
-function alphabet(mode: string) {
-  return mode === "letter-no-io"
-    ? "ABCDEFGHJKLMNPQRSTUVWXYZ"
-    : "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-}
-export function rowText(mode: string, n: number) {
-  if (mode === "none") return "";
-  if (mode === "number") return String(n);
-  const letters = alphabet(mode);
-  let result = "";
-  while (n > 0) {
-    result = letters[(n - 1) % letters.length] + result;
-    n = Math.floor((n - 1) / letters.length);
-  }
-  return result;
-}
 export function rowIndex(mode: string, text: string) {
   if (mode === "number") return Number(text);
   const chars = alphabet(mode);
@@ -198,34 +191,6 @@ export function fanMetrics(b: Block) {
   return { angle, radius, outer: radius + (b.rows - 1) * b.step };
 }
 // Use physical slots, including removed seats. Reverse before applying the rule.
-export function seatNumber(
-  b: Block,
-  r: number,
-  c: number,
-  n: number,
-  offset: number,
-) {
-  const i = b.reverse ? n - 1 - c : c;
-  switch (b.numbering) {
-    case "odd":
-      return b.first + Number(b.first % 2 === 0) + 2 * i;
-    case "even":
-      return b.first + Number(b.first % 2 !== 0) + 2 * i;
-    case "skip":
-      return b.first + 2 * i;
-    case "serial":
-      return b.first + offset + i;
-    case "center-parity": {
-      const d = i - Math.floor(n / 2);
-      return d < 0 ? -2 * d : 2 * d + 1;
-    }
-    // Keep existing maps and show snapshots on their original sequence.
-    case "split-center":
-      return b.first + Math.abs(2 * i - n + 1) + (2 * i < n - 1 ? -1 : 0);
-    default:
-      return b.first + i + (b.rowOffsets?.[r] ?? 0);
-  }
-}
 export function seatId(b: Block, key: string) {
   return b.seatIds?.[key] ?? (b.seatNamespace ?? b.id) + "/" + key;
 }
@@ -237,14 +202,7 @@ export function seats(b: Block) {
   const list = [];
   const table = b.kind === "table";
   if (!table && b.kind !== "rows") return [];
-  const cuts = [
-    ...new Set(
-      b.aisles
-        .split(/[,，]/)
-        .map(Number)
-        .filter((n) => n > 0),
-    ),
-  ];
+  const cuts = aisleCuts(b.aisles);
   const path = b.path ? samplePath(b.path, b.gap, b.cols) : undefined;
   const fan = b.layout === "fan" ? fanMetrics(b) : null;
   let offset = 0;
@@ -271,17 +229,13 @@ export function seats(b: Block) {
         ? rect.x
         : table
           ? radius * Math.sin(a)
-          : (c -
-              (n - 1) / 2 +
-              gaps.filter((k) => k <= c).length -
-              gaps.length / 2) *
-            b.gap;
+          : rowX(c, n, gaps, b.gap);
       const span = Math.max(1, (n - 1 + gaps.length) * b.gap);
       const y = rect
         ? rect.y
         : table
           ? -radius * Math.cos(a)
-          : (r - (b.rows - 1) / 2) * b.step - b.curve * ((2 * x) / span) ** 2;
+          : rowY(r, b.rows, b.step) - b.curve * ((2 * x) / span) ** 2;
       // Fixed angular limits. Each ring gains seats as its circumference grows.
       const theta = fan ? ((x / b.gap) * fan.angle) / (n + gaps.length) : 0;
       const distance = fan ? fan.radius + r * b.step : 0;

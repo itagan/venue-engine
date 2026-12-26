@@ -10,13 +10,15 @@ import type {
 
 const request: AllocationRequest = {
   people: ["p1"],
-  candidates: { p1: ["s1"] },
-  cost: () => 0,
+  revision: "r1",
+  seats: ["s1"],
+  candidates: [{ personId: "p1", seatId: "s1", cost: 0 }],
 };
 
 const okPreview: AllocationPreview = {
   assignments: [{ personId: "p1", seatId: "s1" }],
-  totalCost: 0,
+  revision: request.revision,
+  cost: 0,
   unassigned: [],
 };
 
@@ -46,6 +48,44 @@ function createDeferredWorker(onPost: (w: FakeWorker, id?: number) => void) {
 }
 
 describe("workerSolver concurrency & requestId fencing", () => {
+  it("releases a reserved slot after a factory failure", async () => {
+    let attempts = 0;
+    const solver = workerSolver(
+      () => {
+        if (++attempts === 1) throw new Error("worker unavailable");
+        return createDeferredWorker((w, requestId) =>
+          w.onmessage?.({ data: { requestId, result: okPreview } }),
+        ) as unknown as Worker;
+      },
+      () => {},
+      { maxConcurrency: 1 },
+    );
+    await expect(solver(request)).rejects.toThrow("worker unavailable");
+    expect(solver.inFlight).toBe(0);
+    await expect(solver(request)).resolves.toEqual(okPreview);
+    solver.dispose();
+  });
+
+  it("does not dispatch after cancellation during slot handoff", async () => {
+    let posted = false;
+    const solver = workerSolver(
+      () =>
+        createDeferredWorker((w, requestId) => {
+          posted = true;
+          w.onmessage?.({ data: { requestId, result: okPreview } });
+        }) as unknown as Worker,
+      () => {},
+      { maxConcurrency: 1 },
+    );
+    const controller = new AbortController();
+    const job = solver(request, { signal: controller.signal });
+    controller.abort();
+    await expect(job).rejects.toMatchObject({ name: "AbortError" });
+    expect(posted).toBe(false);
+    expect(solver.inFlight).toBe(0);
+    solver.dispose();
+  });
+
   it("caps active concurrency and drains queued jobs cleanly", async () => {
     let created = 0;
     let active = 0;
@@ -256,4 +296,33 @@ describe("workerSolver concurrency & requestId fencing", () => {
     expect(solver.inFlight).toBe(0);
     solver.dispose();
   });
+});
+
+it("discards a pooled worker with an untagged reply and recovers the slot", async () => {
+  let created = 0;
+  const samples: number[] = [];
+  const solver = workerSolver(
+    () => {
+      created++;
+      return createDeferredWorker((w, requestId) =>
+        w.onmessage?.({
+          data: {
+            requestId: created === 1 ? undefined : requestId,
+            result: okPreview,
+          },
+        }),
+      ) as unknown as Worker;
+    },
+    () => {},
+    {
+      poolSize: 1,
+      maxConcurrency: 1,
+      onTiming: (t) => samples.push(t.executionMs),
+    },
+  );
+  await expect(solver(request)).rejects.toThrow("requestId");
+  await expect(solver(request)).resolves.toEqual(okPreview);
+  expect(created).toBe(2);
+  expect(samples).toHaveLength(2);
+  solver.dispose();
 });

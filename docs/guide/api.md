@@ -1,6 +1,6 @@
 # 完整公共 API 参考手册
 
-本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.28.0`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
+本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.30.0-rc.1`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
 
 每个入口的完整自动同步导出列表与原始 TypeScript `.d.ts` 声明，请点击下表对应链接。
 
@@ -12,7 +12,7 @@
 | `@itagan/venue-engine/layout` | [./layout](/reference/layout) | 排块生成、拆排合排、扇形与看台 |
 | `@itagan/venue-engine/interaction` | [./interaction](/reference/interaction) | 手势状态机与制图工具 |
 | `@itagan/venue-engine/scene` | [./scene](/reference/scene) | 快照、命令会话、组合碰撞、插件、持久化、状态流 |
-| `@itagan/venue-engine/profiles` | [./profiles](/reference/profiles) | `createSceneViewer` 通用规模档位、`defineSceneProfile`、声明式实体注册表 `createEntityRegistry` |
+| `@itagan/venue-engine/profiles` | [./profiles](/reference/profiles) | `createSceneViewer` 通用规模档位、`createSceneProfiles().define`、声明式实体注册表 `createEntityRegistry` |
 | `@itagan/venue-engine/viewer` | [./viewer](/reference/viewer) | 高性能二维只读 PixiJS 查看器 |
 | `@itagan/venue-engine/objects` | [./objects](/reference/objects) | 无状态受控二维对象编辑器 |
 | `@itagan/venue-engine/editor` | [./editor](/reference/editor) | 自带撤销栈的离线场馆设计器 |
@@ -304,11 +304,11 @@
 
 ### 12. 根入口、`./geometry`、`./layout`、`./core`、`./editor` 其他常用导出
 
-- **根入口 `.`**：`readPlan`、`toVenueDocument`、`syncVenueDocumentFromPlan`、`validateVenueDocument`、`VenueError`、`isVenueError`、`setVenueErrorMessages`、`formatVenueError`、`DEFAULT_VENUE_ERROR_MESSAGES`、`createViewer`、`querySeats`、`querySeatIds`、`diffVenueDocuments`、`rebuildEntityFromParametric`、`MAX_PARAMETRIC_SEATS`、`createSeatStateStore`、`diffSeatStates`、`findStandingOverlaps`、`summarizeVenueEntities`、`identityError`、`seatId`。
+- **根入口 `.`**：`readPlan`、`toVenueDocument`、`syncVenueDocumentFromPlan`、`validateVenueDocument`、`VenueError`、`isVenueError`、`createVenueErrorFormatter`、`formatVenueError`、`DEFAULT_VENUE_ERROR_MESSAGES`、`createViewer`、`querySeats`、`querySeatIds`、`diffVenueDocuments`、`rebuildEntityFromParametric`、`MAX_PARAMETRIC_SEATS`、`createSeatStateStore`、`diffSeatStates`、`findStandingOverlaps`、`summarizeVenueEntities`、`identityError`、`seatId`。
 - **`./geometry`**：`clockwiseDegToYawRad`、`yawRadToClockwiseDeg`、`createSpatialIndex`、`viewportCull`、`gridStep`、`entityBounds`、`documentBounds`、`createMinimapProjection`、`local`、`world`、`rulerTicks`、`pointDistance`。
 - **`./layout`**：`block`、`seats`、`splitRows`、`mergeGrids`、`mergeCurved`、`placeFan`、`buildStands`。
 - **`./core`**：`createEditor`（含 `beginTransaction` / `lastChange`）、`createInteraction`、`validate`、`numberConflict`、`clone`、`TOOL_DESCRIPTORS`、`resolveToolDescriptors`、`diffPlanChanges`、`reconcilePlanBlocks`（及类型 `EditorChangeKind`、`EditorChangeSource`、`EditorChangeSet`、`EditorTransaction`）。
-- **`./profiles`**：`createSceneViewer`、`resolveSceneConfig`、`defineSceneProfile`、`listSceneProfiles`、`createEntityRegistry`（及类型 `ScaleProfile`、`EntityRegistry`、`EntitySpec`）。
+- **`./profiles`**：`createSceneViewer`、`resolveSceneConfig`、`createSceneProfiles`、`createEntityRegistry`（及类型 `ScaleProfile`、`EntityRegistry`、`EntitySpec`）。
 - **`./editor`**：`VenueEditor`（含 `beginTransaction` / `lastChange` / `toolDescriptors` / `entityRegistry` / `on("change", change)`）、`createScene`、`createEntityRegistry`（同时转导出 `./core` 全部函数、工具元数据与变更集/事务辅助函数）。
 
 > **单位差异提示（`Plan` 绘图单位 vs `VenueDocument` 米制）**：`Plan`（及 `./layout` 下的 `seats()` / `block()`）使用编辑器绘图单位，经 `toVenueDocument(plan)` 或 `syncVenueDocumentFromPlan(prev, plan, changedBlockIds)` 按 `plan.metersPerUnit` 单向换算为 `VenueDocument` 的世界米制坐标；`rebuildEntityFromParametric`（含 `buildRows` 的 `extra`、间距 `gap`/`step` 与尺寸参数）直接在世界米制下重算，不做反向 `Plan` 写回。

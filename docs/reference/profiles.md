@@ -1,11 +1,11 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 场景预设与虚拟标记
 
-`@itagan/venue-engine/profiles` · `0.28.0` · [使用指南](/guide/viewer) · [入口速查](/guide/api)
+`@itagan/venue-engine/profiles` · `0.30.0-rc.1` · [使用指南](/guide/viewer) · [入口速查](/guide/api)
 
 ## 运行时导出
 
-`createEntityRegistry`、`createMarkerSync`、`createSceneSync`、`createSceneViewer`、`createSeatOverlaySync`、`createSeatStateSync`、`defineSceneProfile`、`diffMarkers`、`listSceneProfiles`、`resolveSceneConfig`
+`createEntityRegistry`、`createMarkerSync`、`createSceneProfiles`、`createSceneSync`、`createSceneViewer`、`createSeatOverlaySync`、`createSeatStateSync`、`diffMarkers`、`resolveSceneConfig`
 
 ## 类型导出
 

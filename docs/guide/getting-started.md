@@ -1,6 +1,6 @@
 # 快速入门与安装指南
 
-本指南帮助你用最短路径跑通 `@itagan/venue-engine` 的数据生成、二维查看、排座求解与三维协同示例。历史验证基线为 **0.8.0-local.0**，当前 `package.json` 版本号为 **0.28.0**。
+本指南帮助你用最短路径跑通 `@itagan/venue-engine` 的数据生成、二维查看、排座求解与三维协同示例。历史验证基线为 **0.8.0-local.0**，当前 `package.json` 版本号为 **0.30.0-rc.1**。
 
 ## 环境要求
 
@@ -46,19 +46,19 @@ npm install @itagan/venue-engine@0.28.0 @itagan/venue-seating@0.28.0
 # 如需三维渲染一并追加：@itagan/venue-three@0.28.0
 ```
 
-未发布或需联调本地改动时，按实际版本安装 tgz（下方假设两个仓库位于同一父目录，请将文件名替换为实际生成的版本号，当前为 `0.28.0`）：
+先在 SDK 根执行 `npm run pack:all -- --out ../.sdk-local/0.30.0-rc.1`。联调本地改动时，按实际版本安装 tgz（下方假设两个仓库位于同一父目录，请将文件名替换为实际生成的版本号，当前为 `0.30.0-rc.1`）：
 
 ```bash
-npm install ../venue-engine/itagan-venue-engine-0.28.0.tgz
+npm install ../.sdk-local/0.30.0-rc.1/itagan-venue-engine-0.30.0-rc.1.tgz
 
 # 需要排座求解、查座或排座预设时追加同版本排座包
-npm install ../venue-engine/itagan-venue-seating-0.28.0.tgz
+npm install ../.sdk-local/0.30.0-rc.1/itagan-venue-seating-0.30.0-rc.1.tgz
 
 # 需要二维画布时追加
 npm install 'pixi.js@>=8.14.0 <9'
 
 # 需要三维画布时追加（保持主包与三维包版本完全一致）
-npm install ../venue-engine/itagan-venue-three-0.28.0.tgz 'three@^0.186.1'
+npm install ../.sdk-local/0.30.0-rc.1/itagan-venue-three-0.30.0-rc.1.tgz 'three@^0.186.1'
 ```
 
 ::: tip 本地源码/产物 Vite 联调（动态生成 alias）

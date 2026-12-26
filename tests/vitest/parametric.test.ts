@@ -10,7 +10,10 @@ import {
   MAX_PARAMETRIC_SEATS,
   rebuildEntityFromParametric,
 } from "../../packages/venue-model/src/parametric";
-import { toVenueDocument } from "../../packages/venue-model/src/document";
+import {
+  syncVenueDocumentFromPlan,
+  toVenueDocument,
+} from "../../packages/venue-model/src/document";
 import {
   block,
   seats as legacySeats,
@@ -98,12 +101,13 @@ describe("toVenueDocument parametric projection", () => {
     const d = toVenueDocument(plan([b]));
     const p = d.entities[0].parametric!;
     expect(p.generator).toBe("rows");
-    expect(p.version).toBe(1);
+    expect(p.version).toBe(2);
+    expect(p.sourceOnly).toBe(true);
     expect(p.params).toMatchObject({
       gap: 1,
       step: 1.5,
       curve: 0.2,
-      rise: 0.1,
+      rise: 2,
       rows: 3,
       cols: 4,
       letters: true,
@@ -757,5 +761,101 @@ describe("rebuildEntityFromParametric (Phase B)", () => {
     expect(withExtra.seats.map((s) => s.aisleBefore)).toEqual(
       legacy.map((s) => s.aisleBefore),
     );
+  });
+});
+
+describe("0.30 projection invariants", () => {
+  it("round trips a mirrored, rotated odd-numbered Plan in world units", () => {
+    const p = plan([
+      block("rows", "R", 120, 45, "b", {
+        rows: 2,
+        cols: 4,
+        rotation: 31,
+        rise: 0.3,
+        aisles: "2",
+        mirrored: true,
+        numbering: "odd",
+        rowMode: "letter-no-io",
+        start: 8,
+        overrides: { "0-1": { accessible: true, note: "test" } },
+      }),
+    ]);
+    const d = toVenueDocument(p);
+    const result = rebuildEntityFromParametric(d.entities[0], d.seats);
+    expect(result.retained).toEqual(d.seats.map((s) => s.id));
+    for (const [i, s] of d.seats.entries()) {
+      const next = result.seats[i];
+      expect(next).toMatchObject({
+        ...s,
+        position: expect.any(Object),
+        localX: expect.closeTo(s.localX!, 8),
+      });
+      for (const k of ["x", "y", "z"] as const)
+        expect(next.position[k]).toBeCloseTo(s.position[k], 8);
+    }
+  });
+  it("checks hidden slot styles and coordinates before projection", () => {
+    const b = block("rows", "A", 0, 0, "b");
+    const p = plan([b]);
+    b.overrides["0-0"] = { removed: true, band: "unknown" };
+    expect(() => toVenueDocument(p)).toThrow(VenueError);
+    b.overrides["0-0"] = { removed: true, offset: { x: Infinity, y: 0 } };
+    expect(() => toVenueDocument(p)).toThrow(VenueError);
+  });
+  it("rejects duplicate hidden slots even with an empty change hint", () => {
+    const p = plan([
+      block("rows", "A", 0, 0, "b"),
+      block("rows", "B", 10, 10, "b"),
+    ]);
+    const d = toVenueDocument(p);
+    const b = p.areas[0].blocks[1];
+    b.overrides["0-0"] = { removed: true };
+    b.seatIds = { "0-0": d.seats[0].id };
+    for (const dirty of [
+      [],
+      [b.id],
+      { documentId: p.id, baseRevision: 0, revision: 1, blockIds: [b.id] },
+    ])
+      expect(() => syncVenueDocumentFromPlan(d, p, dirty)).toThrow(VenueError);
+    expect(() =>
+      rebuildEntityFromParametric(toVenueDocument(plan([b])).entities[0]),
+    ).toThrow(VenueError);
+  });
+  it("requires a consecutive revision from the same projection to reuse geometry", () => {
+    const a = block("rows", "A", 0, 0, "b"),
+      b = block("rows", "B", 10, 10, "b");
+    const p = plan([a, b]),
+      d = toVenueDocument(p);
+    b.x++;
+    const change = {
+      documentId: p.id,
+      baseRevision: 0,
+      revision: 1,
+      blockIds: [b.id],
+    };
+    const next = syncVenueDocumentFromPlan(d, p, change);
+    expect(next).toEqual(toVenueDocument(p));
+    expect(next.entities[0]).toBe(d.entities[0]);
+    a.x++;
+    for (const full of [
+      syncVenueDocumentFromPlan(structuredClone(d), p, change),
+      syncVenueDocumentFromPlan(d, p, { ...change, revision: 3 }),
+      syncVenueDocumentFromPlan(next, p, change),
+    ])
+      expect(full).toEqual(toVenueDocument(p));
+  });
+  it("keeps unknown versions readable and rejects ambiguous rebuilds", () => {
+    const d = toVenueDocument(plan([block("rows", "A", 0, 0, "b")]));
+    const e = d.entities[0],
+      s = d.seats[0];
+    expect(() =>
+      rebuildEntityFromParametric(e, [{ ...s, floorId: "other" }]),
+    ).toThrow(VenueError);
+    expect(() =>
+      rebuildEntityFromParametric(e, [s, { ...s, id: "other" }]),
+    ).toThrow(VenueError);
+    e.parametric!.version = 99;
+    expect(validateVenueDocument(d)).toBeUndefined();
+    expect(() => rebuildEntityFromParametric(e, d.seats)).toThrow(VenueError);
   });
 });
