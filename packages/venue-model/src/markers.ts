@@ -1,3 +1,4 @@
+import { deliverChanges } from "./visual-snapshot";
 import {
   createMarkerIndex,
   type MarkerCellTest,
@@ -22,6 +23,14 @@ export interface VenueMarker {
   maxScale?: number;
   offset?: { x: number; y: number };
   interactive?: boolean;
+}
+
+function copyMarker(marker: VenueMarker): VenueMarker {
+  return {
+    ...marker,
+    anchor: { ...marker.anchor },
+    offset: marker.offset && { ...marker.offset },
+  };
 }
 
 export interface MarkerStyle {
@@ -415,7 +424,7 @@ export function diffMarkers(
 export function createMarkerSync(target: {
   patchMarkers(changes: Iterable<readonly [string, VenueMarker | null]>): void;
 }) {
-  let applied = new Map<string, VenueMarker>();
+  const applied = new Map<string, VenueMarker>();
   return {
     get size() {
       return applied.size;
@@ -424,19 +433,17 @@ export function createMarkerSync(target: {
     patch(input: Iterable<readonly [string, VenueMarker | null]>): boolean {
       const changes = new Map(input);
       if (!changes.size) return false;
-      target.patchMarkers(changes);
-
-      for (const [id, value] of changes) {
-        if (value === null) applied.delete(id);
-        else applied.set(id, value);
-      }
+      deliverChanges(applied, changes, copyMarker, () =>
+        target.patchMarkers(changes),
+      );
       return true;
     },
     update(next: ReadonlyMap<string, VenueMarker>): boolean {
       const changes = diffMarkers(applied, next);
       if (!changes.length) return false;
-      target.patchMarkers(changes);
-      applied = new Map(next);
+      deliverChanges(applied, changes, copyMarker, () =>
+        target.patchMarkers(changes),
+      );
       return true;
     },
     clear() {

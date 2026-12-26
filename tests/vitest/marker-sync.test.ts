@@ -167,3 +167,63 @@ describe("createSceneSync", () => {
     expect(threePatchStates).toHaveBeenCalledTimes(1);
   });
 });
+
+it("keeps independent nested snapshots after patches and full updates", () => {
+  const sync = createSceneSync({
+    patchMarkers: vi.fn(),
+    patchSeatStates: vi.fn(),
+    patchSeatOverlays: vi.fn(),
+  });
+  const state = { flags: 1 };
+  const mark = {
+    ...marker("s", "1"),
+    anchor: { kind: "seat" as const, id: "s" },
+    offset: { x: 0, y: 0 },
+  };
+  const overlay = { icon: { url: "avatar", offset: { x: 0, y: 0 } } };
+  const states = new Map([["s", state]]);
+  const marks = new Map([["s", mark]]);
+  const overlays = new Map([["s", overlay]]);
+  sync.update({ markers: marks, seatStates: states, seatOverlays: overlays });
+  for (const value of [2, 3]) {
+    state.flags = value;
+    mark.anchor.id = String(value);
+    overlay.icon.offset.x = value;
+    expect(sync.seatStates.update(states)).toBe(true);
+    expect(sync.markers.update(marks)).toBe(true);
+    expect(sync.seatOverlays!.update(overlays)).toBe(true);
+    expect(
+      sync.update({
+        markers: marks,
+        seatStates: states,
+        seatOverlays: overlays,
+      }),
+    ).toBe(false);
+    sync.markers.patch(marks);
+    sync.seatStates.patch(states);
+    sync.seatOverlays!.patch(overlays);
+  }
+  mark.offset.y++;
+  expect(sync.markers.update(marks)).toBe(true);
+});
+
+it("preserves class receivers and retries only unacknowledged channels", () => {
+  class Target {
+    deliveries = 0;
+    patchMarkers = vi.fn();
+    patchSeatStates = vi.fn();
+    patchSeatOverlays() {
+      if (++this.deliveries === 1) throw Error("offline");
+    }
+  }
+  const target = new Target();
+  const sync = createSceneSync(target);
+  const input = {
+    markers: new Map([["s", marker("s", "1")]]),
+    seatOverlays: new Map([["s", { label: "2" }]]),
+  };
+  expect(() => sync.update(input)).toThrow("offline");
+  expect(sync.update(input)).toBe(true);
+  expect(target.deliveries).toBe(2);
+  expect(target.patchMarkers).toHaveBeenCalledTimes(1);
+});

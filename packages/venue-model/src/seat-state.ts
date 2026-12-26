@@ -1,3 +1,4 @@
+import { deliverChanges } from "./visual-snapshot";
 export interface SeatVisualState {
   /** 颜色 key（对应 palette 中的 id）或直接 hex 色值 */
   colorKey?: string;
@@ -102,6 +103,14 @@ export interface SeatOverlay {
   icon?: SeatOverlayIcon;
 }
 
+function copyOverlay(value: SeatOverlay): SeatOverlay {
+  const { icon } = value;
+  return {
+    ...value,
+    icon: icon && { ...icon, offset: icon.offset && { ...icon.offset } },
+  };
+}
+
 function sameOverlayIcon(
   a: SeatOverlayIcon | undefined,
   b: SeatOverlayIcon | undefined,
@@ -126,7 +135,7 @@ export function createSeatOverlaySync(target: {
     changes: Iterable<readonly [string, SeatOverlay | null]>,
   ): void;
 }) {
-  let applied = new Map<string, SeatOverlay>();
+  const applied = new Map<string, SeatOverlay>();
   return {
     get size() {
       return applied.size;
@@ -135,12 +144,9 @@ export function createSeatOverlaySync(target: {
     patch(input: Iterable<readonly [string, SeatOverlay | null]>): boolean {
       const changes = new Map(input);
       if (!changes.size) return false;
-      target.patchSeatOverlays(changes);
-
-      for (const [id, value] of changes) {
-        if (value === null) applied.delete(id);
-        else applied.set(id, value);
-      }
+      deliverChanges(applied, changes, copyOverlay, () =>
+        target.patchSeatOverlays(changes),
+      );
       return true;
     },
     update(next: ReadonlyMap<string, SeatOverlay>): boolean {
@@ -162,8 +168,9 @@ export function createSeatOverlaySync(target: {
         if (!next.has(id)) changes.set(id, null);
       }
       if (!changes.size) return false;
-      target.patchSeatOverlays(changes);
-      applied = new Map(next);
+      deliverChanges(applied, changes, copyOverlay, () =>
+        target.patchSeatOverlays(changes),
+      );
       return true;
     },
     clear() {
@@ -199,29 +206,31 @@ export function createSeatStateSync(target: {
     patch(input: Iterable<readonly [string, SeatVisualState | null]>): boolean {
       const changes = new Map(input);
       if (!changes.size) return false;
-      target.patchSeatStates(changes);
-      applied ??= new Map();
-      for (const [id, value] of changes) {
-        if (value === null) applied.delete(id);
-        else applied.set(id, value);
-      }
+      const current = applied ?? new Map<string, SeatVisualState>();
+      deliverChanges(current, changes, cloneState, () =>
+        target.patchSeatStates(changes),
+      );
+      applied = current;
       return true;
     },
     update(next: ReadonlyMap<string, SeatVisualState>): boolean {
       if (!applied) {
+        const pending = new Map<string, SeatVisualState>();
+        for (const [id, value] of next) pending.set(id, cloneState(value));
         if (target.setSeatStates) {
           target.setSeatStates(next);
         } else if (next.size) {
           target.patchSeatStates(next);
         }
         // Only acknowledge a snapshot once the target has accepted it.
-        applied = new Map(next);
+        applied = pending;
         return next.size > 0;
       }
       const changes = diffSeatStates(applied, next);
       if (!changes.length) return false;
-      target.patchSeatStates(changes);
-      applied = new Map(next);
+      deliverChanges(applied, changes, cloneState, () =>
+        target.patchSeatStates(changes),
+      );
       return true;
     },
     clear() {

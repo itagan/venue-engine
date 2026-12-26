@@ -1,3 +1,4 @@
+import { sameValue, snapshot } from "./plain-data";
 import { VenueError } from "./errors";
 import { sameRing, seatId, rowCount, geometry } from "@itagan/venue-placement";
 import { world, polygonPoints } from "@itagan/venue-geometry";
@@ -152,10 +153,15 @@ function projectBlock(
       hasNote: !!s.note,
     });
   }
+  inputs.set(entity, snapshot(b));
   return { entity, seats: projectedSeats };
 }
 
 // One-way projection. Plan retains the parametric authoring data and style palette.
+// A document ID and revision can collide across editing sessions. Cache exact
+// per-entity inputs so even unreported nested edits invalidate reuse. Weak keys
+// let old inputs expire with the corresponding projected entities.
+const inputs = new WeakMap<VenueEntity, unknown>();
 const revisions = new WeakMap<VenueDocument, number>();
 export function toVenueDocument(plan: Plan, revision = 0): VenueDocument {
   if (!Number.isSafeInteger(revision) || revision < 0)
@@ -249,6 +255,20 @@ export function syncVenueDocumentFromPlan(
       prevSeatsByEntity.set(s.entityId, list);
     }
     list.push(s);
+  }
+  // Hints can only increase the dirty set. Check before propagating fan
+  // adjacency, since an omitted sibling may invalidate the entire ring.
+  for (const area of plan.areas) {
+    for (const block of area.blocks) {
+      if (dirty.has(block.id)) continue;
+      const prior = prevEntities.get(block.id);
+      if (
+        !prior ||
+        prior.floorId !== area.id ||
+        !sameValue(inputs.get(prior), block)
+      )
+        dirty.add(block.id);
+    }
   }
   // Fan blocks share ring adjacency (`appearance.joined`) across siblings in the same area.
   const dirtyFanAreas = new Set<string>();

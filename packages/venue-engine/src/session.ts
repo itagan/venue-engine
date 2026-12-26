@@ -605,6 +605,11 @@ export function createVisualFeed(
     ) => void;
   },
 ) {
+  let delivering = false;
+  function assertIdle() {
+    if (delivering)
+      throw new VenueError("CONFLICT", "视觉状态投递中，不能重入");
+  }
   let currentScope = scope;
   let revision = -1,
     required = 0;
@@ -616,36 +621,45 @@ export function createVisualFeed(
       return revision;
     },
     reset(nextScope?: string) {
+      assertIdle();
       if (nextScope !== undefined) currentScope = nextScope;
       revision = -1;
       required = 0;
     },
     push(batch: VisualBatch, full = false) {
-      if (
-        !Number.isSafeInteger(batch.revision) ||
-        batch.revision < 0 ||
-        batch.scope !== currentScope
-      )
-        throw new VenueError("INVALID_ARGUMENT", "状态流上下文无效");
-      if (batch.revision <= revision) return "stale" as const;
-      if (
-        batch.revision < required ||
-        (!full &&
-          (revision < 0 ||
-            required > revision ||
-            batch.revision !== revision + 1))
-      ) {
-        required = Math.max(required, batch.revision);
-        return "resync" as const;
+      assertIdle();
+      delivering = true;
+      try {
+        const { revision: incoming, scope: incomingScope } = batch;
+        if (
+          !Number.isSafeInteger(incoming) ||
+          incoming < 0 ||
+          incomingScope !== currentScope
+        )
+          throw new VenueError("INVALID_ARGUMENT", "状态流上下文无效");
+        if (incoming <= revision) return "stale" as const;
+        if (
+          incoming < required ||
+          (!full &&
+            (revision < 0 || required > revision || incoming !== revision + 1))
+        ) {
+          required = Math.max(required, incoming);
+          return "resync" as const;
+        }
+        // A throwing target may have applied part of this batch. Until a
+        // successful acknowledgement, require a full snapshot at least this new.
+        required = incoming;
+        const entries = new Map(batch.changes);
+        if (full) {
+          const states = new Map<string, SeatVisualState>();
+          for (const [id, s] of entries) if (s) states.set(id, s);
+          target.setSeatStates(states);
+        } else target.patchSeatStates(entries);
+        revision = required = incoming;
+        return "applied" as const;
+      } finally {
+        delivering = false;
       }
-      const entries = new Map(batch.changes);
-      if (full) {
-        const states = new Map<string, SeatVisualState>();
-        for (const [id, s] of entries) if (s) states.set(id, s);
-        target.setSeatStates(states);
-      } else target.patchSeatStates(entries);
-      revision = required = batch.revision;
-      return "applied" as const;
     },
   };
 }

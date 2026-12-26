@@ -466,3 +466,42 @@ describe("createVisualFeed", () => {
     );
   });
 });
+
+it("rejects reentrant updates and resets without rolling back revisions", () => {
+  const batch = (revision: number) => ({ scope: "A", revision, changes: [] });
+  const feed = createVisualFeed("A", {
+    setSeatStates() {},
+    patchSeatStates() {
+      for (const nested of [
+        () => feed.push(batch(3), true),
+        () => feed.reset("B"),
+      ]) {
+        expect(nested).toThrow(expect.objectContaining({ code: "CONFLICT" }));
+      }
+    },
+  });
+  feed.push(batch(1), true);
+  expect(feed.push(batch(2))).toBe("applied");
+  expect(feed.scope).toBe("A");
+  expect(feed.revision).toBe(2);
+  expect(feed.push(batch(3))).toBe("applied");
+  expect(feed.revision).toBe(3);
+});
+
+it("requires a full recovery after a partially delivered batch", () => {
+  const feed = createVisualFeed("A", {
+    setSeatStates() {},
+    patchSeatStates() {
+      throw Error("offline");
+    },
+  });
+  const batch = { scope: "A", revision: 2, changes: [] };
+  feed.push({ ...batch, revision: 1 }, true);
+  expect(() => feed.push(batch)).toThrow("offline");
+  expect(feed.revision).toBe(1);
+  expect(feed.push(batch)).toBe("resync");
+  expect(feed.push(batch, true)).toBe("applied");
+  feed.reset("B");
+  expect(() => feed.push(batch, true)).toThrow();
+  expect(feed.revision).toBe(-1);
+});

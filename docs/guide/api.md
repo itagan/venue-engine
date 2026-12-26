@@ -1,6 +1,6 @@
 # 完整公共 API 参考手册
 
-本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.30.0-rc.2`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
+本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.30.0-rc.3`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
 
 每个入口的完整自动同步导出列表与原始 TypeScript `.d.ts` 声明，请点击下表对应链接。
 
@@ -183,15 +183,17 @@
       patchSeatStates: (changes: Iterable<readonly [string, SeatVisualState | null]>) => void;
     }
   ): {
+    readonly scope: string;
     readonly revision: number;
+    reset(nextScope?: string): void;
     push(batch: VisualBatch, full?: boolean): "stale" | "resync" | "applied";
   };
   ```
 - **参数及默认值**：`full` 默认 `false`。
 - **返回值**：`"applied"` | `"stale"` | `"resync"`。
 - **使用示例**：见 [娱乐演出场景完整接入案例](./show)。
-- **生命周期**：与 `scope`（`documentId + geometryRevision + showId`）绑定，切换场次或修订时必须新建。
-- **异常情况**：不会因乱序抛出异常，而是通过 `"stale"` / `"resync"` 指示宿主动作。
+- **生命周期**：与 `scope`（`documentId + geometryRevision + showId`）绑定，切换场次或几何修订时新建或调用 `reset(nextScope)`，再加载新作用域的权威全量。
+- **异常情况**：同作用域乱序返回 `stale` / `resync`。非法修订或作用域不匹配抛出 `INVALID_ARGUMENT`。投递中的嵌套 push/reset 抛出 `CONFLICT`。目标抛错后需重送不低于失败修订的全量。
 - **性能注意事项**：直接将差量转交给 `patchSeatStates`，不触发整图重投影。
 - **适用业务场景**：WebSocket / SSE 实时演出票态与会议签到状态推送。
 

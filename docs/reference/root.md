@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 数据模型与查询
 
-`@itagan/venue-engine` · `0.30.0-rc.2` · [使用指南](/guide/concepts) · [入口速查](/guide/api)
+`@itagan/venue-engine` · `0.30.0-rc.3` · [使用指南](/guide/concepts) · [入口速查](/guide/api)
 
 ## 运行时导出
 

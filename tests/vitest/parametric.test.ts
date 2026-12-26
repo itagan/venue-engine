@@ -859,3 +859,40 @@ describe("0.30 projection invariants", () => {
     expect(() => rebuildEntityFromParametric(e, d.seats)).toThrow(VenueError);
   });
 });
+
+it("checks omitted inputs across branches, nested edits and stale hints", () => {
+  const a = block("rows", "A", 10, 0, "b");
+  const b = block("rows", "B", 20, 0, "b");
+  const c = block("rows", "C", 30, 0, "b");
+  const left = plan([a, b, c]);
+  const right = structuredClone(left);
+  const base = toVenueDocument(left, 1);
+  const blocks = right.areas[0].blocks;
+  blocks[0].x = 20;
+  blocks[1].x = 350;
+  const change = {
+    documentId: left.id,
+    baseRevision: 1,
+    revision: 2,
+    blockIds: [b.id],
+  };
+  const next = syncVenueDocumentFromPlan(base, right, change);
+  expect(next).toEqual(toVenueDocument(right));
+  expect(next.entities[0].position.x).toBe(1);
+  expect(next.entities[2]).toBe(base.entities[2]);
+  blocks[0].overrides["0-0"] = { accessible: true };
+  const updated = syncVenueDocumentFromPlan(next, right, {
+    ...change,
+    baseRevision: 2,
+    revision: 3,
+  });
+  expect(updated).toEqual(toVenueDocument(right));
+  blocks[0].overrides["0-0"].accessible = false;
+  expect(
+    syncVenueDocumentFromPlan(updated, right, {
+      ...change,
+      baseRevision: 3,
+      revision: 4,
+    }),
+  ).toEqual(toVenueDocument(right));
+});

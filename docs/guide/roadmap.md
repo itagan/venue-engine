@@ -1,6 +1,6 @@
 # SDK 迭代路线图
 
-当前版本为 `0.30.0-rc.2`。核心架构已完成主包与 `@itagan/venue-seating` / `@itagan/venue-three` 物理边界切清、通用空间策略与视线/净距检查下沉、Viewer 默认从 WebGL 回退到 Canvas 2D（WebGPU 需显式启用）、运行时相机控制与视口度量，以及面向移动端的低倍率热区与宿主外框适屏支持。
+当前版本为 `0.30.0-rc.3`。核心架构已完成主包与 `@itagan/venue-seating` / `@itagan/venue-three` 物理边界切清、通用空间策略与视线/净距检查下沉、Viewer 默认从 WebGL 回退到 Canvas 2D（WebGPU 需显式启用）、运行时相机控制与视口度量，以及面向移动端的低倍率热区与宿主外框适屏支持。
 
 - **核心设计原则**　`@itagan/venue-engine` 负责几何、空间策略、文档与命令会话、布局原语、渲染与交互状态机。领域预设与排座便利层由 `@itagan/venue-seating` 或宿主应用承载。业务规则和售卖逻辑由宿主决定。
 

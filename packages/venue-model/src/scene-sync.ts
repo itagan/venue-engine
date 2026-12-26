@@ -32,7 +32,9 @@ export function createSceneSync(target: SceneSyncTarget) {
   const markers = createMarkerSync(target);
   const seatStates = createSeatStateSync(target);
   const seatOverlays = target.patchSeatOverlays
-    ? createSeatOverlaySync({ patchSeatOverlays: target.patchSeatOverlays })
+    ? createSeatOverlaySync({
+        patchSeatOverlays: target.patchSeatOverlays.bind(target),
+      })
     : undefined;
   return {
     markers,
