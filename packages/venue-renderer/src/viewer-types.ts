@@ -153,6 +153,12 @@ export interface ProjectedRowRailItem {
   worldCenter: { x: number; z: number };
   /** 所属楼层 ID */
   floorId: string;
+  /** 左侧同行邻近其他区块座位的屏幕像素间隙（无邻近遮挡时为 undefined） */
+  clearLeftPx?: number;
+  /** 右侧同行邻近其他区块座位的屏幕像素间隙（无邻近遮挡时为 undefined） */
+  clearRightPx?: number;
+  /** 推荐放置排号的一侧（优先选择无邻区遮挡或间隙更大的一侧） */
+  recommendedSide?: "left" | "right";
 }
 
 export interface ViewerBounds {
@@ -191,6 +197,8 @@ export interface ProjectLabelsOptions {
   priorityIds?: readonly string[];
   /** 可见候选的优先级，数值越大越靠前，同级保持原顺序。非有限值按 0，false 排除。 */
   priority?: (label: Readonly<ProjectedLabel2D>) => number | false;
+  /** 按标签类别指定优先级顺序（如 `["feature", "entity", "seat"]`），靠前者优先保留。 */
+  priorityOrder?: readonly ProjectedLabel2D["kind"][];
   /** 屏幕 CSS 像素保留区，x/y 为中心。即使关闭标签间避让，也跳过与保留区碰撞的标签。 */
   reservedAreas?: readonly {
     x: number;

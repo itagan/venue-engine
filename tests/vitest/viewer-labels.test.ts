@@ -555,5 +555,83 @@ describe("resolveFocusSeatFrame & groupRoutesByFloor", () => {
     expect(items[1].minScreenX).toBeCloseTo(0);
     expect(items[1].maxScreenX).toBeCloseTo(40);
     expect(items[1].screenX).toBeCloseTo(20);
+    expect(items[1].recommendedSide).toBe("left");
+  });
+
+  it("detects adjacent-entity horizontal clearance and recommends unobstructed side in projectViewerRowRail", () => {
+    const seats = [
+      {
+        id: "l1",
+        floorId: "f1",
+        entityId: "left",
+        rowLabel: "A",
+        seatLabel: "1",
+        position: { x: 0, y: 0, z: 1 },
+      },
+      {
+        id: "c1",
+        floorId: "f1",
+        entityId: "center",
+        rowLabel: "A",
+        seatLabel: "2",
+        position: { x: 2, y: 0, z: 1 },
+      },
+    ];
+    const centerItems = projectViewerRowRail({
+      floor: "f1",
+      entityId: "center",
+      scale: 1,
+      screenHeight: 400,
+      metersPerUnit: 0.05,
+      seats: seats as never,
+      placeOwner: new Set(["l1", "c1"]),
+      toGlobal: (p) => ({ x: p.x, y: p.y }),
+    });
+    expect(centerItems).toHaveLength(1);
+    expect(centerItems[0].clearLeftPx).toBeCloseTo(40);
+    expect(centerItems[0].clearRightPx).toBeUndefined();
+    expect(centerItems[0].recommendedSide).toBe("right");
+  });
+
+  it("orders overlapping labels by priorityOrder when avoidOverlap is enabled", () => {
+    const labels = projectViewerLabels({
+      floor: "f1",
+      scale: 1,
+      screenWidth: 400,
+      screenHeight: 300,
+      metersPerUnit: 0.1,
+      avoidOverlap: true,
+      priorityOrder: ["feature", "entity", "seat"],
+      visibleSeatOverlays: [["s1", { label: "1A" }]],
+      getSeat: () => ({
+        id: "s1",
+        floorId: "f1",
+        entityId: "e1",
+        rowLabel: "A",
+        seatLabel: "1",
+        position: { x: 10, y: 0, z: 10 },
+        accessible: false,
+        companion: false,
+        aisleBefore: false,
+      }),
+      placeOwner: new Set(["s1"]),
+      features: [
+        {
+          id: "feat-1",
+          floorId: "f1",
+          role: "zone",
+          name: "VIP区",
+          position: { x: 10, y: 0, z: 10 },
+          rotation: 0,
+          width: 4,
+          depth: 0,
+        },
+      ],
+      entities: [],
+      entityIndex: new Map(),
+      toGlobal: (p) => ({ x: p.x, y: p.y }),
+    });
+    // Seat overlay and feature overlap near (100, 100); feature wins via priorityOrder
+    expect(labels.map((l) => l.id)).toEqual(["feat-1"]);
   });
 });

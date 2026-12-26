@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  calibrateUnderlayScale,
   insidePolygon,
   local,
   pointDistance,
@@ -54,5 +55,26 @@ describe("venue-geometry primitives", () => {
 
   it("pointDistance computes Euclidean distance in XZ plane", () => {
     expect(pointDistance({ x: 0, z: 0 }, { x: 3, z: 4 })).toBeCloseTo(5, 8);
+  });
+
+  it("calibrateUnderlayScale derives metersPerUnit, dimensions, and angle from two points", () => {
+    const res = calibrateUnderlayScale({ x: 0, y: 0 }, { x: 300, y: 400 }, 25, {
+      width: 2000,
+      height: 1000,
+    });
+    expect(res).toBeDefined();
+    expect(res!.pixelDistance).toBeCloseTo(500);
+    expect(res!.metersPerUnit).toBeCloseTo(0.05);
+    expect(res!.widthMeters).toBeCloseTo(100);
+    expect(res!.depthMeters).toBeCloseTo(50);
+    expect(res!.angleDegrees).toBeCloseTo(
+      (Math.atan2(400, 300) * 180) / Math.PI,
+    );
+    expect(
+      calibrateUnderlayScale({ x: 0, y: 0 }, { x: 0, y: 0 }, 10),
+    ).toBeUndefined();
+    expect(
+      calibrateUnderlayScale({ x: 0, y: 0 }, { x: 10, y: 0 }, -5),
+    ).toBeUndefined();
   });
 });

@@ -138,22 +138,26 @@ export function projectViewerLabels(
   const preferred = ctx.priorityIds?.length
     ? new Set(ctx.priorityIds)
     : undefined;
+  const kindOrder = ctx.priorityOrder?.length
+    ? new Map(
+        ctx.priorityOrder.map((k, i, arr) => [k, (arr.length - i) * 1000]),
+      )
+    : undefined;
   const ranked: { label: ProjectedLabel2D; score: number }[] | undefined =
-    preferred || ctx.priority ? [] : undefined;
+    preferred || ctx.priority || kindOrder ? [] : undefined;
   function offer(label: ProjectedLabel2D) {
     // NaN passes viewport comparisons. Reject it before ranking or consuming a slot.
     if (!Number.isFinite(label.x) || !Number.isFinite(label.y)) return false;
     if (!ranked) return tryPush(label);
     const score = ctx.priority?.(label) ?? 0;
-    if (score !== false)
+    if (score !== false) {
+      const tier = kindOrder?.get(label.kind) ?? 0;
+      const custom = Number.isFinite(score) ? score : 0;
       ranked.push({
         label,
-        score: preferred?.has(label.id)
-          ? Infinity
-          : Number.isFinite(score)
-            ? score
-            : 0,
+        score: preferred?.has(label.id) ? Infinity : tier + custom,
       });
+    }
     return false;
   }
 
@@ -367,6 +371,16 @@ export function projectViewerRowRail(
     Math.min(maxH, (pitch / Math.max(1e-6, metersPerUnit)) * scale),
   );
   const out: ProjectedRowRailItem[] = [];
+  const floorSeatPoints: { entityId: string; x: number; y: number }[] = [];
+  for (const s of seats) {
+    if (s.floorId !== floor || !ctx.placeOwner.has(s.id)) continue;
+    const sp = ctx.toGlobal({
+      x: s.position.x / metersPerUnit,
+      y: s.position.z / metersPerUnit,
+    });
+    if (sp.y < -height || sp.y > screenHeight + height) continue;
+    floorSeatPoints.push({ entityId: s.entityId, x: sp.x, y: sp.y });
+  }
   for (const [rowLabel, g] of groups) {
     const worldCenter = { x: g.sumX / g.count, z: g.sumZ / g.count };
     const centerUnitY = worldCenter.z / metersPerUnit;
@@ -383,17 +397,44 @@ export function projectViewerRowRail(
       x: g.maxX / metersPerUnit,
       y: centerUnitY,
     });
+    const minScreenX = Math.min(pMin.x, pMax.x);
+    const maxScreenX = Math.max(pMin.x, pMax.x);
+    let clearLeft = Infinity;
+    let clearRight = Infinity;
+    const yTol = height * 0.75;
+    for (const pt of floorSeatPoints) {
+      if (g.entityIds.has(pt.entityId)) continue;
+      if (Math.abs(pt.y - p.y) > yTol) continue;
+      if (pt.x < minScreenX) {
+        clearLeft = Math.min(clearLeft, minScreenX - pt.x);
+      } else if (pt.x > maxScreenX) {
+        clearRight = Math.min(clearRight, pt.x - maxScreenX);
+      }
+    }
+    const clearLeftPx = Number.isFinite(clearLeft) ? clearLeft : undefined;
+    const clearRightPx = Number.isFinite(clearRight) ? clearRight : undefined;
+    const recommendedSide: "left" | "right" =
+      clearLeftPx === undefined
+        ? "left"
+        : clearRightPx === undefined
+          ? "right"
+          : clearLeftPx >= clearRightPx
+            ? "left"
+            : "right";
     out.push({
       rowLabel,
       screenX: p.x,
       screenY: p.y,
-      minScreenX: Math.min(pMin.x, pMax.x),
-      maxScreenX: Math.max(pMin.x, pMax.x),
+      minScreenX,
+      maxScreenX,
       height,
       seatCount: g.count,
       entityIds: [...g.entityIds],
       worldCenter,
       floorId: floor,
+      ...(clearLeftPx !== undefined ? { clearLeftPx } : {}),
+      ...(clearRightPx !== undefined ? { clearRightPx } : {}),
+      recommendedSide,
     });
   }
   out.sort((a, b) => a.screenY - b.screenY);

@@ -8,6 +8,7 @@ export * from "./minimap";
 export { visibleSvgViewport, type Viewport } from "./fit";
 export { pointDistance } from "./measure";
 export { rulerTicks, formatMeter, type RulerTick } from "./ruler";
+export * from "./underlay";
 export { fitViewport, focusViewport, viewportCull, gridStep } from "./fit";
 export {
   pointerRotation,
