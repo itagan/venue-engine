@@ -1,5 +1,5 @@
 import { synchronizeFills } from "@itagan/venue-placement";
-import { VenueError, type Plan } from "@itagan/venue-model";
+import { checkPlanInputs, VenueError, type Plan } from "@itagan/venue-model";
 import { remember, restore } from "./history";
 import {
   diffPlanChanges,
@@ -47,11 +47,21 @@ export function createEditorHistory(deps: EditorHistoryDeps) {
   } = deps;
 
   let revision = 0;
+  // Object identity distinguishes equal revisions in different sessions.
+  const makeBase = () => Object.freeze({ documentId: plan.value.id, revision });
+  let base = makeBase();
+  let issuedSnapshot: string | undefined;
   let executing = false;
-  function deliver(change: EditorChangeSet) {
-    revision = change.revision;
+  let writing = false;
+  function deliver(change: EditorChangeSet, beforeChange?: () => void) {
+    if (revision !== change.revision || change.source === "open") {
+      revision = change.revision;
+      base = makeBase();
+      issuedSnapshot = undefined;
+    }
     executing = true;
     try {
+      beforeChange?.();
       onChange(change);
     } finally {
       executing = false;
@@ -61,11 +71,13 @@ export function createEditorHistory(deps: EditorHistoryDeps) {
     if (executing || fn.constructor.name === "AsyncFunction")
       throw new VenueError("CONFLICT", "编辑必须是同步且不可重入的操作");
     executing = true;
+    writing = true;
     try {
       const result: unknown = fn();
       if (result && typeof (result as { then?: unknown }).then === "function")
         throw new VenueError("INVALID_ARGUMENT", "编辑回调必须同步完成");
     } finally {
+      writing = false;
       executing = false;
     }
   }
@@ -82,26 +94,38 @@ export function createEditorHistory(deps: EditorHistoryDeps) {
     }
   }
 
-  function reset() {
+  function reset(change: EditorChangeSet, replace: () => void) {
     if (executing) throw new VenueError("CONFLICT", "编辑过程中不能切换文档");
     revision = 0;
     activeTransaction = false;
     txToken++;
     past.value = [];
     future.value = [];
+    executing = true;
+    try {
+      replace();
+      deliver(change);
+    } finally {
+      executing = false;
+    }
   }
 
   type HistoryState = { plan: Plan; index: number; band: string };
 
   function rollback(previous: HistoryState, label?: string) {
-    const restored = reconcilePlanBlocks(plan.value, previous.plan);
-    const change = diffPlanChanges(
-      plan.value,
-      restored,
-      "cancel",
-      label,
-      revision,
-    );
+    let restored: Plan;
+    let change: EditorChangeSet;
+    try {
+      restored = reconcilePlanBlocks(plan.value, previous.plan);
+      change = diffPlanChanges(plan.value, restored, "cancel", label, revision);
+    } catch {
+      // A malformed draft may itself be impossible to diff.
+      restored = previous.plan;
+      change = Object.freeze({
+        ...diffPlanChanges(restored, restored, "cancel", label, revision),
+        full: true,
+      });
+    }
     plan.value = restored;
     index.value = previous.index;
     band.value = previous.band;
@@ -109,6 +133,21 @@ export function createEditorHistory(deps: EditorHistoryDeps) {
   }
 
   function commitInternal(
+    before: string,
+    beforeShallow?: Plan,
+    label?: string,
+  ) {
+    const start = revision;
+    try {
+      return finishCommit(before, beforeShallow, label);
+    } catch (error) {
+      if (revision === start)
+        rollback(JSON.parse(before) as HistoryState, label);
+      throw error;
+    }
+  }
+
+  function finishCommit(
     before: string,
     beforeShallow?: Plan,
     label?: string,
@@ -124,6 +163,7 @@ export function createEditorHistory(deps: EditorHistoryDeps) {
         return undefined;
       }
     }
+    if (!beforeShallow || previous) checkPlanInputs(plan.value);
     if (before === serializeState()) return undefined;
     // SDK commands replace nested inputs, but arbitrary host callbacks can
     // combine a scalar change with an in-place mutation on another block.
@@ -155,6 +195,9 @@ export function createEditorHistory(deps: EditorHistoryDeps) {
 
   function commit(before: string, label?: string): EditorChangeSet | undefined {
     assertNoActiveTransaction(label);
+    if (issuedSnapshot !== before)
+      throw new VenueError("CONFLICT", "编辑快照失效");
+    issuedSnapshot = undefined;
     return commitInternal(before, undefined, label);
   }
 
@@ -174,11 +217,12 @@ export function createEditorHistory(deps: EditorHistoryDeps) {
 
   function beginTransaction(label?: string): EditorTransaction {
     assertNoActiveTransaction(label);
+    const beforeSnapshot = serializeState();
+    issuedSnapshot = undefined;
     activeTransaction = true;
     const token = ++txToken;
     let active = true;
     const isActive = () => active && activeTransaction && txToken === token;
-    const beforeSnapshot = serializeState();
     let lastPreview = new Set<string>();
     let baseFull: Plan | undefined;
 
@@ -203,36 +247,36 @@ export function createEditorHistory(deps: EditorHistoryDeps) {
         }
         try {
           invoke(fn);
+          if (!isActive()) return;
+          // Parse once per gesture. Keep the previous dirty blocks in the invalidation
+          // set when a pointer returns to its origin, including nested in-place writes.
+          baseFull ??= (JSON.parse(beforeSnapshot) as HistoryState).plan;
+          const change = diffPlanChanges(
+            baseFull,
+            plan.value,
+            "preview",
+            label,
+            revision,
+          );
+          const current = new Set(change.blockIds);
+          const reverted = new Set(
+            [...lastPreview].filter((id) => !current.has(id)),
+          );
+          refreshGeometryInputs(baseFull, plan.value, reverted);
+          lastPreview = current;
+          deliver(
+            reverted.size
+              ? Object.freeze({
+                  ...change,
+                  full: true,
+                  blockIds: Object.freeze([...current, ...reverted]),
+                })
+              : change,
+          );
         } catch (error) {
           cancel();
           throw error;
         }
-        if (!isActive()) return;
-        // Parse once per gesture. Keep the previous dirty blocks in the invalidation
-        // set when a pointer returns to its origin, including nested in-place writes.
-        baseFull ??= (JSON.parse(beforeSnapshot) as HistoryState).plan;
-        const change = diffPlanChanges(
-          baseFull,
-          plan.value,
-          "preview",
-          label,
-          revision,
-        );
-        const current = new Set(change.blockIds);
-        const reverted = new Set(
-          [...lastPreview].filter((id) => !current.has(id)),
-        );
-        refreshGeometryInputs(baseFull, plan.value, reverted);
-        lastPreview = current;
-        deliver(
-          reverted.size
-            ? Object.freeze({
-                ...change,
-                full: true,
-                blockIds: Object.freeze([...current, ...reverted]),
-              })
-            : change,
-        );
       },
       commit() {
         if (!isActive() || executing) {
@@ -256,8 +300,8 @@ export function createEditorHistory(deps: EditorHistoryDeps) {
     if (!from.value.length) return;
     const beforePlan = plan.value;
     const previousAreaId = plan.value.areas[index.value]?.id ?? "";
-    remember(to.value, serializeState());
-    const r = JSON.parse(restore(from.value)) as {
+    const current = serializeState();
+    const r = JSON.parse(from.value.at(-1)!) as {
       plan: Plan;
       index: number;
       band: string;
@@ -270,18 +314,30 @@ export function createEditorHistory(deps: EditorHistoryDeps) {
       undefined,
       revision,
     );
+    restore(from.value);
+    remember(to.value, current);
     plan.value = restoredPlan;
     index.value = r.index;
     band.value = r.band;
-    onAreaRestored(previousAreaId);
-    deliver(change);
+    deliver(change, () => onAreaRestored(previousAreaId));
   }
 
   return {
     get revision() {
       return revision;
     },
-    snapshot: serializeState,
+    get base() {
+      return base;
+    },
+    assertSaveAllowed(acknowledging = false) {
+      if (writing || (activeTransaction && !acknowledging))
+        throw new VenueError("CONFLICT", "未提交的编辑不能作为保存点");
+    },
+    snapshot() {
+      const value = serializeState();
+      if (!activeTransaction && !writing) issuedSnapshot = value;
+      return value;
+    },
     commit,
     edit: (fn: () => void) => runEdit(fn, false),
     editKnown: (fn: () => void) => runEdit(fn, true),

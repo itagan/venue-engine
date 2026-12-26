@@ -112,3 +112,124 @@ describe("createVisualFeed.reset()", () => {
     expect(applied).toEqual(["full", "full"]);
   });
 });
+
+describe("0.31 editor session boundaries", () => {
+  it("rejects foreign, copied, duplicate, superseded and prior-open receipts", () => {
+    const ed = createEditor(makePlan());
+    const other = createEditor(makePlan());
+    const old = ed.captureSavePoint();
+    ed.edit(() => {
+      ed.plan.value.name = "new";
+    });
+    const current = ed.captureSavePoint();
+    expect(ed.markSaved({ ...current })).toBe(false);
+    expect(ed.markSaved(other.captureSavePoint())).toBe(false);
+    expect(ed.dirty.value).toBe(true);
+    expect(ed.markSaved(current)).toBe(true);
+    expect(ed.markSaved(current)).toBe(false);
+    expect(ed.markSaved(old)).toBe(false);
+    expect(ed.dirty.value).toBe(false);
+    const prior = ed.captureSavePoint();
+    ed.open(makePlan());
+    expect(ed.markSaved(prior)).toBe(false);
+    expect(ed.dirty.value).toBe(false);
+    const stale = ed.captureSavePoint();
+    ed.markSaved();
+    expect(ed.markSaved(stale)).toBe(false);
+    const late = ed.captureSavePoint();
+    ed.destroy();
+    expect(ed.markSaved(late)).toBe(false);
+  });
+
+  it("binds deferred writes to an exact base and retains it across failed edits", () => {
+    const ed = createEditor(makePlan());
+    const before = ed.editBase;
+    const move = [{ op: "pose" as const, blockId: "blk-1", value: { x: 180 } }];
+    const oldSnapshot = ed.snapshot();
+    ed.open(makePlan());
+    expect(() => ed.commit(oldSnapshot)).toThrow();
+    expect(() => ed.execute(move, before)).toThrow();
+    const base = ed.editBase;
+    expect(() => ed.execute(move, { ...base })).toThrow();
+    expect(() =>
+      ed.edit(() => {
+        ed.plan.value.areas = [];
+      }),
+    ).toThrow();
+    expect(ed.editBase).toBe(base);
+    expect(ed.execute(move, base)?.revision).toBe(1);
+    ed.undo();
+    expect(() => ed.execute(move, base)).toThrow();
+    expect(ed.future.value).toHaveLength(1);
+    ed.open(makePlan());
+    expect(ed.future.value).toHaveLength(0);
+    ed.redo();
+    expect(ed.geometryRevision).toBe(0);
+  });
+
+  it("leaves gestures and redo intact on failed open, forbids saving a preview", () => {
+    const ed = createEditor(makePlan());
+    ed.edit(() => {
+      ed.plan.value.name = "b";
+    });
+    ed.undo();
+    const tx = ed.beginTransaction();
+    tx.preview(() => {
+      ed.plan.value.name = "preview";
+    });
+    expect(() => ed.captureSavePoint()).toThrow();
+    expect(() => ed.markSaved()).toThrow();
+    expect(() => ed.open({ ...makePlan(), bands: [] })).toThrow();
+    expect(tx.active).toBe(true);
+    expect(ed.plan.value.name).toBe("preview");
+    tx.cancel();
+    ed.redo();
+    expect(ed.plan.value.name).toBe("b");
+  });
+
+  it("restores invalid callbacks, transaction commits and manual writes", () => {
+    const ed = createEditor(makePlan());
+    const before = ed.snapshot();
+    const invalid = () => {
+      ed.plan.value.metersPerUnit = 0;
+    };
+    invalid();
+    expect(() => ed.commit(before)).toThrow();
+    expect(() => ed.edit(invalid)).toThrow();
+    const tx = ed.beginTransaction();
+    tx.preview(invalid);
+    expect(() => tx.commit()).toThrow();
+    expect(() =>
+      ed.edit(() => {
+        ed.plan.value.areas[0].blocks = null!;
+      }),
+    ).toThrow();
+    expect(ed.snapshot()).toBe(before);
+    expect(ed.past.value).toHaveLength(0);
+    expect(ed.geometryRevision).toBe(0);
+    expect(ed.dirty.value).toBe(false);
+  });
+});
+
+it("drops prior-scope responses after switching away and back with a new epoch", () => {
+  const delivered: number[] = [];
+  const feed = createVisualFeed("A:1", {
+    setSeatStates(states) {
+      delivered.push(states.get("s")!.flags!);
+    },
+    patchSeatStates() {
+      throw Error("unexpected patch");
+    },
+  });
+  const full = (scope: string, revision: number) =>
+    feed.push({ scope, revision, changes: [["s", { flags: revision }]] }, true);
+  full("A:1", 1);
+  feed.reset("B:2");
+  full("B:2", 2);
+  feed.reset("A:3");
+  expect(() => full("A:1", 9)).toThrow();
+  expect(() => full("B:2", 12)).toThrow();
+  expect(feed.revision).toBe(-1);
+  full("A:3", 1);
+  expect(delivered).toEqual([1, 2, 1]);
+});

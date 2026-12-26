@@ -244,7 +244,14 @@ try {
    const registry=createSceneProfiles();
    registry.define("tenant",{minHitRadiusPx:0,showRoom:false});
    const command:EditorCommand={op:"pose",blockId:"a",value:{x:1}};
-   const change=editor.execute([command],0);
+   const base=editor.editBase;
+   // @ts-expect-error edit references are immutable
+   base.revision=0;
+   const change=editor.execute([command],base);
+   editor.execute([],0);
+   const receipt=editor.captureSavePoint();
+   const clean:boolean=editor.markSaved(receipt);
+   void clean;
    if(change){
      syncVenueDocumentFromPlan(toVenueDocument(plan),plan,change);
      // @ts-expect-error changes are immutable

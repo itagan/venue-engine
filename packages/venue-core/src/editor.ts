@@ -236,6 +236,16 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     tool.value = t;
     emit("toolChange");
   }
+  function pruneSelection() {
+    if (ids.value.length) {
+      const validIds =
+        tool.value === "seat"
+          ? new Set(shapes.value.flatMap((o) => o.list.map((s) => s.id)))
+          : new Set(area.value.blocks.map((b) => b.id));
+      const kept = ids.value.filter((id) => validIds.has(id));
+      if (kept.length !== ids.value.length) select(kept);
+    }
+  }
   const historyController = createEditorHistory({
     plan,
     index,
@@ -246,6 +256,20 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     notify,
     onChange(change) {
       lastChangeValue = change;
+      if (change.source === "open") {
+        choose();
+        emit("areaChange");
+      }
+      if (change.source === "commit" || change.source === "cancel") {
+        if (!area.value) index.value = 0;
+        if (
+          change.full ||
+          change.kind === "structure" ||
+          change.kind === "geometry" ||
+          change.source === "cancel"
+        )
+          pruneSelection();
+      }
       emit("change", change);
     },
     onAreaRestored(previousAreaId) {
@@ -254,14 +278,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
         if (previousAreaId !== area.value.id) emit("areaChange");
         return;
       }
-      if (ids.value.length) {
-        const validIds =
-          tool.value === "seat"
-            ? new Set(shapes.value.flatMap((o) => o.list.map((s) => s.id)))
-            : new Set(area.value.blocks.map((b) => b.id));
-        const kept = ids.value.filter((id) => validIds.has(id));
-        select(kept);
-      }
+      pruneSelection();
     },
   });
   const {
@@ -275,46 +292,70 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
   } = historyController;
   function execute(
     commands: readonly EditorCommand[],
-    baseRevision = historyController.revision,
+    baseRevision:
+      | number
+      | Readonly<{
+          documentId: string;
+          revision: number;
+        }> = historyController.base,
   ) {
-    if (baseRevision !== historyController.revision)
+    const initial = historyController.base;
+    if (
+      typeof baseRevision === "number"
+        ? baseRevision !== initial.revision
+        : baseRevision !== initial
+    )
       throw new VenueError("CONFLICT", "编辑修订已变化");
     if (!commands.length) return;
     edit(() => {
       applyCommands(plan.value, commands);
       checkPlanInputs(plan.value);
     });
-    return historyController.revision !== baseRevision
-      ? lastChangeValue
-      : undefined;
+    return historyController.base !== initial ? lastChangeValue : undefined;
   }
+  let saves = new WeakMap<SavePointToken, number>();
+  let issued = 0,
+    confirmed = 0;
   function open(p: Plan, fresh = false) {
-    resetHistory();
-    const beforePlan = plan.value;
+    // Prepare and validate before invalidating the old history or active gesture.
     const nextPlan = clone(p);
-    const change = diffPlanChanges(beforePlan, nextPlan, "open");
-    plan.value = nextPlan;
-    index.value = 0;
-    band.value = p.bands[1]?.id || p.bands[0].id;
-    saved.value = fresh ? "" : JSON.stringify(p);
-    choose();
-    preview.value = false;
-    lastChangeValue = change;
-    emit("areaChange");
-    emit("change", change);
+    checkPlanInputs(nextPlan);
+    const change = diffPlanChanges(plan.value, nextPlan, "open");
+    const initial = fresh ? "" : JSON.stringify(nextPlan);
+    resetHistory(change, () => {
+      saves = new WeakMap();
+      issued = confirmed = 0;
+      plan.value = nextPlan;
+      index.value = 0;
+      band.value = nextPlan.bands[1]?.id || nextPlan.bands[0].id;
+      saved.value = initial;
+      preview.value = false;
+    });
   }
   function captureSavePoint(): SavePointToken {
-    return Object.freeze({
+    historyController.assertSaveAllowed();
+    const token = Object.freeze({
       documentId: plan.value.id,
       snapshot: serialized.value,
     });
+    saves.set(token, ++issued);
+    return token;
   }
   function markSaved(token?: SavePointToken): boolean {
+    historyController.assertSaveAllowed(!!token);
     if (token) {
-      if (token.documentId !== plan.value.id) return false;
+      const order = saves.get(token);
+      if (
+        order === undefined ||
+        order <= confirmed ||
+        token.documentId !== plan.value.id
+      )
+        return false;
+      confirmed = order;
       saved.value = token.snapshot;
     } else {
       saved.value = serialized.value;
+      confirmed = issued;
     }
     return !dirty.value;
   }
@@ -614,7 +655,10 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     exportPlan,
     captureSavePoint,
     markSaved,
-    destroy: () => listeners.clear(),
+    destroy() {
+      saves = new WeakMap();
+      listeners.clear();
+    },
     undo: () => history(),
     redo: () => history(true),
     chosen,
@@ -632,6 +676,10 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     commit,
     edit: editHost,
     execute,
+    /** Retain this exact object for deferred execute calls, including across same-ID reopen. */
+    get editBase() {
+      return historyController.base;
+    },
     get geometryRevision() {
       return historyController.revision;
     },
