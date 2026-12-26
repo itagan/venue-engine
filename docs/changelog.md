@@ -2,6 +2,12 @@
 
 所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。`0.26.0` 已发布至 npm `latest`。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
 
+## [0.28.0-alpha.0]
+
+- **排号条邻区避让感知**：`projectViewerRowRail` 新增跨区块同行间隙计算，在 `ProjectedRowRailItem` 输出 `clearLeftPx`、`clearRightPx` 与 `recommendedSide`，方便宿主在多分区紧邻时自动选择无遮挡一侧放置排号。
+- **标签优先级折叠**：`ProjectLabelsOptions` 新增 `priorityOrder?: ("seat" | "feature" | "entity")[]`，配合 `avoidOverlap: true` 按类别优先级保留关键舞台/分区标签。
+- **底图比例尺校准原语**：`@itagan/venue-engine/geometry` 新增 `calibrateUnderlayScale`，根据参考两点与真实米制长度纯数学计算 `metersPerUnit`、米制宽高及角度。
+
 ## [0.27.0]
 
 - **低倍率全景最小命中热区**：`ViewerOptions` 新增 `minHitRadiusPx`（推荐移动端传 `10`–`14`），在全景低倍率缩放时按 `minHitRadiusPx / scale` 动态扩大世界坐标拾取容差，提升手机端全景直点选座命中率。

@@ -1,5 +1,5 @@
 {
-  "version": "0.27.0",
+  "version": "0.28.0-alpha.0",
   "entryCount": 14,
   "entries": {
     "@itagan/venue-engine": {
@@ -248,6 +248,7 @@
       "values": [
         "DEFAULT_VENUE_ERROR_MESSAGES",
         "VenueError",
+        "calibrateUnderlayScale",
         "clockwiseDegToYawRad",
         "createAlignmentIndex",
         "createMinimapProjection",
@@ -304,6 +305,7 @@
         "SpatialBounds",
         "SpatialIndex",
         "SpatialItem",
+        "UnderlayCalibrationResult",
         "VenueErrorCode",
         "VenueErrorMessages",
         "Viewport",

@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 受控编辑器
 
-`@itagan/venue-engine/objects` · `0.27.0` · [使用指南](/guide/editing) · [入口速查](/guide/api)
+`@itagan/venue-engine/objects` · `0.28.0-alpha.0` · [使用指南](/guide/editing) · [入口速查](/guide/api)
 
 ## 运行时导出
 
