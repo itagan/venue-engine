@@ -66,7 +66,6 @@ describe("structured extension.fields validation", () => {
       id: "ext-doc",
       name: "Expo",
       floors: [{ id: "f1", name: "Hall A", elevation: 0 }],
-      bands: [],
       seats: [],
       entities: [
         {

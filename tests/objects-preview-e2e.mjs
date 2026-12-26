@@ -19,7 +19,7 @@ writeFileSync(
 );
 writeFileSync(
   join(tmp, "main.js"),
-  `import { mountObjectEditor } from ${JSON.stringify("/@fs" + objectsEntry)};
+  `import { mountObjectEditor, createEntityRegistry } from ${JSON.stringify("/@fs" + objectsEntry)};
 const entity = (id, floorId, x, z) => ({
   id, floorId, kind: "object", name: id, position: { x, y: 0, z },
   rotation: 0, width: 2, depth: 2, height: 1,
@@ -30,7 +30,7 @@ const doc = {
   presentation: { metersPerUnit: 0.05, palette: [{ id: "vip", color: "#00aa55" }] },
   floors: [{ id: "f1", name: "F1", elevation: 0 }, { id: "f2", name: "F2", elevation: 4 }],
   entities: [
-    entity("left", "f1", -6, 0), entity("right", "f1", 6, 0),
+    { ...entity("left", "f1", -6, 0), spatial: { pickable: true } }, entity("right", "f1", 6, 0),
     { ...entity("rows", "f1", 0, 6), kind: "rows" },
     entity("upstairs", "f2", 0, 0),
   ],
@@ -41,7 +41,7 @@ const doc = {
   }],
 };
 const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-window.__e = { mountObjectEditor, doc, frame };
+window.__e = { mountObjectEditor, createEntityRegistry, doc, frame };
 window.__ready = true;
 `,
 );
@@ -205,6 +205,9 @@ try {
         commit: (i) => calls.commit.push(i),
         enabled: () => true,
         snap: () => false,
+        entityRegistry: window.__e.createEntityRegistry({
+          object: { defaultPickable: false },
+        }),
         showRoom: false,
         showFeatures: false,
         renderHooks: {
@@ -338,6 +341,17 @@ try {
   assert.ok(
     isRed(await pixel(origin.x, origin.y)),
     "previous ghost kept after invalid batch",
+  );
+
+  // Registry defaults apply to object editing. The explicit left override remains draggable.
+  const right = await sp(6, 0);
+  await page.mouse.click(right.x, right.y);
+  await frame();
+  assert.equal(
+    await page.evaluate(() =>
+      window.__calls.select.some((ids) => ids.includes("right")),
+    ),
+    false,
   );
 
   // Ghost must not intercept picking or change selection/commit history.

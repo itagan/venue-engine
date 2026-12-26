@@ -188,7 +188,9 @@ export function createViewerSpace(
       Number.isFinite(minHitRadiusWorld) && minHitRadiusWorld > 0
         ? minHitRadiusWorld
         : 0;
-    const half = Math.max(9, (theme.seat?.size ?? 0) / 2, minWorld);
+    const baseHalf = Math.max(9, (theme.seat?.size ?? 0) / 2);
+    const expanded = minWorld > baseHalf;
+    const half = Math.max(baseHalf, minWorld);
     const circle = theme.seat?.shape === "circle";
     const reach = half * Math.SQRT2;
     const pad = half > 9 ? reach : 0;
@@ -203,6 +205,9 @@ export function createViewerSpace(
         : spatial.queryPoint(p.x, p.y)
       : shapes.map((_, idx) => idx);
     let fallbackEntity: { entityId: string; kind: string } | undefined;
+    let nearest:
+      { placeId: string; entityId: string; kind: string } | undefined;
+    let distance = Infinity;
     for (let c = candidates.length - 1; c >= 0; c--) {
       const shape = shapes[candidates[c]];
       const b = shape.b;
@@ -213,9 +218,17 @@ export function createViewerSpace(
       if (dx > pad || dy > pad) continue;
       const polygon = polygonPoints(b);
       if (polygon && !insidePolygon(polygon, q, polygonHolePoints(b))) continue;
-      // Preserve original insertion order on overlap. Chunk lookup avoids building
-      // a second 100k-entry hit grid on the first click.
-      let seat: DrawShape["list"][number] | undefined;
+      // Only an enlarged target needs distance ranking. Compare in local units
+      // (rigid transforms) across chunks and blocks, retaining draw order on ties.
+      const consider = (part: DrawShape) => {
+        const seat = seatAt(part, q, half, circle, expanded);
+        if (!seat) return;
+        const d = (q.x - seat.x) ** 2 + (q.y - seat.y) ** 2;
+        if (d < distance) {
+          nearest = { placeId: seat.id, entityId: b.id, kind: b.kind };
+          distance = d;
+        }
+      };
       const chunks = drawIndices.get(floor);
       if (chunks && shape.list.length > size && b.kind === "rows") {
         for (const chunk of chunks.queryRect({
@@ -225,21 +238,22 @@ export function createViewerSpace(
           maxY: p.y + reach,
         })) {
           if (chunk.b !== b) continue;
-          seat = seatAt(chunk, q, half, circle);
-          if (seat) break;
+          consider(chunk);
+          if (nearest && (!expanded || distance === 0)) return nearest;
         }
-      } else seat = seatAt(shape, q, half, circle);
-      if (seat) {
-        return { placeId: seat.id, entityId: b.id, kind: b.kind };
+      } else {
+        consider(shape);
+        if (nearest && (!expanded || distance === 0)) return nearest;
       }
       if (dx > 0 || dy > 0) continue;
       if (selectableAreas.has(b.id)) {
-        return { placeId: b.id, entityId: b.id, kind: b.kind };
+        return nearest ?? { placeId: b.id, entityId: b.id, kind: b.kind };
       }
       if (!fallbackEntity) {
         fallbackEntity = { entityId: b.id, kind: b.kind };
       }
     }
+    if (nearest) return nearest;
     if (fallbackEntity) return fallbackEntity;
     if (featuresEnabled) {
       return hitSpatialFeature(data.features, floor, p, metersPerUnit) ?? {};

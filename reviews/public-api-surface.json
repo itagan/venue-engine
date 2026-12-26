@@ -1,5 +1,5 @@
 {
-  "version": "0.28.0",
+  "version": "0.30.0-rc.1",
   "entryCount": 14,
   "entries": {
     "@itagan/venue-engine": {
@@ -9,6 +9,7 @@
         "VenueError",
         "createSeatStateStore",
         "createSeatStateSync",
+        "createVenueErrorFormatter",
         "createViewer",
         "diffSeatStates",
         "diffVenueDocuments",
@@ -22,7 +23,6 @@
         "readPlan",
         "rebuildEntityFromParametric",
         "seatId",
-        "setVenueErrorMessages",
         "summarizeVenueEntities",
         "syncVenueDocumentFromPlan",
         "toVenueDocument",
@@ -152,6 +152,7 @@
         "EditorChangeKind",
         "EditorChangeSet",
         "EditorChangeSource",
+        "EditorCommand",
         "EditorOptions",
         "EditorTransaction",
         "FanGrip",
@@ -254,6 +255,7 @@
         "createMinimapProjection",
         "createSeatLookup",
         "createSpatialIndex",
+        "createVenueErrorFormatter",
         "documentBounds",
         "entityBounds",
         "fitViewport",
@@ -278,7 +280,6 @@
         "quantizeRotation",
         "rulerTicks",
         "samplePath",
-        "setVenueErrorMessages",
         "shapeBounds",
         "snapBoxTranslation",
         "snapPointToGuides",
@@ -443,13 +444,12 @@
       "values": [
         "createEntityRegistry",
         "createMarkerSync",
+        "createSceneProfiles",
         "createSceneSync",
         "createSceneViewer",
         "createSeatOverlaySync",
         "createSeatStateSync",
-        "defineSceneProfile",
         "diffMarkers",
-        "listSceneProfiles",
         "resolveSceneConfig"
       ],
       "types": [

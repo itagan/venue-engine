@@ -6,6 +6,7 @@ export function createSeatLookup() {
     q: Point,
     half = 9,
     circle = false,
+    preferNearest = false,
   ) {
     if (!Number.isFinite(half) || half <= 0) return;
     const radius = circle ? half : half * Math.SQRT2;
@@ -19,8 +20,26 @@ export function createSeatLookup() {
         t = Math.sin(a);
       return Math.abs(x * c + y * t) < half && Math.abs(y * c - x * t) < half;
     };
+    let best = Infinity;
+    let bestDistance = Infinity;
+    const consider = (n: number) => {
+      if (!preferNearest && n >= best) return;
+      const seat = o.list[n];
+      if (!match(seat)) return;
+      const distance = preferNearest
+        ? (q.x - seat.x) ** 2 + (q.y - seat.y) ** 2
+        : 0;
+      if (distance < bestDistance || (distance === bestDistance && n < best)) {
+        best = n;
+        bestDistance = distance;
+      }
+    };
     // Extremely large custom symbols are cheaper to scan than to enumerate cells.
-    if (o.list.length < 500 || radius > 256) return o.list.find(match);
+    if (o.list.length < 500 || radius > 256) {
+      if (!preferNearest) return o.list.find(match);
+      for (let i = 0; i < o.list.length; i++) consider(i);
+      return o.list[best];
+    }
     let index = cells.get(o);
     if (!index) {
       index = new Map();
@@ -31,7 +50,6 @@ export function createSeatLookup() {
       }
       cells.set(o, index);
     }
-    let best = Infinity;
     for (
       let i = Math.floor((q.x - radius) / 32);
       i <= Math.floor((q.x + radius) / 32);
@@ -42,8 +60,7 @@ export function createSeatLookup() {
         j <= Math.floor((q.y + radius) / 32);
         j++
       )
-        for (const n of index.get(i + ":" + j) ?? [])
-          if (n < best && match(o.list[n])) best = n;
+        for (const n of index.get(i + ":" + j) ?? []) consider(n);
     return o.list[best];
   }
   return seatAt;

@@ -14,6 +14,17 @@ import type { VenueDocument } from "@itagan/venue-model";
 export interface SceneSnapshot {
   document: VenueDocument;
   geometryRevision: number;
+  readonly change?: Readonly<{
+    documentId: string;
+    baseRevision: number;
+    revision: number;
+    source: "commit" | "undo" | "redo";
+    entityIds: readonly string[];
+    seatIds: readonly string[];
+    floorIds: readonly string[];
+    domains: readonly string[];
+    full: boolean;
+  }>;
 }
 export function sceneSnapshot(
   input: unknown,
@@ -372,10 +383,13 @@ export function createSceneSession(
     const lockedLayers = new Set(
       (document.layers ?? []).filter((l) => l.locked).map((l) => l.id),
     );
-    const entityLayer = (id: string) =>
-      document.entities.find((item) => item.id === id)?.layerId;
+    // The index describes the current document, including during undo/redo.
+    // New layer memberships are checked separately against the projected items.
     const isLayerLocked = (id: string) => {
-      const lid = entityLayer(id);
+      if (!lockedLayers.size) return;
+      const index = entities.get(id);
+      const lid =
+        index === undefined ? undefined : document.entities[index].layerId;
       return lid !== undefined && lockedLayers.has(lid) ? lid : undefined;
     };
     const inverse = empty();
@@ -501,14 +515,47 @@ export function createSceneSession(
       throw new VenueError("INVALID_ARGUMENT", errors.join(", "));
     return { next, inverse };
   }
-  function apply(delta: Delta, to: Delta[]) {
+  function apply(
+    delta: Delta,
+    to: Delta[],
+    source: "commit" | "undo" | "redo" = "commit",
+  ) {
     const base = current;
     const { next, inverse } = project(delta);
     if (base !== current)
       throw new VenueError("INVALID_ARGUMENT", "命令执行期间修订已改变");
     to.push(inverse);
     if (to.length > limit) to.shift();
+    const ids = new Set(delta.structure?.ids);
+    const floors = new Set<string>();
+    for (const item of delta.entities.values()) {
+      ids.add(item.id);
+      floors.add(item.floorId);
+    }
+    for (const seat of delta.seats.values()) {
+      ids.add(seat.entityId);
+      floors.add(seat.floorId);
+    }
+    if (delta.structure)
+      for (const doc of [base.document, next])
+        for (const e of doc.entities) if (ids.has(e.id)) floors.add(e.floorId);
+    const domains: string[] = [];
+    if (delta.structure) domains.push("structure");
+    if (delta.entities.size || delta.seats.size) domains.push("pose");
+    if (delta.parts?.length) domains.push("geometry");
+    if (delta.grouping) domains.push("groups");
     current = Object.freeze({
+      change: Object.freeze({
+        documentId: next.id,
+        source,
+        baseRevision: base.geometryRevision,
+        revision: base.geometryRevision + 1,
+        entityIds: Object.freeze([...ids]),
+        seatIds: Object.freeze(Array.from(delta.seats.values(), (s) => s.id)),
+        floorIds: Object.freeze([...floors]),
+        domains: Object.freeze(domains),
+        full: !!delta.grouping || !!delta.structure,
+      }),
       document: next,
       geometryRevision: base.geometryRevision + 1,
     });
@@ -518,7 +565,11 @@ export function createSceneSession(
   function history(revision: number, from: Delta[], to: Delta[]) {
     check(revision);
     if (!from.length) return current;
-    const result = apply(from[from.length - 1], to);
+    const result = apply(
+      from[from.length - 1],
+      to,
+      from === past ? "undo" : "redo",
+    );
     from.pop();
     return result;
   }

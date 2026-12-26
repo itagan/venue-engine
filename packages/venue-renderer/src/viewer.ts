@@ -97,7 +97,7 @@ export type {
   ViewerViewportMetrics,
   ViewerViewportState,
 };
-import { projectDocument } from "./project";
+import { projectDocument, validateRegistration } from "./project";
 import {
   computeViewportMetrics,
   sanitizeFitOptions,
@@ -258,6 +258,7 @@ export function createPixiViewer(
   let initialized = false;
   let floor = model.floorId;
   let cameraOptions: ViewerCameraOptions = { ...options.camera };
+  let backendInfo: import("./render-adapter").RenderBackendInfo | undefined;
   let activeBackend: import("./render-adapter").RenderBackendType | undefined;
   const initialLayerVisibility: LayerVisibility = {
     ...(options.showRoom === false ? { room: false } : {}),
@@ -442,7 +443,17 @@ export function createPixiViewer(
   function trimCaches() {
     if (!closed) cache.trimCaches(document.hidden);
   }
+  const unsubscribe = options.entityRegistry?.subscribe(() => {
+    for (const e of data.entities)
+      validateRegistration(e, options.entityRegistry);
+    cache.reset();
+    layers.invalidate();
+    overlays.invalidate();
+    contentRevision++;
+    redraw(true);
+  });
   function destroy() {
+    unsubscribe?.();
     if (closed) return;
     closed = true;
     if (canvasEl) {
@@ -546,6 +557,7 @@ export function createPixiViewer(
       view = mounted.view;
       pointers = mounted.pointers;
       camera = mounted.camera;
+      backendInfo = mounted.backendInfo;
       activeBackend = mounted.backendInfo.backend;
     } catch (error) {
       events.emitError(error);
@@ -743,6 +755,15 @@ export function createPixiViewer(
     },
     getCameraOptions(): Readonly<ViewerCameraOptions> {
       return { ...cameraOptions };
+    },
+    getRenderBackendInfo() {
+      return backendInfo
+        ? {
+            ...backendInfo,
+            requested: options.renderBackend ?? "auto",
+            fallbackFrom: backendInfo.fallbackFrom?.slice(),
+          }
+        : undefined;
     },
     getRenderBackend() {
       return activeBackend;

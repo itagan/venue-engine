@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { BoxGeometry, CylinderGeometry, Raycaster, Vector3 } from "three";
+import {
+  InstancedMesh,
+  BoxGeometry,
+  CylinderGeometry,
+  Raycaster,
+  Vector3,
+} from "three";
 import {
   createThreeVenue,
   resolveEntityAssetKey,
@@ -47,7 +53,6 @@ function makeBaseDoc(): VenueDocument {
       rotation: "clockwise-degrees",
     },
     floors,
-    bands: [],
     entities,
     seats,
   };
@@ -221,11 +226,9 @@ describe("createThreeVenue", () => {
     });
     scene.switchFloor("a");
 
-    const mesh = scene.group.children[0].children[0] as {
-      geometry: unknown;
-      boundingBox: { isEmpty: () => boolean } | null;
-      instanceColor?: { array: Float32Array };
-    };
+    const mesh = scene.group.children[0].children[0];
+    if (!(mesh instanceof InstancedMesh))
+      throw new Error("Expected an instanced asset");
     expect(mesh.geometry).toBe(geomCustom);
     expect(mesh.boundingBox?.isEmpty()).toBe(false);
 
@@ -260,7 +263,6 @@ describe("createThreeVenue", () => {
         name: id.toUpperCase(),
         elevation: i * 5,
       })),
-      bands: [],
       entities: floorIds.map((id, i) => ({
         id: `row-${id}`,
         floorId: id,

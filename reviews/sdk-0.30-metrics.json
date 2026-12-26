@@ -1,0 +1,681 @@
+{
+  "method": "Five pairs of separate Node processes, baseline then candidate. Each operation has 3 warmups and 11 measured calls. runMediansMs contains per-run medians and medianMs gives their median. Synthetic single floor, 10 seats per entity.",
+  "baseline": {
+    "node": "v22.22.1",
+    "cpu": "Apple M4",
+    "diagnostics": {
+      "mixed": {
+        "initial": 8,
+        "dirty": [
+          "B0"
+        ],
+        "cached": 8,
+        "incremental": 16,
+        "full": 15
+      },
+      "leakedMove": 1,
+      "duplicateRejectedByValidator": true,
+      "profileLimitAfterReturnMutation": 9,
+      "rebuild": {
+        "retained": 8,
+        "moved": 8,
+        "aisles": [
+          2,
+          0
+        ],
+        "labels": [
+          [
+            "1",
+            "3",
+            "5",
+            "7"
+          ],
+          [
+            "1",
+            "2",
+            "3",
+            "4"
+          ]
+        ]
+      }
+    },
+    "medianMs": [
+      {
+        "entities": 100,
+        "seats": 1000,
+        "hostEdit": 0.37,
+        "nudge": 0.396,
+        "viewer": 0.35,
+        "projectOne": 0.1,
+        "sync100AndRestore": 0.32,
+        "patch100AndRestore": 0.033,
+        "previewAll": 1.749
+      },
+      {
+        "entities": 500,
+        "seats": 5000,
+        "hostEdit": 1.802,
+        "nudge": 1.805,
+        "viewer": 1.082,
+        "projectOne": 0.39,
+        "sync100AndRestore": 0.699,
+        "patch100AndRestore": 0.032,
+        "previewAll": 29.75
+      },
+      {
+        "entities": 1000,
+        "seats": 10000,
+        "hostEdit": 3.55,
+        "nudge": 3.471,
+        "viewer": 2.2,
+        "projectOne": 0.222,
+        "sync100AndRestore": 1.439,
+        "patch100AndRestore": 0.017,
+        "previewAll": 114.41
+      }
+    ],
+    "runMediansMs": [
+      [
+        {
+          "entities": 100,
+          "seats": 1000,
+          "hostEdit": 0.418,
+          "nudge": 0.38,
+          "viewer": 0.352,
+          "projectOne": 0.093,
+          "sync100AndRestore": 0.311,
+          "patch100AndRestore": 0.032,
+          "previewAll": 1.718
+        },
+        {
+          "entities": 500,
+          "seats": 5000,
+          "hostEdit": 1.789,
+          "nudge": 1.805,
+          "viewer": 1.093,
+          "projectOne": 0.378,
+          "sync100AndRestore": 0.635,
+          "patch100AndRestore": 0.032,
+          "previewAll": 29.75
+        },
+        {
+          "entities": 1000,
+          "seats": 10000,
+          "hostEdit": 3.55,
+          "nudge": 3.471,
+          "viewer": 2.167,
+          "projectOne": 0.222,
+          "sync100AndRestore": 1.448,
+          "patch100AndRestore": 0.017,
+          "previewAll": 113.14
+        }
+      ],
+      [
+        {
+          "entities": 100,
+          "seats": 1000,
+          "hostEdit": 0.383,
+          "nudge": 0.399,
+          "viewer": 0.352,
+          "projectOne": 0.103,
+          "sync100AndRestore": 0.32,
+          "patch100AndRestore": 0.034,
+          "previewAll": 1.737
+        },
+        {
+          "entities": 500,
+          "seats": 5000,
+          "hostEdit": 1.802,
+          "nudge": 1.794,
+          "viewer": 1.076,
+          "projectOne": 0.391,
+          "sync100AndRestore": 0.699,
+          "patch100AndRestore": 0.032,
+          "previewAll": 29.892
+        },
+        {
+          "entities": 1000,
+          "seats": 10000,
+          "hostEdit": 3.448,
+          "nudge": 3.416,
+          "viewer": 2.2,
+          "projectOne": 0.223,
+          "sync100AndRestore": 1.451,
+          "patch100AndRestore": 0.017,
+          "previewAll": 114.41
+        }
+      ],
+      [
+        {
+          "entities": 100,
+          "seats": 1000,
+          "hostEdit": 0.369,
+          "nudge": 0.398,
+          "viewer": 0.347,
+          "projectOne": 0.1,
+          "sync100AndRestore": 0.322,
+          "patch100AndRestore": 0.033,
+          "previewAll": 1.758
+        },
+        {
+          "entities": 500,
+          "seats": 5000,
+          "hostEdit": 1.836,
+          "nudge": 1.822,
+          "viewer": 1.09,
+          "projectOne": 0.403,
+          "sync100AndRestore": 0.718,
+          "patch100AndRestore": 0.033,
+          "previewAll": 29.748
+        },
+        {
+          "entities": 1000,
+          "seats": 10000,
+          "hostEdit": 3.633,
+          "nudge": 3.592,
+          "viewer": 2.263,
+          "projectOne": 0.237,
+          "sync100AndRestore": 1.435,
+          "patch100AndRestore": 0.016,
+          "previewAll": 114.482
+        }
+      ],
+      [
+        {
+          "entities": 100,
+          "seats": 1000,
+          "hostEdit": 0.37,
+          "nudge": 0.381,
+          "viewer": 0.349,
+          "projectOne": 0.087,
+          "sync100AndRestore": 0.315,
+          "patch100AndRestore": 0.033,
+          "previewAll": 1.835
+        },
+        {
+          "entities": 500,
+          "seats": 5000,
+          "hostEdit": 1.884,
+          "nudge": 1.854,
+          "viewer": 1.082,
+          "projectOne": 0.39,
+          "sync100AndRestore": 0.58,
+          "patch100AndRestore": 0.032,
+          "previewAll": 29.743
+        },
+        {
+          "entities": 1000,
+          "seats": 10000,
+          "hostEdit": 3.554,
+          "nudge": 3.476,
+          "viewer": 2.226,
+          "projectOne": 0.218,
+          "sync100AndRestore": 1.439,
+          "patch100AndRestore": 0.016,
+          "previewAll": 113.237
+        }
+      ],
+      [
+        {
+          "entities": 100,
+          "seats": 1000,
+          "hostEdit": 0.351,
+          "nudge": 0.396,
+          "viewer": 0.35,
+          "projectOne": 0.101,
+          "sync100AndRestore": 0.322,
+          "patch100AndRestore": 0.034,
+          "previewAll": 1.749
+        },
+        {
+          "entities": 500,
+          "seats": 5000,
+          "hostEdit": 1.712,
+          "nudge": 1.733,
+          "viewer": 1.047,
+          "projectOne": 0.387,
+          "sync100AndRestore": 0.712,
+          "patch100AndRestore": 0.035,
+          "previewAll": 29.766
+        },
+        {
+          "entities": 1000,
+          "seats": 10000,
+          "hostEdit": 3.463,
+          "nudge": 3.439,
+          "viewer": 2.183,
+          "projectOne": 0.219,
+          "sync100AndRestore": 1.405,
+          "patch100AndRestore": 0.017,
+          "previewAll": 115.615
+        }
+      ]
+    ],
+    "isolated": {
+      "projectOne": [
+        {
+          "operation": "projectOne",
+          "loops": 1000,
+          "meanMs": 0.22741,
+          "heapDelta": 2606544,
+          "gcCount": 78,
+          "gcMs": 10.675
+        },
+        {
+          "operation": "projectOne",
+          "loops": 1000,
+          "meanMs": 0.223653,
+          "heapDelta": 5132168,
+          "gcCount": 79,
+          "gcMs": 10.84
+        },
+        {
+          "operation": "projectOne",
+          "loops": 1000,
+          "meanMs": 0.224425,
+          "heapDelta": 4925440,
+          "gcCount": 79,
+          "gcMs": 10.722
+        },
+        {
+          "operation": "projectOne",
+          "loops": 1000,
+          "meanMs": 0.229482,
+          "heapDelta": 3894976,
+          "gcCount": 78,
+          "gcMs": 11.772
+        },
+        {
+          "operation": "projectOne",
+          "loops": 1000,
+          "meanMs": 0.230784,
+          "heapDelta": 5994576,
+          "gcCount": 79,
+          "gcMs": 13.369
+        }
+      ],
+      "patch100AndRestore": [
+        {
+          "operation": "patch100AndRestore",
+          "loops": 10000,
+          "meanMs": 0.016331,
+          "heapDelta": 44941520,
+          "gcCount": 26,
+          "gcMs": 4.54
+        },
+        {
+          "operation": "patch100AndRestore",
+          "loops": 10000,
+          "meanMs": 0.016667,
+          "heapDelta": 45724872,
+          "gcCount": 26,
+          "gcMs": 5.761
+        },
+        {
+          "operation": "patch100AndRestore",
+          "loops": 10000,
+          "meanMs": 0.016673,
+          "heapDelta": 71124936,
+          "gcCount": 25,
+          "gcMs": 5.745
+        },
+        {
+          "operation": "patch100AndRestore",
+          "loops": 10000,
+          "meanMs": 0.016772,
+          "heapDelta": 45833008,
+          "gcCount": 26,
+          "gcMs": 6.333
+        },
+        {
+          "operation": "patch100AndRestore",
+          "loops": 10000,
+          "meanMs": 0.016637,
+          "heapDelta": 45533496,
+          "gcCount": 26,
+          "gcMs": 5.984
+        }
+      ]
+    }
+  },
+  "candidate": {
+    "node": "v22.22.1",
+    "cpu": "Apple M4",
+    "diagnostics": {
+      "mixed": {
+        "initial": 8,
+        "dirty": [
+          "B0",
+          "B1"
+        ],
+        "cached": 7,
+        "incremental": 15,
+        "full": 15
+      },
+      "leakedMove": 0,
+      "duplicateRejectedByValidator": true,
+      "profileLimitAfterReturnMutation": 8,
+      "rebuild": {
+        "retained": 8,
+        "moved": 8,
+        "aisles": [
+          2,
+          0
+        ],
+        "labels": [
+          [
+            "1",
+            "3",
+            "5",
+            "7"
+          ],
+          [
+            "1",
+            "2",
+            "3",
+            "4"
+          ]
+        ]
+      }
+    },
+    "medianMs": [
+      {
+        "entities": 100,
+        "seats": 1000,
+        "hostEdit": 0.501,
+        "nudge": 0.392,
+        "viewer": 0.355,
+        "projectOne": 0.101,
+        "sync100AndRestore": 0.308,
+        "patch100AndRestore": 0.035,
+        "previewAll": 0.625
+      },
+      {
+        "entities": 500,
+        "seats": 5000,
+        "hostEdit": 2.297,
+        "nudge": 1.774,
+        "viewer": 1.066,
+        "projectOne": 0.386,
+        "sync100AndRestore": 0.62,
+        "patch100AndRestore": 0.033,
+        "previewAll": 3.176
+      },
+      {
+        "entities": 1000,
+        "seats": 10000,
+        "hostEdit": 4.422,
+        "nudge": 3.475,
+        "viewer": 2.151,
+        "projectOne": 0.309,
+        "sync100AndRestore": 1.457,
+        "patch100AndRestore": 0.033,
+        "previewAll": 6.467
+      }
+    ],
+    "runMediansMs": [
+      [
+        {
+          "entities": 100,
+          "seats": 1000,
+          "hostEdit": 0.524,
+          "nudge": 0.372,
+          "viewer": 0.387,
+          "projectOne": 0.089,
+          "sync100AndRestore": 0.315,
+          "patch100AndRestore": 0.036,
+          "previewAll": 0.625
+        },
+        {
+          "entities": 500,
+          "seats": 5000,
+          "hostEdit": 2.279,
+          "nudge": 1.768,
+          "viewer": 1.05,
+          "projectOne": 0.386,
+          "sync100AndRestore": 0.647,
+          "patch100AndRestore": 0.033,
+          "previewAll": 3.114
+        },
+        {
+          "entities": 1000,
+          "seats": 10000,
+          "hostEdit": 4.422,
+          "nudge": 3.424,
+          "viewer": 2.151,
+          "projectOne": 0.22,
+          "sync100AndRestore": 1.384,
+          "patch100AndRestore": 0.037,
+          "previewAll": 6.737
+        }
+      ],
+      [
+        {
+          "entities": 100,
+          "seats": 1000,
+          "hostEdit": 0.534,
+          "nudge": 0.403,
+          "viewer": 0.389,
+          "projectOne": 0.098,
+          "sync100AndRestore": 0.306,
+          "patch100AndRestore": 0.035,
+          "previewAll": 0.634
+        },
+        {
+          "entities": 500,
+          "seats": 5000,
+          "hostEdit": 2.394,
+          "nudge": 1.774,
+          "viewer": 1.074,
+          "projectOne": 0.394,
+          "sync100AndRestore": 0.62,
+          "patch100AndRestore": 0.032,
+          "previewAll": 2.887
+        },
+        {
+          "entities": 1000,
+          "seats": 10000,
+          "hostEdit": 4.442,
+          "nudge": 3.482,
+          "viewer": 2.089,
+          "projectOne": 0.222,
+          "sync100AndRestore": 1.366,
+          "patch100AndRestore": 0.019,
+          "previewAll": 5.767
+        }
+      ],
+      [
+        {
+          "entities": 100,
+          "seats": 1000,
+          "hostEdit": 0.501,
+          "nudge": 0.401,
+          "viewer": 0.355,
+          "projectOne": 0.103,
+          "sync100AndRestore": 0.307,
+          "patch100AndRestore": 0.032,
+          "previewAll": 0.64
+        },
+        {
+          "entities": 500,
+          "seats": 5000,
+          "hostEdit": 2.281,
+          "nudge": 1.808,
+          "viewer": 1.05,
+          "projectOne": 0.381,
+          "sync100AndRestore": 0.608,
+          "patch100AndRestore": 0.033,
+          "previewAll": 3.227
+        },
+        {
+          "entities": 1000,
+          "seats": 10000,
+          "hostEdit": 4.385,
+          "nudge": 3.475,
+          "viewer": 2.127,
+          "projectOne": 0.451,
+          "sync100AndRestore": 1.469,
+          "patch100AndRestore": 0.033,
+          "previewAll": 5.753
+        }
+      ],
+      [
+        {
+          "entities": 100,
+          "seats": 1000,
+          "hostEdit": 0.48,
+          "nudge": 0.383,
+          "viewer": 0.354,
+          "projectOne": 0.101,
+          "sync100AndRestore": 0.308,
+          "patch100AndRestore": 0.034,
+          "previewAll": 0.615
+        },
+        {
+          "entities": 500,
+          "seats": 5000,
+          "hostEdit": 2.373,
+          "nudge": 1.823,
+          "viewer": 1.102,
+          "projectOne": 0.386,
+          "sync100AndRestore": 0.652,
+          "patch100AndRestore": 0.032,
+          "previewAll": 3.176
+        },
+        {
+          "entities": 1000,
+          "seats": 10000,
+          "hostEdit": 4.514,
+          "nudge": 3.55,
+          "viewer": 2.184,
+          "projectOne": 0.309,
+          "sync100AndRestore": 1.491,
+          "patch100AndRestore": 0.033,
+          "previewAll": 6.505
+        }
+      ],
+      [
+        {
+          "entities": 100,
+          "seats": 1000,
+          "hostEdit": 0.486,
+          "nudge": 0.392,
+          "viewer": 0.355,
+          "projectOne": 0.107,
+          "sync100AndRestore": 0.326,
+          "patch100AndRestore": 0.035,
+          "previewAll": 0.619
+        },
+        {
+          "entities": 500,
+          "seats": 5000,
+          "hostEdit": 2.297,
+          "nudge": 1.766,
+          "viewer": 1.066,
+          "projectOne": 0.373,
+          "sync100AndRestore": 0.606,
+          "patch100AndRestore": 0.033,
+          "previewAll": 3.209
+        },
+        {
+          "entities": 1000,
+          "seats": 10000,
+          "hostEdit": 4.33,
+          "nudge": 3.447,
+          "viewer": 2.203,
+          "projectOne": 0.513,
+          "sync100AndRestore": 1.457,
+          "patch100AndRestore": 0.033,
+          "previewAll": 6.467
+        }
+      ]
+    ],
+    "isolated": {
+      "projectOne": [
+        {
+          "operation": "projectOne",
+          "loops": 1000,
+          "meanMs": 0.219294,
+          "heapDelta": 2606864,
+          "gcCount": 78,
+          "gcMs": 12.59
+        },
+        {
+          "operation": "projectOne",
+          "loops": 1000,
+          "meanMs": 0.218767,
+          "heapDelta": 4922440,
+          "gcCount": 78,
+          "gcMs": 12.437
+        },
+        {
+          "operation": "projectOne",
+          "loops": 1000,
+          "meanMs": 0.215501,
+          "heapDelta": 4665400,
+          "gcCount": 78,
+          "gcMs": 12.51
+        },
+        {
+          "operation": "projectOne",
+          "loops": 1000,
+          "meanMs": 0.254906,
+          "heapDelta": 40168928,
+          "gcCount": 90,
+          "gcMs": 36.484
+        },
+        {
+          "operation": "projectOne",
+          "loops": 1000,
+          "meanMs": 0.217535,
+          "heapDelta": 4147240,
+          "gcCount": 78,
+          "gcMs": 13.303
+        }
+      ],
+      "patch100AndRestore": [
+        {
+          "operation": "patch100AndRestore",
+          "loops": 10000,
+          "meanMs": 0.016753,
+          "heapDelta": -20650128,
+          "gcCount": 25,
+          "gcMs": 6.164
+        },
+        {
+          "operation": "patch100AndRestore",
+          "loops": 10000,
+          "meanMs": 0.016449,
+          "heapDelta": 61736864,
+          "gcCount": 26,
+          "gcMs": 4.31
+        },
+        {
+          "operation": "patch100AndRestore",
+          "loops": 10000,
+          "meanMs": 0.016843,
+          "heapDelta": -18948824,
+          "gcCount": 26,
+          "gcMs": 7.203
+        },
+        {
+          "operation": "patch100AndRestore",
+          "loops": 10000,
+          "meanMs": 0.016819,
+          "heapDelta": 61910048,
+          "gcCount": 26,
+          "gcMs": 6.135
+        },
+        {
+          "operation": "patch100AndRestore",
+          "loops": 10000,
+          "meanMs": 0.016593,
+          "heapDelta": -23415648,
+          "gcCount": 26,
+          "gcMs": 6.195
+        }
+      ]
+    }
+  },
+  "isolatedMethod": "Per operation, 5 pairs of independent processes, switching order each pair. Warmup is 20% of timed loop count. heapDelta is net heap change in bytes, not total allocations. GC events during the timed loop are observed via perf_hooks."
+}

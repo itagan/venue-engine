@@ -69,11 +69,7 @@ describe("computeAlignShifts", () => {
   it("aligns multiple selected blocks to their combined center", () => {
     const a = block("stage", "S1", 0, 0, "band-1", { w: 100, h: 40 });
     const b = block("stage", "S2", 200, 0, "band-1", { w: 100, h: 40 });
-    const shapes = [a, b].map((item) => ({
-      b: item,
-      list: [],
-      ...geometry(item),
-    }));
+    const shapes = [a, b].map((item) => geometry(item));
     const shifts = computeAlignShifts(
       shapes,
       new Set([a.id, b.id]),
@@ -87,7 +83,7 @@ describe("computeAlignShifts", () => {
 
   it("returns empty shifts when fewer than two units are selected", () => {
     const a = block("stage", "S1", 0, 0, "band-1");
-    const shapes = [{ b: a, list: [], ...geometry(a) }];
+    const shapes = [geometry(a)];
     expect(computeAlignShifts(shapes, new Set([a.id]), "x", "center")).toEqual(
       [],
     );
@@ -99,6 +95,7 @@ describe("createStandActions via createEditor", () => {
     const messages: string[] = [];
     const doc: Plan = {
       id: "stand-demo",
+      version: 1,
       name: "Stand Demo",
       metersPerUnit: 0.025,
       bands: [{ id: "b1", name: "Standard", color: "#0f766e" }],

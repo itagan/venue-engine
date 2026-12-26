@@ -12,6 +12,8 @@ export type WorkerSolverOptions = {
   maxConcurrency?: number;
   /** Maximum queued jobs waiting when at `maxConcurrency` (defaults to unlimited). */
   maxQueue?: number;
+  /** Called for dispatched jobs after releasing their slot, including rejected jobs. */
+  onTiming?: (sample: { queueMs: number; executionMs: number }) => void;
 };
 
 type Job = {
@@ -53,6 +55,7 @@ export function workerSolver(
     poolSize = 0,
     maxConcurrency = 0,
     maxQueue = Infinity,
+    onTiming,
   }: WorkerSolverOptions = {},
 ): WorkerSolver {
   if (!Number.isSafeInteger(poolSize) || poolSize < 0)
@@ -125,61 +128,91 @@ export function workerSolver(
     if (!Number.isFinite(timeoutMs) || timeoutMs < 0 || timeoutMs > 2147483647)
       throw new VenueError("INVALID_ARGUMENT", "超时时间无效");
 
+    const queued = performance.now();
     await acquireSlot(signal);
-    if (disposed) {
-      releaseSlot();
-      throw new VenueError("DISPOSED", "Worker 求解器已释放");
-    }
-
-    const requestId = nextRequestId++;
-    const worker = idle.pop() ?? factory();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let abort = () => {};
-    let healthy = false;
+    const dispatched = performance.now();
+    // Acquiring a slot yields even when capacity is immediately available.
+    // The outer guard also covers a failed factory or worker teardown.
     try {
-      const response = await new Promise<Reply>((resolve, reject) => {
-        abort = () => reject(signal?.reason);
-        signal?.addEventListener("abort", abort, { once: true });
-        timer = setTimeout(
-          () => reject(new DOMException("排座超时", "TimeoutError")),
-          timeoutMs,
-        );
-        worker.onmessage = ({ data }: { data: Reply }) => {
-          // Ignore stale replies from earlier aborted/timed-out requests.
-          if (
-            data &&
-            typeof data === "object" &&
-            data.requestId !== undefined &&
-            data.requestId !== requestId
-          ) {
-            return;
-          }
-          resolve(data);
-        };
-        worker.onerror = (e) => reject(new Error(e.message));
-        worker.onmessageerror = () => reject(new Error("排座响应无法反序列化"));
-        worker.postMessage({ input, timeoutMs, requestId } satisfies Job);
-      });
+      if (disposed) throw new VenueError("DISPOSED", "Worker 求解器已释放");
       signal?.throwIfAborted();
-      if ("error" in response) {
-        healthy = true;
-        throw Object.assign(new Error(response.error.message), {
-          name: response.error.name,
+      const worker = idle.pop() ?? factory();
+      const requestId = nextRequestId++;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let abort = () => {};
+      let healthy = false;
+      try {
+        signal?.throwIfAborted();
+        const response = await new Promise<Reply>((resolve, reject) => {
+          abort = () => reject(signal?.reason);
+          signal?.addEventListener("abort", abort, { once: true });
+          timer = setTimeout(
+            () => reject(new DOMException("排座超时", "TimeoutError")),
+            timeoutMs,
+          );
+          worker.onmessage = ({ data }: { data: Reply }) => {
+            if (
+              !data ||
+              typeof data !== "object" ||
+              (poolSize > 0 && !Number.isSafeInteger(data.requestId))
+            ) {
+              reject(
+                new VenueError(
+                  "SOLVER_ERROR",
+                  "Worker 响应缺少有效的 requestId",
+                ),
+              );
+              return;
+            }
+            // Ignore stale replies from earlier aborted/timed-out requests.
+            if (
+              data &&
+              typeof data === "object" &&
+              data.requestId !== undefined &&
+              data.requestId !== requestId
+            ) {
+              return;
+            }
+            resolve(data);
+          };
+          worker.onerror = (e) => reject(new Error(e.message));
+          worker.onmessageerror = () =>
+            reject(new Error("排座响应无法反序列化"));
+          worker.postMessage({ input, timeoutMs, requestId } satisfies Job);
         });
+        signal?.throwIfAborted();
+        if ("error" in response) {
+          healthy = true;
+          throw Object.assign(new Error(response.error.message), {
+            name: response.error.name,
+          });
+        }
+        validate(input, response.result);
+        healthy = true;
+        return response.result;
+      } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", abort);
+        if (healthy && !disposed && idle.length < poolSize) {
+          worker.onmessage = worker.onerror = worker.onmessageerror = null;
+          idle.push(worker);
+        } else {
+          worker.terminate();
+        }
       }
-      validate(input, response.result);
-      healthy = true;
-      return response.result;
     } finally {
-      clearTimeout(timer);
-      signal?.removeEventListener("abort", abort);
-      if (healthy && !disposed && idle.length < poolSize) {
-        worker.onmessage = worker.onerror = worker.onmessageerror = null;
-        idle.push(worker);
-      } else {
-        worker.terminate();
-      }
       releaseSlot();
+      if (onTiming) {
+        const end = performance.now();
+        try {
+          onTiming({
+            queueMs: dispatched - queued,
+            executionMs: end - dispatched,
+          });
+        } catch (error) {
+          console.error(error);
+        }
+      }
     }
   };
 

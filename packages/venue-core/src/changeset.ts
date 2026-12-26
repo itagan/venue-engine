@@ -1,4 +1,4 @@
-import type { Block, Plan } from "@itagan/venue-model";
+import { seatId, type Block, type Plan } from "@itagan/venue-model";
 
 export type EditorChangeKind =
   "pose" | "style" | "geometry" | "structure" | "area" | "meta" | "reset";
@@ -7,6 +7,13 @@ export type EditorChangeSource =
   "commit" | "preview" | "cancel" | "undo" | "redo" | "open";
 
 export interface EditorChangeSet {
+  readonly documentId: string;
+  readonly baseRevision: number;
+  readonly revision: number;
+  readonly domains: readonly EditorChangeKind[];
+  readonly full: boolean;
+  /** Explicitly changed overrides. For topology and pose changes, invalidate whole blockIds. */
+  readonly seatIds: readonly string[];
   readonly kind: EditorChangeKind;
   readonly source: EditorChangeSource;
   readonly areaIds: readonly string[];
@@ -52,6 +59,41 @@ function deepEqual(a: unknown, b: unknown): boolean {
   return true;
 }
 
+/**
+ * A host edit can mutate nested values in place. Replace changed container
+ * references so both reactive hosts and the reference-based shape cache
+ * observe the edit, without replacing the host's block instance.
+ */
+export function refreshGeometryInputs(
+  before: Plan,
+  after: Plan,
+  reverted?: ReadonlySet<string>,
+) {
+  const previous = new Map(
+    before.areas.flatMap((a) => a.blocks.map((b) => [b.id, b] as const)),
+  );
+  for (const area of after.areas) {
+    for (const block of area.blocks) {
+      const old = previous.get(block.id);
+      if (!old) continue;
+      for (const key of [
+        "overrides",
+        "seatIds",
+        "rowBands",
+        "polygon",
+        "path",
+      ] as const) {
+        const value = block[key];
+        if (value && (reverted?.has(block.id) || !deepEqual(old[key], value))) {
+          Object.assign(block, {
+            [key]: Array.isArray(value) ? value.slice() : { ...value },
+          });
+        }
+      }
+    }
+  }
+}
+
 const POSE_KEYS = new Set(["x", "y", "z", "rotation"]);
 const STYLE_KEYS = new Set(["band", "color", "rowBands"]);
 
@@ -91,32 +133,39 @@ function classifyOverridesChange(
 function classifyBlockChange(
   prev: Block,
   next: Block,
-): "none" | "pose" | "style" | "geometry" {
-  if (prev === next) return "none";
-  let pose = false;
-  let style = false;
+  domains: Set<EditorChangeKind>,
+  seatIds: Set<string>,
+) {
+  if (prev === next) return false;
+  let changed = false;
   const rp = prev as unknown as Record<string, unknown>;
   const rn = next as unknown as Record<string, unknown>;
   const keys = new Set([...Object.keys(rp), ...Object.keys(rn)]);
   for (const k of keys) {
     if (k === "overrides") {
       const ov = classifyOverridesChange(prev.overrides, next.overrides);
-      if (ov === "geometry") return "geometry";
-      if (ov === "style") style = true;
+      if (ov !== "none") {
+        changed = true;
+        domains.add(ov);
+        for (const key of new Set([
+          ...Object.keys(prev.overrides),
+          ...Object.keys(next.overrides),
+        ])) {
+          const from = prev.overrides[key],
+            to = next.overrides[key];
+          if (!deepEqual(from, to)) seatIds.add(seatId(next, key));
+          if (from?.band !== to?.band) domains.add("style");
+        }
+      }
       continue;
     }
     if (deepEqual(rp[k], rn[k])) continue;
-    if (POSE_KEYS.has(k)) {
-      pose = true;
-    } else if (STYLE_KEYS.has(k)) {
-      style = true;
-    } else {
-      return "geometry";
-    }
+    changed = true;
+    domains.add(
+      POSE_KEYS.has(k) ? "pose" : STYLE_KEYS.has(k) ? "style" : "geometry",
+    );
   }
-  if (pose) return "pose";
-  if (style) return "style";
-  return "none";
+  return changed;
 }
 
 /**
@@ -128,9 +177,20 @@ export function diffPlanChanges(
   after: Readonly<Plan>,
   source: EditorChangeSource,
   label?: string,
+  baseRevision = 0,
 ): EditorChangeSet {
+  const revision =
+    baseRevision +
+    Number(source === "commit" || source === "undo" || source === "redo");
+  const common = { documentId: after.id, baseRevision, revision };
+  const domains = new Set<EditorChangeKind>();
+  const seatIds = new Set<string>();
   if (source === "open") {
     return Object.freeze({
+      ...common,
+      full: true,
+      seatIds: Object.freeze([]),
+      domains: Object.freeze(["reset"] as const),
       kind: "reset" as const,
       source,
       areaIds: Object.freeze(after.areas.map((a) => a.id)),
@@ -143,9 +203,7 @@ export function diffPlanChanges(
   const blockIds = new Set<string>();
   let areaChanged = before.areas.length !== after.areas.length;
   let structureChanged = false;
-  let geometryChanged = false;
-  let poseChanged = false;
-  let styleChanged = !deepEqual(before.bands, after.bands);
+  if (!deepEqual(before.bands, after.bands)) domains.add("style");
 
   const beforeAreas = new Map(before.areas.map((a) => [a.id, a]));
   const afterAreas = new Map(after.areas.map((a) => [a.id, a]));
@@ -196,13 +254,9 @@ export function diffPlanChanges(
         areaIds.add(nextArea.id);
         blockIds.add(nb.id);
       }
-      const cls = classifyBlockChange(pb, nb);
-      if (cls !== "none") {
+      if (classifyBlockChange(pb, nb, domains, seatIds)) {
         areaIds.add(nextArea.id);
         blockIds.add(nb.id);
-        if (cls === "geometry") geometryChanged = true;
-        else if (cls === "pose") poseChanged = true;
-        else if (cls === "style") styleChanged = true;
       }
     }
   }
@@ -215,14 +269,29 @@ export function diffPlanChanges(
     }
   }
 
+  if (areaChanged) domains.add("area");
+  if (structureChanged) domains.add("structure");
+  if (
+    !domains.size ||
+    before.name !== after.name ||
+    before.metersPerUnit !== after.metersPerUnit
+  )
+    domains.add("meta");
   let kind: EditorChangeKind = "meta";
   if (areaChanged) kind = "area";
   else if (structureChanged) kind = "structure";
-  else if (geometryChanged) kind = "geometry";
-  else if (poseChanged) kind = "pose";
-  else if (styleChanged) kind = "style";
+  else if (domains.has("geometry")) kind = "geometry";
+  else if (domains.has("pose")) kind = "pose";
+  else if (domains.has("style")) kind = "style";
 
   return Object.freeze({
+    ...common,
+    domains: Object.freeze([...domains]),
+    seatIds: Object.freeze([...seatIds]),
+    full:
+      areaChanged ||
+      before.id !== after.id ||
+      before.metersPerUnit !== after.metersPerUnit,
     kind,
     source,
     areaIds: Object.freeze([...areaIds]),

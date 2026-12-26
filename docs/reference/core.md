@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 离线编辑核心
 
-`@itagan/venue-engine/core` · `0.28.0` · [使用指南](/guide/editing) · [入口速查](/guide/api)
+`@itagan/venue-engine/core` · `0.30.0-rc.1` · [使用指南](/guide/editing) · [入口速查](/guide/api)
 
 ## 运行时导出
 
@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`BatchOrder`、`BendGesture`、`Block`、`Caption`、`Cell`、`Contact`、`CreateGesture`、`EditObject`、`Editor`、`EditorChangeKind`、`EditorChangeSet`、`EditorChangeSource`、`EditorOptions`、`EditorTransaction`、`FanGrip`、`FanSection`、`FeatureBox`、`Gesture`、`GestureBase`、`GesturePort`、`GesturePose`、`Guide`、`HitResult`、`InputPoint`、`InteractionHost`、`InteractionPort`、`InteractionTransaction`、`KeyboardInput`、`Kind`、`Layout`、`MeasureGesture`、`Motion`、`MoveGesture`、`NumberingOptions`、`ObjectChange`、`Override`、`PointerInput`、`ResizeGesture`、`ResolveToolDescriptorsOptions`、`RingOptions`、`SavePointToken`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`Seat`、`SeatMoveGesture`、`Shape`、`Size`、`SpaceItem`、`StadiumOptions`、`StateFactory`、`Tool`、`ToolDescriptor`、`ToolGroup`、`VertexGesture`
+`BatchOrder`、`BendGesture`、`Block`、`Caption`、`Cell`、`Contact`、`CreateGesture`、`EditObject`、`Editor`、`EditorChangeKind`、`EditorChangeSet`、`EditorChangeSource`、`EditorCommand`、`EditorOptions`、`EditorTransaction`、`FanGrip`、`FanSection`、`FeatureBox`、`Gesture`、`GestureBase`、`GesturePort`、`GesturePose`、`Guide`、`HitResult`、`InputPoint`、`InteractionHost`、`InteractionPort`、`InteractionTransaction`、`KeyboardInput`、`Kind`、`Layout`、`MeasureGesture`、`Motion`、`MoveGesture`、`NumberingOptions`、`ObjectChange`、`Override`、`PointerInput`、`ResizeGesture`、`ResolveToolDescriptorsOptions`、`RingOptions`、`SavePointToken`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`Seat`、`SeatMoveGesture`、`Shape`、`Size`、`SpaceItem`、`StadiumOptions`、`StateFactory`、`Tool`、`ToolDescriptor`、`ToolGroup`、`VertexGesture`
 
 ## 完整声明
 

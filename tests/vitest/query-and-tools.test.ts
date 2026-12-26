@@ -204,6 +204,19 @@ describe("TOOL_DESCRIPTORS & resolveToolDescriptors (E1)", () => {
     ]);
   });
 
+  it("checks shortcut conflicts after overrides and exclusions", () => {
+    const overrides = {
+      select: { shortcut: "Ctrl+Shift+V" },
+      measure: { shortcut: "shift + ctrl + v" },
+    };
+    expect(() => resolveToolDescriptors({ overrides })).toThrow(/快捷键重复/);
+    expect(() =>
+      resolveToolDescriptors({ overrides, exclude: ["select"] }),
+    ).not.toThrow();
+    expect(() =>
+      resolveToolDescriptors({ overrides: { select: { shortcut: "Ctrl+" } } }),
+    ).toThrow(/快捷键无效/);
+  });
   it("rejects duplicate or empty custom tool IDs with VenueError", () => {
     try {
       resolveToolDescriptors({

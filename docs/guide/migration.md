@@ -2,6 +2,28 @@
 
 先保留原始场馆图、锁文件、版本号和已引用席位清单。切换 SDK 版本前，请在隔离数据上完整验证“读取 → 投影 → 编辑 → 校验 → 保存 → 查座”。当前仍处于本地候选版阶段，尚未承诺跨大版本向后兼容。
 
+## 0.28 → 0.30.0-rc.1
+
+候选包尚未发布。三个仓库放在同一父目录，在 SDK 根执行 `npm run pack:all -- --out ../.sdk-local/0.30.0-rc.1`，再在 EasyEvents 根目录和会务两个 Web 应用目录分别运行 `npm ci`。锁文件绑定本地包完整性，更新产物时要同步刷新锁文件。单独克隆应用时也需要提供该目录。发布到仓库前将本地路径替换成对应的注册表版本并重新验证。
+
+- 工具快捷键在筛选与覆盖后校验，大小写及组合键次序相同的冲突会被拒绝。用 `createSceneProfiles()` 返回的 `define`、`list`、`resolve` 替代全局 `defineSceneProfile` 与 `listSceneProfiles`。将同一实例传给查看器。用 `createVenueErrorFormatter(messages)` 或 `formatVenueError(error, messages)` 替代 `setVenueErrorMessages`。
+- `editor.execute` 接受 pose、rows、area、overrides 命令。覆盖值整体替换，传 null 删除。冲突会抛错，空操作返回 undefined。低频 `edit` 回调只做同步数据变更。跨进程、预览、修订跳号和旧 ID 列表会全量投影。传入的变更必须覆盖全部写入，禁止原地改动前一投影。
+- 旧图按展开快照查看。只有支持的生成器和版本可以重建。保留隐藏位置 ID，先用 `validateVenueDocument` 校验，再由宿主在写入事务中用 `diffVenueDocuments` 检查受保护位置。回退时恢复原输入与依赖，重新获取库存或分配。
+- Worker 池要求成功和失败都原样回传 requestId。队列满时处理 CONFLICT，取消、超时或修订变化后丢弃候选。视觉流首次或断档用全量快照，连续事件才使用 patch。
+
+```ts
+import { createSceneProfiles, createSceneViewer } from "@itagan/venue-engine/profiles";
+import { syncVenueDocumentFromPlan, toVenueDocument } from "@itagan/venue-engine";
+
+const profiles = createSceneProfiles();
+profiles.define("tenant", { minHitRadiusPx: 12 });
+const base = editor.geometryRevision;
+let doc = toVenueDocument(editor.plan.value, base);
+const change = editor.execute([{ op: "pose", blockId, value: { x: 20 } }], base);
+if (change) doc = syncVenueDocumentFromPlan(doc, editor.plan.value, change);
+const viewer = createSceneViewer(doc, { profiles, profile: "tenant" });
+```
+
 ## 常见破坏性变化与替代方案
 
 | 旧做法 / 旧接口 | 当前推荐做法 | 验收要点 |

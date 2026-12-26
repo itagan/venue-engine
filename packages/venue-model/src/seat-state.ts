@@ -131,6 +131,18 @@ export function createSeatOverlaySync(target: {
     get size() {
       return applied.size;
     },
+    /** Acknowledge a sparse patch only after delivery. Keep full snapshot diff coherent. */
+    patch(input: Iterable<readonly [string, SeatOverlay | null]>): boolean {
+      const changes = new Map(input);
+      if (!changes.size) return false;
+      target.patchSeatOverlays(changes);
+
+      for (const [id, value] of changes) {
+        if (value === null) applied.delete(id);
+        else applied.set(id, value);
+      }
+      return true;
+    },
     update(next: ReadonlyMap<string, SeatOverlay>): boolean {
       const changes = new Map<string, SeatOverlay | null>();
       for (const [id, value] of next) {
@@ -183,14 +195,27 @@ export function createSeatStateSync(target: {
     get size() {
       return applied?.size ?? 0;
     },
+    /** Acknowledge a sparse patch only after delivery. Keep full snapshot diff coherent. */
+    patch(input: Iterable<readonly [string, SeatVisualState | null]>): boolean {
+      const changes = new Map(input);
+      if (!changes.size) return false;
+      target.patchSeatStates(changes);
+      applied ??= new Map();
+      for (const [id, value] of changes) {
+        if (value === null) applied.delete(id);
+        else applied.set(id, value);
+      }
+      return true;
+    },
     update(next: ReadonlyMap<string, SeatVisualState>): boolean {
       if (!applied) {
-        applied = new Map(next);
         if (target.setSeatStates) {
           target.setSeatStates(next);
         } else if (next.size) {
           target.patchSeatStates(next);
         }
+        // Only acknowledge a snapshot once the target has accepted it.
+        applied = new Map(next);
         return next.size > 0;
       }
       const changes = diffSeatStates(applied, next);

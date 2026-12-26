@@ -129,12 +129,8 @@ describe("renderHooks.drawEntity", () => {
       { drawEntity },
     );
     expect(drawEntity).toHaveBeenCalledTimes(1);
-    const gfx = group.children[0] as {
-      rectCalls: unknown[];
-      roundRectCalls: unknown[];
-    };
-    expect(gfx.rectCalls).toHaveLength(1);
-    expect(gfx.roundRectCalls).toHaveLength(0);
+    expect(group.children[0]).toHaveProperty("rectCalls.length", 1);
+    expect(group.children[0]).toHaveProperty("roundRectCalls.length", 0);
   });
 
   it("falls back to default draw when drawEntity returns false", () => {
@@ -153,7 +149,6 @@ describe("renderHooks.drawEntity", () => {
       { drawEntity },
     );
     expect(drawEntity).toHaveBeenCalledTimes(1);
-    const gfx = group.children[0] as { roundRectCalls: unknown[] };
-    expect(gfx.roundRectCalls).toHaveLength(1);
+    expect(group.children[0]).toHaveProperty("roundRectCalls.length", 1);
   });
 });

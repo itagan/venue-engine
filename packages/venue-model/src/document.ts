@@ -6,6 +6,7 @@ import type { Block } from "@itagan/venue-placement";
 
 // All IDs are opaque and scoped to a document. Hidden slots still reserve an ID.
 export function identityError(plan: Plan) {
+  let slots = 0;
   const floors = new Set<string>();
   const used = new Set<string>();
   const reserve = (id: string) => {
@@ -26,10 +27,20 @@ export function identityError(plan: Plan) {
         (typeof b.seatNamespace !== "string" || !b.seatNamespace.trim())
       )
         return "座位命名空间无效 · " + a.name + " / " + b.id;
+      if (
+        b.kind === "rows" &&
+        (!Number.isSafeInteger(b.rows) || b.rows < 1 || b.rows > 100000)
+      )
+        return "单块行数超限 · " + b.id;
+      let blockSlots = 0;
       for (let r = 0; r < (b.kind === "table" ? 1 : b.rows); r++) {
         const count = rowCount(b, r);
         if (!Number.isSafeInteger(count) || count < 1)
           return a.name + " / " + b.id + " 第 " + (r + 1) + " 排座位数无效";
+        slots += count;
+        blockSlots += count;
+        if (blockSlots > 100000 || slots > 1000000)
+          return "座位槽位超限 · " + b.id;
         for (let c = 0; c < count; c++) {
           if (!reserve(seatId(b, r + "-" + c)))
             return (
@@ -145,16 +156,11 @@ function projectBlock(
 }
 
 // One-way projection. Plan retains the parametric authoring data and style palette.
-export function toVenueDocument(plan: Plan): VenueDocument {
-  const styles = checkStructure(plan);
-  if (
-    plan.version !== 1 ||
-    !Number.isFinite(plan.metersPerUnit) ||
-    plan.metersPerUnit <= 0
-  )
-    throw new VenueError("INVALID_ARGUMENT", "座位图版本或比例无效");
-  const error = identityError(plan);
-  if (error) throw new VenueError("INVALID_DOCUMENT", error);
+const revisions = new WeakMap<VenueDocument, number>();
+export function toVenueDocument(plan: Plan, revision = 0): VenueDocument {
+  if (!Number.isSafeInteger(revision) || revision < 0)
+    throw new VenueError("INVALID_ARGUMENT", "文档修订无效");
+  const styles = checkPlanInputs(plan);
   const scale = plan.metersPerUnit;
   const doc: VenueDocument = {
     schemaVersion: 1,
@@ -182,51 +188,58 @@ export function toVenueDocument(plan: Plan): VenueDocument {
       for (const seat of seats) doc.seats.push(seat);
     }
   }
+  revisions.set(doc, revision);
   return doc;
 }
 
-/**
- * Incrementally synchronize a `VenueDocument` from an updated `Plan`, recomputing
- * only entities and seats belonging to `changedBlockIds` while reusing unchanged
- * entity/seat object references from `previous`. Falls back to `toVenueDocument`
- * if document identity, scale, or floor elevations changed.
- */
+/** Only consecutive changes from a known projection can reuse expanded geometry.
+ * Legacy arrays, cloned documents and incomplete provenance are rebuilt safely. */
 export function syncVenueDocumentFromPlan(
   previous: VenueDocument,
   plan: Plan,
-  changedBlockIds: Iterable<string>,
+  change:
+    | Iterable<string>
+    | {
+        documentId: string;
+        baseRevision: number;
+        revision: number;
+        blockIds: readonly string[];
+        full?: boolean;
+        source?: string;
+      },
 ): VenueDocument {
+  if (typeof change !== "object" || !change || !("documentId" in change))
+    return toVenueDocument(plan);
+  const { documentId, baseRevision, revision, blockIds } = change;
   const scale = plan.metersPerUnit;
   if (
+    change.full ||
+    change.source === "preview" ||
+    change.source === "cancel" ||
     previous.id !== plan.id ||
+    documentId !== plan.id ||
+    revisions.get(previous) !== baseRevision ||
+    revision !== baseRevision + 1 ||
+    !Number.isSafeInteger(revision) ||
+    plan.version !== 1 ||
     previous.presentation?.metersPerUnit !== scale ||
     previous.floors.length !== plan.areas.length ||
     plan.areas.some(
       (a, i) =>
         previous.floors[i]?.id !== a.id ||
         previous.floors[i]?.elevation !== a.elevation,
-    )
-  ) {
-    return toVenueDocument(plan);
-  }
-  const dirty = new Set(changedBlockIds);
-  if (dirty.size === 0) {
-    return {
-      ...previous,
-      name: plan.name,
-      presentation: {
-        ...previous.presentation,
-        metersPerUnit: scale,
-        palette: plan.bands.map(({ id, color }) => ({ id, color })),
-      },
-      floors: plan.areas.map((a) => ({
-        id: a.id,
-        name: a.name,
-        elevation: a.elevation,
-      })),
-    };
-  }
-  const styles = new Set(plan.bands.map((b) => b.id));
+    ) ||
+    !blockIds.length ||
+    !plan.bands.every(
+      (b, i) => b.id === previous.presentation?.palette?.[i]?.id,
+    ) ||
+    previous.presentation?.palette?.length !== plan.bands.length
+  )
+    return toVenueDocument(plan, documentId === plan.id ? revision : 0);
+  const styles = checkStructure(plan);
+  const error = identityError(plan);
+  if (error) throw new VenueError("INVALID_DOCUMENT", error);
+  const dirty = new Set(blockIds);
   const prevEntities = new Map(previous.entities.map((e) => [e.id, e]));
   const prevSeatsByEntity = new Map<string, VenueSeat[]>();
   for (const s of previous.seats) {
@@ -281,7 +294,7 @@ export function syncVenueDocumentFromPlan(
       }
     }
   }
-  return {
+  const result: VenueDocument = {
     ...previous,
     name: plan.name,
     presentation: {
@@ -297,10 +310,13 @@ export function syncVenueDocumentFromPlan(
     entities,
     seats,
   };
+  revisions.set(result, revision);
+  return result;
 }
 
-const METER_PARAMS = ["w", "h", "gap", "step", "curve", "rise"] as const;
+const METER_PARAMS = ["w", "h", "gap", "step", "curve"] as const;
 const PLAIN_PARAMS = [
+  "rise",
   "rows",
   "cols",
   "extra",
@@ -316,7 +332,7 @@ const PLAIN_PARAMS = [
   "fanAngle",
 ] as const;
 
-// Lossless block-level layout provenance. Lengths are converted to meters;
+// Block-level provenance. Rise is already in meters; row offsets are seat numbers.
 // angles/counts/flags are copied as is. Seats stay expanded in `seats[]`.
 function parametricOf(b: Block, scale: number): ParametricSpec | undefined {
   if (b.kind !== "rows" && b.kind !== "table") return undefined;
@@ -330,8 +346,10 @@ function parametricOf(b: Block, scale: number): ParametricSpec | undefined {
       start: b.ellipse.start,
       end: b.ellipse.end,
     };
-  if (b.rowOffsets) params.rowOffsets = b.rowOffsets.map((v) => v * scale);
-  if (b.rowWidths) params.rowWidths = b.rowWidths.map((v) => v * scale);
+  if (b.rowOffsets && b.rowOffsets.length <= 64)
+    params.rowOffsets = b.rowOffsets.slice();
+  if (b.rowWidths && b.rowWidths.length <= 64)
+    params.rowWidths = b.rowWidths.slice();
   if (b.stadiumId !== undefined) params.stadiumId = b.stadiumId;
   const generator: ParametricGenerator =
     b.kind === "table"
@@ -343,7 +361,19 @@ function parametricOf(b: Block, scale: number): ParametricSpec | undefined {
           : b.layout === "ellipse"
             ? "ellipse"
             : "rows";
-  return { generator, version: 1, params };
+  const supported =
+    generator === "rows" &&
+    !b.path &&
+    !b.rowWidths &&
+    !b.curve &&
+    b.extra >= 0 &&
+    (b.rowOffsets?.length ?? 0) <= 64 &&
+    !Object.values(b.overrides).some(
+      (o) => o.removed || o.excluded || o.fit || o.offset,
+    );
+  return supported
+    ? { generator, version: 2, params }
+    : { generator, version: 2, sourceOnly: true, params };
 }
 
 // Validate a detached JSON snapshot before replacing any host state.
@@ -356,6 +386,19 @@ export function readPlan(input: unknown): {
     typeof input === "string" ? input : (JSON.stringify(input) ?? "null"),
   ) as Plan;
   return { plan, document: toVenueDocument(plan) };
+}
+
+export function checkPlanInputs(plan: Plan) {
+  const styles = checkStructure(plan);
+  if (
+    plan.version !== 1 ||
+    !Number.isFinite(plan.metersPerUnit) ||
+    plan.metersPerUnit <= 0
+  )
+    throw new VenueError("INVALID_ARGUMENT", "座位图版本或比例无效");
+  const error = identityError(plan);
+  if (error) throw new VenueError("INVALID_DOCUMENT", error);
+  return styles;
 }
 
 function checkStructure(plan: Plan) {
@@ -419,6 +462,46 @@ function checkStructure(plan: Plan) {
             "INVALID_ARGUMENT",
             where + " " + field + " 无效",
           );
+      if (b.kind === "standing" && !bands.has(b.band))
+        throw new VenueError("INVALID_ARGUMENT", where + " 站区样式无效");
+      if (b.kind === "rows" || b.kind === "table") {
+        if (
+          typeof b.aisles !== "string" ||
+          !Number.isSafeInteger(b.start) ||
+          !Number.isSafeInteger(b.first) ||
+          !Number.isFinite(b.rise) ||
+          b.aisles.length > 4096 ||
+          !b.overrides ||
+          typeof b.overrides !== "object" ||
+          Array.isArray(b.overrides) ||
+          Object.values(b.overrides).some(
+            (v) =>
+              !v ||
+              typeof v !== "object" ||
+              Array.isArray(v) ||
+              (v.band !== undefined && !bands.has(v.band)) ||
+              (v.offset !== undefined &&
+                (!Number.isFinite(v.offset?.x) ||
+                  !Number.isFinite(v.offset?.y))) ||
+              (v.fit !== undefined &&
+                (!Number.isFinite(v.fit?.x) ||
+                  !Number.isFinite(v.fit?.y) ||
+                  !Number.isFinite(v.fit?.angle))) ||
+              [
+                v.accessible,
+                v.companion,
+                v.removed,
+                v.excluded,
+                v.fit?.aisleBefore,
+              ].some((flag) => flag !== undefined && typeof flag !== "boolean"),
+          ) ||
+          !bands.has(b.band)
+        )
+          throw new VenueError(
+            "INVALID_ARGUMENT",
+            where + " 编号、样式组或排位无效",
+          );
+      }
       if (b.kind === "rows") {
         for (const field of ["gap", "step"] as const)
           if (!Number.isFinite(b[field]) || b[field] <= 0)

@@ -11,7 +11,7 @@
     "lint": "eslint packages/*/src tests scripts",
     "format": "prettier --write \"packages/*/src/**/*.ts\" \"tests/**/*.{mjs,ts}\" \"scripts/**/*.mjs\"",
     "format:check": "prettier --check \"packages/*/src/**/*.ts\" \"tests/**/*.{mjs,ts}\" \"scripts/**/*.mjs\"",
-    "typecheck": "npm run build && tsc -p packages && tsc -b packages/tsconfig.refs.json",
+    "typecheck": "npm run build && tsc -p packages && tsc -b packages/tsconfig.refs.json && tsc -p tests",
     "test:unit": "node scripts/run-tests.mjs",
     "test:vitest": "vitest run",
     "test:coverage": "vitest run --coverage",

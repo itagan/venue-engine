@@ -32,6 +32,63 @@ function makePlan(): Plan {
 }
 
 describe("createEditor transactions & EditorChangeSet (T1)", () => {
+  it.each(["edit", "preview", "snapshot"])(
+    "keeps a warm seat cache and dirty IDs consistent on mixed %s commit",
+    (mode) => {
+      const ed = createEditor(makePlan());
+      const [a, b] = ed.area.value.blocks;
+      expect(ed.shapes.value[1].list).toHaveLength(12);
+      const mutate = () => {
+        a.x++;
+        b.overrides["0-0"] = { removed: true };
+      };
+      if (mode === "preview") {
+        const tx = ed.beginTransaction();
+        tx.preview(mutate);
+        tx.commit();
+      } else if (mode === "snapshot") {
+        const before = ed.snapshot();
+        mutate();
+        ed.commit(before);
+      } else ed.edit(mutate);
+      expect(ed.lastChange?.blockIds).toEqual([a.id, b.id]);
+      expect(ed.shapes.value[1].list).toHaveLength(11);
+      ed.edit(() => {
+        delete b.overrides["0-0"].removed;
+      });
+      expect(ed.shapes.value[1].list).toHaveLength(12);
+      ed.undo();
+      expect(ed.shapes.value[1].list).toHaveLength(11);
+      ed.redo();
+      expect(ed.shapes.value[1].list).toHaveLength(12);
+    },
+  );
+
+  it.each(["edit", "preview"])(
+    "rolls back a throwing %s callback and keeps history usable",
+    (mode) => {
+      const ed = createEditor(makePlan());
+      const before = ed.snapshot();
+      const tx = mode === "preview" ? ed.beginTransaction("drag") : undefined;
+      const fail = () => {
+        ed.area.value.blocks[0].x++;
+        ed.area.value.blocks[1].overrides["0-0"] = { removed: true };
+        throw new Error("invalid input");
+      };
+      expect(() => (tx ? tx.preview(fail) : ed.edit(fail))).toThrow(
+        "invalid input",
+      );
+      expect(ed.snapshot()).toBe(before);
+      expect(ed.past.value).toHaveLength(0);
+      expect(ed.lastChange?.source).toBe("cancel");
+      if (tx) expect(tx.active).toBe(false);
+      ed.edit(() => {
+        ed.area.value.blocks[0].x++;
+      });
+      expect(ed.past.value).toHaveLength(1);
+    },
+  );
+
   it("emits classified EditorChangeSet on commit, undo, redo, and open", () => {
     const ed = createEditor(makePlan());
     const events: (EditorChangeSet | undefined)[] = [];
@@ -43,7 +100,7 @@ describe("createEditor transactions & EditorChangeSet (T1)", () => {
     // 1. Pose edit
     ed.select([b0.id]);
     ed.nudge(10, 5);
-    expect(ed.lastChange).toEqual({
+    expect(ed.lastChange).toMatchObject({
       kind: "pose",
       source: "commit",
       areaIds: ["a1"],
@@ -56,7 +113,7 @@ describe("createEditor transactions & EditorChangeSet (T1)", () => {
     ed.band.value = "vip";
     const seat0 = ed.shapes.value[0].list[0].id;
     ed.paint(new Set([seat0]));
-    expect(ed.lastChange).toEqual({
+    expect(ed.lastChange).toMatchObject({
       kind: "style",
       source: "commit",
       areaIds: ["a1"],
@@ -112,7 +169,7 @@ describe("createEditor transactions & EditorChangeSet (T1)", () => {
 
     const committed = tx.commit();
     expect(tx.active).toBe(false);
-    expect(committed).toEqual({
+    expect(committed).toMatchObject({
       kind: "pose",
       source: "commit",
       areaIds: ["a1"],
@@ -192,7 +249,7 @@ describe("createEditor transactions & EditorChangeSet (T1)", () => {
     ed.edit(() => {
       ed.area.value.blocks[0].overrides["0-0"].band = "vip";
     });
-    expect(ed.lastChange).toEqual({
+    expect(ed.lastChange).toMatchObject({
       kind: "style",
       source: "commit",
       areaIds: ["a1"],
@@ -203,7 +260,7 @@ describe("createEditor transactions & EditorChangeSet (T1)", () => {
     tx.preview(() => {
       ed.area.value.blocks[0].overrides["0-0"].removed = true;
     });
-    expect(ed.lastChange).toEqual({
+    expect(ed.lastChange).toMatchObject({
       kind: "geometry",
       source: "preview",
       areaIds: ["a1"],
@@ -258,13 +315,13 @@ describe("createEditor transactions & EditorChangeSet (T1)", () => {
     }
   });
 
-  it("fast-paths snapshot()+commit(before) used by interactive drags and classifies changes accurately", () => {
+  it("supports snapshot()+commit(before) used by interactive drags and classifies changes accurately", () => {
     const ed = createEditor(makePlan());
     const b0 = ed.area.value.blocks[0];
     const before = ed.snapshot();
     b0.x += 20;
     const change = ed.commit(before, "interactive-drag");
-    expect(change).toEqual({
+    expect(change).toMatchObject({
       kind: "pose",
       source: "commit",
       areaIds: ["a1"],
@@ -272,12 +329,12 @@ describe("createEditor transactions & EditorChangeSet (T1)", () => {
       label: "interactive-drag",
     });
 
-    // Fallback still catches in-place nested override mutation via snapshot()+commit()
+    // Also catches in-place nested override mutation via snapshot()+commit()
     b0.overrides["0-0"] = { band: "std" };
     const beforeNested = ed.snapshot();
     b0.overrides["0-0"].band = "vip";
     const nestedChange = ed.commit(beforeNested);
-    expect(nestedChange).toEqual({
+    expect(nestedChange).toMatchObject({
       kind: "style",
       source: "commit",
       areaIds: ["a1"],
@@ -302,4 +359,60 @@ describe("createEditor transactions & EditorChangeSet (T1)", () => {
     expect(ed.area.value.blocks[0].band).toBe("vip");
     expect(ed.ids.value).toEqual([b0.id]);
   });
+});
+
+it("validates command batches atomically and versions mixed changes through history", () => {
+  const ed = createEditor(makePlan());
+  const [a, b] = ed.area.value.blocks;
+  const before = ed.snapshot();
+  expect(() =>
+    ed.execute([
+      { op: "pose", blockId: a.id, value: { x: 12 } },
+      { op: "rows", blockId: b.id, value: { rows: 0 } },
+    ]),
+  ).toThrow();
+  expect(ed.snapshot()).toBe(before);
+  expect(ed.geometryRevision).toBe(0);
+  expect(ed.past.value).toHaveLength(0);
+  const change = ed.execute([
+    { op: "pose", blockId: a.id, value: { x: 12 } },
+    { op: "overrides", blockId: a.id, changes: { "0-0": { band: "vip" } } },
+  ]);
+  expect(change).toMatchObject({
+    documentId: "tx-plan",
+    baseRevision: 0,
+    revision: 1,
+    domains: expect.arrayContaining(["pose", "style"]),
+    full: false,
+  });
+  expect(change?.seatIds).toHaveLength(1);
+  expect(() =>
+    ed.execute([{ op: "rows", blockId: a.id, value: { cols: 5 } }], 0),
+  ).toThrow();
+  ed.undo();
+  expect(ed.geometryRevision).toBe(2);
+  expect(ed.snapshot()).toBe(before);
+  ed.redo();
+  expect(ed.geometryRevision).toBe(3);
+  expect(ed.area.value.blocks[0].x).toBe(12);
+});
+it("invalidates nested edits on each preview, including return to origin", () => {
+  const ed = createEditor(makePlan());
+  const [a, b] = ed.area.value.blocks;
+  const tx = ed.beginTransaction();
+  tx.preview(() => {
+    a.x++;
+    b.overrides["0-0"] = { removed: true };
+  });
+  expect(ed.shapes.value[1].list.length).toBe(11);
+  tx.preview(() => {
+    a.x--;
+    delete b.overrides["0-0"];
+  });
+  expect(ed.shapes.value[1].list.length).toBe(12);
+  expect(ed.lastChange?.blockIds).toContain(b.id);
+  expect(tx.commit()).toBeUndefined();
+  expect(ed.geometryRevision).toBe(0);
+  expect(() => ed.edit(() => ed.edit(() => {}))).toThrow();
+  expect(ed.past.value).toHaveLength(0);
 });

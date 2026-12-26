@@ -51,9 +51,10 @@ export async function mountViewerCanvas(params: ViewerMountParams) {
     app.destroy(true);
     return undefined;
   }
-  params.onRenderBackendChange?.(backendInfo);
   const canvas = app.canvas;
   params.attachCanvas(canvas);
+  params.onRenderBackendChange?.(backendInfo);
+  if (params.isClosed()) return undefined;
   if (params.canvasAriaLabel) {
     canvas.setAttribute("aria-label", params.canvasAriaLabel);
   }

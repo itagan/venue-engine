@@ -10,7 +10,7 @@ import {
   VenueError,
   isVenueError,
   DEFAULT_VENUE_ERROR_MESSAGES,
-  setVenueErrorMessages,
+  createVenueErrorFormatter,
   formatVenueError,
   type VenueErrorCode,
   type VenueErrorMessages,
@@ -19,7 +19,7 @@ export {
   VenueError,
   isVenueError,
   DEFAULT_VENUE_ERROR_MESSAGES,
-  setVenueErrorMessages,
+  createVenueErrorFormatter,
   formatVenueError,
   type VenueErrorCode,
   type VenueErrorMessages,
@@ -95,6 +95,7 @@ export function isValidParametricSpec(spec: unknown): boolean {
     typeof s.generator === "string" &&
     (PARAMETRIC_GENERATORS.includes(s.generator) ||
       isCustomParametricGenerator(s.generator)) &&
+    (s.sourceOnly === undefined || typeof s.sourceOnly === "boolean") &&
     Number.isSafeInteger(s.version) &&
     (s.version as number) >= 1 &&
     isValidExtensionFields(s.params)
@@ -368,6 +369,7 @@ function inspectDocument(document: VenueDocument): SceneIssue | undefined {
     entities.set(e.id, e.floorId);
   }
 
+  const anchors = new Map<string, Set<string>>();
   const seats = new Set<string>();
   if (!Array.isArray(document.seats))
     return issue("seat", "seats", "座位身份、坐标或所属对象无效");
@@ -393,6 +395,18 @@ function inspectDocument(document: VenueDocument): SceneIssue | undefined {
         "座位身份、坐标或所属对象无效",
         typeof s?.id === "string" ? s.id : undefined,
       );
+    if (s.anchorId !== undefined) {
+      const keys = anchors.get(s.entityId) ?? new Set<string>();
+      if (!validId(s.anchorId) || keys.has(s.anchorId))
+        return issue(
+          "seat",
+          "seats[" + index + "].anchorId",
+          "座位锚点无效或重复",
+          s.id,
+        );
+      keys.add(s.anchorId);
+      anchors.set(s.entityId, keys);
+    }
     seats.add(s.id);
   }
   if (document.groups !== undefined) {

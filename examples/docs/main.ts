@@ -6,6 +6,7 @@ import { save } from "./storage";
 import { exportLayout, meeting } from "./edit";
 import { allocate } from "./allocation";
 import { background } from "./async";
+import { mountThreeVenue } from "@itagan/venue-three";
 import { display, moveSeat } from "./three";
 import { vue2 } from "./vue2";
 import { vue3 } from "./vue3";
@@ -55,6 +56,22 @@ async function run() {
   await frame();
   dispose();
   canvas.remove();
+  const mounted = mountThreeVenue(host, snapshot.document, {
+    validate: (input) => input.id === "invalid" ? ["拒绝替换"] : [],
+  });
+  const original = mounted.venue;
+  let rejected = false;
+  try {
+    mounted.update({ ...snapshot.document, id: "invalid" });
+  } catch {
+    rejected = true;
+  }
+  check(rejected && mounted.venue === original && original.root.parent === mounted.scene, "失败后保留原场景");
+  mounted.update(snapshot.document);
+  check(mounted.venue !== original && !original.root.parent, "重新挂载");
+  mounted.dispose();
+  mounted.dispose();
+  check(!host.contains(mounted.renderer.domElement), "三维画布已释放");
   const map = await show(host, snapshot.document, "demo/2");
   check(map.viewer.selection.length === 2, "连座");
   map.viewer.focusSeat(seat.id);

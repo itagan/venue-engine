@@ -8,12 +8,13 @@
 import {
   createEntityRegistry,
   createSceneViewer,
-  defineSceneProfile,
+  createSceneProfiles,
 } from "@itagan/venue-engine/profiles";
 
-defineSceneProfile("hall-compact", {
-  budget: { overviewBytes: 8 * 1024 ** 2, rowBytes: 12 * 1024 ** 2, releaseInactive: true },
-  autoTrimOnPressure: true,
+export const profiles = createSceneProfiles();
+profiles.define("hall-compact", {
+  cacheBudget: { overviewBytes: 8 * 1024 ** 2, rowBytes: 12 * 1024 ** 2, releaseInactive: true },
+  renderProfile: "compact",
 });
 
 export const entityRegistry = createEntityRegistry({
@@ -30,7 +31,7 @@ export const entityRegistry = createEntityRegistry({
 });
 
 const viewer = createSceneViewer(doc, {
-  profile: "hall-compact",
+  profiles, profile: "hall-compact",
   entityRegistry,
 });
 await viewer.mount(container);

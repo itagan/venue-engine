@@ -236,7 +236,26 @@ try {
  import {toVenueDocument,validateVenueDocument,type VenueDocument,type VenueRoomBounds,type VenueSpatialFeature,type Plan} from "@itagan/venue-engine";
  import {block} from "@itagan/venue-engine/layout";
  import {createPixiViewer} from "@itagan/venue-engine/viewer";
- import {createSceneViewer} from "@itagan/venue-engine/profiles";
+ import {createSceneProfiles,createSceneViewer} from "@itagan/venue-engine/profiles";
+ import {createEditor,type EditorCommand} from "@itagan/venue-engine/core";
+ import {syncVenueDocumentFromPlan} from "@itagan/venue-engine";
+ function checkContracts(plan:Plan){
+   const editor=createEditor(plan);
+   const registry=createSceneProfiles();
+   registry.define("tenant",{minHitRadiusPx:0,showRoom:false});
+   const command:EditorCommand={op:"pose",blockId:"a",value:{x:1}};
+   const change=editor.execute([command],0);
+   if(change){
+     syncVenueDocumentFromPlan(toVenueDocument(plan),plan,change);
+     // @ts-expect-error changes are immutable
+     change.blockIds.push("unsafe");
+   }
+   // @ts-expect-error topology is not a pose field
+   editor.execute([{op:"pose",blockId:"a",value:{cols:2}}]);
+   // @ts-expect-error revision metadata must be complete
+   syncVenueDocumentFromPlan(toVenueDocument(plan),plan,{documentId:plan.id,blockIds:[]});
+ }
+ void checkContracts;
  import {mountObjectEditor} from "@itagan/venue-engine/objects";
  import {createWorkerSolver, createRoundTable, type RoundTableOptions} from "@itagan/venue-seating";
  const tableOptions: RoundTableOptions = {name:"A", seats:8};
@@ -246,12 +265,13 @@ try {
  import {createExtensions,openSceneCheckpoints,sceneSnapshot} from "@itagan/venue-engine/scene";
  import {VenueEditor} from "@itagan/venue-engine/editor";
  async function test(){
- const allocate=createWorkerSolver(()=>new Worker(new URL("./solver.js",import.meta.url),{type:"module"}));
+ const allocate=createWorkerSolver(()=>new Worker(new URL("./solver.js",import.meta.url),{type:"module"}),{poolSize:1,maxConcurrency:2,maxQueue:4});
  const job={people:["p"],seats:["s"],candidates:[{personId:"p",seatId:"s",cost:3}],revision:"r"};
  if((await allocate(job)).cost!==3)throw Error("Worker result mismatch");
  const controller=new AbortController();
  const pending=allocate(job,{signal:controller.signal});controller.abort();
  try{await pending;throw Error("cancel lost")}catch(e){if(!(e instanceof DOMException&&e.name==="AbortError"))throw e}
+ allocate.dispose();
  const container=document.querySelector("main")!;
  const b=block("rows","T",2,3,"a");
  const data:Plan=${plan};
@@ -659,6 +679,31 @@ try {
  document.body.dataset.bench=JSON.stringify({count,mobile,curved,coldReturn,warmP95:p95(warm),combinedP95:p95(combined),returnP95:p95(returns),returnMax:returns.at(-1),mixed:params.has("mixed"),samples,usage:big.textureBudget(),budget,detailBudget,dpr:devicePixelRatio,buffer:[container.querySelector("canvas")!.width,container.querySelector("canvas")!.height],uploads,uploadPixels,fullPixels,gpuDelta,sourceDelta,maxPixelDelta,atlasDiff,atlasOps:atlasOps.slice(0,4),atlasFrameP95:p95(atlasTimes),overviewUpdateP95:p95(overviewUpdates),heapReady,heapEnd:heap(),overviewSelectP95:p95(selectionFrames),load,patch,repainted:rendered[0],panP95:p95(timings),
   stress:stress?{continuous,overview:params.has("overview"),over20:framesMs.filter(ms=>ms>=20).length,frames:framesMs.length,batches:batchMs.length,p95:p95(framesMs),updateFrameP95:p95(batchMs),max:framesMs.at(-1)}:undefined});
  big.destroy();
+ if(params.has("multilevel")){
+   // Two tiers share world coordinates. A floor switch must not pick through to the other tier.
+   const lower=large.entities.find(e=>e.id==="zone")!;
+   const upper={...lower,id:"balcony",floorId:"top",position:{...lower.position,y:5}};
+   const layered:VenueDocument={...large,
+     floors:[...large.floors,{id:"top",name:"Balcony",elevation:5}],
+     entities:[...large.entities,upper],
+     seats:large.seats.map((seat,i)=>i<count-2500?seat:{...seat,floorId:"top",entityId:upper.id,
+       position:{...large.seats[center-1250+i-(count-2500)].position,y:5}})};
+   const tiers=createSceneViewer(layered,{profile:"high-density"});
+   try{
+     await tiers.mount(container);
+     const hits:string[]=[];
+     for(const [floor,index] of [["f",center],["top",count-1250],["f",center]] as const){
+       tiers.switchFloor(floor);
+       tiers.focusSeat("s"+index);
+       await frames();
+       const box=container.getBoundingClientRect();
+       const hit=tiers.pick({clientX:box.left+container.clientWidth/2,clientY:box.top+container.clientHeight/2});
+       if(hit!=="s"+index)throw Error("wrong floor hit "+floor+" "+hit);
+       hits.push(hit);
+     }
+     document.body.dataset.bench=JSON.stringify({...JSON.parse(document.body.dataset.bench!),floorHits:hits});
+   }finally{tiers.destroy()}
+ }
  const constrained=createSceneViewer(large,{profile:"compact",cacheBudget:{overviewBytes:1048576,rowBytes:0,stampBytes:0,releaseInactive:true}});
  await constrained.mount(container);await frames();
  const used=constrained.textureBudget();
@@ -798,6 +843,7 @@ try {
     "hour",
     "restore",
     "mixed",
+    "multilevel",
   ]) {
     if (process.env["VENUE_" + flag.toUpperCase()] === "1")
       url.searchParams.set(flag, "1");

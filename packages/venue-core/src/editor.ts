@@ -1,3 +1,4 @@
+import { applyCommands, type EditorCommand } from "./commands";
 import { createGeometryCache } from "./editor-geometry-cache";
 import { diffPlanChanges, type EditorChangeSet } from "./changeset";
 import { createEditorHistory } from "./editor-history";
@@ -20,6 +21,7 @@ import {
   block,
   capacity,
   VenueError,
+  checkPlanInputs,
   type Layout,
   type Kind,
   type Plan,
@@ -38,6 +40,7 @@ export interface FanSection {
 }
 
 export interface EditorOptions {
+  onListenerError?: (error: unknown) => void;
   toggleSeats?: boolean;
   state?: StateFactory;
   notify?: (message: string) => void;
@@ -102,7 +105,14 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     };
   }
   function emit(event: EditorEvent, change?: EditorChangeSet) {
-    listeners.get(event)?.forEach((fn) => fn(change));
+    listeners.get(event)?.forEach((fn) => {
+      try {
+        fn(change);
+      } catch (error) {
+        if (options.onListenerError) options.onListenerError(error);
+        else console.error(error);
+      }
+    });
   }
   function notify(message: string) {
     options.notify?.(message);
@@ -226,14 +236,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     tool.value = t;
     emit("toolChange");
   }
-  const {
-    snapshot,
-    commit,
-    edit,
-    beginTransaction,
-    history,
-    reset: resetHistory,
-  } = createEditorHistory({
+  const historyController = createEditorHistory({
     plan,
     index,
     band,
@@ -261,6 +264,30 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
       }
     },
   });
+  const {
+    snapshot,
+    commit,
+    editKnown: edit,
+    edit: editHost,
+    beginTransaction,
+    history,
+    reset: resetHistory,
+  } = historyController;
+  function execute(
+    commands: readonly EditorCommand[],
+    baseRevision = historyController.revision,
+  ) {
+    if (baseRevision !== historyController.revision)
+      throw new VenueError("CONFLICT", "编辑修订已变化");
+    if (!commands.length) return;
+    edit(() => {
+      applyCommands(plan.value, commands);
+      checkPlanInputs(plan.value);
+    });
+    return historyController.revision !== baseRevision
+      ? lastChangeValue
+      : undefined;
+  }
   function open(p: Plan, fresh = false) {
     resetHistory();
     const beforePlan = plan.value;
@@ -603,7 +630,11 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     future,
     snapshot,
     commit,
-    edit,
+    edit: editHost,
+    execute,
+    get geometryRevision() {
+      return historyController.revision;
+    },
     beginTransaction,
     get lastChange() {
       return lastChangeValue;

@@ -8,7 +8,7 @@ import {
 describe("editor-hit helpers", () => {
   it("hitTest picks a block body when pointer is inside bounds", () => {
     const b = block("stage", "Stage", 0, 0, "band-1", { w: 200, h: 100 });
-    const shape = { b, list: [], ...geometry(b) };
+    const shape = geometry(b);
     const found = hitTest(
       { x: 10, y: 5 },
       {
@@ -27,7 +27,7 @@ describe("editor-hit helpers", () => {
 
   it("hitTest prefers rotate handle on selected blocks", () => {
     const b = block("stage", "Stage", 0, 0, "band-1", { w: 200, h: 100 });
-    const shape = { b, list: [], ...geometry(b) };
+    const shape = geometry(b);
     const found = hitTest(
       { x: 0, y: shape.cy - shape.h / 2 - 19 },
       {
@@ -55,7 +55,7 @@ describe("editor-hit helpers", () => {
     ).toBe("grab");
 
     const b = block("stage", "Stage", 0, 0, "band-1");
-    const shape = { b, list: [], ...geometry(b) };
+    const shape = geometry(b);
     expect(
       hoverFeedback(
         { o: shape, corner: { x: 1, y: 1 } },

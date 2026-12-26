@@ -24,8 +24,7 @@ export interface AdapterInitOptions {
 }
 
 /**
- * Pluggable 2D rendering adapter contract decoupling viewer lifecycle
- * from a specific GPU/Canvas backend implementation.
+ * @internal Design contract only. Viewer mounting currently uses PixiJS.
  */
 export interface ViewerRenderAdapter {
   readonly backend: RenderBackendType;

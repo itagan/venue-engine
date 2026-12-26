@@ -92,6 +92,9 @@ export async function mountObjectEditor(
   options: ObjectEditorOptions,
 ) {
   const limits = cacheLimits(false, options.cacheBudget);
+  const renderHooks = options.entityRegistry
+    ? options.entityRegistry.toRenderHooks(options.renderHooks)
+    : options.renderHooks;
   const app = new Application();
   await app.init({
     autoStart: false,
@@ -214,9 +217,7 @@ export async function mountObjectEditor(
       !!hud,
       undefined,
       undefined,
-      options.entityRegistry
-        ? options.entityRegistry.toRenderHooks(options.renderHooks)
-        : options.renderHooks,
+      renderHooks,
     );
     ghosts.draw(activeFloor, scale, zoom);
     const chosen = new Set(ids);
@@ -323,9 +324,10 @@ export async function mountObjectEditor(
     selection = ids.filter((id) => byId.has(id));
     draw();
   }
-  function update(next: ObjectSnapshot) {
+  function update(next: ObjectSnapshot, force = false) {
     const floor = next.floorId ?? next.document.floors[0]?.id;
     if (
+      !force &&
       snapshot &&
       next.draftId === snapshot.draftId &&
       next.document.id === snapshot.document.id &&
@@ -420,7 +422,7 @@ export async function mountObjectEditor(
   function projectDocumentChecked(doc: VenueDocument) {
     const error = validateVenueDocument(doc);
     if (error) throw new VenueError("INVALID_DOCUMENT", error);
-    return projectDocument(doc);
+    return projectDocument(doc, options.entityRegistry);
   }
   function point(e: MouseEvent) {
     const p = view.local(canvas.getBoundingClientRect(), e.clientX, e.clientY);
@@ -455,7 +457,9 @@ export async function mountObjectEditor(
   function requireActive() {
     if (events.signal.aborted) throw new VenueError("DISPOSED", "场景已释放");
   }
+  let unsubscribe: (() => void) | undefined;
   function destroy() {
+    unsubscribe?.();
     if (events.signal.aborted) return;
     events.abort();
     observer.disconnect();
@@ -472,6 +476,9 @@ export async function mountObjectEditor(
   try {
     host.appendChild(canvas);
     update(initial);
+    unsubscribe = options.entityRegistry?.subscribe(() =>
+      update(snapshot, true),
+    );
     ready = true;
     observer.observe(host);
   } catch (e) {

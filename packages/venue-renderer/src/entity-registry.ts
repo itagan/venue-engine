@@ -1,7 +1,11 @@
-import { VenueError } from "@itagan/venue-model/viewer";
+import { VenueError, isKnownEntityKind } from "@itagan/venue-model/viewer";
 import type { EntityRenderContext, ViewerRenderHooks } from "./theme";
 
 export interface EntitySpec {
+  version?: number;
+  validate?: (
+    entity: Readonly<import("@itagan/venue-model").VenueEntity>,
+  ) => string | undefined;
   /** Custom 2D Pixi draw hook for this entity kind. Return `true` to replace built-in rendering. */
   draw2D?: (ctx: EntityRenderContext) => boolean | void;
   /** Optional default pickable behavior when `entity.spatial?.pickable` is omitted. */
@@ -11,6 +15,7 @@ export interface EntitySpec {
 }
 
 export interface EntityRegistry {
+  subscribe(listener: () => void): () => void;
   register(kind: string, spec: EntitySpec): void;
   unregister(kind: string): boolean;
   get(kind: string): Readonly<EntitySpec> | undefined;
@@ -28,15 +33,22 @@ export function createEntityRegistry(
   initial?: Readonly<Record<string, EntitySpec>>,
 ): EntityRegistry {
   const specs = new Map<string, Readonly<EntitySpec>>();
+  const listeners = new Set<() => void>();
   const composed = new WeakSet<ViewerRenderHooks>();
 
   function register(kind: string, spec: EntitySpec): void {
-    if (typeof kind !== "string" || !kind.trim()) {
+    if (!isKnownEntityKind(kind)) {
       throw new VenueError("INVALID_ARGUMENT", "Entity kind must be non-empty");
     }
     if (!spec || typeof spec !== "object") {
       throw new VenueError("INVALID_ARGUMENT", "Entity spec must be an object");
     }
+    if (
+      spec.version !== undefined &&
+      (!Number.isSafeInteger(spec.version) || spec.version < 1)
+    )
+      throw new VenueError("INVALID_ARGUMENT", "无效的扩展版本");
+    const prior = specs.get(kind);
     specs.set(
       kind,
       Object.freeze({
@@ -46,6 +58,14 @@ export function createEntityRegistry(
           : {}),
       }),
     );
+    try {
+      for (const fn of listeners) fn();
+    } catch (error) {
+      if (prior) specs.set(kind, prior);
+      else specs.delete(kind);
+      for (const fn of listeners) fn();
+      throw error;
+    }
   }
 
   if (initial) {
@@ -56,7 +76,17 @@ export function createEntityRegistry(
 
   return {
     register,
-    unregister: (kind: string) => specs.delete(kind),
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    unregister(kind) {
+      if (!specs.delete(kind)) return false;
+      for (const fn of listeners) fn();
+      return true;
+    },
     get: (kind: string) => specs.get(kind),
     has: (kind: string) => specs.has(kind),
     list: () => [...specs.keys()],

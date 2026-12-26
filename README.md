@@ -1,6 +1,6 @@
 # venue-engine
 
-独立维护的场馆空间模型、几何、布局、交互与 PixiJS / Three.js 渲染引擎仓库（当前版本 **`0.28.0`**）。包含 3 个对外发布包：`@itagan/venue-engine`、`@itagan/venue-seating` 与 `@itagan/venue-three`。历史评审记录见 `reviews/` 目录。
+独立维护的场馆空间模型、几何、布局、交互与 PixiJS / Three.js 渲染引擎仓库（当前版本 **`0.30.0-rc.1`**）。包含 3 个对外发布包：`@itagan/venue-engine`、`@itagan/venue-seating` 与 `@itagan/venue-three`。历史评审记录见 `reviews/` 目录。
 
 - **文档站点**：https://itagan.github.io/venue-engine/
 - **在线 Playground**：https://itagan.github.io/venue-engine/playground/
@@ -17,7 +17,7 @@
   - `./layout`：座位生成、排块拆分/合并、看台与边界填充
   - `./interaction`：手势状态机、框选、对齐与吸附参考线
   - `./viewer`：基于 PixiJS 的只读查看器（支持可选 `pickableFeatures` 只读要素拾取与 `focusSeats` / `focusSelection`）
-  - `./profiles`：`createSceneViewer` 通用规模档位（`auto` / `compact` / `balanced` / `high-density`、`defineSceneProfile`）、声明式实体注册表（`createEntityRegistry`）与统一输入封装
+  - `./profiles`：`createSceneViewer` 通用规模档位（`auto` / `compact` / `balanced` / `high-density`、`createSceneProfiles().define`）、声明式实体注册表（`createEntityRegistry`）与统一输入封装
   - `./objects`：无状态受控对象编辑器（含细粒度视口控制原语、只读预览层与标记投影，推荐新业务与多端协作使用）
   - `./editor`：有状态离线编辑器（支持 `tools` 元数据筛选与 `entityRegistry` 组合渲染）
 - `packages/venue-seating`：独立排座求解、连座滑窗、查座、Worker/远程求解与预设工厂包（与主包同版本发布）。

@@ -11,7 +11,7 @@ import {
   conflictOf,
   type SeatingRules,
 } from "./rules.js";
-import { workerSolver, solveJob } from "./worker.js";
+import { workerSolver, solveJob, type WorkerSolverOptions } from "./worker.js";
 import {
   createSolverRegistry as createRegistry,
   type SolverBackend,
@@ -24,7 +24,7 @@ export function createSolverRegistry(fallback: Solver = solveAllocation) {
 export type { SeatingRules, TableRule } from "./rules.js";
 export function createWorkerSolver(
   factory: () => Worker,
-  options?: { poolSize?: number },
+  options?: WorkerSolverOptions,
 ) {
   return workerSolver(factory, validatePreview, options);
 }

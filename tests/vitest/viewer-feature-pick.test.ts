@@ -251,11 +251,74 @@ describe("hitSpatialFeature & viewer-space feature picking", () => {
     });
   });
 
+  it.each([
+    [2, 16],
+    [501, 1024],
+    [70, 1],
+  ])(
+    "picks the closest seat in overlapping expanded targets (%i seats, chunk %i)",
+    (count, size) => {
+      const doc = makeDoc([]);
+      doc.seats = Array.from({ length: count }, (_, i) => ({
+        ...doc.seats[0],
+        id: "s" + i,
+        position: { x: i * 1.5, y: 0, z: 6 },
+      }));
+      const { floors, scale } = projectDocument(doc);
+      const space = createViewerSpace(
+        doc,
+        floors,
+        size,
+        { getSeat: () => undefined },
+        {},
+        scale,
+      );
+      expect(space.hit("f1", { x: 15, y: 60 }, {}, false, 24).placeId).toBe(
+        "s1",
+      );
+      expect(
+        space.hit(
+          "f1",
+          { x: 12, y: 60 },
+          { seat: { shape: "circle" } },
+          false,
+          24,
+        ).placeId,
+      ).toBe("s1");
+      expect(space.hit("f1", { x: 7.5, y: 60 }, {}, false, 24).placeId).toBe(
+        "s0",
+      );
+      expect(space.hit("f1", { x: 8, y: 60 }, {}).placeId).toBe("s0");
+    },
+  );
+
+  it("prefers the closer seat across blocks when enlarged hit areas overlap", () => {
+    const doc = makeDoc([]);
+    doc.entities.push({ ...doc.entities[1], id: "other" });
+    doc.seats.push({
+      ...doc.seats[0],
+      entityId: "other",
+      id: "s2",
+      position: { x: 1.5, y: 0, z: 6 },
+    });
+    const { floors, scale } = projectDocument(doc);
+    const space = createViewerSpace(
+      doc,
+      floors,
+      16,
+      { getSeat: () => undefined },
+      {},
+      scale,
+    );
+    expect(space.hit("f1", { x: 0, y: 60 }, {}, false, 24).placeId).toBe("s1");
+  });
+
   it("expands seat hit reach when minHitRadiusWorld exceeds default seat half-size", () => {
     const doc = makeDoc([]);
     doc.seats = [
       {
         id: "seat-1",
+        rotation: 0,
         floorId: "f1",
         entityId: "rows-1",
         position: { x: 0, y: 0, z: 6 },
@@ -266,14 +329,14 @@ describe("hitSpatialFeature & viewer-space feature picking", () => {
         aisleBefore: false,
       },
     ];
-    const { floors, metersPerUnit } = projectDocument(doc);
+    const { floors, scale } = projectDocument(doc);
     const space = createViewerSpace(
       doc,
       floors,
       16,
       { getSeat: (id) => doc.seats?.find((s) => s.id === id) },
       {},
-      metersPerUnit,
+      scale,
     );
     // Seat world position: x = 0, y = 6 / 0.1 = 60. Point 15 units away misses with default radius (9),
     // but hits when minHitRadiusWorld = 20.

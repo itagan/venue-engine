@@ -265,7 +265,7 @@ viewer.patchAppearance({ markers: { gap: 6 }, grid: true })
 // 组件卸载时执行 off() 和 viewer.destroy()
 ```
 
-- 合并顺序为 SDK 默认值（`auto`）、`profile`、`config`、实例选项。主题座位、相机、手势、LOD、标记样式按字段合并，可用 `resolveSceneConfig` 组合多层 JSON 配置，或通过 `defineSceneProfile` 注册自定义档位。回调单独传给实例。运行时 `patchAppearance` 支持主题、网格、图层和标记配置，其他选项需要重建。
+- 合并顺序为 SDK 默认值（`auto`）、`profile`、`config`、实例选项。主题座位、相机、手势、LOD、标记样式按字段合并，可用 `resolveSceneConfig` 组合多层 JSON 配置，或通过 `createSceneProfiles().define` 注册自定义档位。回调单独传给实例。运行时 `patchAppearance` 支持主题、网格、图层和标记配置，其他选项需要重建。
 - 内置 4 档业务无关规模配置：`auto`（自动渲染、关闭网格、最多 100 条）、`compact`（紧凑渲染、24 MiB 纹理告警、最多 24 条）、`balanced`（自动渲染、开启网格、24 MiB 告警、最多 100 条）、`high-density`（紧凑渲染、28 MiB 告警、开启非活跃缓存释放、最多 20 条）。
 - 标记 ID 独立于座位和实体 ID。点坐标为楼层米制 XZ，实体使用中心点，座位跟随其所属楼层和图层。隐藏图层不显示，未知锚点或同批重复 ID 拒绝整批。增量值为完整替换记录，null 删除。标记不写入几何、库存或分配。
 - `offset` 为相对锚点的 CSS 像素偏移，默认上方 24 px。先按当前楼层、可视范围和相机 scale 过滤，再按 priority 降序、同级插入顺序布局。优先尝试指定位置，冲突时尝试下方和更远位置，无空间则隐藏。避让只在本标记层内生效。可配置 `avoidOverlap`、`gap`、`limit`。大规模逐席色环、徽标继续用分块的 `patchSeatOverlays`。

@@ -41,8 +41,8 @@ function createMockView(): CameraContainer {
   return {
     scale: { x: 1, y: 1 },
     position: { set: vi.fn() },
-    local: (_bounds, x, y) => ({ x, y }),
-    toWorld: (x, y) => ({ x, y }),
+    local: (_bounds: DOMRect, x: number, y: number) => ({ x, y }),
+    toWorld: (x: number, y: number) => ({ x, y }),
     setZoom: vi.fn(),
   } as unknown as CameraContainer;
 }

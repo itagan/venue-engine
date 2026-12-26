@@ -21,7 +21,7 @@ function makeRecord(
     z,
     priority,
     label,
-    anchor: { kind: "point", floorId, position: { x, y, z } },
+    anchor: { kind: "point", floorId, x, y, z },
     sequence: 0,
     slot: 0,
   };

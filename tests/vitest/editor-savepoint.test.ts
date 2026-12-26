@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createEditor } from "../../packages/venue-core/src/editor";
 import { createVisualFeed } from "../../packages/venue-engine/src/session";
-import type { Plan } from "@itagan/venue-model";
+import { block, type Plan } from "@itagan/venue-model";
 
 function makePlan(id = "plan-1", name = "Hall A"): Plan {
   return {
     id,
     name,
+    version: 1,
     metersPerUnit: 0.025,
     bands: [{ id: "b1", name: "Standard", color: "#0f766e" }],
     areas: [
@@ -15,29 +16,19 @@ function makePlan(id = "plan-1", name = "Hall A"): Plan {
         name: "Main",
         elevation: 0,
         blocks: [
-          {
+          block("rows", "R1", 100, 100, "b1", {
             id: "blk-1",
-            kind: "rows",
+            seatNamespace: "r1",
             layout: "linear",
-            name: "R1",
-            x: 100,
-            y: 100,
-            z: 0,
-            rotation: 0,
             rows: 2,
             cols: 4,
-            extra: 0,
             step: 36,
             gap: 28,
             w: 120,
             h: 80,
-            band: "b1",
             color: "#0f766e",
-            curve: 0,
-            fanAngle: 90,
             seatIds: {},
-            overrides: {},
-          },
+          }),
         ],
       },
     ],

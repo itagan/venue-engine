@@ -2,7 +2,7 @@ export {
   VenueError,
   isVenueError,
   DEFAULT_VENUE_ERROR_MESSAGES,
-  setVenueErrorMessages,
+  createVenueErrorFormatter,
   formatVenueError,
   type VenueErrorCode,
   type VenueErrorMessages,

@@ -17,6 +17,8 @@ const makeBox = (id: string, x: number, z: number, size = 2, topY = 4) => ({
   baseY: 0,
   topY,
   shape: {
+    center: { x, z },
+    height: topY,
     polygon: [
       { x: x - size / 2, z: z - size / 2 },
       { x: x + size / 2, z: z - size / 2 },
@@ -251,8 +253,8 @@ describe("checkClearance", () => {
     const { toSpatialVolumes } = await import("@itagan/venue-engine/scene");
     const vols = toSpatialVolumes([
       {
-        id: "uuid-unnamed-obstacle",
-        kind: "obstacle",
+        id: "uuid-unnamed-stage",
+        kind: "stage",
         name: "",
         floorId: "f1",
         position: { x: 0, y: 0, z: 0 },
@@ -275,7 +277,7 @@ describe("checkClearance", () => {
     ]);
     const issues = checkClearance(vols, 0.6);
     expect(issues).toHaveLength(1);
-    expect(issues[0].aLabel).toBe("障碍物");
+    expect(issues[0].aLabel).toBe("舞台");
     expect(issues[0].bLabel).toBe("站立区 1");
   });
 });
