@@ -236,7 +236,11 @@ try {
           bands: [{ id: "0", name: "A", color: "#10b981" }],
           areas: [{ id: "f", name: "F", elevation: 0, blocks: [section] }],
         });
+        let paints = 0;
         const v = createSceneViewer(doc, {
+          onPaint: () => {
+            paints++;
+          },
           profile: "compact",
           theme: { background: "#ffffff" },
           lod: {
@@ -277,24 +281,31 @@ try {
             const frame = () => new Promise(requestAnimationFrame);
             // Read inside the render notification. Changing marquee settings to
             // force a render would cancel the touches under test.
+            function readContrast(dx, size) {
+              ctx.drawImage(
+                canvas,
+                canvas.width / 2 + dx - size / 2,
+                canvas.height / 2 - size / 2,
+                size,
+                size,
+                0,
+                0,
+                size,
+                size,
+              );
+              const colors = ctx.getImageData(0, 0, size, size).data;
+              let min = 255;
+              let max = 0;
+              for (let i = 1; i < colors.length; i += 4) {
+                min = Math.min(min, colors[i]);
+                max = Math.max(max, colors[i]);
+              }
+              return max - min;
+            }
             async function contrast(dx = 0) {
               let ink;
               const off = v.onViewportChange(() => {
-                ctx.drawImage(
-                  canvas,
-                  canvas.width / 2 + dx - 14,
-                  canvas.height / 2 - 14,
-                  28,
-                  28,
-                  0,
-                  0,
-                  28,
-                  28,
-                );
-                const green = ctx
-                  .getImageData(0, 0, 28, 28)
-                  .data.filter((_, i) => i % 4 === 1);
-                ink = Math.max(...green) - Math.min(...green);
+                ink = readContrast(dx, 28);
               });
               v.invalidate();
               await frame();
@@ -348,8 +359,7 @@ try {
             await visible(12, "two-finger pan");
             pointer("move", 1, -60);
             pointer("move", 2, 60);
-            if ((await contrast()) > 10)
-              throw Error("pinch did not hide numbers");
+            await visible(0, "pinch zoom");
             pointer("up", 2, 60);
             pointer("move", 1, -48);
             await visible(12, "pinch to single finger");
@@ -365,13 +375,30 @@ try {
                 clientY: box.top + box.height / 2,
               }),
             );
-            if ((await contrast()) > 10)
-              throw Error("wheel did not hide numbers");
+            await visible(0, "wheel zoom");
             v.focusSeat(doc.seats[0].id, { minScale: 3 });
             await frame();
-            v.scale(2);
-            if ((await contrast()) > 10)
-              throw Error("digits still visible during zoom");
+            const cachedPaints = paints;
+            const digitFrames = [];
+            const off = v.onViewportChange(() => {
+              digitFrames.push(readContrast(0, 20));
+            });
+            await new Promise((onComplete) => {
+              v.focusSeat(doc.seats[0].id, {
+                minScale: 4,
+                durationMs: 240,
+                onComplete,
+              });
+            });
+            off();
+            if (paints !== cachedPaints)
+              throw Error("warm focus animation repainted detail");
+            if (digitFrames.length < 2 || digitFrames.some((ink) => ink < 60))
+              throw Error(
+                "digits flickered during focus animation: " + digitFrames,
+              );
+            v.scale(1.5);
+            await visible(0, "scale zoom");
             for (let i = 0; i < 30; i++) await frame();
             if ((await contrast()) < 60)
               throw Error("digits missing after raster to vector transition");

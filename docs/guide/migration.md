@@ -2,6 +2,10 @@
 
 先保留原始场馆图、锁文件、版本号和已引用席位清单。切换 SDK 版本前，请在隔离数据上完整验证“读取 → 投影 → 编辑 → 校验 → 保存 → 查座”。
 
+## 0.39 → 0.40
+
+0.40 的 Viewer 在 `seatLabelPolicy: "settle"` 下默认保留缩放与相机动画中已经绘制的座号。需要沿用 0.39 的隐藏行为时，设置 `lod.hideSeatLabelsDuring` 为 `{ zoom: true, transition: true }`。概览模式与座号显示倍率继续生效。
+
 ## 0.32 → 0.39.0
 
 RC.6 的 Viewer 在 `seatLabelPolicy: "settle"` 下默认保留平移中的座号。需要沿用 RC.5 的隐藏行为时，设置 `lod.hideSeatLabelsDuring.pan` 为 true。缩放与定位动画的默认策略保持不变。

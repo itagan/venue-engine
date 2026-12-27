@@ -318,11 +318,11 @@ it("scopes equal names, preserves explicit false and zero, and ignores undefined
 });
 
 describe("viewer seat number motion", () => {
-  it("keeps settle numbers on pans and allows selective overrides", () => {
+  it("keeps settle numbers throughout motion and allows selective overrides", () => {
     const modes = ["idle", "pan", "zoom", "transition"] as const;
     expect(
       modes.map(seatLabelMotion({ seatLabelPolicy: "settle" }).hidden),
-    ).toEqual([false, false, true, true]);
+    ).toEqual([false, false, false, false]);
     const lod = resolveSceneConfig(
       "compact",
       {

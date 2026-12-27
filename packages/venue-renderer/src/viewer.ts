@@ -418,6 +418,9 @@ export function createPixiViewer(
           requestFrame: redraw,
           moving,
           settleNumbers: labelMotion.independent,
+          deferNumbers:
+            options.lod?.seatLabelPolicy === "settle" &&
+            (motion === "zoom" || motion === "transition"),
           holdOverview:
             moving &&
             motion !== "pan" &&
