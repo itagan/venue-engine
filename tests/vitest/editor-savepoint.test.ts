@@ -1,7 +1,13 @@
+import { createEditorProjection } from "../../packages/venue-engine/src/projection";
 import { describe, expect, it } from "vitest";
 import { createEditor } from "../../packages/venue-core/src/editor";
 import { createVisualFeed } from "../../packages/venue-engine/src/session";
-import { block, readPlan, type Plan } from "@itagan/venue-model";
+import {
+  block,
+  readPlan,
+  toVenueDocument,
+  type Plan,
+} from "@itagan/venue-model";
 import { validateVenueDocument } from "@itagan/venue-model/viewer";
 
 function makePlan(id = "plan-1", name = "Hall A"): Plan {
@@ -325,4 +331,70 @@ it("rejects unknown style IDs at the direct editor inputs", () => {
   );
   expect(ed.editBase).toBe(origin);
   expect(ed.dirty.value).toBe(false);
+});
+
+it("keeps legacy fallback seat IDs coherent across rename, preview, save and rollback", () => {
+  const input = makePlan();
+  const originalBlock = input.areas[0].blocks[0];
+  delete originalBlock.seatNamespace;
+  delete originalBlock.seatIds;
+  originalBlock.overrides["0-1"] = { removed: true };
+  const original = JSON.stringify(input);
+  const editor = createEditor(readPlan(original).plan);
+  const projection = createEditorProjection(editor);
+  function check(prefix: string) {
+    const full = toVenueDocument(editor.exportPlan());
+    expect(projection.document).toEqual(full);
+    expect(editor.shapes.value[0].list.map((seat) => seat.id)).toEqual(
+      full.seats.map((seat) => seat.id),
+    );
+    expect(full.seats.every((seat) => seat.id.startsWith(prefix + "/"))).toBe(
+      true,
+    );
+    expect(full.seats.some((seat) => seat.id === prefix + "/0-1")).toBe(false);
+  }
+
+  check("blk-1");
+  const initial = editor.captureSavePoint();
+  const preview = editor.beginTransaction();
+  preview.preview(() => {
+    editor.area.value.blocks[0].id = "draft";
+  });
+  check("draft");
+  preview.cancel();
+  check("blk-1");
+
+  editor.edit(() => {
+    editor.area.value.blocks[0].id = "revised";
+  });
+  check("revised");
+  const pending = editor.captureSavePoint();
+  editor.edit(() => {
+    editor.area.value.blocks[0].x += 5;
+  });
+  check("revised");
+  expect(editor.markSaved(pending)).toBe(false);
+  expect(editor.markSaved(initial)).toBe(false);
+  expect(editor.dirty.value).toBe(true);
+  editor.undo();
+  expect(editor.dirty.value).toBe(false);
+  expect(readPlan(pending.snapshot).document).toEqual(projection.document);
+
+  const before = editor.editBase;
+  expect(() =>
+    editor.edit(() => {
+      editor.area.value.blocks[0].seatIds = { "0-1": "revised/0-0" };
+    }),
+  ).toThrow(expect.objectContaining({ code: "INVALID_DOCUMENT" }));
+  expect(editor.editBase).toBe(before);
+  check("revised");
+  editor.undo();
+  check("blk-1");
+  editor.redo();
+  check("revised");
+  editor.open(readPlan(original).plan);
+  check("blk-1");
+  expect(editor.markSaved(pending)).toBe(false);
+  expect(editor.captureSavePoint().snapshot).toBe(original);
+  projection.dispose();
 });

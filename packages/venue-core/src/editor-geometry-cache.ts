@@ -51,7 +51,7 @@ function extractDeps(b: Block): readonly unknown[] {
     b.band,
     b.z,
     b.rise,
-    b.seatNamespace,
+    b.seatNamespace ?? b.id,
     b.path,
     b.polygon,
     b.seatIds,
