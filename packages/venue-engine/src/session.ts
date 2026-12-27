@@ -604,7 +604,17 @@ export function createVisualFeed(
       changes: Iterable<readonly [string, SeatVisualState | null]>,
     ) => void;
   },
+  options?: {
+    /** Start an asynchronous recovery. Called once per gap while push/reset are locked. */
+    onResync?: (
+      scope: string,
+      lastRevision: number,
+      requiredSnapshotRevision: number,
+    ) => void;
+  },
 ) {
+  const onResync = options?.onResync;
+  let notified = false;
   let delivering = false;
   function assertIdle() {
     if (delivering)
@@ -620,11 +630,16 @@ export function createVisualFeed(
     get revision() {
       return revision;
     },
+    /** The lowest acceptable full revision. Undefined when the feed is current. */
+    get requiredSnapshotRevision() {
+      return required > revision ? required : undefined;
+    },
     reset(nextScope?: string) {
       assertIdle();
       if (nextScope !== undefined) currentScope = nextScope;
       revision = -1;
       required = 0;
+      notified = false;
     },
     push(batch: VisualBatch, full = false) {
       assertIdle();
@@ -644,18 +659,27 @@ export function createVisualFeed(
             (revision < 0 || required > revision || incoming !== revision + 1))
         ) {
           required = Math.max(required, incoming);
+          if (onResync && !notified) {
+            onResync(currentScope, revision, required);
+            notified = true;
+          }
           return "resync" as const;
         }
         // A throwing target may have applied part of this batch. Until a
         // successful acknowledgement, require a full snapshot at least this new.
-        required = incoming;
-        const entries = new Map(batch.changes);
-        if (full) {
-          const states = new Map<string, SeatVisualState>();
-          for (const [id, s] of entries) if (s) states.set(id, s);
-          target.setSeatStates(states);
-        } else target.patchSeatStates(entries);
+        try {
+          const entries = new Map(batch.changes);
+          if (full) {
+            const states = new Map<string, SeatVisualState>();
+            for (const [id, s] of entries) if (s) states.set(id, s);
+            target.setSeatStates(states);
+          } else target.patchSeatStates(entries);
+        } catch (error) {
+          required = incoming;
+          throw error;
+        }
         revision = required = incoming;
+        notified = false;
         return "applied" as const;
       } finally {
         delivering = false;

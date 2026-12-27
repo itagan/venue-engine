@@ -187,7 +187,7 @@ H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 crea
 
 ### 6. `createVisualFeed`
 
-创建和 reset 后 revision 为 -1，表示尚未收到全量，0 是合法的首版。reset 只重置作用域与修订，宿主需清理旧视图并重拉全量。收到 resync 时合并同作用域重拉请求，使用 push(snapshot, true) 恢复。业务库存事件须先由宿主转换为完整的座位视觉值。
+创建和 reset 后 revision 为 -1，表示尚未收到全量，0 是合法的首版。reset 只重置作用域与修订，宿主需清理旧视图并重拉全量。收到 resync 时可通过 onResync 启动同作用域的异步补拉，使用 push(snapshot, true) 恢复。业务库存事件须先由宿主转换为完整的座位视觉值。
 
 - **功能描述**：管理单场次、单几何版本的有序座位视觉状态流，处理迟到包去重与缺口断档重拉。
 - **导入路径**：`@itagan/venue-engine/scene`
@@ -198,15 +198,19 @@ H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 crea
     target: {
       setSeatStates: (states: ReadonlyMap<string, SeatVisualState>) => void;
       patchSeatStates: (changes: Iterable<readonly [string, SeatVisualState | null]>) => void;
+    },
+    options?: {
+      onResync?: (scope: string, lastRevision: number, requiredSnapshotRevision: number) => void;
     }
   ): {
     readonly scope: string;
     readonly revision: number;
+    readonly requiredSnapshotRevision: number | undefined;
     reset(nextScope?: string): void;
     push(batch: VisualBatch, full?: boolean): "stale" | "resync" | "applied";
   };
   ```
-- **参数及默认值**：`full` 默认 `false`。
+- `full` 默认 `false`。`onResync` 在每轮恢复首次出现 `resync` 时同步通知一次。完整快照被接受或调用 `reset` 后，下一轮可以再次通知。回调需要异步补拉，回调内调用 `push` 或 `reset` 会抛出 `CONFLICT`。回调同步抛错时，下次返回 `resync` 的投递可再次通知。
 - **返回值**：`"applied"` | `"stale"` | `"resync"`。
 - **使用示例**：见 [娱乐演出场景完整接入案例](./show)。
 - **生命周期**：与 `scope`（`documentId + geometryRevision + showId`）绑定，切换场次或几何修订时新建或调用 `reset(nextScope)`，再加载新作用域的权威全量。
