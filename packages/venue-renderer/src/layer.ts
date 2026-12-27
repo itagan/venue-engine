@@ -1,3 +1,4 @@
+import { createDetailBudget } from "./detail-budget";
 import { rowRaster } from "./row-raster";
 import type { Application, Container, Graphics } from "pixi.js";
 import type { CameraContainer } from "./camera";
@@ -33,6 +34,7 @@ export function createLayer(
     }
   >();
 
+  const budget = createDetailBudget();
   let refining = false;
   function draw<T extends DrawShape>(
     app: Application,
@@ -56,7 +58,8 @@ export function createLayer(
       !hooks?.drawSeat &&
       !hooks?.drawSeatCanvas &&
       !hooks?.drawSelection;
-    const deadline = incremental || refining ? performance.now() + 4 : Infinity;
+    const start = incremental || refining ? performance.now() : 0;
+    const deadline = incremental || refining ? start + 4 : Infinity;
     let painted = 0,
       pending = false;
     const paletteKey = bands.map((b) => b.id + ":" + b.color).join(",");
@@ -102,10 +105,11 @@ export function createLayer(
           b.x - extent > visible.right ||
           b.y - extent > visible.bottom);
     }
-    const batch = detail ? 3 : 8;
+    const batch = incremental ? budget.begin(start, detail) : detail ? 3 : 8;
+    if (!incremental) budget.reset();
     const exhausted = () =>
       painted > 0 && (painted >= batch || performance.now() >= deadline);
-    let first: Set<DrawShape> | undefined;
+    let first: DrawShape | undefined;
     if (incremental && !cache.size) {
       const center = view.center;
       const distance = (o: DrawShape) => {
@@ -114,12 +118,16 @@ export function createLayer(
           y = r ? Math.min(r.maxY, Math.max(center.y, r.minY)) : o.b.y;
         return (x - center.x) ** 2 + (y - center.y) ** 2;
       };
-      first = new Set(
-        blocks
-          .filter(inView)
-          .sort((a, b) => distance(a) - distance(b))
-          .slice(0, 2),
-      );
+      let nearest = Infinity;
+      for (const block of blocks) {
+        if (!inView(block)) continue;
+        const d = distance(block);
+        if (d < nearest) {
+          nearest = d;
+          first = block;
+          if (!d) break;
+        }
+      }
     }
     blocks.forEach((o) => {
       const b = o.b;
@@ -196,7 +204,7 @@ export function createLayer(
         pending = true;
       } else if (!entry || invalid || resize) {
         // A count cap also bounds deferred Pixi uploads, which are outside the CPU timer.
-        if (incremental && ((first && !first.has(o)) || exhausted())) {
+        if (incremental && ((first && first !== o) || exhausted())) {
           pending = true;
           if (entry) entry.node.visible = false;
           return;
@@ -233,6 +241,7 @@ export function createLayer(
               labels,
               rasterMaxScale,
               hooks?.drawSeatCanvas,
+              separate && !joined,
             )) ||
           paintShape(
             o,
@@ -279,6 +288,7 @@ export function createLayer(
         if (!showSet.has(id)) entry.node.visible = false;
       }
     }
+    if (!pending) budget.reset();
     refining = moving || (refining && pending);
     return pending;
   }
@@ -286,10 +296,12 @@ export function createLayer(
     draw,
     pixels: raster.pixels,
     clear() {
+      budget.reset();
       refining = false;
       cache.clear();
     },
     release() {
+      budget.reset();
       refining = false;
       for (const entry of cache.values())
         entry.node.destroy({ children: true });

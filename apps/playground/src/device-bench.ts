@@ -73,7 +73,13 @@ export function createSession(
   const modelMs = round(now() - start);
   const target = doc.seats[Math.floor(c.seats / 2)];
   const events: { ms: number; action: string; id: string }[] = [];
-  const paint = { calls: 0, last: 0, firstTargetEntity: 0, measuring: false };
+  const paint = {
+    calls: 0,
+    first: 0,
+    last: 0,
+    firstTargetEntity: 0,
+    measuring: false,
+  };
   const init = now();
   const viewer = createSceneViewer(doc, {
     profile: c.profile,
@@ -90,6 +96,7 @@ export function createSession(
       paint.calls++;
       if (paint.measuring) {
         paint.last = now();
+        paint.first ||= paint.last;
         if (id === target.entityId && !paint.firstTargetEntity)
           paint.firstTargetEntity = paint.last;
       }
@@ -198,6 +205,12 @@ export async function measure(
   const { viewer, paint, target } = s;
   let end: number | undefined;
   const phases: Phase[] = [];
+  // All timestamps below share the focus request origin. The viewport notification
+  // follows app.render(), but does not imply the GPU has presented the frame.
+  let start = 0;
+  const viewportRenderedMs: number[] = [];
+  const animationRafMs: number[] = [];
+  const animationCallbackMs: number[] = [];
   async function sample(
     name: string,
     action: (i: number) => void,
@@ -211,7 +224,14 @@ export async function measure(
       if (i > 600 || now() - last > 5000) throw Error("采样超时");
       const before = paint.calls;
       action(i);
-      const t = await frame();
+      const stamp = await new Promise<number>((resolve) =>
+        requestAnimationFrame(resolve),
+      );
+      const t = now();
+      if (!phases.length) {
+        animationRafMs.push(round(stamp - start));
+        animationCallbackMs.push(round(t - start));
+      }
       check();
       values.push(t - last);
       calls.push(paint.calls - before);
@@ -221,27 +241,35 @@ export async function measure(
   }
   await frame();
   check();
-  await sample(
-    "定位动画",
-    (i) => {
-      if (!i)
-        viewer.focusSeat(target.id, {
-          minScale: scale,
-          durationMs: 260,
-          onComplete() {
-            end = now();
-            paint.measuring = true;
-          },
-        });
-    },
-    () => end !== undefined,
+  const unsubscribe = viewer.onViewportChange(() =>
+    viewportRenderedMs.push(round(now() - start)),
   );
-  await sample(
-    "详情恢复",
-    () => {},
-    (i) => i >= 32,
-  );
-  paint.measuring = false;
+  try {
+    start = now();
+    await sample(
+      "定位动画",
+      (i) => {
+        if (!i)
+          viewer.focusSeat(target.id, {
+            minScale: scale,
+            durationMs: 260,
+            onComplete() {
+              end = now();
+              paint.measuring = true;
+            },
+          });
+      },
+      () => end !== undefined,
+    );
+    await sample(
+      "详情恢复",
+      () => {},
+      (i) => i >= 32,
+    );
+  } finally {
+    unsubscribe();
+    paint.measuring = false;
+  }
   const rect = host.getBoundingClientRect();
   const hit = viewer.hitTest({
     clientX: rect.left + rect.width / 2,
@@ -263,11 +291,37 @@ export async function measure(
     () => {},
     (i) => i >= 20,
   );
+  // A round trip reuses the starting density. Stay at 2x to force a new one.
+  await sample(
+    "单向放大",
+    () => viewer.scale(2 ** (1 / 12)),
+    (i) => i >= 12,
+  );
+  await sample(
+    "放大停稳",
+    () => {},
+    (i) => i >= 32,
+  );
+  const zoomHit = viewer.hitTest({
+    clientX: rect.left + rect.width / 2,
+    clientY: rect.top + rect.height / 2,
+  }).placeId;
   const elapsed = (t: number) =>
     t && end !== undefined ? round(t - end) : null;
   return {
     phases,
     actualScale,
+    focusTiming: {
+      animationRafMs,
+      animationCallbackMs,
+      viewportRenderedMs,
+      completeMs: round(end! - start),
+      firstPaintMs: paint.first ? round(paint.first - start) : null,
+    },
+    zoomScale: viewer.getViewportMetrics().scale,
+    zoomHit: zoomHit ?? null,
+    zoomHitMatches: zoomHit === target.id,
+    zoomRecoveryBusy: phases[6].paintCalls.at(-1)! > 0,
     expected: target.id,
     hit: hit ?? null,
     hitMatches: hit === target.id,

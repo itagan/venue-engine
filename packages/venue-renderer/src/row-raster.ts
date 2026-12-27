@@ -33,8 +33,23 @@ export function rowRaster(bytes: number, compact: boolean) {
     labels?: ViewerLabels,
     maxScale = 4,
     drawSeatCanvas?: ViewerRenderHooks["drawSeatCanvas"],
+    allowRowLabels = false,
   ) {
     const { b, list } = shape;
+    // Straight runs can share a texture with their fixed row legend. Keep complex
+    // layout, custom paint and oversized geometry on the original vector path.
+    const showRows = shouldShowRowLabels(b);
+    const bakeRows =
+      compact &&
+      allowRowLabels &&
+      showRows &&
+      b.kind === "rows" &&
+      b.layout !== "fan" &&
+      !b.ellipse &&
+      !b.path &&
+      !b.parts?.length &&
+      (theme?.seat?.size ?? 14.8) <= 16;
+    const offset = b.mirrored ? 24 : -24;
     if (
       !bytes ||
       !shape.chunk ||
@@ -47,7 +62,7 @@ export function rowRaster(bytes: number, compact: boolean) {
       list.some(
         (s) =>
           s.rowLabel ||
-          (shouldShowRowLabels(b) && s.autoRow && !s.skipRowLabel) ||
+          (!bakeRows && showRows && s.autoRow && !s.skipRowLabel) ||
           selection.has(s.id),
       )
     )
@@ -57,6 +72,10 @@ export function rowRaster(bytes: number, compact: boolean) {
       minY = Infinity,
       maxY = -Infinity;
     for (const s of list) {
+      if (bakeRows && !s.skipRowLabel && s.autoRow) {
+        minX = Math.min(minX, s.x + offset);
+        maxX = Math.max(maxX, s.x + offset);
+      }
       if (s.x < minX) minX = s.x;
       if (s.x > maxX) maxX = s.x;
       if (s.y < minY) minY = s.y;
@@ -175,6 +194,22 @@ export function rowRaster(bytes: number, compact: boolean) {
     if (!hideLabels) {
       const flip =
         shouldFlipLabels(b) && Math.cos((b.rotation * Math.PI) / 180) < 0;
+      if (bakeRows) {
+        ctx.save();
+        ctx.font = `500 10px ${fontFamily}`;
+        ctx.fillStyle = "#536c70";
+        for (const s of list) {
+          if (s.skipRowLabel || !s.autoRow) continue;
+          ctx.save();
+          ctx.translate(s.x + offset, s.y);
+          if (flip) ctx.rotate(Math.PI);
+          const width = ctx.measureText(s.autoRow).width;
+          if (width > 17) ctx.scale(17 / width, 17 / width);
+          ctx.fillText(s.autoRow, 0, 0);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
       for (const s of list) {
         if (
           customDrawn?.has(s.id) ||

@@ -263,6 +263,14 @@ function summary(r: Result) {
         " ms" +
         (t.recoveryWindowBusy ? "（采样末帧仍在绘制）" : ""),
     );
+  if (t)
+    lines.push(
+      "单向放大至 " +
+        round(t.zoomScale) +
+        "× · " +
+        (t.zoomHitMatches ? "中心命中正确" : "中心命中异常") +
+        (t.zoomRecoveryBusy ? "（采样末帧仍在绘制）" : ""),
+    );
   if (r.leftoverCanvas !== undefined)
     lines.push("销毁后剩余画布 " + r.leftoverCanvas);
   return lines.join("\n");
@@ -399,7 +407,7 @@ async function run() {
             );
             row.phases = phases;
             row.transition = transition;
-            if (!transition.hitMatches) bad++;
+            if (!transition.hitMatches || !transition.zoomHitMatches) bad++;
           }
           row.session = s.info();
           if (!manual) {

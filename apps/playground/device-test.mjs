@@ -67,6 +67,21 @@ try {
     assert.equal(r.phases[2].stats.frames, 24);
     assert.equal(r.phases[3].stats.frames, 24);
     assert.equal(r.phases[4].stats.frames, 20);
+    assert.equal(r.phases[5].stats.frames, 12);
+    assert.equal(r.phases[6].stats.frames, 32);
+    assert.ok(r.transition.zoomScale > r.transition.actualScale);
+    assert.equal(
+      r.transition.zoomHitMatches,
+      true,
+      JSON.stringify(r.transition),
+    );
+    const timing = r.transition.focusTiming;
+    assert.equal(timing.animationRafMs.length, r.phases[0].stats.frames);
+    assert.equal(
+      timing.animationCallbackMs.length,
+      timing.animationRafMs.length,
+    );
+    assert.ok(timing.viewportRenderedMs.length > 0 && timing.completeMs > 0);
     if (r.config.seats === 10000 && r.config.policy === "settle") {
       // Crossing an integer density or the number threshold must not invalidate the viewport.
       assert.ok(
@@ -74,6 +89,12 @@ try {
         JSON.stringify(r.phases[3]),
       );
       assert.equal(r.phases[4].paintCalls.at(-1), 0);
+      assert.equal(r.transition.zoomRecoveryBusy, false);
+      assert.ok(r.phases[6].paintCalls.some((n) => n > 0));
+      assert.equal(
+        r.phases[1].paintCalls.find((n) => n > 0),
+        1,
+      );
     }
     assert.ok(r.session.backend.backend);
     for (const p of r.phases) {

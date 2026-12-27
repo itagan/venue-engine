@@ -202,7 +202,8 @@ try {
         if (!process.env.VENUE_DIST && row.fromOverview) {
           assert.equal(row.mid, 0);
           assert.ok(row.batches.length > 1);
-          assert.ok(Math.max(...row.batches) <= (scale === 3 ? 5 : 18));
+          assert.equal(row.batches[0], 1);
+          assert.ok(Math.max(...row.batches) <= (scale === 3 ? 5 : 14));
           assert.equal(
             row.calls,
             row.batches.reduce((a, b) => a + b, 0),
@@ -211,6 +212,76 @@ try {
             assert.equal(row.calls, 15);
         }
       }
+  if (!compare && !process.env.VENUE_DIST) {
+    // Capture in the viewport notification, while the WebGL drawing buffer is valid.
+    const samples = await page.evaluate(async () => {
+      const { block, toVenueDocument, createSceneViewer } = window.sdk;
+      const host = document.querySelector("main");
+      async function probe(showRowLabels, mirrored) {
+        const section = block("rows", "Rows", 0, 0, "0", {
+          id: "b",
+          seatNamespace: "s",
+          rows: 20,
+          cols: 25,
+          gap: 20,
+          step: 22,
+          stadiumId: showRowLabels ? undefined : "stadium",
+          mirrored,
+        });
+        const doc = toVenueDocument({
+          version: 1,
+          id: "p",
+          name: "p",
+          metersPerUnit: 0.03,
+          bands: [{ id: "0", name: "A", color: "#10b981" }],
+          areas: [{ id: "f", name: "F", elevation: 0, blocks: [section] }],
+        });
+        const v = createSceneViewer(doc, {
+          profile: "compact",
+          theme: { background: "#ffffff" },
+          lod: { seatLabelPolicy: "settle" },
+        });
+        try {
+          await v.mount(host);
+          await new Promise(requestAnimationFrame);
+          const ctx = document.createElement("canvas").getContext("2d");
+          ctx.canvas.width = ctx.canvas.height = 40;
+          let ink = 0;
+          v.onViewportChange(() => {
+            const canvas = host.querySelector("canvas");
+            ctx.drawImage(
+              canvas,
+              canvas.width / 2 + (mirrored ? 72 : -72) - 20,
+              canvas.height / 2 - 20,
+              40,
+              40,
+              0,
+              0,
+              40,
+              40,
+            );
+            ink = ctx
+              .getImageData(0, 0, 40, 40)
+              .data.filter((value, i) => i % 4 === 0 && value < 200).length;
+          });
+          v.focusSeat(doc.seats[0].id, { minScale: 3 });
+          await new Promise(requestAnimationFrame);
+          return { ink, bytes: v.textureBudget().rowBytes };
+        } finally {
+          v.destroy();
+        }
+      }
+      return [
+        await probe(true, false),
+        await probe(false, false),
+        await probe(true, true),
+      ];
+    });
+    console.log("Compact row label samples", samples);
+    assert.ok(samples[0].bytes > 0 && samples[0].ink > 10);
+    assert.equal(samples[1].ink, 0);
+    assert.ok(samples[2].ink > 10);
+  }
 } finally {
   await browser?.close();
   await server.close();
