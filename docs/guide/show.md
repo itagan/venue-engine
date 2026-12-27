@@ -15,13 +15,14 @@
 
 `createVisualFeed(scope, viewer)` 用于严格管理单场次、单几何版本的状态推送：
 
-- **`scope` 构造**：必须同时包含 `documentId`、`geometryRevision` 和 `showId`（如 `"venue1/rev3/show-2026"`）。切换场次或几何修订时**必须新建** `VisualFeed`。
+- **`scope` 构造**：必须同时包含 `documentId`、`geometryRevision` 和 `showId`（如 `"venue1/rev3/show-2026"`）。切换场次或几何修订时新建状态流，或调用 `reset(nextScope)`。为每次进入生成唯一作用域，避免上次会话的在途响应写入。
 - **首包**：调用 `feed.push(batch, true)` 传入全量快照。
 - **增量包**：`feed.push(batch)` 要求 `batch.revision === feed.revision + 1`。
 - **返回值处理**：
   - `"applied"`：已正常应用补丁。
   - `"stale"`：迟到或重复包，直接忽略。
-  - `"resync"`：检测到缺口跳号，宿主必须向服务端重新拉取 `revision >= gapMax` 的权威全量快照，再以 `full = true` 推送。
+  - `"resync"`：需要权威全量快照。宿主可在创建时传入 `{ onResync(scope, lastRevision, minimumRevision) { /* 异步补拉 */ } }`，同一轮断档只会通知一次。
+- **恢复门槛**：`feed.requiredSnapshotRevision` 是当前可接受全量的最低修订，已同步时为 `undefined`。补拉期间的新增量可能抬高门槛。收到响应后先确认作用域，再调用 `feed.push(batch, true)`。若仍返回 `"resync"`，或补拉失败，由宿主决定重试和退避。投递目标抛错时仍向调用方报告原错误，并保留最低恢复修订。
 
 > **权限边界**：`VisualFeed` 仅驱动视觉颜色与状态显示，绝不授予售票、锁座或下单权限。锁座并发冲突（如 HTTP 409）与孤座规则仍由服务端裁决。
 

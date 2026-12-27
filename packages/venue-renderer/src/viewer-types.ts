@@ -228,8 +228,29 @@ export type OverlayLabelMode = "canvas" | "external" | "none";
 
 export type { SeatOverlay } from "@itagan/venue-model/seat-state";
 
+/** Measurements from the last completed frame. CPU timings include no GPU timer. */
+export type ViewerRenderDiagnostics = Readonly<{
+  detailMode: "overview" | "rowRaster" | "vector" | "mixed";
+  seatLabels: "hidden" | "deferred" | "visible";
+  cpuFrameMs: number;
+  cpuDetailMs: number;
+  paintedChunks: number;
+  pendingChunks: number;
+  rowRasterChunks: number;
+  vectorChunks: number;
+  /** Estimated memory for row textures, including cached chunks offscreen. */
+  rowTextureBytes: number;
+  rowTextureLimitBytes: number;
+  /** New or redrawn row raster sources in this frame. */
+  rowTextureWrites: number;
+  /** Full pixel area of those sources. GPU upload extent and timing may differ. */
+  rowTextureWritePixels: number;
+}>;
+
 /** Options accepted by `createPixiViewer`. */
 export interface PixiViewerOptions {
+  /** Collect per-frame CPU timings and detail counters. Off by default. */
+  diagnostics?: boolean;
   /** Optional CSS-pixel layer, rendered after all world layers. */
   screenOverlay?: {
     background?: Container;

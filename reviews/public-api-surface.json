@@ -1,5 +1,5 @@
 {
-  "version": "0.39.0",
+  "version": "0.40.0",
   "entryCount": 14,
   "entries": {
     "@itagan/venue-engine": {
@@ -84,6 +84,7 @@
         "constrainDrag",
         "constrainFeature",
         "createEditor",
+        "createEditorProjection",
         "createGestures",
         "createInteraction",
         "createPlanProjection",
@@ -302,6 +303,7 @@
         "Ellipse",
         "MinimapProjection",
         "Point",
+        "PointXY",
         "RotationPoint",
         "RulerTick",
         "SnapPointResult",
@@ -646,6 +648,7 @@
         "ContactMode",
         "OcclusionIssue",
         "Point",
+        "PointXZ",
         "Sightline",
         "SightlinePoint",
         "Solid",
@@ -694,6 +697,7 @@
         "ViewerLodOptions",
         "ViewerMarqueeOptions",
         "ViewerRenderAdapter",
+        "ViewerRenderDiagnostics",
         "ViewerRenderHooks",
         "ViewerTheme",
         "ViewerViewportMetrics",

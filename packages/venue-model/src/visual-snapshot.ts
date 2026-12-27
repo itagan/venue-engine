@@ -33,9 +33,9 @@ export function diffValues<T extends object>(
   return changes;
 }
 
-/** A synchronous renderer can fail after applying any prefix. Keep confirmed
- * values and the possibly touched IDs separate. The next write repairs only
- * those IDs plus the actual delta, even if the next snapshot is unchanged. */
+/** Keep confirmed values separate from IDs touched by a failed patch, so
+ * the next write can repair just those IDs and apply its delta. A failed full
+ * replacement can affect unknown IDs, so it requires another full write. */
 export function createVisualChannel<T extends object>(
   copy: (value: T) => T,
   same: Equal<T>,
@@ -46,6 +46,7 @@ export function createVisualChannel<T extends object>(
   const uncertain = new Set<string>();
   const run = exclusive();
   let initialized = false;
+  let replacementFailed = false;
 
   function snapshot(values: Snapshot<T>) {
     const result = new Map<string, T>();
@@ -87,8 +88,17 @@ export function createVisualChannel<T extends object>(
     if (initialized || !replace)
       return deliver(diffValues(applied, next, same), next);
     const pending = snapshot(next);
-    const changed = !!(pending.size || uncertain.size);
-    attempt(pending, () => replace(new Map(pending)));
+    const changed = !!(pending.size || uncertain.size || replacementFailed);
+    try {
+      replace(new Map(pending));
+    } catch (error) {
+      // A replacement may have touched keys the synchronizer never managed.
+      replacementFailed = true;
+      throw error;
+    }
+    initialized = true;
+    replacementFailed = false;
+    uncertain.clear();
     applied = pending;
     return changed;
   }
@@ -96,6 +106,7 @@ export function createVisualChannel<T extends object>(
     applied.clear();
     uncertain.clear();
     initialized = false;
+    replacementFailed = false;
   }
   return {
     get size() {
@@ -105,14 +116,19 @@ export function createVisualChannel<T extends object>(
       return run(() => snapshot(applied));
     },
     patch(input: Changes<T>) {
-      return run(() => deliver(input));
+      return run(() => {
+        if (replacementFailed)
+          throw new VenueError("CONFLICT", "全量视觉状态写入失败，请重送全量");
+        return deliver(input);
+      });
     },
     update(next: Snapshot<T>) {
       return run(() => update(next));
     },
     clear() {
       run(() => {
-        if (applied.size || uncertain.size) update(new Map());
+        if (applied.size || uncertain.size || replacementFailed)
+          update(new Map());
         reset();
       });
     },

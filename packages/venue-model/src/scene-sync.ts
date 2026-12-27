@@ -48,8 +48,9 @@ function guarded<T extends object>(
   };
 }
 
-/** Channels are acknowledged in order. Retry a failed write with fresh
- * iterables or an authoritative snapshot. Omitted channels are untouched. */
+/** Channels are acknowledged in order. Retry a failed patch with fresh
+ * iterables or an authoritative snapshot. A failed replacement requires a full
+ * update or clear before applying patches. Omitted channels are untouched. */
 export function createSceneSync(target: SceneSyncTarget) {
   const run = exclusive();
   const markers = createMarkerSync(target);

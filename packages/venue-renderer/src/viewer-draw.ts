@@ -11,10 +11,21 @@ import type {
   drawViewerRoutes,
 } from "./viewer-overlays";
 import { drawDocumentSpatialLayers } from "./spatial-layer";
-import type { OverlayLabelMode, RouteOverlay } from "./viewer-types";
+import type {
+  OverlayLabelMode,
+  RouteOverlay,
+  ViewerRenderDiagnostics,
+} from "./viewer-types";
+import type { DetailDiagnostics } from "./layer";
 import type { MarkerViewport } from "@itagan/venue-model/markers";
 
+export interface ViewerDiagnosticsState {
+  detail?: DetailDiagnostics;
+  lastFrame?: ViewerRenderDiagnostics;
+}
+
 export interface ViewerFrameContext {
+  diagnostics?: ViewerDiagnosticsState;
   app: Application;
   view: CameraContainer;
   data: VenueDocument;
@@ -35,6 +46,7 @@ export interface ViewerFrameContext {
   lodOverviewMaxScale: number;
   moving: boolean;
   settleNumbers: boolean;
+  deferNumbers: boolean;
   holdOverview: boolean;
   requestFrame(): void;
   hideNumbers: boolean;
@@ -75,23 +87,51 @@ export interface ViewerFrameContext {
  * routes, overlays, user layers, and screen overlay). Returns updated cache keys.
  */
 export function renderViewerFrame(ctx: ViewerFrameContext) {
-  const { app, view, floor, metersPerUnit, theme, cache, layer, marks } = ctx;
+  const {
+    app,
+    view,
+    floor,
+    metersPerUnit,
+    theme,
+    cache,
+    layer,
+    marks,
+    diagnostics,
+  } = ctx;
+  const start = diagnostics ? performance.now() : 0;
+  let cpuDetailMs = 0;
+  let paintedChunks = 0;
+  let rowTextureWrites = 0;
+  let rowTextureWritePixels = 0;
   const scale = view.scale.x;
   const overviewMode =
     (ctx.floorSeatCount.get(floor) ?? 0) >= ctx.lodOverviewMinSeats &&
     (ctx.holdOverview || scale < ctx.lodOverviewMaxScale);
   const region = `${scale}|${Math.floor(-view.x / ctx.overscan)}|${Math.floor(-view.y / ctx.overscan)}|${Math.floor((app.screen.width - view.x) / ctx.overscan)}|${Math.floor((app.screen.height - view.y) / ctx.overscan)}\0${floor}`;
   const detail = !ctx.hideNumbers && scale + 1e-8 >= ctx.lodDetailLabelMinScale;
-  const drawKey = `${ctx.paletteVersion}|${ctx.contentRevision}|${overviewMode}|${detail}|${ctx.moving}|${region}`;
+  const drawKey = `${ctx.paletteVersion}|${ctx.contentRevision}|${overviewMode}|${detail}|${ctx.moving}|${ctx.deferNumbers}|${region}`;
   // Immediate focus/fit retains synchronous detail for callers applying a patch next frame.
   if (overviewMode) cache.restoringDetail = ctx.holdOverview;
   if (drawKey !== cache.lastDrawKey) {
+    const detailStart = diagnostics ? performance.now() : 0;
+    if (diagnostics) diagnostics.detail = undefined;
     marks.clear();
     const progressive = cache.restoringDetail && cache.overview.sprite.visible;
     let pending = false;
     if (!overviewMode) {
       layer.visible = true;
       const blocks = cache.visibleBlocks(floor, view, region);
+      const metrics: DetailDiagnostics | undefined = diagnostics
+        ? {
+            raster: 0,
+            vector: 0,
+            painted: 0,
+            pending: 0,
+            labelsDeferred: false,
+            rowTextureWrites: 0,
+            rowTextureWritePixels: 0,
+          }
+        : undefined;
       pending = cache.painted.draw(
         app,
         view,
@@ -110,8 +150,16 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
           incremental: progressive && blocks.length > 6,
           moving: ctx.moving,
           settleNumbers: ctx.settleNumbers,
+          deferNumbers: ctx.deferNumbers,
+          diagnostics: metrics,
         },
       );
+      if (diagnostics && metrics) {
+        diagnostics.detail = metrics;
+        paintedChunks = metrics.painted;
+        rowTextureWrites = metrics.rowTextureWrites;
+        rowTextureWritePixels = metrics.rowTextureWritePixels;
+      }
     }
     // Keep the atlas under unfinished detail. Each pass reads current state,
     // so interrupted transitions never replay work for a previous viewport.
@@ -158,6 +206,7 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
     if (!overviewMode) cache.restoringDetail = progressive && pending;
     if (pending) ctx.requestFrame();
     cache.lastDrawKey = pending ? "" : drawKey;
+    if (diagnostics) cpuDetailMs = performance.now() - detailStart;
   }
   const renderedGridKey = ctx.gridLayer.renderable
     ? ctx.drawGrid(
@@ -220,5 +269,45 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
   ctx.layers.draw(frame);
   ctx.screenOverlay?.draw(frame, app.canvas);
   app.render();
+  if (diagnostics) {
+    const metrics = diagnostics.detail;
+    const rowRasterChunks = metrics?.raster ?? 0;
+    const vectorChunks = metrics?.vector ?? 0;
+    const hasOverview = cache.overview.sprite.visible;
+    const pendingChunks = metrics?.pending ?? 0;
+    const modeCount =
+      Number(hasOverview) +
+      Number(rowRasterChunks > 0) +
+      Number(vectorChunks > 0);
+    const detailMode =
+      modeCount > 1
+        ? "mixed"
+        : hasOverview
+          ? "overview"
+          : rowRasterChunks
+            ? "rowRaster"
+            : "vector";
+    const seatLabels = !detail
+      ? "hidden"
+      : hasOverview || metrics?.labelsDeferred
+        ? "deferred"
+        : rowRasterChunks || vectorChunks
+          ? "visible"
+          : "hidden";
+    diagnostics.lastFrame = Object.freeze({
+      detailMode,
+      seatLabels,
+      cpuFrameMs: performance.now() - start,
+      cpuDetailMs,
+      paintedChunks,
+      pendingChunks,
+      rowRasterChunks,
+      vectorChunks,
+      rowTextureBytes: cache.painted.pixels() * 4,
+      rowTextureLimitBytes: cache.limits.rowBytes,
+      rowTextureWrites,
+      rowTextureWritePixels,
+    });
+  }
   return { renderedGridKey, renderedRouteKey, renderedSpatialKey };
 }

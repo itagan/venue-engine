@@ -1,11 +1,19 @@
 import assert from "node:assert/strict";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   readPlan,
   createSeatStateStore,
   toVenueDocument,
 } from "@itagan/venue-engine";
 import { createPlanProjection } from "@itagan/venue-engine/core";
-import { createVisualFeed } from "@itagan/venue-engine/scene";
+import {
+  createVisualFeed,
+  migrateVenueDocument,
+  restoreScene,
+  sceneSnapshot,
+  serializeScene,
+} from "@itagan/venue-engine/scene";
 import { block } from "@itagan/venue-engine/layout";
 
 const legacy = block("rows", "A", 0, 0, "a", { id: "zone", rows: 1, cols: 4 });
@@ -39,6 +47,44 @@ assert.throws(() => readPlan(plan));
 const restored = readPlan(original);
 assert.deepEqual(restored.plan, JSON.parse(original));
 assert.deepEqual(restored.document, document);
+const upgraded = migrateVenueDocument(restored.document);
+assert.equal(upgraded.schemaVersion, 2);
+assert.equal(restored.document.schemaVersion, 1);
+assert.deepEqual(upgraded.seats, restored.document.seats);
+const wire = serializeScene(sceneSnapshot(upgraded, 8));
+const verified = restoreScene(wire, {
+  documentId: restored.document.id,
+  minimumRevision: 8,
+});
+assert.deepEqual(verified.document, JSON.parse(JSON.stringify(upgraded)));
+assert.throws(
+  () =>
+    restoreScene(wire, {
+      documentId: restored.document.id,
+      minimumRevision: 9,
+    }),
+  (error) => error.code === "REVISION_MISMATCH",
+);
+
+// Exercise the real rollback target when its unpacked release is available.
+if (process.env.PREVIOUS_VENUE_DIST) {
+  const dir = process.env.PREVIOUS_VENUE_DIST;
+  const previous = await import(pathToFileURL(resolve(dir, "index.js")).href);
+  const previousScene = await import(
+    pathToFileURL(resolve(dir, "scene.js")).href
+  );
+  const fallback = previous.readPlan(original);
+  assert.deepEqual(fallback.plan, restored.plan);
+  assert.deepEqual(fallback.document, restored.document);
+  assert.deepEqual(
+    previousScene.restoreScene(wire, { documentId: restored.document.id }),
+    verified,
+  );
+  assert.throws(() => previous.readPlan(verified.document), /Plan/);
+  console.log(
+    "Previous SDK reads the preserved Plan and the SDK 0.40 scene snapshot",
+  );
+}
 const store = createSeatStateStore();
 const feed = createVisualFeed("show", {
   setSeatStates: (s) => store.set(s),

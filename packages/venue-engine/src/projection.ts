@@ -1,3 +1,4 @@
+import { clone, type Editor, type EditorChangeSet } from "@itagan/venue-core";
 import {
   VenueError,
   toVenueDocument,
@@ -69,14 +70,20 @@ function build(plan: Plan) {
  * current document. Recreate for imports, structural changes or lost provenance.
  * Documents are recursively frozen. Clone before mutating. */
 export function createPlanProjection(input: Plan) {
-  const plan = snapshot(input);
+  return ownProjection(snapshot(input), snapshot);
+}
+
+function ownProjection(
+  plan: Plan,
+  copyBlocks: (blocks: readonly Block[]) => readonly Block[],
+) {
   let state = build(plan);
   function replace(
     base: VenueDocument,
     blocks: readonly Block[],
   ): VenueDocument {
     if (base !== state.doc) throw new VenueError("CONFLICT", "投影冲突");
-    const changes = snapshot(blocks);
+    const changes = copyBlocks(blocks);
     if (!changes.length) return base;
     const { segments, owners } = state;
     const dirty = new Map<string, Block>();
@@ -155,5 +162,92 @@ export function createPlanProjection(input: Plan) {
       return state.doc;
     },
     replace,
+  };
+}
+
+/**
+ * Read a frozen projection of editor changes. Pending edits are projected on
+ * demand. Make changes through the editor and read after it publishes them.
+ * Dispose the projection when the host no longer needs it.
+ */
+export function createEditorProjection(
+  editor: Pick<Editor, "plan" | "exportPlan" | "lastChange" | "on">,
+) {
+  function rebuild() {
+    // Export uses the editor's serialization contract, including reactive hosts.
+    return ownProjection(editor.exportPlan(), clone);
+  }
+  let projection = rebuild();
+  let observed = editor.lastChange;
+  let applied = observed;
+  let preview = observed?.source === "preview";
+  let full = false;
+  let disposed = false;
+  const dirty = new Set<string>();
+
+  function track(change?: EditorChangeSet) {
+    if (change && change === observed) return;
+    observed = change;
+    const wasPreview = preview;
+    preview = change?.source === "preview";
+    if (
+      wasPreview ||
+      !change ||
+      change.full ||
+      change.source === "preview" ||
+      change.source === "cancel" ||
+      change.domains.includes("structure")
+    ) {
+      full = true;
+      dirty.clear();
+    } else if (!full) {
+      for (const id of change.blockIds) dirty.add(id);
+    }
+  }
+
+  const unsubscribe = editor.on("change", track);
+  return {
+    get document(): VenueDocument {
+      if (disposed) return projection.document;
+
+      // A listener registered earlier may read before track() is called.
+      if (observed !== editor.lastChange) {
+        track();
+        observed = editor.lastChange;
+        preview = observed?.source === "preview";
+      }
+      if (!full && applied === observed) return projection.document;
+
+      const plan = editor.plan.value;
+      const current = projection.document;
+      const palette = current.presentation?.palette;
+      if (
+        full ||
+        current.name !== plan.name ||
+        palette?.length !== plan.bands.length ||
+        plan.bands.some(
+          ({ id, color }, i) =>
+            id !== palette[i].id || color !== palette[i].color,
+        )
+      ) {
+        projection = rebuild();
+      } else if (dirty.size) {
+        const blocks: Block[] = [];
+        for (const area of plan.areas)
+          for (const block of area.blocks)
+            if (dirty.has(block.id)) blocks.push(block);
+        if (blocks.length !== dirty.size) projection = rebuild();
+        else projection.replace(current, blocks);
+      }
+      applied = observed;
+      full = false;
+      dirty.clear();
+      return projection.document;
+    },
+    dispose() {
+      disposed = true;
+      dirty.clear();
+      unsubscribe();
+    },
   };
 }

@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { block, toVenueDocument, type Plan } from "@itagan/venue-model";
-import { createPlanProjection } from "../../packages/venue-engine/src/projection";
+import {
+  createEditor,
+  plainState,
+  type StateFactory,
+} from "@itagan/venue-core";
+import {
+  createEditorProjection,
+  createPlanProjection,
+} from "../../packages/venue-engine/src/projection";
 function fixture(): Plan {
   return {
     version: 1,
@@ -108,4 +116,106 @@ it("reports uncloneable projection input without publishing partial changes", ()
   }
   expect(projection.document).toBe(base);
   expect(projection.replace(base, [block])).toEqual(base);
+});
+
+describe("editor projection", () => {
+  it("coalesces commits from a reactive host and reuses untouched objects", () => {
+    // Like Vue ref, expose proxies for nested objects. structuredClone rejects them.
+    const proxies = new WeakMap<object, object>();
+    function wrap<T>(value: T): T {
+      if (!value || typeof value !== "object") return value;
+      const existing = proxies.get(value);
+      if (existing) return existing as T;
+      const proxy = new Proxy(value, {
+        get(target, key, receiver) {
+          return wrap(Reflect.get(target, key, receiver));
+        },
+      });
+      proxies.set(value, proxy);
+      return proxy;
+    }
+    const state: StateFactory = {
+      ...plainState,
+      ref<T>(initial: T) {
+        let value = initial;
+        return {
+          get value() {
+            return wrap(value);
+          },
+          set value(next) {
+            value = next;
+          },
+        };
+      },
+    };
+    const editor = createEditor(fixture(), { state });
+    const projection = createEditorProjection(editor);
+    const before = projection.document;
+    editor.edit(() => {
+      editor.plan.value.areas[0].blocks[0].x++;
+    });
+    editor.edit(() => {
+      editor.plan.value.areas[0].blocks[1].cols++;
+    });
+    const after = projection.document;
+    expect(after).toEqual(toVenueDocument(editor.exportPlan()));
+    expect(after.entities[2]).toBe(before.entities[2]);
+    expect(after.seats.at(-1)).toBe(before.seats.at(-1));
+    expect(projection.document).toBe(after);
+    editor.undo();
+    expect(projection.document).toEqual(toVenueDocument(editor.exportPlan()));
+    editor.redo();
+    expect(projection.document).toEqual(after);
+    projection.dispose();
+    const last = projection.document;
+    editor.open(fixture());
+    expect(projection.document).toBe(last);
+  });
+
+  it("rebuilds after structural edits, preview rollback, palette changes and same-ID open", () => {
+    const editor = createEditor(fixture());
+    const projection = createEditorProjection(editor);
+    const check = () =>
+      expect(projection.document).toEqual(toVenueDocument(editor.exportPlan()));
+    const tx = editor.beginTransaction();
+    tx.preview(() => {
+      editor.plan.value.areas[0].blocks.reverse();
+    });
+    check();
+    tx.preview(() => {
+      editor.plan.value.areas[0].blocks.reverse();
+    });
+    check();
+    tx.preview(() => {
+      editor.plan.value.areas[0].blocks[0].x++;
+    });
+    check();
+    tx.cancel();
+    check();
+    editor.edit(() => {
+      editor.plan.value.bands[0].color = "#fedcba";
+      editor.plan.value.areas[0].blocks[0].x++;
+    });
+    check();
+    editor.edit(() => {
+      editor.plan.value.areas[0].blocks.reverse();
+    });
+    check();
+    editor.open(fixture());
+    check();
+  });
+
+  it("can be read by an earlier change listener without leaving a stale snapshot", () => {
+    const editor = createEditor(fixture());
+    editor.on("change", () => {
+      seen.push(projection.document);
+    });
+    const seen: ReturnType<typeof toVenueDocument>[] = [];
+    const projection = createEditorProjection(editor);
+    editor.edit(() => {
+      editor.plan.value.name = "Renamed";
+    });
+    expect(seen).toEqual([toVenueDocument(editor.exportPlan())]);
+    expect(projection.document).toBe(seen[0]);
+  });
 });

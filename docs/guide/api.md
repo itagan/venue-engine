@@ -1,6 +1,6 @@
 # 完整公共 API 参考手册
 
-本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.39.0`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
+本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.40.0`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
 
 每个入口的完整自动同步导出列表与原始 TypeScript `.d.ts` 声明，请点击下表对应链接。
 
@@ -25,7 +25,7 @@
 
 ## 跨入口选择与迁移
 
-H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 createSceneSync。使用动态 import 加载 profiles 下的 createSceneViewer。若将 profiles 同时作为静态入口，打包器可能把渲染依赖带入首屏。
+H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 createSceneSync。 `/profiles` 中的同名兼容导出已标记弃用，在 0.40 继续可用。使用动态 import 加载 profiles 下的 createSceneViewer。若将 profiles 同时作为静态入口，打包器可能把渲染依赖带入首屏。
 
 按上表的任务选择入口。排位统一从 layout 导入 `seats`，注册表统一从 profiles 导入 `createEntityRegistry`，编辑器写入从 core 导入 `EditorCommand`。同一功能的兼容导出保留。三个包的安装示例见仓库 tests/fixtures/public-contracts.ts。
 
@@ -33,10 +33,36 @@ H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 crea
 |---|---|---|
 | core 或 interaction 的 bounds | interaction 的 selectionBounds | 选区形状集合 |
 | space 的 bounds | space 的 footprintBounds | XZ 平面轮廓 |
-| geometry 与 space 同时导入 Point | 分别使用 `type Point as PointXY`、`type Point as PointXZ` | 前者使用 x/y，后者使用 x/z，调用方明确坐标转换 |
+| geometry 与 space 同时导入 Point | 分别使用 `/geometry` 的 `PointXY`、`/space` 的 `PointXZ` | 前者使用 x/y，后者使用 x/z，调用方明确坐标转换 |
 | core 或 interaction 的 editorCommand | interaction 的 resolveEditorShortcut | 解释键盘输入 |
 
+旧 `bounds` 和 `editorCommand` 在 0.40 标记弃用，仍可调用，且与各自推荐入口共享同一个函数。注册表的变更若被订阅方拒绝，会恢复此前的扩展和顺序。注册表通知期间提交嵌套变更会抛出 `CONFLICT`。
+
 发布前在构建后运行 `node tests/api-contracts.mjs`。它核对跨入口引用、双向类型兼容性、泛型声明与去注释后的声明文件摘要。变更后先核对声明页差异，再通过 `--write` 更新清单。摘要变化需要审查，不能直接据此判断破坏性。
+
+### 选择视图和同步入口
+
+| 任务 | 推荐 API | 返回值与职责 |
+|---|---|---|
+| 无画布查询、楼层与选择 | 根入口 `createViewer` | 返回无画布的场馆视图模型。支持座位查询与选择，`focusSeat` 返回米制位置。 |
+| 通用二维选座 | `/profiles` 的 `createSceneViewer` | 返回可挂载的查看器，支持设备档位、输入、标记和自定义实体。 |
+| 自管配置的二维渲染 | `/viewer` 的 `createPixiViewer` | 返回可挂载的二维查看器，由宿主直接提供渲染配置。 |
+| 视觉通道写入与目标切换 | `/scene` 的 `createSceneSync` | 返回同步器，用确认快照重放标记、座位状态和覆盖层。 |
+| 有序 SSE 或 WebSocket 视觉状态 | `/scene` 的 `createVisualFeed` | 返回带作用域和修订的状态流，报告 `applied`、`stale` 或 `resync`。宿主负责把业务事件转换为完整视觉值。 |
+
+### `createSceneSync` 的写入和恢复
+
+| 操作 | 输入、返回与异常 |
+|---|---|
+| `update(snapshot)` | 处理传入通道的全量数据。空 Map 清空该通道，缺省通道保持原状。 |
+| `patch(delta)` | 差量条目整体替换，`null` 删除。同一 ID 最后一项生效。 |
+| `snapshot()` | 返回已确认各通道的独立 Map。可用于同一场次、同一几何修订的目标切换。 |
+| `clear()` | 清除目标中受同步器管理的数据。若此前全量座位状态替换失败，会重试整个座位状态通道的清空。 |
+| `reset()` | 清除同步器的确认基线和失败记录。只在宿主已重建或清理目标时使用。 |
+
+`update` 与 `patch` 返回布尔值，表示是否交付已知变更或执行恢复。初始空 Map 可能调用目标的全量设置方法，即使返回 `false`，所以这个返回值不能用于判断目标是否执行过回调。写入顺序为标记、座位状态、覆盖层。后续通道失败时，前面已经确认的通道保留。
+
+已知 ID 的差量失败可以用新差量或全量修复。目标的全量座位状态替换抛错后，该通道要求 `update` 重送权威全量或使用 `clear`，此时继续 `patch` 会抛出 `CONFLICT`。
 
 ## 核心 API 详细规范
 
@@ -187,7 +213,7 @@ H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 crea
 
 ### 6. `createVisualFeed`
 
-创建和 reset 后 revision 为 -1，表示尚未收到全量，0 是合法的首版。reset 只重置作用域与修订，宿主需清理旧视图并重拉全量。收到 resync 时合并同作用域重拉请求，使用 push(snapshot, true) 恢复。业务库存事件须先由宿主转换为完整的座位视觉值。
+创建和 reset 后 revision 为 -1，表示尚未收到全量，0 是合法的首版。reset 只重置作用域与修订，宿主需清理旧视图并重拉全量。收到 resync 时可通过 onResync 启动同作用域的异步补拉，使用 push(snapshot, true) 恢复。业务库存事件须先由宿主转换为完整的座位视觉值。
 
 - **功能描述**：管理单场次、单几何版本的有序座位视觉状态流，处理迟到包去重与缺口断档重拉。
 - **导入路径**：`@itagan/venue-engine/scene`
@@ -198,15 +224,19 @@ H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 crea
     target: {
       setSeatStates: (states: ReadonlyMap<string, SeatVisualState>) => void;
       patchSeatStates: (changes: Iterable<readonly [string, SeatVisualState | null]>) => void;
+    },
+    options?: {
+      onResync?: (scope: string, lastRevision: number, requiredSnapshotRevision: number) => void;
     }
   ): {
     readonly scope: string;
     readonly revision: number;
+    readonly requiredSnapshotRevision: number | undefined;
     reset(nextScope?: string): void;
     push(batch: VisualBatch, full?: boolean): "stale" | "resync" | "applied";
   };
   ```
-- **参数及默认值**：`full` 默认 `false`。
+- `full` 默认 `false`。`onResync` 在每轮恢复首次出现 `resync` 时同步通知一次。完整快照被接受或调用 `reset` 后，下一轮可以再次通知。回调需要异步补拉，回调内调用 `push` 或 `reset` 会抛出 `CONFLICT`。回调同步抛错时，下次返回 `resync` 的投递可再次通知。
 - **返回值**：`"applied"` | `"stale"` | `"resync"`。
 - **使用示例**：见 [娱乐演出场景完整接入案例](./show)。
 - **生命周期**：与 `scope`（`documentId + geometryRevision + showId`）绑定，切换场次或几何修订时新建或调用 `reset(nextScope)`，再加载新作用域的权威全量。
@@ -371,3 +401,18 @@ const next = projection.replace(base, [changedBlock])
 ```
 
 基准必须是当前实例返回的原引用。过期、克隆或其他实例的基准会触发 CONFLICT。批次包含同一对象两次、未知对象或隐藏槽位 ID 冲突时整批拒绝。允许同批交换 ID。扇形联动自动全量投影。更换数据源、结构调整、丢失变更记录时，传入最新完整 Plan 重建实例。无法保证完整性时继续用 toVenueDocument 或 syncVenueDocumentFromPlan。增量更新仍需按顺序复制引用，耗时随总席数增加。
+
+### 从编辑器读取投影
+
+当宿主已使用 `createEditor`，从 `@itagan/venue-engine/core` 导入 `createEditorProjection`。
+
+```ts
+const projection = createEditorProjection(editor)
+const stop = editor.on("change", () => render(projection.document))
+render(projection.document)
+// 宿主卸载时
+stop()
+projection.dispose()
+```
+
+通过编辑器的命令、事务或 `edit` 更新 Plan，在变更通知后读取 `document`。投影按需更新，连续编辑可以合并为一次投影。普通对象编辑复用未变的实体和座位引用。结构、楼层、比例、名称、配色和预览等变化走全量路径。桥接器使用编辑器的序列化规则读取响应式数据，无需额外传入 Vue 或 React 适配器。文档递归冻结，直接改写 Plan 不会产生编辑通知。调用 `dispose()` 后解除订阅并保留最后一次成功读取的文档。

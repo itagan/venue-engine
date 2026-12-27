@@ -499,9 +499,88 @@ it("requires a full recovery after a partially delivered batch", () => {
   feed.push({ ...batch, revision: 1 }, true);
   expect(() => feed.push(batch)).toThrow("offline");
   expect(feed.revision).toBe(1);
+  expect(feed.requiredSnapshotRevision).toBe(2);
   expect(feed.push(batch)).toBe("resync");
   expect(feed.push(batch, true)).toBe("applied");
+  expect(feed.requiredSnapshotRevision).toBeUndefined();
   feed.reset("B");
   expect(() => feed.push(batch, true)).toThrow();
   expect(feed.revision).toBe(-1);
+});
+
+it("coalesces resync notifications while rejecting snapshots behind the latest gap", () => {
+  const batch = (revision: number, scope = "A") => ({
+    scope,
+    revision,
+    changes: [],
+  });
+  const notices: [string, number, number][] = [];
+  const feed = createVisualFeed(
+    "A",
+    {
+      setSeatStates() {},
+      patchSeatStates() {},
+    },
+    {
+      onResync(scope, last, minimum) {
+        notices.push([scope, last, minimum]);
+        expect(feed.requiredSnapshotRevision).toBe(minimum);
+        expect(() => feed.push(batch(minimum), true)).toThrow(
+          expect.objectContaining({ code: "CONFLICT" }),
+        );
+        expect(() => feed.reset()).toThrow(
+          expect.objectContaining({ code: "CONFLICT" }),
+        );
+      },
+    },
+  );
+  expect(feed.requiredSnapshotRevision).toBe(0);
+  expect(feed.push(batch(0))).toBe("resync");
+  expect(feed.push(batch(0), true)).toBe("applied");
+  expect(feed.requiredSnapshotRevision).toBeUndefined();
+  expect(feed.push(batch(3))).toBe("resync");
+  expect(feed.push(batch(4))).toBe("resync");
+  expect(feed.push(batch(3), true)).toBe("resync");
+  expect(feed.push(batch(0))).toBe("stale");
+  expect(feed.requiredSnapshotRevision).toBe(4);
+  expect(notices).toEqual([
+    ["A", -1, 0],
+    ["A", 0, 3],
+  ]);
+  expect(feed.push(batch(4), true)).toBe("applied");
+  expect(feed.push(batch(5))).toBe("applied");
+  expect(feed.push(batch(7))).toBe("resync");
+  feed.reset("B");
+  expect(feed.requiredSnapshotRevision).toBe(0);
+  expect(() => feed.push(batch(8), true)).toThrow(
+    expect.objectContaining({ code: "INVALID_ARGUMENT" }),
+  );
+  expect(feed.push(batch(1, "B"))).toBe("resync");
+  expect(notices.slice(-2)).toEqual([
+    ["A", 5, 7],
+    ["B", -1, 1],
+  ]);
+});
+
+it("keeps the recovery watermark when a notification throws and allows retry", () => {
+  let attempts = 0;
+  const feed = createVisualFeed(
+    "A",
+    {
+      setSeatStates() {},
+      patchSeatStates() {},
+    },
+    {
+      onResync() {
+        if (++attempts === 1) throw Error("request failed");
+      },
+    },
+  );
+  const batch = { scope: "A", revision: 2, changes: [] };
+  expect(() => feed.push(batch)).toThrow("request failed");
+  expect(feed.revision).toBe(-1);
+  expect(feed.requiredSnapshotRevision).toBe(2);
+  expect(feed.push(batch)).toBe("resync");
+  expect(attempts).toBe(2);
+  expect(feed.push(batch, true)).toBe("applied");
 });

@@ -1,6 +1,6 @@
 # 快速入门与安装指南
 
-本指南帮助你用最短路径跑通 `@itagan/venue-engine` 的数据生成、二维查看、排座求解与三维协同示例。历史验证基线为 **0.8.0-local.0**，当前 `package.json` 版本号为 **0.39.0**。
+本指南帮助你用最短路径跑通 `@itagan/venue-engine` 的数据生成、二维查看、排座求解与三维协同示例。历史验证基线为 **0.8.0-local.0**，当前 `package.json` 版本号为 **0.40.0**。
 
 ## 环境要求
 
@@ -42,17 +42,17 @@ npm pack --offline --ignore-scripts -w @itagan/venue-three
 `@itagan/venue-engine` 发布到 npm 后，建议在同一条命令中同步安装/升级全部已使用的同版本包（避免 `peerDependencies` 精确锁定触发 `ERESOLVE`）：
 
 ```bash
-npm install @itagan/venue-engine@0.39.0 @itagan/venue-seating@0.39.0
-# 如需三维渲染一并追加：@itagan/venue-three@0.39.0
+npm install @itagan/venue-engine@0.40.0 @itagan/venue-seating@0.40.0
+# 如需三维渲染一并追加：@itagan/venue-three@0.40.0
 ```
 
-先在 SDK 根执行 `npm run pack:all -- --out ../.sdk-local/0.39.0`。联调本地改动时，按实际版本安装 tgz（下方假设两个仓库位于同一父目录，请将文件名替换为实际生成的版本号，当前为 `0.39.0`）：
+先在 SDK 根执行 `npm run pack:all -- --out ../.sdk-local/0.40.0`。联调本地改动时，按实际版本安装 tgz（下方假设两个仓库位于同一父目录，请将文件名替换为实际生成的版本号，当前为 `0.40.0`）：
 
 ```bash
 # 只保留项目使用的包与渲染依赖，已使用的 SDK 包一起升级
-npm install ../.sdk-local/0.39.0/itagan-venue-engine-0.39.0.tgz \
-  ../.sdk-local/0.39.0/itagan-venue-seating-0.39.0.tgz \
-  ../.sdk-local/0.39.0/itagan-venue-three-0.39.0.tgz \
+npm install ../.sdk-local/0.40.0/itagan-venue-engine-0.40.0.tgz \
+  ../.sdk-local/0.40.0/itagan-venue-seating-0.40.0.tgz \
+  ../.sdk-local/0.40.0/itagan-venue-three-0.40.0.tgz \
   'pixi.js@>=8.14.0 <9' 'three@^0.186.1'
 ```
 

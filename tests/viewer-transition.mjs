@@ -39,22 +39,192 @@ try {
     args: ["--enable-unsafe-swiftshader"],
   });
   const compare = process.env.COMPARE === "1";
+  const centerOnly = process.env.CENTER_ONLY === "1";
   const page = await browser.newPage({
-    deviceScaleFactor: compare ? 2 : 1,
-    hasTouch: compare,
+    deviceScaleFactor: compare || centerOnly ? 2 : 1,
+    hasTouch: compare || centerOnly,
     viewport: { width: 390, height: 844 },
   });
   page.on("pageerror", (e) => console.error(e.message));
   await page.goto(server.resolvedUrls.local[0]);
   await page.waitForFunction(() => !!window.sdk);
-  const sizes = compare
-    ? [10000, 30000, 60000]
-    : [500, 2000, 5000, 10000, 30000, 50000];
+  if (centerOnly || (!compare && !process.env.VENUE_DIST)) {
+    const results = await page.evaluate(
+      async ({ trials }) => {
+        const { block, toVenueDocument, createSceneViewer } = window.sdk;
+        const host = document.querySelector("main");
+        const frame = () => new Promise(requestAnimationFrame);
+        const ctx = document.createElement("canvas").getContext("2d");
+        ctx.canvas.width = ctx.canvas.height = 8;
+        const samples = [];
+        for (const { scale, trial, warm, warmFrom = 1.49 } of trials) {
+          // Angled blocks have overlapping chunk bounding boxes. Sample the
+          // actual focus seat, independent of paints elsewhere in its entity.
+          const blocks = Array.from({ length: 4 }, (_, i) =>
+            block(
+              "rows",
+              "B" + i,
+              (i % 2) * 720,
+              Math.floor(i / 2) * 720,
+              "a",
+              {
+                id: "b" + i,
+                seatNamespace: "s" + i,
+                rows: 20,
+                cols: 25,
+                gap: 20,
+                step: 22,
+                rotation: 38,
+              },
+            ),
+          );
+          const doc = toVenueDocument({
+            version: 1,
+            id: "p",
+            name: "p",
+            metersPerUnit: 0.03,
+            bands: [{ id: "a", name: "A", color: "#1be0a7" }],
+            areas: [{ id: "f", name: "F", elevation: 0, blocks }],
+          });
+          const seat = doc.seats[1000 + (trial % 3) * 50 + 18];
+          const viewer = createSceneViewer(doc, {
+            diagnostics: true,
+            profile: "compact",
+            lod: { seatLabelPolicy: "settle", detailLabelMinScale: 1.65 },
+            theme: { seat: { labelColor: "#000000" }, background: "#ffffff" },
+          });
+          try {
+            await viewer.mount(host);
+            await frame();
+            if (warm) {
+              viewer.focusSeat(seat.id, { minScale: warmFrom });
+              await frame();
+            }
+            const canvas = host.querySelector("canvas");
+            const initialMode = viewer.getRenderDiagnostics()?.detailMode;
+            const counts = [];
+            const times = [];
+            let ended,
+              center,
+              done,
+              centerFrame,
+              peakCpu = 0;
+            viewer.onViewportChange(() => {
+              if (ended === undefined || done !== undefined) return;
+              const diag = viewer.getRenderDiagnostics();
+              if (!diag) throw Error("Missing render diagnostics");
+              const now = performance.now();
+              times.push(now);
+              counts.push(diag.paintedChunks);
+              peakCpu = Math.max(peakCpu, diag.cpuFrameMs);
+              ctx.drawImage(
+                canvas,
+                canvas.width / 2 - 4,
+                canvas.height / 2 - 4,
+                8,
+                8,
+                0,
+                0,
+                8,
+                8,
+              );
+              const pixels = ctx.getImageData(0, 0, 8, 8).data;
+              let ink = 0;
+              for (let i = 0; i < pixels.length; i += 4)
+                if (pixels[i + 1] < 120 && pixels[i + 2] < 120) ink++;
+              if (ink >= 3 && center === undefined) {
+                center = now - ended;
+                centerFrame = counts.length;
+              }
+              if (diag.pendingChunks === 0 && diag.detailMode !== "overview")
+                done = now - ended;
+            });
+            viewer.focusSeat(seat.id, {
+              minScale: scale,
+              durationMs: 260,
+              onComplete: () => {
+                ended = performance.now();
+              },
+            });
+            for (let f = 0; f < 60 && done === undefined; f++) {
+              if (ended !== undefined) viewer.invalidate();
+              await frame();
+            }
+            samples.push({
+              scale,
+              trial,
+              warm,
+              initialMode,
+              center: center === undefined ? null : +center.toFixed(1),
+              centerFrame: centerFrame ?? null,
+              total: done === undefined ? null : +done.toFixed(1),
+              frames: counts.length,
+              maxPaint: Math.max(...counts),
+              peakCpu: +peakCpu.toFixed(1),
+              maxInterval: +Math.max(
+                0,
+                ...times.slice(1).map((t, i) => t - times[i]),
+              ).toFixed(1),
+              finalLabels: viewer.getRenderDiagnostics()?.seatLabels,
+            });
+          } finally {
+            viewer.destroy();
+          }
+        }
+        return samples;
+      },
+      {
+        trials: centerOnly
+          ? [false, true].flatMap((warm) =>
+              [1.64, 1.65, 1.7].flatMap((scale) =>
+                Array.from(
+                  { length: Number(process.env.CENTER_ROUNDS ?? 3) },
+                  (_, trial) => ({
+                    scale,
+                    trial,
+                    warm,
+                    warmFrom: Number(process.env.CENTER_WARM_FROM ?? 1.49),
+                  }),
+                ),
+              ),
+            )
+          : [
+              { scale: 1.64, trial: 1, warm: false },
+              { scale: 1.65, trial: 1, warm: false },
+              { scale: 1.65, trial: 1, warm: true, warmFrom: 0.99 },
+            ],
+      },
+    );
+    console.log(JSON.stringify(results));
+    if (!process.env.VENUE_DIST) {
+      for (const row of results) {
+        assert.ok(row.total !== null, "center benchmark did not settle");
+        if (row.scale < 1.65)
+          assert.equal(row.centerFrame, null, "premature seat number");
+        else {
+          assert.equal(
+            row.centerFrame,
+            1,
+            "center seat number missed the first recovery frame",
+          );
+          assert.ok(
+            row.maxPaint <= 5,
+            "numbered recovery exceeded the chunk cap",
+          );
+        }
+      }
+    }
+  }
+  const sizes = centerOnly
+    ? []
+    : compare
+      ? [10000, 30000, 60000]
+      : [500, 2000, 5000, 10000, 30000, 50000];
   for (const scale of compare ? [3, 1.1, 0.8] : [3])
     for (let trial = 0; trial < (compare ? 3 : 1); trial++)
       for (const n of sizes) {
         const row = await page.evaluate(
-          async ({ n, scale, compare, offset }) => {
+          async ({ n, scale, compare, offset, checkDiagnostics }) => {
             const { block, toVenueDocument, createSceneViewer } = window.sdk;
             const blocks = Array.from({ length: n / 500 }, (_, i) =>
               block(
@@ -93,6 +263,7 @@ try {
             const v = createSceneViewer(doc, {
               profile: "compact",
               cacheBudget: compare ? undefined : { releaseInactive: true },
+              ...(checkDiagnostics && n === 2000 ? { diagnostics: true } : {}),
               lod: compare
                 ? { seatLabelPolicy: "settle", detailLabelMinScale: 1.65 }
                 : undefined,
@@ -109,6 +280,19 @@ try {
               await frame();
               await frame();
               const fromOverview = v.textureBudget().overviewBytes > 0;
+              if (checkDiagnostics) {
+                const initial = v.getRenderDiagnostics();
+                if (n === 2000) {
+                  if (
+                    !fromOverview ||
+                    initial?.detailMode !== "overview" ||
+                    initial.seatLabels !== "hidden" ||
+                    initial.pendingChunks
+                  )
+                    throw Error("overview diagnostic mismatch");
+                } else if (initial)
+                  throw Error("diagnostics unexpectedly enabled");
+              }
               calls = seats = mid = 0;
               let last = await frame(),
                 end,
@@ -195,7 +379,14 @@ try {
               v.destroy();
             }
           },
-          { n, scale, compare, offset: Number(process.env.SEAT_OFFSET ?? 0) },
+          {
+            n,
+            scale,
+            compare,
+            offset: Number(process.env.SEAT_OFFSET ?? 0),
+            checkDiagnostics:
+              !compare && !process.env.SEAT_OFFSET && !process.env.VENUE_DIST,
+          },
         );
         console.log(JSON.stringify(row));
         assert.ok(row.calls > 0);
@@ -212,12 +403,17 @@ try {
             assert.equal(row.calls, 15);
         }
       }
-  if (!compare && !process.env.VENUE_DIST) {
+  if (!centerOnly && !compare && !process.env.VENUE_DIST) {
     // Capture in the viewport notification, while the WebGL drawing buffer is valid.
     const samples = await page.evaluate(async () => {
       const { block, toVenueDocument, createSceneViewer } = window.sdk;
       const host = document.querySelector("main");
-      async function probe(showRowLabels, mirrored, override = false) {
+      async function probe(
+        showRowLabels,
+        mirrored,
+        override = false,
+        vectorOnly = false,
+      ) {
         const section = block("rows", "Rows", 0, 0, "0", {
           id: "b",
           seatNamespace: "s",
@@ -236,8 +432,14 @@ try {
           bands: [{ id: "0", name: "A", color: "#10b981" }],
           areas: [{ id: "f", name: "F", elevation: 0, blocks: [section] }],
         });
+        let paints = 0;
         const v = createSceneViewer(doc, {
+          onPaint: () => {
+            paints++;
+          },
           profile: "compact",
+          diagnostics: true,
+          ...(vectorOnly ? { cacheBudget: { rowBytes: 0 } } : {}),
           theme: { background: "#ffffff" },
           lod: {
             seatLabelPolicy: "settle",
@@ -247,6 +449,7 @@ try {
           },
         });
         try {
+          if (v.getRenderDiagnostics()) throw Error("sample before mount");
           await v.mount(host);
           await new Promise(requestAnimationFrame);
           const ctx = document.createElement("canvas").getContext("2d");
@@ -272,29 +475,92 @@ try {
           v.focusSeat(doc.seats[0].id, { minScale: 3 });
           await new Promise(requestAnimationFrame);
           const result = { ink, bytes: v.textureBudget().rowBytes };
+          const sample = v.getRenderDiagnostics();
+          if (
+            !sample ||
+            v.getRenderDiagnostics() !== sample ||
+            !Object.isFrozen(sample) ||
+            sample.rowTextureBytes !== result.bytes ||
+            sample.cpuFrameMs < sample.cpuDetailMs ||
+            sample.seatLabels !== "visible"
+          )
+            throw Error(
+              "detail diagnostic mismatch: " + JSON.stringify(sample),
+            );
+          if (vectorOnly) {
+            if (
+              sample.detailMode !== "vector" ||
+              sample.vectorChunks < 1 ||
+              sample.rowTextureLimitBytes !== 0 ||
+              sample.rowTextureWrites ||
+              sample.rowTextureWritePixels
+            )
+              throw Error("vector diagnostic mismatch");
+            return result;
+          }
+          if (
+            sample.detailMode !== "rowRaster" ||
+            sample.rowRasterChunks < 1 ||
+            sample.rowTextureWrites < 1 ||
+            sample.rowTextureWritePixels < 1
+          )
+            throw Error(
+              "row raster diagnostic mismatch: " + JSON.stringify(sample),
+            );
+          v.invalidate();
+          await new Promise(requestAnimationFrame);
+          const unchanged = v.getRenderDiagnostics();
+          if (
+            !unchanged ||
+            unchanged.rowTextureWrites ||
+            unchanged.rowTextureWritePixels
+          )
+            throw Error("cached frame reported row texture writes");
           if (showRowLabels && !mirrored) {
             const canvas = host.querySelector("canvas");
             const frame = () => new Promise(requestAnimationFrame);
+            if (!override) {
+              v.select([doc.seats[0].id]);
+              await frame();
+              const selected = v.getRenderDiagnostics();
+              if (
+                selected?.detailMode !== "mixed" ||
+                !selected.rowRasterChunks ||
+                !selected.vectorChunks
+              )
+                throw Error(
+                  "mixed diagnostic mismatch: " + JSON.stringify(selected),
+                );
+              v.select([]);
+              await frame();
+            }
             // Read inside the render notification. Changing marquee settings to
             // force a render would cancel the touches under test.
+            function readContrast(dx, size) {
+              ctx.drawImage(
+                canvas,
+                canvas.width / 2 + dx - size / 2,
+                canvas.height / 2 - size / 2,
+                size,
+                size,
+                0,
+                0,
+                size,
+                size,
+              );
+              const colors = ctx.getImageData(0, 0, size, size).data;
+              let min = 255;
+              let max = 0;
+              for (let i = 1; i < colors.length; i += 4) {
+                min = Math.min(min, colors[i]);
+                max = Math.max(max, colors[i]);
+              }
+              return max - min;
+            }
             async function contrast(dx = 0) {
               let ink;
               const off = v.onViewportChange(() => {
-                ctx.drawImage(
-                  canvas,
-                  canvas.width / 2 + dx - 14,
-                  canvas.height / 2 - 14,
-                  28,
-                  28,
-                  0,
-                  0,
-                  28,
-                  28,
-                );
-                const green = ctx
-                  .getImageData(0, 0, 28, 28)
-                  .data.filter((_, i) => i % 4 === 1);
-                ink = Math.max(...green) - Math.min(...green);
+                ink = readContrast(dx, 28);
               });
               v.invalidate();
               await frame();
@@ -348,8 +614,7 @@ try {
             await visible(12, "two-finger pan");
             pointer("move", 1, -60);
             pointer("move", 2, 60);
-            if ((await contrast()) > 10)
-              throw Error("pinch did not hide numbers");
+            await visible(0, "pinch zoom");
             pointer("up", 2, 60);
             pointer("move", 1, -48);
             await visible(12, "pinch to single finger");
@@ -365,13 +630,30 @@ try {
                 clientY: box.top + box.height / 2,
               }),
             );
-            if ((await contrast()) > 10)
-              throw Error("wheel did not hide numbers");
+            await visible(0, "wheel zoom");
             v.focusSeat(doc.seats[0].id, { minScale: 3 });
             await frame();
-            v.scale(2);
-            if ((await contrast()) > 10)
-              throw Error("digits still visible during zoom");
+            const cachedPaints = paints;
+            const digitFrames = [];
+            const off = v.onViewportChange(() => {
+              digitFrames.push(readContrast(0, 20));
+            });
+            await new Promise((onComplete) => {
+              v.focusSeat(doc.seats[0].id, {
+                minScale: 4,
+                durationMs: 240,
+                onComplete,
+              });
+            });
+            off();
+            if (paints !== cachedPaints)
+              throw Error("warm focus animation repainted detail");
+            if (digitFrames.length < 2 || digitFrames.some((ink) => ink < 60))
+              throw Error(
+                "digits flickered during focus animation: " + digitFrames,
+              );
+            v.scale(1.5);
+            await visible(0, "scale zoom");
             for (let i = 0; i < 30; i++) await frame();
             if ((await contrast()) < 60)
               throw Error("digits missing after raster to vector transition");
@@ -392,6 +674,7 @@ try {
         await probe(false, false),
         await probe(true, true),
         await probe(true, false, true),
+        await probe(true, false, false, true),
       ];
     });
     console.log("Compact row label samples", samples);

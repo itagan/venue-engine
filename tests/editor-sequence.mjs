@@ -1,6 +1,11 @@
 // Replay a failing prefix with EDITOR_SEED and EDITOR_STEPS.
 import assert from "node:assert/strict";
-import { block, createEditor, geometry } from "@itagan/venue-engine/core";
+import {
+  block,
+  createEditor,
+  createEditorProjection,
+  geometry,
+} from "@itagan/venue-engine/core";
 import { createSeatLookup } from "@itagan/venue-engine/geometry";
 import {
   syncVenueDocumentFromPlan,
@@ -56,6 +61,7 @@ for (const seed of seeds) {
   };
   const ed = createEditor(fixture());
   const hit = createSeatLookup();
+  const projection = createEditorProjection(ed);
   let expected = ed.exportPlan(),
     saved = JSON.stringify(expected),
     doc = toVenueDocument(expected),
@@ -190,7 +196,9 @@ for (const seed of seeds) {
       assert.equal(ed.dirty.value, saved !== JSON.stringify(expected));
       if (emissions)
         doc = syncVenueDocumentFromPlan(doc, ed.plan.value, ed.lastChange);
-      assert.deepEqual(doc, toVenueDocument(expected));
+      const full = toVenueDocument(expected);
+      assert.deepEqual(doc, full);
+      assert.deepEqual(projection.document, full);
       const area = expected.areas[ed.index.value];
       for (const id of ed.ids.value)
         assert.ok(
@@ -216,6 +224,7 @@ for (const seed of seeds) {
       throw error;
     }
   }
+  projection.dispose();
   ed.destroy();
 }
 console.log("Editor differential sequences passed", seeds.length, steps);

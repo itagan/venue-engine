@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 通用空间对象
 
-`@itagan/venue-engine/space` · `0.39.0` · [使用指南](/guide/space) · [入口速查](/guide/api)
+`@itagan/venue-engine/space` · `0.40.0` · [使用指南](/guide/space) · [入口速查](/guide/api)
 
 ## 运行时导出
 
@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`BoxClearanceResult`、`BoxClearanceTarget`、`ClearanceIssue`、`ContactMode`、`OcclusionIssue`、`Point`、`Sightline`、`SightlinePoint`、`Solid`、`SpatialPolicy`、`SpatialVolume`
+`BoxClearanceResult`、`BoxClearanceTarget`、`ClearanceIssue`、`ContactMode`、`OcclusionIssue`、`Point`、`PointXZ`、`Sightline`、`SightlinePoint`、`Solid`、`SpatialPolicy`、`SpatialVolume`
 
 ## 完整声明
 

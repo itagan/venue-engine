@@ -2,6 +2,24 @@
 
 先保留原始场馆图、锁文件、版本号和已引用席位清单。切换 SDK 版本前，请在隔离数据上完整验证“读取 → 投影 → 编辑 → 校验 → 保存 → 查座”。
 
+## 0.39 → 0.40
+
+0.40 的 Viewer 在 `seatLabelPolicy: "settle"` 下默认保留缩放与相机动画中已经绘制的座号。需要沿用 0.39 的隐藏行为时，设置 `lod.hideSeatLabelsDuring` 为 `{ zoom: true, transition: true }`。概览模式与座号显示倍率继续生效。
+
+首次调用 `createSceneSync.update()` 时，如果目标的全量座位状态写入抛错，座位状态通道会拒绝差量并抛出 `CONFLICT`。请重送权威全量，或调用 `clear()` 清空后重新初始化。空全量写入失败也会保留恢复要求。普通差量失败仍可用新的差量或全量修复，已经成功的通道保留。
+
+编辑器创建、打开和提交会校验场馆、楼层和块名称的类型、调色板颜色，以及排级样式引用。遇到 `VenueError` 时请在原始 Plan 中修正相应字段，排级样式保留空字符串时继承块样式。失败的打开和提交保留原编辑基准及历史。
+
+坐标类型推荐从 `/geometry` 导入 `PointXY`，从 `/space` 导入 `PointXZ`。状态同步从 `/scene` 导入 `createSceneSync`。原 `Point` 类型与 `/profiles.createSceneSync` 标记为弃用，0.40 仍保留兼容。
+
+在 `/interaction` 或 `/core` 中用 `selectionBounds` 和 `resolveEditorShortcut` 替换 `bounds` 和 `editorCommand`。在 `/space` 中用 `footprintBounds` 替换 `bounds`。上述旧名保留一版，回退时可恢复旧导入。
+
+实体注册或注销被订阅者拒绝时，注册表恢复上一次配置和顺序，重新通知订阅者，并抛出原始错误。订阅者应按当前配置刷新，避免在通知中再次修改注册表，否则会收到 `CONFLICT`。宿主自行处理回调产生的外部副作用。
+
+旧 Plan 缺少 `seatNamespace` 时继续使用区块 ID 派生座位 ID。已关联库存或排座记录的区块在迁移中应保留原 ID。保留原始 Plan 用于回退，米制 `VenueDocument` 会随文档迁移保留几何和 ID，但无法还原 Plan 的完整编辑参数与隐藏槽位。
+
+验证回退时，可解包本地 0.39.0 SDK，设置 `PREVIOUS_VENUE_DIST` 指向包内 `dist`，在已构建的 0.40 SDK 仓库执行 `node tests/release-recovery.mjs`。该用例同时检查原始 Plan 和版本化场景快照能被旧 SDK 读取。
+
 ## 0.32 → 0.39.0
 
 RC.6 的 Viewer 在 `seatLabelPolicy: "settle"` 下默认保留平移中的座号。需要沿用 RC.5 的隐藏行为时，设置 `lod.hideSeatLabelsDuring.pan` 为 true。缩放与定位动画的默认策略保持不变。

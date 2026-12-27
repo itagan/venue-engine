@@ -3,19 +3,31 @@ import {
   createSpatialIndex,
   type SpatialBounds,
 } from "@itagan/venue-geometry";
-import { bounds, contains, separation, type Solid } from "./solid";
+import {
+  bounds as footprintBounds,
+  contains,
+  separation,
+  type Point as GroundPoint,
+  type Solid,
+} from "./solid";
 export {
   rotate,
   footprint,
-  bounds,
-  bounds as footprintBounds,
   overlaps,
   separation,
   contains,
   intersects,
-  type Point,
   type Solid,
 } from "./solid";
+
+export { footprintBounds };
+/** @deprecated Use footprintBounds for the world XZ plane. */
+export const bounds = footprintBounds;
+
+/** World coordinates in meters on the ground plane. */
+export type PointXZ = GroundPoint;
+/** @deprecated Use PointXZ to distinguish the ground plane from drawing XY. */
+export type Point = PointXZ;
 
 export interface SpatialPolicy {
   /** Default true for physical objects. Independent of rendering or picking. */
@@ -273,7 +285,7 @@ function volumeBounds(shape: Solid) {
       maxY: shape.center.z + r,
     };
   }
-  return bounds(shape.polygon);
+  return footprintBounds(shape.polygon);
 }
 
 /**

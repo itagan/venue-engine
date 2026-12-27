@@ -69,8 +69,8 @@ export {
   uid,
   uniformRing,
   validate,
-  bounds as selectionBounds,
-  editorCommand as resolveEditorShortcut,
+  selectionBounds,
+  resolveEditorShortcut,
 } from "@itagan/venue-core";
 export type {
   BatchOrder,
@@ -130,4 +130,4 @@ export type {
   ToolGroup,
   VertexGesture,
 } from "@itagan/venue-core";
-export { createPlanProjection } from "./projection";
+export { createEditorProjection, createPlanProjection } from "./projection";

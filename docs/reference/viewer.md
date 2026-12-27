@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 二维查看器
 
-`@itagan/venue-engine/viewer` · `0.39.0` · [使用指南](/guide/show) · [入口速查](/guide/api)
+`@itagan/venue-engine/viewer` · `0.40.0` · [使用指南](/guide/show) · [入口速查](/guide/api)
 
 ## 运行时导出
 
@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`CacheBudget`、`CameraState2D`、`EntityRegistry`、`EntityRenderContext`、`EntitySpec`、`FitOptions`、`FocusEntityOptions`、`FocusSeatOptions`、`LayerVisibility`、`OverlayLabelMode`、`ProjectLabelsOptions`、`ProjectRowRailOptions`、`ProjectedLabel2D`、`ProjectedRowRailItem`、`RenderBackendInfo`、`RenderBackendPreference`、`RenderBackendType`、`RouteOverlay`、`SeatOverlay`、`SeatOverlayIcon`、`SeatRenderContext`、`SeatVisualState`、`VenueDocument`、`VenueEntity`、`VenueSeat`、`ViewerBounds`、`ViewerCameraOptions`、`ViewerGestureOptions`、`ViewerLabels`、`ViewerLodOptions`、`ViewerMarqueeOptions`、`ViewerRenderAdapter`、`ViewerRenderHooks`、`ViewerTheme`、`ViewerViewportMetrics`、`ViewerViewportState`、`WorldLayerOptions`
+`CacheBudget`、`CameraState2D`、`EntityRegistry`、`EntityRenderContext`、`EntitySpec`、`FitOptions`、`FocusEntityOptions`、`FocusSeatOptions`、`LayerVisibility`、`OverlayLabelMode`、`ProjectLabelsOptions`、`ProjectRowRailOptions`、`ProjectedLabel2D`、`ProjectedRowRailItem`、`RenderBackendInfo`、`RenderBackendPreference`、`RenderBackendType`、`RouteOverlay`、`SeatOverlay`、`SeatOverlayIcon`、`SeatRenderContext`、`SeatVisualState`、`VenueDocument`、`VenueEntity`、`VenueSeat`、`ViewerBounds`、`ViewerCameraOptions`、`ViewerGestureOptions`、`ViewerLabels`、`ViewerLodOptions`、`ViewerMarqueeOptions`、`ViewerRenderAdapter`、`ViewerRenderDiagnostics`、`ViewerRenderHooks`、`ViewerTheme`、`ViewerViewportMetrics`、`ViewerViewportState`、`WorldLayerOptions`
 
 ## 完整声明
 

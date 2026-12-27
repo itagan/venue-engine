@@ -740,11 +740,22 @@ try {
   const policies = await page.evaluate(async () => {
     const { doc, createSceneViewer, waitRaf } = window.__custom;
     const result = [];
-    for (const seatLabelPolicy of ["settle", "never", "auto"]) {
+    for (const [name, seatLabelPolicy, hideTransition] of [
+      ["settle", "settle", false],
+      ["settle with transition hiding", "settle", true],
+      ["never", "never", false],
+      ["auto", "auto", false],
+    ]) {
       let complete = false;
       const numbers = [];
       const v = createSceneViewer(doc, {
-        lod: { seatLabelPolicy, detailLabelMinScale: 0 },
+        lod: {
+          seatLabelPolicy,
+          detailLabelMinScale: 0,
+          ...(hideTransition
+            ? { hideSeatLabelsDuring: { transition: true } }
+            : {}),
+        },
         renderHooks: {
           drawSeat({ showNumber }) {
             numbers.push([complete, showNumber]);
@@ -774,7 +785,7 @@ try {
       if (!numbers.some(([end]) => !end))
         throw Error("missing animation sample");
       result.push([
-        seatLabelPolicy,
+        name,
         numbers.some(([end, show]) => !end && show),
         numbers.at(-1)?.[1],
       ]);
@@ -783,7 +794,8 @@ try {
     return result;
   });
   assert.deepEqual(policies, [
-    ["settle", false, true],
+    ["settle", true, true],
+    ["settle with transition hiding", false, true],
     ["never", false, false],
     ["auto", true, true],
   ]);
