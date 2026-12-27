@@ -17,11 +17,14 @@ import {
 import { mountObjectEditor } from "@itagan/venue-engine/objects";
 import { seats } from "@itagan/venue-engine/layout";
 import {
+  bounds as legacySelectionBounds,
+  editorCommand,
   selectionBounds,
   resolveEditorShortcut,
 } from "@itagan/venue-engine/interaction";
 import { createSceneSync } from "@itagan/venue-engine/scene";
 import {
+  bounds as legacyFootprintBounds,
   footprintBounds,
   type PointXZ,
   type Point as LegacyXZ,
@@ -47,6 +50,9 @@ selectionBounds([]);
 const xy: PointXY = { x: 0, y: 1 };
 const xz: PointXZ = { x: xy.x, z: xy.y };
 footprintBounds([xz]);
+legacyFootprintBounds([xz]);
+legacySelectionBounds([]);
+editorCommand({ key: "Escape" });
 const oldXY: LegacyXY = xy;
 const oldXZ: LegacyXZ = xz;
 const newXY: PointXY = oldXY;

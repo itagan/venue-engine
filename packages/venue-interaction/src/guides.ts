@@ -23,7 +23,7 @@ export function box(a: Point, b: Point) {
 type Axis = "x" | "y";
 type Bounds = { x: [number, number]; y: [number, number] };
 export type Guide = { from: Point; to: Point; gap?: number; seam?: boolean };
-export function bounds(shapes: Shape[]): Bounds {
+export function selectionBounds(shapes: Shape[]): Bounds {
   const x: [number, number] = [Infinity, -Infinity],
     y: [number, number] = [Infinity, -Infinity];
   for (const o of shapes)
@@ -103,3 +103,6 @@ export function align(
   }
   return { delta, guides };
 }
+
+/** @deprecated Use selectionBounds for drawing-plane selection. */
+export const bounds = selectionBounds;

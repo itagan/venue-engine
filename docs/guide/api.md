@@ -36,6 +36,8 @@ H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 crea
 | geometry 与 space 同时导入 Point | 分别使用 `/geometry` 的 `PointXY`、`/space` 的 `PointXZ` | 前者使用 x/y，后者使用 x/z，调用方明确坐标转换 |
 | core 或 interaction 的 editorCommand | interaction 的 resolveEditorShortcut | 解释键盘输入 |
 
+旧 `bounds` 和 `editorCommand` 在 0.40 标记弃用，仍可调用，且与各自推荐入口共享同一个函数。注册表的变更若被订阅方拒绝，会恢复此前的扩展和顺序。注册表通知期间提交嵌套变更会抛出 `CONFLICT`。
+
 发布前在构建后运行 `node tests/api-contracts.mjs`。它核对跨入口引用、双向类型兼容性、泛型声明与去注释后的声明文件摘要。变更后先核对声明页差异，再通过 `--write` 更新清单。摘要变化需要审查，不能直接据此判断破坏性。
 
 ### 选择视图和同步入口

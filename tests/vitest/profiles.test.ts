@@ -367,3 +367,51 @@ describe("viewer seat number motion", () => {
     }
   });
 });
+
+it("restores entity capabilities and their order if a consumer rejects an update", () => {
+  const registry = createEntityRegistry({
+    "x-table": { version: 1 },
+    "x-booth": { version: 2 },
+  });
+  const seen: string[][] = [];
+  registry.subscribe(() => seen.push(registry.list()));
+  const rejection = Error("entity is required by the mounted scene");
+  const off = registry.subscribe(() => {
+    if (registry.get("x-table")?.version !== 1) throw rejection;
+  });
+
+  expect(() => registry.unregister("x-table")).toThrow(rejection);
+  expect(registry.list()).toEqual(["x-table", "x-booth"]);
+  expect(seen).toEqual([["x-booth"], ["x-table", "x-booth"]]);
+  expect(() => registry.register("x-table", { version: 2 })).toThrow(rejection);
+  expect(registry.get("x-table")?.version).toBe(1);
+  off();
+  expect(registry.unregister("x-table")).toBe(true);
+  expect(registry.list()).toEqual(["x-booth"]);
+});
+
+it("prevents a registry listener from committing a nested registration", () => {
+  const registry = createEntityRegistry();
+  registry.subscribe(() => {
+    if (registry.has("x-table")) registry.register("x-booth", {});
+  });
+  expect(() => registry.register("x-table", {})).toThrow(
+    expect.objectContaining({ code: "CONFLICT" }),
+  );
+  expect(registry.list()).toEqual([]);
+});
+
+it("notifies a resubscribing listener at most once per registry update", () => {
+  const registry = createEntityRegistry();
+  let calls = 0;
+  function refresh() {
+    if (++calls > 2) throw Error("repeated registry notification");
+    off();
+    off = registry.subscribe(refresh);
+  }
+  let off = registry.subscribe(refresh);
+  registry.register("x-table", {});
+  expect(calls).toBe(1);
+  registry.unregister("x-table");
+  expect(calls).toBe(2);
+});
