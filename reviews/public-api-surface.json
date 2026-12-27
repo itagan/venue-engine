@@ -697,6 +697,7 @@
         "ViewerLodOptions",
         "ViewerMarqueeOptions",
         "ViewerRenderAdapter",
+        "ViewerRenderDiagnostics",
         "ViewerRenderHooks",
         "ViewerTheme",
         "ViewerViewportMetrics",

@@ -54,7 +54,7 @@ try {
     for (let trial = 0; trial < (compare ? 3 : 1); trial++)
       for (const n of sizes) {
         const row = await page.evaluate(
-          async ({ n, scale, compare, offset }) => {
+          async ({ n, scale, compare, offset, checkDiagnostics }) => {
             const { block, toVenueDocument, createSceneViewer } = window.sdk;
             const blocks = Array.from({ length: n / 500 }, (_, i) =>
               block(
@@ -93,6 +93,7 @@ try {
             const v = createSceneViewer(doc, {
               profile: "compact",
               cacheBudget: compare ? undefined : { releaseInactive: true },
+              ...(checkDiagnostics && n === 2000 ? { diagnostics: true } : {}),
               lod: compare
                 ? { seatLabelPolicy: "settle", detailLabelMinScale: 1.65 }
                 : undefined,
@@ -109,6 +110,19 @@ try {
               await frame();
               await frame();
               const fromOverview = v.textureBudget().overviewBytes > 0;
+              if (checkDiagnostics) {
+                const initial = v.getRenderDiagnostics();
+                if (n === 2000) {
+                  if (
+                    !fromOverview ||
+                    initial?.detailMode !== "overview" ||
+                    initial.seatLabels !== "hidden" ||
+                    initial.pendingChunks
+                  )
+                    throw Error("overview diagnostic mismatch");
+                } else if (initial)
+                  throw Error("diagnostics unexpectedly enabled");
+              }
               calls = seats = mid = 0;
               let last = await frame(),
                 end,
@@ -195,7 +209,14 @@ try {
               v.destroy();
             }
           },
-          { n, scale, compare, offset: Number(process.env.SEAT_OFFSET ?? 0) },
+          {
+            n,
+            scale,
+            compare,
+            offset: Number(process.env.SEAT_OFFSET ?? 0),
+            checkDiagnostics:
+              !compare && !process.env.SEAT_OFFSET && !process.env.VENUE_DIST,
+          },
         );
         console.log(JSON.stringify(row));
         assert.ok(row.calls > 0);
@@ -217,7 +238,12 @@ try {
     const samples = await page.evaluate(async () => {
       const { block, toVenueDocument, createSceneViewer } = window.sdk;
       const host = document.querySelector("main");
-      async function probe(showRowLabels, mirrored, override = false) {
+      async function probe(
+        showRowLabels,
+        mirrored,
+        override = false,
+        vectorOnly = false,
+      ) {
         const section = block("rows", "Rows", 0, 0, "0", {
           id: "b",
           seatNamespace: "s",
@@ -242,6 +268,8 @@ try {
             paints++;
           },
           profile: "compact",
+          diagnostics: true,
+          ...(vectorOnly ? { cacheBudget: { rowBytes: 0 } } : {}),
           theme: { background: "#ffffff" },
           lod: {
             seatLabelPolicy: "settle",
@@ -251,6 +279,7 @@ try {
           },
         });
         try {
+          if (v.getRenderDiagnostics()) throw Error("sample before mount");
           await v.mount(host);
           await new Promise(requestAnimationFrame);
           const ctx = document.createElement("canvas").getContext("2d");
@@ -276,9 +305,49 @@ try {
           v.focusSeat(doc.seats[0].id, { minScale: 3 });
           await new Promise(requestAnimationFrame);
           const result = { ink, bytes: v.textureBudget().rowBytes };
+          const sample = v.getRenderDiagnostics();
+          if (
+            !sample ||
+            v.getRenderDiagnostics() !== sample ||
+            !Object.isFrozen(sample) ||
+            sample.rowTextureBytes !== result.bytes ||
+            sample.cpuFrameMs < sample.cpuDetailMs ||
+            sample.seatLabels !== "visible"
+          )
+            throw Error(
+              "detail diagnostic mismatch: " + JSON.stringify(sample),
+            );
+          if (vectorOnly) {
+            if (
+              sample.detailMode !== "vector" ||
+              sample.vectorChunks < 1 ||
+              sample.rowTextureLimitBytes !== 0
+            )
+              throw Error("vector diagnostic mismatch");
+            return result;
+          }
+          if (sample.detailMode !== "rowRaster" || sample.rowRasterChunks < 1)
+            throw Error(
+              "row raster diagnostic mismatch: " + JSON.stringify(sample),
+            );
           if (showRowLabels && !mirrored) {
             const canvas = host.querySelector("canvas");
             const frame = () => new Promise(requestAnimationFrame);
+            if (!override) {
+              v.select([doc.seats[0].id]);
+              await frame();
+              const selected = v.getRenderDiagnostics();
+              if (
+                selected?.detailMode !== "mixed" ||
+                !selected.rowRasterChunks ||
+                !selected.vectorChunks
+              )
+                throw Error(
+                  "mixed diagnostic mismatch: " + JSON.stringify(selected),
+                );
+              v.select([]);
+              await frame();
+            }
             // Read inside the render notification. Changing marquee settings to
             // force a render would cancel the touches under test.
             function readContrast(dx, size) {
@@ -419,6 +488,7 @@ try {
         await probe(false, false),
         await probe(true, true),
         await probe(true, false, true),
+        await probe(true, false, false, true),
       ];
     });
     console.log("Compact row label samples", samples);

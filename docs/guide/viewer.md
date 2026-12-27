@@ -428,3 +428,18 @@ const options = {
 
 - `markers.seatPlacement` 默认 `auto`。无显式偏移的座位标记优先放在上方，冲突时在本座中心显示紧凑徽标。空间不足会按优先级隐藏。密集场馆建议使用 `compact` 直接居中。原有上下堆叠用 `stack`。外部 DOM 必须使用投影返回的中心、宽高，避免硬编码偏移量。极低倍率时紧凑徽标可能跨座。pickMarker 仅返回徽标盒命中，业务分发应使用 pickTarget 或 onPickTarget，几何命中其他座位时优先该座位。
 - 普通座号对三位或六位十六进制填色自动选择深浅文字。透明叠加或特殊底图可用 `theme.seat.labelColor` 指定固定颜色。自绘座位自行控制文字。
+
+## 渲染诊断
+
+调用 `createSceneViewer(doc, { diagnostics: true })` 或在 `createPixiViewer` 顶层传入同一选项。读取 `viewer.getRenderDiagnostics()` 可取得最近一帧的只读快照，读取时无需重绘。默认关闭，首帧完成前和销毁后返回 `undefined`。
+
+| 字段 | 用途 |
+|---|---|
+| `detailMode` | `overview` 使用概览图，`rowRaster` 使用行纹理，`vector` 使用矢量路径或没有座位详情，`mixed` 表示当前组合了多条路径。 |
+| `seatLabels` | 当前座号策略为 `hidden`、部分座号等待绘制的 `deferred` 或 `visible`。自定义渲染钩子仍可决定实际绘制内容。 |
+| `rowRasterChunks`、`vectorChunks` | 当前视口和预绘范围内已挂载的座位分块数。 |
+| `paintedChunks`、`pendingChunks` | 此帧重绘过、因预算留待后续绘制的座位分块数。已经复用的分块不会记为重绘。 |
+| `cpuFrameMs`、`cpuDetailMs` | 分别记录 CPU 帧处理时间和概览及详情更新的 CPU 时间。没有几何或可见范围更新时，详情时间为零。 |
+| `rowTextureBytes`、`rowTextureLimitBytes` | 分别为行纹理内存估算和配置上限。结合模式可判断零占用来自概览、矢量路径、禁用行缓存或暂无行分块。 |
+
+CPU 计时覆盖向渲染器提交命令的工作。行纹理字节是缓存占用估算。当前诊断没有采集 GPU 上传或 GPU 执行耗时。
