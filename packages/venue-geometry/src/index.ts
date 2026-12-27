@@ -30,7 +30,10 @@ export function metricBounds(
 ) {
   return { x, z: y, width, depth, rotation };
 }
+/** @deprecated Use PointXY for drawing-plane coordinates. */
 export type Point = { x: number; y: number };
+/** Coordinates in the drawing plane. */
+export type PointXY = Point;
 export function transform(p: Point, angle: number) {
   const a = (angle * Math.PI) / 180,
     c = Math.cos(a),

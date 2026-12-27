@@ -10,6 +10,8 @@
 
 编辑器创建、打开和提交会校验场馆、楼层和块名称的类型、调色板颜色，以及排级样式引用。遇到 `VenueError` 时请在原始 Plan 中修正相应字段，排级样式保留空字符串时继承块样式。失败的打开和提交保留原编辑基准及历史。
 
+坐标类型推荐从 `/geometry` 导入 `PointXY`，从 `/space` 导入 `PointXZ`。状态同步从 `/scene` 导入 `createSceneSync`。原 `Point` 类型与 `/profiles.createSceneSync` 标记为弃用，0.40 仍保留兼容。
+
 ## 0.32 → 0.39.0
 
 RC.6 的 Viewer 在 `seatLabelPolicy: "settle"` 下默认保留平移中的座号。需要沿用 RC.5 的隐藏行为时，设置 `lod.hideSeatLabelsDuring.pan` 为 true。缩放与定位动画的默认策略保持不变。

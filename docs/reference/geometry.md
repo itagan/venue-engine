@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`AlignmentGuide`、`AlignmentIndex`、`AlignmentItem`、`AlignmentSnapOptions`、`BoundsInput`、`BoxBounds`、`Ellipse`、`MinimapProjection`、`Point`、`RotationPoint`、`RulerTick`、`SnapPointResult`、`SnapTranslationResult`、`SpatialBounds`、`SpatialIndex`、`SpatialItem`、`UnderlayCalibrationResult`、`VenueErrorCode`、`VenueErrorMessages`、`Viewport`、`WorldBox`
+`AlignmentGuide`、`AlignmentIndex`、`AlignmentItem`、`AlignmentSnapOptions`、`BoundsInput`、`BoxBounds`、`Ellipse`、`MinimapProjection`、`Point`、`PointXY`、`RotationPoint`、`RulerTick`、`SnapPointResult`、`SnapTranslationResult`、`SpatialBounds`、`SpatialIndex`、`SpatialItem`、`UnderlayCalibrationResult`、`VenueErrorCode`、`VenueErrorMessages`、`Viewport`、`WorldBox`
 
 ## 完整声明
 

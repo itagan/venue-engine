@@ -25,7 +25,7 @@
 
 ## 跨入口选择与迁移
 
-H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 createSceneSync。使用动态 import 加载 profiles 下的 createSceneViewer。若将 profiles 同时作为静态入口，打包器可能把渲染依赖带入首屏。
+H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 createSceneSync。 `/profiles` 中的同名兼容导出已标记弃用，在 0.40 继续可用。使用动态 import 加载 profiles 下的 createSceneViewer。若将 profiles 同时作为静态入口，打包器可能把渲染依赖带入首屏。
 
 按上表的任务选择入口。排位统一从 layout 导入 `seats`，注册表统一从 profiles 导入 `createEntityRegistry`，编辑器写入从 core 导入 `EditorCommand`。同一功能的兼容导出保留。三个包的安装示例见仓库 tests/fixtures/public-contracts.ts。
 
@@ -33,7 +33,7 @@ H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 crea
 |---|---|---|
 | core 或 interaction 的 bounds | interaction 的 selectionBounds | 选区形状集合 |
 | space 的 bounds | space 的 footprintBounds | XZ 平面轮廓 |
-| geometry 与 space 同时导入 Point | 分别使用 `type Point as PointXY`、`type Point as PointXZ` | 前者使用 x/y，后者使用 x/z，调用方明确坐标转换 |
+| geometry 与 space 同时导入 Point | 分别使用 `/geometry` 的 `PointXY`、`/space` 的 `PointXZ` | 前者使用 x/y，后者使用 x/z，调用方明确坐标转换 |
 | core 或 interaction 的 editorCommand | interaction 的 resolveEditorShortcut | 解释键盘输入 |
 
 发布前在构建后运行 `node tests/api-contracts.mjs`。它核对跨入口引用、双向类型兼容性、泛型声明与去注释后的声明文件摘要。变更后先核对声明页差异，再通过 `--write` 更新清单。摘要变化需要审查，不能直接据此判断破坏性。

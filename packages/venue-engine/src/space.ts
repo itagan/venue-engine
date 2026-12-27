@@ -3,7 +3,13 @@ import {
   createSpatialIndex,
   type SpatialBounds,
 } from "@itagan/venue-geometry";
-import { bounds, contains, separation, type Solid } from "./solid";
+import {
+  bounds,
+  contains,
+  separation,
+  type Point as GroundPoint,
+  type Solid,
+} from "./solid";
 export {
   rotate,
   footprint,
@@ -13,9 +19,13 @@ export {
   separation,
   contains,
   intersects,
-  type Point,
   type Solid,
 } from "./solid";
+
+/** World coordinates in meters on the ground plane. */
+export type PointXZ = GroundPoint;
+/** @deprecated Use PointXZ to distinguish the ground plane from drawing XY. */
+export type Point = PointXZ;
 
 export interface SpatialPolicy {
   /** Default true for physical objects. Independent of rendering or picking. */
