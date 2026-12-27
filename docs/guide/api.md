@@ -371,3 +371,18 @@ const next = projection.replace(base, [changedBlock])
 ```
 
 基准必须是当前实例返回的原引用。过期、克隆或其他实例的基准会触发 CONFLICT。批次包含同一对象两次、未知对象或隐藏槽位 ID 冲突时整批拒绝。允许同批交换 ID。扇形联动自动全量投影。更换数据源、结构调整、丢失变更记录时，传入最新完整 Plan 重建实例。无法保证完整性时继续用 toVenueDocument 或 syncVenueDocumentFromPlan。增量更新仍需按顺序复制引用，耗时随总席数增加。
+
+### 从编辑器读取投影
+
+当宿主已使用 `createEditor`，从 `@itagan/venue-engine/core` 导入 `createEditorProjection`。
+
+```ts
+const projection = createEditorProjection(editor)
+const stop = editor.on("change", () => render(projection.document))
+render(projection.document)
+// 宿主卸载时
+stop()
+projection.dispose()
+```
+
+通过编辑器的命令、事务或 `edit` 更新 Plan，在变更通知后读取 `document`。投影按需更新，连续编辑可以合并为一次投影。普通对象编辑复用未变的实体和座位引用。结构、楼层、比例、名称、配色和预览等变化走全量路径。桥接器使用编辑器的序列化规则读取响应式数据，无需额外传入 Vue 或 React 适配器。文档递归冻结，直接改写 Plan 不会产生编辑通知。调用 `dispose()` 后解除订阅并保留最后一次成功读取的文档。

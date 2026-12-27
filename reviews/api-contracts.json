@@ -1,6 +1,6 @@
 {
   "declarations": {
-    "packages/venue-engine/dist/core.d.ts": "e31bf3afa3e54cbdf29f29116a608e867aa659930897d380335c28472b91a8b4",
+    "packages/venue-engine/dist/core.d.ts": "707466322db7a9eb7e8f1eb51c39d08eda640b19521b6c3a6604c6fc29009bd8",
     "packages/venue-engine/dist/editor.d.ts": "a642cb497519aa259f535b19c8e141a9953b671ff4ce2f0d584621968a653be0",
     "packages/venue-engine/dist/geometry.d.ts": "03669d3c1c089d46fc64ae0af729c4ad3b21bd0a700578f88b1bd55d5c6648b1",
     "packages/venue-engine/dist/index.d.ts": "c2f23b54ef155a0b322eb20dea5381c1714b4b6780dd11bf4bb1f5dc567b6547",

@@ -84,6 +84,7 @@
         "constrainDrag",
         "constrainFeature",
         "createEditor",
+        "createEditorProjection",
         "createGestures",
         "createInteraction",
         "createPlanProjection",

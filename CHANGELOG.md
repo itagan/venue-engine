@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+- 新增 `createEditorProjection`，将编辑器变更接入按需增量投影，并支持响应式 Plan。
+
 ## [0.39.0]
 
 - Viewer 在 `settle` 模式下保留平移中的座号。可用 `lod.hideSeatLabelsDuring` 分别控制平移、缩放和相机动画。连续缩放复用分块，停稳后分帧更新清晰度。新增徽标布局和座号对比度设置。
