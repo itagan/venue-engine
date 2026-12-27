@@ -17,7 +17,7 @@ import {
 } from "@itagan/venue-model/viewer";
 import {
   objectGesture,
-  bounds,
+  selectionBounds,
   type EditObject,
 } from "@itagan/venue-interaction";
 import {
@@ -651,7 +651,7 @@ export async function mountObjectEditor(
     getEntityBounds(entityId) {
       const shape = shapes.find((s) => s.b.id === entityId);
       if (!shape) return undefined;
-      const b = bounds([shape]);
+      const b = selectionBounds([shape]);
       if (
         !Number.isFinite(b.x[0]) ||
         !Number.isFinite(b.x[1]) ||

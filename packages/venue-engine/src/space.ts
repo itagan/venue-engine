@@ -4,7 +4,7 @@ import {
   type SpatialBounds,
 } from "@itagan/venue-geometry";
 import {
-  bounds,
+  bounds as footprintBounds,
   contains,
   separation,
   type Point as GroundPoint,
@@ -13,14 +13,16 @@ import {
 export {
   rotate,
   footprint,
-  bounds,
-  bounds as footprintBounds,
   overlaps,
   separation,
   contains,
   intersects,
   type Solid,
 } from "./solid";
+
+export { footprintBounds };
+/** @deprecated Use footprintBounds for the world XZ plane. */
+export const bounds = footprintBounds;
 
 /** World coordinates in meters on the ground plane. */
 export type PointXZ = GroundPoint;
@@ -283,7 +285,7 @@ function volumeBounds(shape: Solid) {
       maxY: shape.center.z + r,
     };
   }
-  return bounds(shape.polygon);
+  return footprintBounds(shape.polygon);
 }
 
 /**

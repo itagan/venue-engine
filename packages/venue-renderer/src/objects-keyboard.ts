@@ -1,4 +1,4 @@
-import { editorCommand, nudgeDelta } from "@itagan/venue-interaction";
+import { resolveEditorShortcut, nudgeDelta } from "@itagan/venue-interaction";
 import type { DraftTools, Markup } from "./drafting";
 
 export interface ObjectKeyboardHold {
@@ -52,7 +52,7 @@ export function bindObjectKeyboard(ctx: ObjectKeyboardContext) {
     "keydown",
     (e) => {
       if (!(ctx.getHold() || ctx.hasActivePointer())) return;
-      const command = editorCommand(e);
+      const command = resolveEditorShortcut(e);
       if (command !== "cancel" && command !== "undo" && command !== "redo")
         return;
       e.preventDefault();

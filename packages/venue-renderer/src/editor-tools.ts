@@ -1,4 +1,4 @@
-import { editorCommand } from "@itagan/venue-interaction";
+import { resolveEditorShortcut } from "@itagan/venue-interaction";
 import { VenueError } from "@itagan/venue-model/viewer";
 
 /** Floor coordinates in metres. No mutable document or DOM event is exposed. */
@@ -116,7 +116,7 @@ export function createEditorTools(host: {
         "keydown",
         (event) => {
           if (pointer === undefined) return;
-          const command = editorCommand(event);
+          const command = resolveEditorShortcut(event);
           if (
             command === "cancel" ||
             command === "undo" ||

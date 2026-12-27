@@ -32,9 +32,35 @@ export interface EntityRegistry {
 export function createEntityRegistry(
   initial?: Readonly<Record<string, EntitySpec>>,
 ): EntityRegistry {
-  const specs = new Map<string, Readonly<EntitySpec>>();
+  let specs = new Map<string, Readonly<EntitySpec>>();
+  let notifying = false;
   const listeners = new Set<() => void>();
   const composed = new WeakSet<ViewerRenderHooks>();
+
+  function publish(next: typeof specs) {
+    if (notifying) throw new VenueError("CONFLICT", "实体扩展通知期间不可重入");
+    const previous = specs;
+    specs = next;
+    notifying = true;
+    try {
+      // A listener can unsubscribe and resubscribe during its callback.
+      for (const fn of [...listeners]) if (listeners.has(fn)) fn();
+    } catch (error) {
+      specs = previous;
+      // Refresh all subscribers against the restored registry, preserving the rejection.
+      for (const fn of [...listeners]) {
+        if (!listeners.has(fn)) continue;
+        try {
+          fn();
+        } catch {
+          // One failed recovery must not prevent other subscribers from restoring.
+        }
+      }
+      throw error;
+    } finally {
+      notifying = false;
+    }
+  }
 
   function register(kind: string, spec: EntitySpec): void {
     if (!isKnownEntityKind(kind)) {
@@ -48,8 +74,8 @@ export function createEntityRegistry(
       (!Number.isSafeInteger(spec.version) || spec.version < 1)
     )
       throw new VenueError("INVALID_ARGUMENT", "无效的扩展版本");
-    const prior = specs.get(kind);
-    specs.set(
+    const next = new Map(specs);
+    next.set(
       kind,
       Object.freeze({
         ...spec,
@@ -58,14 +84,7 @@ export function createEntityRegistry(
           : {}),
       }),
     );
-    try {
-      for (const fn of listeners) fn();
-    } catch (error) {
-      if (prior) specs.set(kind, prior);
-      else specs.delete(kind);
-      for (const fn of listeners) fn();
-      throw error;
-    }
+    publish(next);
   }
 
   if (initial) {
@@ -83,8 +102,10 @@ export function createEntityRegistry(
       };
     },
     unregister(kind) {
-      if (!specs.delete(kind)) return false;
-      for (const fn of listeners) fn();
+      if (!specs.has(kind)) return false;
+      const next = new Map(specs);
+      next.delete(kind);
+      publish(next);
       return true;
     },
     get: (kind: string) => specs.get(kind),

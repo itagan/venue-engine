@@ -39,6 +39,12 @@ for (const kind of ["values", "types"]) {
       checker.getExportsOfModule(mod).map((s) => [s.name, s]),
     );
     const runtime = kind === "values" ? await import(e.name) : null;
+    if (runtime && ["core", "interaction"].includes(e.id)) {
+      assert.equal(runtime.bounds, runtime.selectionBounds);
+      assert.equal(runtime.editorCommand, runtime.resolveEditorShortcut);
+    }
+    if (runtime && e.id === "space")
+      assert.equal(runtime.bounds, runtime.footprintBounds);
     for (const key of e[kind]) {
       const sym = exported.get(key);
       const value = runtime
