@@ -491,15 +491,31 @@ try {
             if (
               sample.detailMode !== "vector" ||
               sample.vectorChunks < 1 ||
-              sample.rowTextureLimitBytes !== 0
+              sample.rowTextureLimitBytes !== 0 ||
+              sample.rowTextureWrites ||
+              sample.rowTextureWritePixels
             )
               throw Error("vector diagnostic mismatch");
             return result;
           }
-          if (sample.detailMode !== "rowRaster" || sample.rowRasterChunks < 1)
+          if (
+            sample.detailMode !== "rowRaster" ||
+            sample.rowRasterChunks < 1 ||
+            sample.rowTextureWrites < 1 ||
+            sample.rowTextureWritePixels < 1
+          )
             throw Error(
               "row raster diagnostic mismatch: " + JSON.stringify(sample),
             );
+          v.invalidate();
+          await new Promise(requestAnimationFrame);
+          const unchanged = v.getRenderDiagnostics();
+          if (
+            !unchanged ||
+            unchanged.rowTextureWrites ||
+            unchanged.rowTextureWritePixels
+          )
+            throw Error("cached frame reported row texture writes");
           if (showRowLabels && !mirrored) {
             const canvas = host.querySelector("canvas");
             const frame = () => new Promise(requestAnimationFrame);
