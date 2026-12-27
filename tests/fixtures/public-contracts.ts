@@ -2,7 +2,10 @@
 import { toVenueDocument, type Plan } from "@itagan/venue-engine";
 import { createEditor } from "@itagan/venue-engine/core";
 import { createScene } from "@itagan/venue-engine/editor";
-import { createPixiViewer } from "@itagan/venue-engine/viewer";
+import {
+  createPixiViewer,
+  type ViewerRenderDiagnostics,
+} from "@itagan/venue-engine/viewer";
 import {
   createEntityRegistry,
   createSceneSync as legacySceneSync,
@@ -29,7 +32,13 @@ import { createThreeVenue } from "@itagan/venue-three";
 declare const plan: Plan;
 const doc = toVenueDocument(plan);
 createScene(createEditor(plan));
-createPixiViewer(doc);
+const renderSample: ViewerRenderDiagnostics | undefined = createPixiViewer(
+  doc,
+  {
+    diagnostics: true,
+  },
+).getRenderDiagnostics();
+void renderSample?.detailMode;
 createThreeVenue(doc);
 createEntityRegistry();
 seats(plan.areas[0].blocks[0]);

@@ -7,6 +7,14 @@ import { shouldFlipLabels, type DrawShape, type Palette } from "./shape";
 import { paintShape, paintSeatNumbers } from "./render";
 import type { ViewerLabels, ViewerRenderHooks, ViewerTheme } from "./theme";
 
+export interface DetailDiagnostics {
+  raster: number;
+  vector: number;
+  painted: number;
+  pending: number;
+  labelsDeferred: boolean;
+}
+
 export function createLayer(
   layer: Container,
   onPaint?: (id: string, count: number) => void,
@@ -56,6 +64,13 @@ export function createLayer(
       moving = false,
       settleNumbers = false,
       deferNumbers = false,
+      diagnostics,
+    }: {
+      incremental?: boolean;
+      moving?: boolean;
+      settleNumbers?: boolean;
+      deferNumbers?: boolean;
+      diagnostics?: DetailDiagnostics;
     } = {},
   ) {
     // Only budget new work. Cached nodes retain document order on every pass.
@@ -226,6 +241,7 @@ export function createLayer(
         entry.resolution = resolution;
       const resize = entry?.resolution !== resolution;
       let repainted = false;
+      let pendingChunk = false;
       // Only defer density changes on valid content. Never delay a selection or status patch.
       if (
         entry &&
@@ -235,10 +251,15 @@ export function createLayer(
         ((settling && separate && detail) || exhausted())
       ) {
         pending = true;
+        pendingChunk = true;
       } else if (!entry || invalid || resize) {
         // A count cap also bounds deferred Pixi uploads, which are outside the CPU timer.
         if (incremental && ((first && first !== o) || exhausted())) {
           pending = true;
+          if (diagnostics && o.list.length) {
+            diagnostics.pending++;
+            if (detail) diagnostics.labelsDeferred = true;
+          }
           if (entry) entry.node.visible = false;
           return;
         }
@@ -311,16 +332,27 @@ export function createLayer(
       if (entry.numbers) entry.numbers.visible = detail;
       // Keep cached glyphs during zoom. Cold chunks wait for the settle budget.
       else if (separate && detail && (!deferNumbers || hadNumbers)) {
-        if (!repainted && refining && exhausted()) pending = true;
-        else {
+        if (!repainted && refining && exhausted()) {
+          pendingChunk = true;
+          pending = true;
+        } else {
           entry.numbers = entry.node.addChild(
             paintSeatNumbers(o, selection, paletteMap, theme),
           );
           if (!repainted) {
             painted++;
+            repainted = true;
             onPaint?.(b.id, o.list.length);
           }
         }
+      }
+      if (diagnostics && o.list.length) {
+        if (raster.owns(entry.node)) diagnostics.raster++;
+        else diagnostics.vector++;
+        if (repainted) diagnostics.painted++;
+        if (pendingChunk) diagnostics.pending++;
+        if (detail && separate && !entry.numbers)
+          diagnostics.labelsDeferred = true;
       }
       if (layer.children[visibleIndex] !== entry.node)
         layer.setChildIndex(entry.node, visibleIndex);

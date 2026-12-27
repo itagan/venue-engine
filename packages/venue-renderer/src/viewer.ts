@@ -1,5 +1,6 @@
 import { resolveRenderResolution } from "./cache-budget";
 export type { CacheBudget } from "./cache-budget";
+export type { ViewerRenderDiagnostics } from "./viewer-types";
 import { createViewerLayers, type LayerVisibility } from "./viewer-layers";
 export type { LayerVisibility, WorldLayerOptions } from "./viewer-layers";
 import { buildViewerTextureBudget, mountViewerCanvas } from "./viewer-mount";
@@ -42,7 +43,7 @@ import {
   projectViewerRowRail,
 } from "./viewer-labels";
 import { seatLabelMotion } from "./viewer-motion";
-import { renderViewerFrame } from "./viewer-draw";
+import { renderViewerFrame, type ViewerDiagnosticsState } from "./viewer-draw";
 import type { DrawShape, Palette } from "./shape";
 import {
   mergeViewerTheme,
@@ -79,6 +80,7 @@ import type {
   SeatOverlay,
   ViewerBounds,
   ViewerMarqueeOptions,
+  ViewerRenderDiagnostics,
   ViewerViewportMetrics,
   ViewerViewportState,
 } from "./viewer-types";
@@ -132,6 +134,9 @@ export function createPixiViewer(
   if (!Number.isSafeInteger(size) || size < 1)
     throw new VenueError("INVALID_ARGUMENT", "分块大小无效");
   const labelMotion = seatLabelMotion(options.lod);
+  const diagnostics: ViewerDiagnosticsState | undefined = options.diagnostics
+    ? {}
+    : undefined;
   const model = createViewer(data);
   const issues = options.validate?.(data);
   if (issues?.length) throw new VenueError("CONFLICT", issues.join(", "));
@@ -396,6 +401,7 @@ export function createPixiViewer(
       renderedScale = view.scale.x;
       ({ renderedGridKey, renderedRouteKey, renderedSpatialKey } =
         renderViewerFrame({
+          diagnostics,
           app,
           view,
           data,
@@ -674,6 +680,10 @@ export function createPixiViewer(
     },
     prepareOverview,
     trimCaches,
+    /** Read the last completed frame without redrawing. */
+    getRenderDiagnostics(): ViewerRenderDiagnostics | undefined {
+      return closed ? undefined : diagnostics?.lastFrame;
+    },
     /** RGBA8 base-level estimate, excluding buffers, canvas copies and driver overhead. */
     textureBudget() {
       return buildViewerTextureBudget({
