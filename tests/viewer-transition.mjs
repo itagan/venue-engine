@@ -92,6 +92,7 @@ try {
               pre = 0;
             const v = createSceneViewer(doc, {
               profile: "compact",
+              cacheBudget: compare ? undefined : { releaseInactive: true },
               lod: compare
                 ? { seatLabelPolicy: "settle", detailLabelMinScale: 1.65 }
                 : undefined,
@@ -138,6 +139,23 @@ try {
                 paintedSeats = seats,
                 rows = v.textureBudget().rowBytes;
               if (!compare && n === 10000 && !offset) {
+                // End at a higher density. The current frame must reuse valid content,
+                // then converge progressively without an overview flash.
+                calls = 0;
+                v.scale(1.04);
+                await frame();
+                if (calls >= total) throw Error("zoom invalidated all detail");
+                const zoomCalls = calls;
+                let lastBatch = 0;
+                for (let i = 0; i < 24; i++) {
+                  const before = calls;
+                  await frame();
+                  lastBatch = calls - before;
+                  if (lastBatch > 3 || v.textureBudget().overviewBytes)
+                    throw Error("unbounded refinement or atlas flash");
+                }
+                if (calls === zoomCalls || lastBatch)
+                  throw Error("density did not settle");
                 v.fit();
                 await frame();
                 await frame();

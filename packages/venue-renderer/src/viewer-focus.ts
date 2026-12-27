@@ -21,6 +21,7 @@ interface FocusContext {
   /** Visible, placeable seats keyed by ID. */
   placeOwner: ReadonlyMap<string, unknown>;
   entityIndex: ReadonlyMap<string, { floorId: string; shape: DrawShape }>;
+  finishGesture?(): void;
   tween?: ReturnType<typeof createCameraTweenRunner>;
   model: {
     readonly selection: readonly string[];
@@ -60,6 +61,7 @@ export function createViewerFocus(ctx: FocusContext) {
       onCancel?: () => void;
     },
   ) {
+    ctx.finishGesture?.();
     tween.apply(view, frame, options);
   }
   const fitBox = (

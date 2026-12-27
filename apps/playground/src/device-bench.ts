@@ -258,6 +258,11 @@ export async function measure(
     (i) => viewer.scale(i < 12 ? 1.04 : 1 / 1.04),
     (i) => i >= 24,
   );
+  await sample(
+    "缩放停稳",
+    () => {},
+    (i) => i >= 20,
+  );
   const elapsed = (t: number) =>
     t && end !== undefined ? round(t - end) : null;
   return {

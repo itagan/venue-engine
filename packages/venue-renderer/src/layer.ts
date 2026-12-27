@@ -3,7 +3,7 @@ import type { Application, Container, Graphics } from "pixi.js";
 import type { CameraContainer } from "./camera";
 import { world, fitViewport } from "@itagan/venue-geometry";
 import { shouldFlipLabels, type DrawShape, type Palette } from "./shape";
-import { paintShape } from "./render";
+import { paintShape, paintSeatNumbers } from "./render";
 import type { ViewerLabels, ViewerRenderHooks, ViewerTheme } from "./theme";
 
 export function createLayer(
@@ -23,9 +23,17 @@ export function createLayer(
   const raster = rowRaster(rowBytes, compact);
   const cache = new Map<
     string | symbol,
-    { shape: DrawShape; key: string; revision?: number; node: Container }
+    {
+      shape: DrawShape;
+      key: string;
+      revision?: number;
+      node: Container;
+      resolution: number;
+      numbers?: Container;
+    }
   >();
 
+  let refining = false;
   function draw<T extends DrawShape>(
     app: Application,
     view: CameraContainer,
@@ -40,18 +48,31 @@ export function createLayer(
     hooks?: ViewerRenderHooks,
     rasterMaxScale = 4,
     themeVersion = 0,
-    incremental = false,
+    { incremental = false, moving = false, settleNumbers = false } = {},
   ) {
     // Only budget new work. Cached nodes retain document order on every pass.
-    const deadline = incremental ? performance.now() + 4 : Infinity;
+    const splitNumbers =
+      settleNumbers &&
+      !hooks?.drawSeat &&
+      !hooks?.drawSeatCanvas &&
+      !hooks?.drawSelection;
+    const deadline = incremental || refining ? performance.now() + 4 : Infinity;
     let painted = 0,
       pending = false;
     const paletteKey = bands.map((b) => b.id + ":" + b.color).join(",");
     const paletteMap = new Map(bands.map((b) => [b.id, b.color]));
 
     const live = new Set(blocks.map((o) => o.chunk?.key ?? o.b.id));
+    // Retain a bounded fringe for reversing a pinch. Raster allocations still
+    // obey rowBytes and the idle pass evicts everything outside the viewport.
+    let spare = moving ? 64 : 0;
     for (const [id, entry] of cache)
       if (!live.has(id)) {
+        if (entry.shape.chunk && spare > 0) {
+          spare--;
+          entry.node.visible = false;
+          continue;
+        }
         entry.node.destroy({ children: true });
         cache.delete(id);
       }
@@ -81,21 +102,23 @@ export function createLayer(
           b.x - extent > visible.right ||
           b.y - extent > visible.bottom);
     }
-    const batch = detail ? 5 : 18;
+    const batch = detail ? 3 : 8;
+    const exhausted = () =>
+      painted > 0 && (painted >= batch || performance.now() >= deadline);
     let first: Set<DrawShape> | undefined;
     if (incremental && !cache.size) {
       const center = view.center;
       const distance = (o: DrawShape) => {
         const r = o.chunk?.bounds;
-        const x = r ? (r.minX + r.maxX) / 2 : o.b.x,
-          y = r ? (r.minY + r.maxY) / 2 : o.b.y;
+        const x = r ? Math.min(r.maxX, Math.max(center.x, r.minX)) : o.b.x,
+          y = r ? Math.min(r.maxY, Math.max(center.y, r.minY)) : o.b.y;
         return (x - center.x) ** 2 + (y - center.y) ** 2;
       };
       first = new Set(
         blocks
           .filter(inView)
           .sort((a, b) => distance(a) - distance(b))
-          .slice(0, batch),
+          .slice(0, 2),
       );
     }
     blocks.forEach((o) => {
@@ -104,10 +127,13 @@ export function createLayer(
       const extent = Math.hypot(o.w, o.h) / 2 + Math.abs(o.cy) + 40;
       if (!inView(o)) {
         const hidden = cache.get(cacheId);
-        if (hidden && o.chunk) {
+        if (hidden && o.chunk && spare <= 0) {
           hidden.node.destroy({ children: true });
           cache.delete(cacheId);
-        } else if (hidden) hidden.node.visible = false;
+        } else if (hidden) {
+          if (o.chunk) spare--;
+          hidden.node.visible = false;
+        }
         return;
       }
       showSet.add(cacheId);
@@ -142,48 +168,62 @@ export function createLayer(
       const clipKey = clip
         ? `${clip.x},${clip.y},${clip.right},${clip.bottom},${b.x},${b.y},${b.rotation}`
         : "";
-      const resolution = Math.ceil(view.scale.x * app.renderer.resolution);
-      const key = `${o.chunk ? resolution : 0}|${themeVersion}|${joined ? 1 : 0}|${detail ? 1 : 0}|${hideLabels ? 1 : 0}|${flipped ? 1 : 0}|${fanSelected ? 1 : 0}|${marked}|${clipKey}|${paletteKey}|${b.name ?? ""}|${b.color ?? ""}|${b.capacity ?? ""}|${b.band ?? ""}|${b.section ?? ""}|${b.mirrored ? 1 : 0}|${b.fontSize ?? ""}|${b.objectType ?? ""}|${b.tableShape ?? ""}`;
       let entry = cache.get(cacheId);
-      if (
+      const separate = splitNumbers && !!o.chunk;
+      const baseDetail = detail && !separate;
+      // A round trip can end a few ulps above an integer density.
+      const resolution = !o.chunk
+        ? 0
+        : moving && entry?.shape === o
+          ? entry.resolution
+          : Math.max(
+              1,
+              Math.ceil(view.scale.x * app.renderer.resolution - 1e-8),
+            );
+      const key = `${themeVersion}|${joined ? 1 : 0}|${baseDetail ? 1 : 0}|${hideLabels ? 1 : 0}|${flipped ? 1 : 0}|${fanSelected ? 1 : 0}|${marked}|${clipKey}|${paletteKey}|${b.name ?? ""}|${b.color ?? ""}|${b.capacity ?? ""}|${b.band ?? ""}|${b.section ?? ""}|${b.mirrored ? 1 : 0}|${b.fontSize ?? ""}|${b.objectType ?? ""}|${b.tableShape ?? ""}`;
+      const invalid =
         !entry ||
         entry.shape !== o ||
         entry.key !== key ||
         entry.revision !== o.visualRevision ||
         entry.shape.b.parts !== o.b.parts ||
         entry.shape.b.polygon !== o.b.polygon ||
-        entry.shape.b.holes !== o.b.holes
-      ) {
+        entry.shape.b.holes !== o.b.holes;
+      const resize = entry?.resolution !== resolution;
+      let repainted = false;
+      // Only defer density changes on valid content. Never delay a selection or status patch.
+      if (entry && !invalid && resize && refining && exhausted()) {
+        pending = true;
+      } else if (!entry || invalid || resize) {
         // A count cap also bounds deferred Pixi uploads, which are outside the CPU timer.
-        if (
-          incremental &&
-          ((first && !first.has(o)) ||
-            (painted && (painted >= batch || performance.now() >= deadline)))
-        ) {
+        if (incremental && ((first && !first.has(o)) || exhausted())) {
           pending = true;
           if (entry) entry.node.visible = false;
           return;
         }
         painted++;
+        repainted = true;
         // If drawSeatCanvas is supplied, unselected chunks stay on the fast rowRaster path
         // (selected chunks automatically fall through to vector paintShape + drawSelection).
         const useVectorCustom = !!(hooks?.drawSeat && !hooks?.drawSeatCanvas);
         const reuse =
+          !resize &&
           !useVectorCustom &&
           o.chunk &&
           entry?.shape === o &&
           entry.key === key &&
-          (!detail || raster.owns(entry.node))
+          (!baseDetail || raster.owns(entry.node))
             ? entry.node
             : undefined;
         if (!reuse) entry?.node.destroy({ children: true });
+        else entry?.numbers?.destroy({ children: true });
         const node =
           (!useVectorCustom &&
             o.chunk &&
             raster(
               o,
               bands,
-              detail,
+              baseDetail,
               selection,
               resolution,
               hideLabels,
@@ -198,7 +238,7 @@ export function createLayer(
             o,
             bands,
             selection,
-            detail,
+            baseDetail,
             joined,
             clip,
             hideLabels,
@@ -209,9 +249,22 @@ export function createLayer(
             drawBlockSelection,
           );
         if (!reuse) layer.addChildAt(node, visibleIndex);
-        entry = { node, shape: o, key, revision: o.visualRevision };
+        entry = { node, resolution, shape: o, key, revision: o.visualRevision };
         cache.set(cacheId, entry);
         onPaint?.(b.id, o.list.length);
+      }
+      if (entry.numbers) entry.numbers.visible = detail;
+      else if (separate && detail) {
+        if (!repainted && refining && exhausted()) pending = true;
+        else {
+          entry.numbers = entry.node.addChild(
+            paintSeatNumbers(o, selection, paletteMap, theme),
+          );
+          if (!repainted) {
+            painted++;
+            onPaint?.(b.id, o.list.length);
+          }
+        }
       }
       if (layer.children[visibleIndex] !== entry.node)
         layer.setChildIndex(entry.node, visibleIndex);
@@ -226,13 +279,18 @@ export function createLayer(
         if (!showSet.has(id)) entry.node.visible = false;
       }
     }
+    refining = moving || (refining && pending);
     return pending;
   }
   return {
     draw,
     pixels: raster.pixels,
-    clear: () => cache.clear(),
+    clear() {
+      refining = false;
+      cache.clear();
+    },
     release() {
+      refining = false;
       for (const entry of cache.values())
         entry.node.destroy({ children: true });
       cache.clear();

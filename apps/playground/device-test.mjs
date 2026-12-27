@@ -65,6 +65,16 @@ try {
     assert.equal(r.leftoverCanvas, 0);
     assert.equal(r.phases[1].stats.frames, 32);
     assert.equal(r.phases[2].stats.frames, 24);
+    assert.equal(r.phases[3].stats.frames, 24);
+    assert.equal(r.phases[4].stats.frames, 20);
+    if (r.config.seats === 10000 && r.config.policy === "settle") {
+      // Crossing an integer density or the number threshold must not invalidate the viewport.
+      assert.ok(
+        Math.max(...r.phases[3].paintCalls) < 9,
+        JSON.stringify(r.phases[3]),
+      );
+      assert.equal(r.phases[4].paintCalls.at(-1), 0);
+    }
     assert.ok(r.session.backend.backend);
     for (const p of r.phases) {
       assert.equal(p.stats.frames, p.paintCalls.length);

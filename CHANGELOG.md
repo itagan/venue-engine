@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## 0.39.0-rc.3 本地开发版
+
+- Viewer 连续缩放复用分块纹理，停稳后按帧更新精度。settle 模式独立控制内置分块座号，缩小详情恢复首批绘制量。移动测试页增加缩放停稳后 20 帧采样。
+
 ## 0.39.0-rc.2 本地开发版
 
 - Viewer 概览转详情按帧恢复并优先构建中心区域。新增 markers.seatPlacement 与 theme.seat.labelColor，支持紧凑座位徽标和自动座号对比度。投影无法克隆输入时返回 INVALID_ARGUMENT。

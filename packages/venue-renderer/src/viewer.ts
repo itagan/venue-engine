@@ -169,10 +169,12 @@ export function createPixiViewer(
   const deferDetail = options.lod?.deferDetailDuringTransition ?? true;
   const labelPolicy = options.lod?.seatLabelPolicy ?? "auto";
   let settleTimer: ReturnType<typeof setTimeout> | undefined;
+  function finishGesture() {
+    clearTimeout(settleTimer);
+    settleTimer = undefined;
+  }
   function gestureMotion(event?: WheelEvent) {
     if (event && !event.defaultPrevented) return;
-    if (!(deferDetail && overview.sprite.visible) && labelPolicy !== "settle")
-      return;
     clearTimeout(settleTimer);
     settleTimer = setTimeout(() => {
       settleTimer = undefined;
@@ -401,6 +403,8 @@ export function createPixiViewer(
           lodOverviewMaxScale,
           lodDetailLabelMinScale,
           requestFrame: redraw,
+          moving,
+          settleNumbers: labelPolicy === "settle",
           holdOverview: moving && deferDetail && overview.sprite.visible,
           hideNumbers:
             labelPolicy === "never" || (labelPolicy === "settle" && moving),
@@ -434,6 +438,7 @@ export function createPixiViewer(
   }
 
   function fit(fitOptions?: FitOptions | Event) {
+    finishGesture();
     focusTween.cancel();
     camera?.fit(sanitizeFitOptions(fitOptions));
   }
@@ -619,6 +624,7 @@ export function createPixiViewer(
     floor: () => floor,
     metersPerUnit,
     tween: focusTween,
+    finishGesture,
     redraw,
     placeOwner,
     entityIndex,
@@ -850,7 +856,9 @@ export function createPixiViewer(
     ...focus,
     scale(k: number) {
       if (view && Number.isFinite(k) && k > 0) {
-        view.setZoom(view.scale.x * k, true);
+        const before = view.scale.x;
+        view.setZoom(before * k, true);
+        if (before !== view.scale.x) gestureMotion();
         redraw(true);
       }
     },

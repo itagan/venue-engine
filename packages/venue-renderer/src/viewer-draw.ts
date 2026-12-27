@@ -33,6 +33,8 @@ export interface ViewerFrameContext {
   renderHooks?: ViewerRenderHooks;
   lodOverviewMinSeats: number;
   lodOverviewMaxScale: number;
+  moving: boolean;
+  settleNumbers: boolean;
   holdOverview: boolean;
   requestFrame(): void;
   hideNumbers: boolean;
@@ -79,8 +81,8 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
     (ctx.floorSeatCount.get(floor) ?? 0) >= ctx.lodOverviewMinSeats &&
     (ctx.holdOverview || scale < ctx.lodOverviewMaxScale);
   const region = `${scale}|${Math.floor(-view.x / ctx.overscan)}|${Math.floor(-view.y / ctx.overscan)}|${Math.floor((app.screen.width - view.x) / ctx.overscan)}|${Math.floor((app.screen.height - view.y) / ctx.overscan)}\0${floor}`;
-  const detail = !ctx.hideNumbers && scale >= ctx.lodDetailLabelMinScale;
-  const drawKey = `${ctx.paletteVersion}|${ctx.contentRevision}|${overviewMode}|${detail}|${region}`;
+  const detail = !ctx.hideNumbers && scale + 1e-8 >= ctx.lodDetailLabelMinScale;
+  const drawKey = `${ctx.paletteVersion}|${ctx.contentRevision}|${overviewMode}|${detail}|${ctx.moving}|${region}`;
   // Immediate focus/fit retains synchronous detail for callers applying a patch next frame.
   if (overviewMode) cache.restoringDetail = ctx.holdOverview;
   if (drawKey !== cache.lastDrawKey) {
@@ -104,12 +106,16 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
         ctx.renderHooks,
         ctx.lodRasterMaxScale,
         ctx.themeVersion,
-        progressive && blocks.length > 6,
+        {
+          incremental: progressive && blocks.length > 6,
+          moving: ctx.moving,
+          settleNumbers: ctx.settleNumbers,
+        },
       );
     }
     // Keep the atlas under unfinished detail. Each pass reads current state,
     // so interrupted transitions never replay work for a previous viewport.
-    if (overviewMode || pending) {
+    if (overviewMode || (pending && progressive)) {
       cache.refreshOverview(
         floor,
         ctx.shapes,
@@ -149,7 +155,7 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
         cache.releaseOverview();
       cache.overview.sprite.visible = false;
     }
-    if (!overviewMode) cache.restoringDetail = pending;
+    if (!overviewMode) cache.restoringDetail = progressive && pending;
     if (pending) ctx.requestFrame();
     cache.lastDrawKey = pending ? "" : drawKey;
   }

@@ -75,6 +75,72 @@ export function seatPath(
     points.push(x + a * c - b * s, y + a * s + b * c);
   return g.poly(points);
 }
+function labelWriter(
+  group: Container,
+  b: DrawShape["b"],
+  fontFamily: string,
+  skip = false,
+) {
+  return function label(
+    value: string,
+    x: number,
+    y: number,
+    color: string,
+    size = 13,
+    limit = Infinity,
+    seatNumber = false,
+  ) {
+    if (skip || !value) return;
+    // 普通块和分块共用数字字形，避免跨过缩放阈值时逐席生成文字纹理。
+    const digits = seatNumber && /^[0-9]+$/.test(value);
+    const Label = digits ? BitmapText : Text;
+    const t = new Label({
+      text: value,
+      style: {
+        fontFamily,
+        fontSize: size,
+        fill: color,
+        fontWeight: "500",
+      },
+      ...(digits ? {} : { resolution: 2 }),
+    });
+    if (shouldFlipLabels(b) && Math.cos((b.rotation * Math.PI) / 180) < 0)
+      t.angle = 180;
+    t.anchor.set(0.5);
+    t.position.set(x, y);
+    if (t.width > limit) t.scale.set(Math.max(1, limit) / t.width);
+    group.addChild(t);
+  };
+}
+
+// Ordinary seat numbers can disappear during motion without invalidating the seat surface.
+export function paintSeatNumbers(
+  o: DrawShape,
+  selection: Set<string>,
+  colors: ReadonlyMap<string, string>,
+  theme?: ViewerTheme,
+) {
+  const group = new Container();
+  const { b } = o;
+  const label = labelWriter(group, b, theme?.fontFamily ?? DEFAULT_FONT_FAMILY);
+  const fallback =
+    b.tint ?? colors.get(b.band) ?? theme?.fallbackColor ?? "#70817c";
+  for (const s of o.list) {
+    if (selection.has(s.id) || s.companion || s.accessible) continue;
+    const color = s.tint ?? colors.get(s.band) ?? fallback;
+    label(
+      String(s.num),
+      s.x,
+      s.y,
+      seatInk(color, theme?.seat?.labelColor),
+      8,
+      13,
+      true,
+    );
+  }
+  return group;
+}
+
 export function paintShape(
   o: DrawShape,
   bands: Palette,
@@ -112,36 +178,7 @@ export function paintShape(
   const g = reuse
     ? (group.children[0] as Graphics).clear()
     : group.addChild(new Graphics());
-  function label(
-    value: string,
-    x: number,
-    y: number,
-    color: string,
-    size = 13,
-    limit = Infinity,
-    seatNumber = false,
-  ) {
-    if (reuse || hideLabels || !value) return;
-    // 普通块和分块共用数字字形，避免跨过缩放阈值时逐席生成文字纹理。
-    const digits = seatNumber && /^[0-9]+$/.test(value);
-    const Label = digits ? BitmapText : Text;
-    const t = new Label({
-      text: value,
-      style: {
-        fontFamily,
-        fontSize: size,
-        fill: color,
-        fontWeight: "500",
-      },
-      ...(digits ? {} : { resolution: 2 }),
-    });
-    if (shouldFlipLabels(b) && Math.cos((b.rotation * Math.PI) / 180) < 0)
-      t.angle = 180;
-    t.anchor.set(0.5);
-    t.position.set(x, y);
-    if (t.width > limit) t.scale.set(Math.max(1, limit) / t.width);
-    group.addChild(t);
-  }
+  const label = labelWriter(group, b, fontFamily, !!reuse || hideLabels);
   const colors = new Map(bands.map((v) => [v.id, v.color]));
   const color = b.tint ?? colors.get(b.band) ?? fallbackColor;
   const x = -b.w / 2,
