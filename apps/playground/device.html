@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#f3f6f5" />
+    <link rel="icon" href="data:," />
+    <title>真机测试 · Venue Engine</title>
+    <link rel="stylesheet" href="./src/device.css" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <a href="./device.html" aria-label="重新加载真机测试"
+          ><svg viewBox="0 0 36 36" aria-hidden="true">
+            <rect width="36" height="36" rx="11" fill="#087764" />
+            <path
+              d="M6 10Q18 21 30 10M8 17Q18 27 28 17M11 24Q18 30 25 24"
+              stroke="white"
+              stroke-width="2.8"
+              stroke-linecap="round"
+              fill="none"
+            /></svg
+          >Venue Engine</a
+        >
+        <span id="version"></span>
+        <button id="report" disabled>导出报告 ↓</button>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="intro">
+        <h1>真机性能测试</h1>
+        <span id="device"></span>
+      </div>
+      <div class="grid">
+        <section class="card display">
+          <div class="bar">
+            <b id="status" role="status">正在加载场馆…</b
+            ><span id="backend"></span>
+          </div>
+          <div class="surface">
+            <div id="map"></div>
+            <div class="tools">
+              <button id="focus" data-manual>定位</button
+              ><button id="fit" data-manual>全景</button
+              ><button id="pair" data-manual>连座</button>
+            </div>
+            <output id="zoom"></output>
+          </div>
+          <div class="hint" id="hint">
+            轻点选座，长按定位，双指缩放或拖动画布
+          </div>
+          <div id="numbers">
+            <div>帧率 <small>FPS</small><strong id="fps">—</strong></div>
+            <div>P95 <small>ms</small><strong id="p95">—</strong></div>
+            <div>最长 <small>ms</small><strong id="max">—</strong></div>
+            <div>长帧 <small>&gt;33.3</small><strong id="slow">—</strong></div>
+          </div>
+          <div class="plot">
+            <div>
+              <span id="phase">帧间隔 · ms</span><span id="texture"></span>
+            </div>
+            <svg
+              viewBox="0 0 320 50"
+              preserveAspectRatio="none"
+              role="img"
+              aria-label="逐帧间隔，橙线为 33.3 毫秒"
+            >
+              <path
+                id="trace"
+                fill="none"
+                stroke="#008574"
+                stroke-width="1.6"
+              />
+              <path
+                id="limit"
+                stroke="#cd8035"
+                stroke-dasharray="4 3"
+                d="M0 22H320"
+              />
+            </svg>
+          </div>
+        </section>
+        <section class="card controls">
+          <div class="tabs">
+            <button id="auto" aria-pressed="true">自动测试</button
+            ><button id="manual" aria-pressed="false">手动录制</button>
+          </div>
+          <fieldset id="settings">
+            <label>场馆规模<select id="size"></select></label>
+            <label
+              >渲染配置<select id="profile">
+                <option>compact</option>
+                <option>balanced</option>
+                <option>high-density</option>
+                <option>auto</option>
+              </select></label
+            >
+            <label
+              >座号显示<select id="policy">
+                <option value="settle">停稳显示</option>
+                <option value="auto">自动</option>
+                <option value="never">始终隐藏</option>
+              </select></label
+            >
+            <label
+              >徽标位置<select id="placement">
+                <option value="auto">自动避让</option>
+                <option value="compact">紧凑居中</option>
+                <option value="stack">上下堆叠</option>
+              </select></label
+            >
+            <label
+              >目标倍率<select id="scale">
+                <option>3.0</option>
+                <option>1.65</option>
+                <option>1.1</option>
+                <option>0.8</option>
+              </select></label
+            >
+            <label id="repeatLabel"
+              >每组轮数<select id="repeat">
+                <option>1</option>
+                <option selected>3</option>
+                <option>5</option>
+              </select></label
+            >
+            <label class="wide" id="suiteLabel"
+              >测试范围<select id="suite">
+                <option value="quick">当前规模与倍率 · 快速</option>
+                <option value="zooms" selected>当前规模 · 四种倍率</option>
+                <option value="all">六种规模 · 四种倍率</option>
+                <option value="cycle">稳定性 · 连续挂载销毁 20 次</option>
+              </select></label
+            >
+            <label class="check wide"
+              ><input
+                id="defer"
+                type="checkbox"
+                checked
+              />动画期间延迟构建详情</label
+            >
+          </fieldset>
+          <div class="launch">
+            <button id="start" disabled>开始测试</button>
+          </div>
+          <progress hidden id="progress" max="1" value="0"></progress>
+          <p id="instructions">
+            每轮重新挂载，依次执行定位、拖动、缩放与命中检查。请保持前台，测试中不要触碰画布。
+          </p>
+        </section>
+      </div>
+      <section class="card results">
+        <div class="bar">
+          <h2>测试记录 <span id="count">0</span></h2>
+          <button id="clear" disabled>清空</button>
+        </div>
+        <div id="history">完成一轮测试后，可在这里查看分阶段结果。</div>
+      </section>
+      <footer>
+        仅在本机采样，无数据上传。帧间隔反映浏览器调度，绘制回调时间不代表屏幕呈现时间。
+      </footer>
+    </main>
+    <dialog>
+      <h2>本机测试报告</h2>
+      <p>
+        可下载完整
+        JSON，或长按下方文字复制摘要。微信内无法下载时请复制完整数据。
+      </p>
+      <textarea readonly aria-label="报告内容"></textarea>
+      <div class="actions">
+        <button id="close">关闭</button><button id="raw">显示 JSON</button
+        ><a id="download">下载 JSON</a>
+      </div>
+    </dialog>
+    <script type="module" src="./src/device.ts"></script>
+  </body>
+</html>

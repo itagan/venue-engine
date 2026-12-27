@@ -20,6 +20,8 @@
     "test:projection": "node tests/projection-budget.mjs",
     "test:budgets": "node tests/budgets.mjs",
     "test:viewer-e2e": "node tests/viewer-e2e.mjs && node tests/viewer-customize-e2e.mjs && node tests/objects-preview-e2e.mjs && node tests/viewer-transition.mjs",
+    "device:preview": "node apps/playground/device-server.mjs",
+    "device:lan": "npm run build:playground && npm run device:preview",
     "dev:playground": "npm run build && npm run dev -w @itagan/venue-engine-playground",
     "build:playground": "npm run build && npm run build -w @itagan/venue-engine-playground",
     "test:playground": "npm run build:playground && npm run test -w @itagan/venue-engine-playground",

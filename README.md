@@ -4,6 +4,7 @@
 
 - **文档站点**：https://itagan.github.io/venue-engine/
 - **在线 Playground**：https://itagan.github.io/venue-engine/playground/
+- **手机性能测试** 在根目录运行 `npm run device:lan`，同一 Wi-Fi 下打开终端打印的页面。详见[真机测试指南](docs/guide/performance.md#用手机测试当前-sdk)。
 
 ## 目录结构
 
