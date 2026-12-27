@@ -68,6 +68,15 @@ it("keeps E9 badge off F9 and uses its actual bounds for picking", () => {
   input.frame(pins);
   expect(input.api.pickMarker(x, z)).toBe("E9");
   expect(input.api.pickMarker(x, z + 24)).toBeUndefined();
+  const adjacent = {
+    kind: "seat",
+    id: doc.seats[3].id,
+    entityId: "b",
+  } as const;
+  expect(input.resolve(x, z + 7, () => adjacent)).toEqual(adjacent);
+  expect(
+    input.resolve(x, z, () => ({ ...adjacent, id: doc.seats[1].id })),
+  ).toMatchObject({ kind: "marker", id: "E9" });
   expect(store.project({ ...view, scale: 2 }, {}, () => 8)[1].y).toBe(
     z * 2 - 24,
   );

@@ -33,6 +33,8 @@ function copyMarker(marker: VenueMarker): VenueMarker {
   };
 }
 
+const compactHeight = 16;
+
 export interface MarkerStyle {
   background?: string;
   color?: string;
@@ -254,10 +256,10 @@ export function createMarkerStore(
         width = 0,
         height = 0;
       const hit = candidates.find(([y, compact]) => {
-        height = compact ? 16 : 22;
+        height = compact ? compactHeight : 22;
         width = Math.min(
           v.width,
-          compact ? Math.max(16, textWidth + 4) : textWidth + 16,
+          compact ? Math.max(compactHeight, textWidth + 4) : textWidth + 16,
         );
         x = Math.max(
           width / 2,
@@ -345,14 +347,17 @@ export function createSceneInteraction(
       }
     }
   }
-  function pickMarker(x: number, y: number) {
+  function markerAt(x: number, y: number) {
     check();
     return rows
       .get(Math.floor(y / 32))
       ?.find(
         (m) =>
           Math.abs(m.x - x) <= m.width / 2 && Math.abs(m.y - y) <= m.height / 2,
-      )?.id;
+      );
+  }
+  function pickMarker(x: number, y: number) {
+    return markerAt(x, y)?.id;
   }
   function resolve(
     x: number,
@@ -360,9 +365,16 @@ export function createSceneInteraction(
     geometry: () => SceneTarget | undefined,
   ): SceneTarget | undefined {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-    const id = pickMarker(x, y);
-    const a = id && anchor(id);
-    return id && a ? { kind: "marker", id, anchor: a } : geometry();
+    const marker = markerAt(x, y);
+    const a = marker && anchor(marker.id);
+    if (!marker || !a) return geometry();
+    // At overview scale the compact badge may span more than one row.
+    // The geometry picker ranks expanded seat targets by actual distance.
+    if (marker.height === compactHeight && a.kind === "seat") {
+      const nearest = geometry();
+      if (nearest?.kind === "seat" && nearest.id !== a.id) return nearest;
+    }
+    return { kind: "marker", id: marker.id, anchor: a };
   }
   function dispatch(hit?: SceneTarget) {
     if (hit) {
