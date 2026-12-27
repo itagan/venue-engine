@@ -261,7 +261,8 @@ export function resolveSceneConfig(
       markers: { ...config.markers, ...next.markers, styles },
     };
   }
-  const { limit, gap, labelMode, avoidOverlap } = config.markers!;
+  const { limit, gap, labelMode, avoidOverlap, seatPlacement } =
+    config.markers!;
   const { minScale = 0.001, maxScale = 10 } = config.camera!;
   if (
     typeof config.grid !== "boolean" ||
@@ -288,6 +289,8 @@ export function resolveSceneConfig(
     !Number.isFinite(gap) ||
     gap! < 0 ||
     !["canvas", "external"].includes(labelMode!) ||
+    (seatPlacement !== undefined &&
+      !["auto", "compact", "stack"].includes(seatPlacement)) ||
     typeof avoidOverlap !== "boolean" ||
     ![minScale, maxScale].every(Number.isFinite) ||
     minScale <= 0 ||

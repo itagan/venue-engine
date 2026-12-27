@@ -88,3 +88,24 @@ describe("owned plan projection", () => {
     expect(p.replace(p.document, [])).toBe(p.document);
   });
 });
+
+it("reports uncloneable projection input without publishing partial changes", () => {
+  const plan = fixture(),
+    projection = createPlanProjection(plan),
+    base = projection.document;
+  const block = plan.areas[0].blocks[0];
+  for (const act of [
+    () => createPlanProjection(new Proxy(plan, {})),
+    () => projection.replace(base, [new Proxy(block, {})]),
+  ]) {
+    expect(act).toThrowError(
+      expect.objectContaining({
+        name: "VenueError",
+        code: "INVALID_ARGUMENT",
+        message: expect.stringContaining("Proxy"),
+      }),
+    );
+  }
+  expect(projection.document).toBe(base);
+  expect(projection.replace(base, [block])).toEqual(base);
+});

@@ -38,91 +38,161 @@ try {
     channel: "chrome",
     args: ["--enable-unsafe-swiftshader"],
   });
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const compare = process.env.COMPARE === "1";
+  const page = await browser.newPage({
+    deviceScaleFactor: compare ? 2 : 1,
+    hasTouch: compare,
+    viewport: { width: 390, height: 844 },
+  });
   page.on("pageerror", (e) => console.error(e.message));
   await page.goto(server.resolvedUrls.local[0]);
   await page.waitForFunction(() => !!window.sdk);
-  for (const n of [500, 2000, 5000, 10000, 30000, 50000]) {
-    const row = await page.evaluate(
-      async ({ n, offset }) => {
-        const { block, toVenueDocument, createSceneViewer } = window.sdk;
-        const blocks = Array.from({ length: n / 500 }, (_, i) =>
-          block("rows", "B" + i, (i % 5) * 560, Math.floor(i / 5) * 520, "0", {
-            id: "b" + i,
-            seatNamespace: "s" + i,
-            rows: 20,
-            cols: 25,
-            gap: 20,
-            step: 22,
-          }),
-        );
-        const doc = toVenueDocument({
-          version: 1,
-          id: "p",
-          name: "p",
-          metersPerUnit: 0.03,
-          bands: [{ id: "0", name: "A", color: "#10b981" }],
-          areas: [{ id: "f", name: "F", elevation: 0, blocks }],
-        });
-        const frame = () =>
-          new Promise((r) => requestAnimationFrame(() => r(performance.now())));
-        let calls = 0,
-          seats = 0,
-          complete = false,
-          mid = 0,
-          pre = 0;
-        const v = createSceneViewer(doc, {
-          profile: "compact",
-          onPaint(_, count) {
-            if (count) {
-              calls++;
-              seats += count;
-              if (!complete) mid++;
+  const sizes = compare
+    ? [10000, 30000, 60000]
+    : [500, 2000, 5000, 10000, 30000, 50000];
+  for (const scale of compare ? [3, 1.1, 0.8] : [3])
+    for (let trial = 0; trial < (compare ? 3 : 1); trial++)
+      for (const n of sizes) {
+        const row = await page.evaluate(
+          async ({ n, scale, compare, offset }) => {
+            const { block, toVenueDocument, createSceneViewer } = window.sdk;
+            const blocks = Array.from({ length: n / 500 }, (_, i) =>
+              block(
+                "rows",
+                "B" + i,
+                (i % 5) * 560,
+                Math.floor(i / 5) * 520,
+                "0",
+                {
+                  id: "b" + i,
+                  seatNamespace: "s" + i,
+                  rows: 20,
+                  cols: 25,
+                  gap: 20,
+                  step: 22,
+                },
+              ),
+            );
+            const doc = toVenueDocument({
+              version: 1,
+              id: "p",
+              name: "p",
+              metersPerUnit: 0.03,
+              bands: [{ id: "0", name: "A", color: "#10b981" }],
+              areas: [{ id: "f", name: "F", elevation: 0, blocks }],
+            });
+            const frame = () =>
+              new Promise((r) =>
+                requestAnimationFrame(() => r(performance.now())),
+              );
+            let calls = 0,
+              seats = 0,
+              complete = false,
+              mid = 0,
+              pre = 0;
+            const v = createSceneViewer(doc, {
+              profile: "compact",
+              lod: compare
+                ? { seatLabelPolicy: "settle", detailLabelMinScale: 1.65 }
+                : undefined,
+              onPaint(_, count) {
+                if (count) {
+                  calls++;
+                  seats += count;
+                  if (!complete) mid++;
+                }
+              },
+            });
+            try {
+              await v.mount(document.querySelector("main"));
+              await frame();
+              await frame();
+              const fromOverview = v.textureBudget().overviewBytes > 0;
+              calls = seats = mid = 0;
+              let last = await frame(),
+                end,
+                lastPaint;
+              const batches = [];
+              v.focusSeat(doc.seats[n / 2 + offset].id, {
+                minScale: scale,
+                durationMs: 260,
+                onComplete() {
+                  complete = true;
+                  end = performance.now();
+                },
+              });
+              const samples = [];
+              for (let i = 0; !complete || pre < (compare ? 32 : 12); i++) {
+                if (i > 100) throw Error("animation did not finish");
+                if (complete) pre++;
+                const before = calls;
+                const t = await frame();
+                if (calls > before && complete) {
+                  batches.push(calls - before);
+                  lastPaint = t - end;
+                }
+                samples.push(t - last);
+                last = t;
+              }
+              const total = calls,
+                paintedSeats = seats,
+                rows = v.textureBudget().rowBytes;
+              if (!compare && n === 10000 && !offset) {
+                v.fit();
+                await frame();
+                await frame();
+                calls = 0;
+                const id = doc.seats[n / 2].id;
+                v.focusSeat(id, { minScale: 3, durationMs: 120 });
+                for (let i = 0; i < 30 && !calls; i++) await frame();
+                if (!calls || calls >= total)
+                  throw Error("expected partial detail");
+                const interrupted = calls;
+                v.select([id]);
+                v.fit();
+                for (let i = 0; i < 6; i++) await frame();
+                if (
+                  calls !== interrupted ||
+                  !Array.from(v.selection).includes(id)
+                )
+                  throw Error("stale detail after fit or lost selection");
+              }
+              return {
+                n,
+                scale,
+                fromOverview,
+                batches,
+                restoreMs:
+                  lastPaint === undefined ? null : +lastPaint.toFixed(1),
+                animMax: +Math.max(...samples.slice(0, -pre)).toFixed(1),
+                postMax: +Math.max(...samples.slice(-pre)).toFixed(1),
+                mid,
+                calls: total,
+                seats: paintedSeats,
+                peak: +Math.max(...samples).toFixed(1),
+                over33: samples.filter((ms) => ms > 33).length,
+                rows,
+              };
+            } finally {
+              v.destroy();
             }
           },
-        });
-        try {
-          await v.mount(document.querySelector("main"));
-          await frame();
-          await frame();
-          const fromOverview = v.textureBudget().overviewBytes > 0;
-          calls = seats = mid = 0;
-          let last = await frame();
-          v.focusSeat(doc.seats[n / 2 + offset].id, {
-            minScale: 3,
-            durationMs: 260,
-            onComplete() {
-              complete = true;
-            },
-          });
-          const samples = [];
-          for (let i = 0; !complete || pre < 5; i++) {
-            if (i > 100) throw Error("animation did not finish");
-            if (complete) pre++;
-            const t = await frame();
-            samples.push(t - last);
-            last = t;
-          }
-          return {
-            n,
-            fromOverview,
-            mid,
-            calls,
-            seats,
-            peak: +Math.max(...samples).toFixed(1),
-            over33: samples.filter((ms) => ms > 33).length,
-            rows: v.textureBudget().rowBytes,
-          };
-        } finally {
-          v.destroy();
+          { n, scale, compare, offset: Number(process.env.SEAT_OFFSET ?? 0) },
+        );
+        console.log(JSON.stringify(row));
+        assert.ok(row.calls > 0);
+        if (!process.env.VENUE_DIST && row.fromOverview) {
+          assert.equal(row.mid, 0);
+          assert.ok(row.batches.length > 1);
+          assert.ok(Math.max(...row.batches) <= (scale === 3 ? 5 : 18));
+          assert.equal(
+            row.calls,
+            row.batches.reduce((a, b) => a + b, 0),
+          );
+          if (n === 10000 && scale === 3 && !process.env.SEAT_OFFSET)
+            assert.equal(row.calls, 15);
         }
-      },
-      { n, offset: Number(process.env.SEAT_OFFSET ?? 0) },
-    );
-    console.log(JSON.stringify(row));
-    assert.ok(row.calls > 0);
-    if (!process.env.VENUE_DIST && row.fromOverview) assert.equal(row.mid, 0);
-  }
+      }
 } finally {
   await browser?.close();
   await server.close();

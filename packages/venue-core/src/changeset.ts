@@ -97,37 +97,8 @@ export function refreshGeometryInputs(
 const POSE_KEYS = new Set(["x", "y", "z", "rotation"]);
 const STYLE_KEYS = new Set(["band", "color", "rowBands"]);
 
-function classifyOverridesChange(
-  a: Block["overrides"],
-  b: Block["overrides"],
-): "none" | "style" | "geometry" {
-  if (a === b) return "none";
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  let changed = false;
-  for (const k of keys) {
-    const oa = a[k];
-    const ob = b[k];
-    if (oa === ob) continue;
-    if (!oa || !ob) {
-      const only = oa ?? ob;
-      const nonBand = Object.keys(only).some(
-        (f) =>
-          f !== "band" && (only as Record<string, unknown>)[f] !== undefined,
-      );
-      if (nonBand) return "geometry";
-      if (only.band !== undefined) changed = true;
-      continue;
-    }
-    const fields = new Set([...Object.keys(oa), ...Object.keys(ob)]);
-    for (const f of fields) {
-      const va = (oa as Record<string, unknown>)[f];
-      const vb = (ob as Record<string, unknown>)[f];
-      if (deepEqual(va, vb)) continue;
-      if (f !== "band") return "geometry";
-      changed = true;
-    }
-  }
-  return changed ? "style" : "none";
+function fields(a: object, b: object) {
+  return new Set([...Object.keys(a), ...Object.keys(b)]);
 }
 
 function classifyBlockChange(
@@ -140,21 +111,23 @@ function classifyBlockChange(
   let changed = false;
   const rp = prev as unknown as Record<string, unknown>;
   const rn = next as unknown as Record<string, unknown>;
-  const keys = new Set([...Object.keys(rp), ...Object.keys(rn)]);
-  for (const k of keys) {
+  for (const k of fields(rp, rn)) {
     if (k === "overrides") {
-      const ov = classifyOverridesChange(prev.overrides, next.overrides);
-      if (ov !== "none") {
-        changed = true;
-        domains.add(ov);
-        for (const key of new Set([
-          ...Object.keys(prev.overrides),
-          ...Object.keys(next.overrides),
-        ])) {
-          const from = prev.overrides[key],
-            to = next.overrides[key];
-          if (!deepEqual(from, to)) seatIds.add(seatId(next, key));
-          if (from?.band !== to?.band) domains.add("style");
+      if (prev.overrides === next.overrides) continue;
+      // One pass collects both domains and affected seats, even for mixed edits.
+      for (const key of fields(prev.overrides, next.overrides)) {
+        const a: Record<string, unknown> = prev.overrides[key] ?? {};
+        const b: Record<string, unknown> = next.overrides[key] ?? {};
+        if (a === b) continue;
+        let dirty = false;
+        for (const field of fields(a, b)) {
+          if (deepEqual(a[field], b[field])) continue;
+          domains.add(field === "band" ? "style" : "geometry");
+          dirty = true;
+        }
+        if (dirty) {
+          seatIds.add(seatId(next, key));
+          changed = true;
         }
       }
       continue;

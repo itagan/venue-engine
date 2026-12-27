@@ -34,6 +34,7 @@ export interface ViewerFrameContext {
   lodOverviewMinSeats: number;
   lodOverviewMaxScale: number;
   holdOverview: boolean;
+  requestFrame(): void;
   hideNumbers: boolean;
   lodDetailLabelMinScale: number;
   lodOverlayLabelMinScale: number;
@@ -80,9 +81,35 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
   const region = `${scale}|${Math.floor(-view.x / ctx.overscan)}|${Math.floor(-view.y / ctx.overscan)}|${Math.floor((app.screen.width - view.x) / ctx.overscan)}|${Math.floor((app.screen.height - view.y) / ctx.overscan)}\0${floor}`;
   const detail = !ctx.hideNumbers && scale >= ctx.lodDetailLabelMinScale;
   const drawKey = `${ctx.paletteVersion}|${ctx.contentRevision}|${overviewMode}|${detail}|${region}`;
+  // Immediate focus/fit retains synchronous detail for callers applying a patch next frame.
+  if (overviewMode) cache.restoringDetail = ctx.holdOverview;
   if (drawKey !== cache.lastDrawKey) {
     marks.clear();
-    if (overviewMode) {
+    const progressive = cache.restoringDetail && cache.overview.sprite.visible;
+    let pending = false;
+    if (!overviewMode) {
+      layer.visible = true;
+      const blocks = cache.visibleBlocks(floor, view, region);
+      pending = cache.painted.draw(
+        app,
+        view,
+        blocks,
+        ctx.colors,
+        ctx.selected,
+        detail,
+        undefined,
+        false,
+        theme,
+        ctx.labels,
+        ctx.renderHooks,
+        ctx.lodRasterMaxScale,
+        ctx.themeVersion,
+        progressive && blocks.length > 6,
+      );
+    }
+    // Keep the atlas under unfinished detail. Each pass reads current state,
+    // so interrupted transitions never replay work for a previous viewport.
+    if (overviewMode || pending) {
       cache.refreshOverview(
         floor,
         ctx.shapes,
@@ -92,10 +119,14 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
         ctx.themeVersion,
       );
       cache.overview.sprite.visible = true;
-      if ((ctx.compact || cache.limits.releaseInactive) && layer.visible) {
+      if (
+        overviewMode &&
+        (ctx.compact || cache.limits.releaseInactive) &&
+        layer.visible
+      ) {
         cache.releaseDetail();
       }
-      layer.visible = false;
+      layer.visible = pending;
       for (const id of ctx.selected) {
         const seat = ctx.getSeat(id);
         if (!seat || !ctx.placeOwner.has(id) || seat.floorId !== floor)
@@ -117,23 +148,10 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
       if (cache.limits.releaseInactive && cache.overview.pixels)
         cache.releaseOverview();
       cache.overview.sprite.visible = false;
-      cache.painted.draw(
-        app,
-        view,
-        cache.visibleBlocks(floor, view, region),
-        ctx.colors,
-        ctx.selected,
-        detail,
-        undefined,
-        false,
-        theme,
-        ctx.labels,
-        ctx.renderHooks,
-        ctx.lodRasterMaxScale,
-        ctx.themeVersion,
-      );
     }
-    cache.lastDrawKey = drawKey;
+    if (!overviewMode) cache.restoringDetail = pending;
+    if (pending) ctx.requestFrame();
+    cache.lastDrawKey = pending ? "" : drawKey;
   }
   const renderedGridKey = ctx.gridLayer.renderable
     ? ctx.drawGrid(

@@ -400,6 +400,7 @@ export function createPixiViewer(
           lodOverviewMinSeats,
           lodOverviewMaxScale,
           lodDetailLabelMinScale,
+          requestFrame: redraw,
           holdOverview: moving && deferDetail && overview.sprite.visible,
           hideNumbers:
             labelPolicy === "never" || (labelPolicy === "settle" && moving),

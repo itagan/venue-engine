@@ -2,6 +2,10 @@
 
 所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
 
+## 0.39.0-rc.2 本地开发版
+
+- Viewer 概览转详情按帧恢复并优先构建中心区域。新增 markers.seatPlacement 与 theme.seat.labelColor，支持紧凑座位徽标和自动座号对比度。投影无法克隆输入时返回 INVALID_ARGUMENT。
+
 ## 0.39.0-rc.1 本地开发版
 
 - 修复原生按下打断定位动画后，上一帧绘制取消新长按的问题。Viewer 默认在缩放过渡期间保留已有概览，新增 lod.seatLabelPolicy 和 lod.deferDetailDuringTransition。

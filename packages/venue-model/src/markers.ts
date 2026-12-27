@@ -42,6 +42,8 @@ export interface MarkerOptions {
   limit?: number;
   gap?: number;
   avoidOverlap?: boolean;
+  /** Auto uses a tight on-seat badge before flipping. Explicit offsets take precedence. */
+  seatPlacement?: "auto" | "compact" | "stack";
   labelMode?: "canvas" | "external";
   /** Optional CSS font used when measuring label bounds (e.g. `"600 11px system-ui, sans-serif"`). */
   font?: string;
@@ -196,18 +198,18 @@ export function createMarkerStore(
     );
     const result: ProjectedMarker[] = [];
     const gap = options.gap ?? 4;
-    const height = 22;
+    const stride = 22 + gap;
     // Only the current and adjacent horizontal bands can collide.
     const bands = new Map<number, ProjectedMarker[]>();
-    function free(x: number, y: number, width: number) {
-      const band = Math.floor(y / (height + gap));
+    function free(x: number, y: number, width: number, height: number) {
+      const band = Math.floor(y / stride);
       for (const i of [band - 1, band, band + 1]) {
         const row = bands.get(i);
         if (
           row?.some(
             (p) =>
               Math.abs(p.x - x) < (p.width + width) / 2 + gap &&
-              Math.abs(p.y - y) < height + gap,
+              Math.abs(p.y - y) < (p.height + height) / 2 + gap,
           )
         )
           return false;
@@ -233,26 +235,42 @@ export function createMarkerStore(
       const cx = Math.round(point.x * 1e6) / 1e6;
       const cy = Math.round(point.y * 1e6) / 1e6;
       if (cx < 0 || cx > v.width || cy < 0 || cy > v.height) continue;
-      const width = Math.min(v.width, Math.ceil(measure(m.label)) + 16);
-
-      const x = Math.max(
-        width / 2,
-        Math.min(v.width - width / 2, cx + (m.offset?.x ?? 0)),
-      );
+      const textWidth = Math.ceil(measure(m.label));
+      const mode =
+        m.anchor.kind === "seat" && !m.offset
+          ? (options.seatPlacement ?? "auto")
+          : "stack";
       const above = cy + (m.offset?.y ?? -24);
-      const candidates = [
-        above,
-        cy + 24,
-        above - height - gap,
-        cy + 24 + height + gap,
-      ];
-      const y = candidates.find(
-        (y) =>
+      const candidates: [number, boolean][] = [];
+      if (mode !== "compact") candidates.push([above, false]);
+      if (mode !== "stack") candidates.push([cy, true]);
+      if (mode === "stack")
+        candidates.push(
+          [cy + 24, false],
+          [above - stride, false],
+          [cy + 24 + stride, false],
+        );
+      let x = 0,
+        width = 0,
+        height = 0;
+      const hit = candidates.find(([y, compact]) => {
+        height = compact ? 16 : 22;
+        width = Math.min(
+          v.width,
+          compact ? Math.max(16, textWidth + 4) : textWidth + 16,
+        );
+        x = Math.max(
+          width / 2,
+          Math.min(v.width - width / 2, cx + (m.offset?.x ?? 0)),
+        );
+        return (
           y >= height / 2 &&
           y <= v.height - height / 2 &&
-          (options.avoidOverlap === false || free(x, y, width)),
-      );
-      if (y === undefined) continue;
+          (options.avoidOverlap === false || free(x, y, width, height))
+        );
+      });
+      if (!hit) continue;
+      const [y] = hit;
       const style = options.styles?.[m.style ?? "default"];
       result.push({
         id: m.id,
@@ -267,7 +285,7 @@ export function createMarkerStore(
         interactive: m.interactive === true,
       });
       if (options.avoidOverlap !== false) {
-        const band = Math.floor(y / (height + gap));
+        const band = Math.floor(y / stride);
         let row = bands.get(band);
         if (!row) bands.set(band, (row = []));
         row.push(result[result.length - 1]);

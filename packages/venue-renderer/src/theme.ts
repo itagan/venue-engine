@@ -39,6 +39,8 @@ export interface ViewerTheme {
     >
   >;
   seat?: {
+    /** Override automatic contrast for ordinary seat numbers. */
+    labelColor?: string;
     size?: number;
     radius?: number;
     shape?: "rounded-rect" | "circle";

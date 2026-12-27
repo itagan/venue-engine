@@ -1,3 +1,4 @@
+import { seatInk } from "./seat-ink";
 import { Container, Sprite, Texture } from "pixi.js";
 import {
   shouldFlipLabels,
@@ -174,13 +175,22 @@ export function rowRaster(bytes: number, compact: boolean) {
     if (!hideLabels) {
       const flip =
         shouldFlipLabels(b) && Math.cos((b.rotation * Math.PI) / 180) < 0;
-      ctx.fillStyle = "white";
       for (const s of list) {
         if (
           customDrawn?.has(s.id) ||
           (!s.companion && (!detail || s.accessible))
         )
           continue;
+        ctx.fillStyle = s.companion
+          ? "white"
+          : seatInk(
+              s.tint ??
+                palette.get(s.band) ??
+                b.tint ??
+                palette.get(b.band) ??
+                fallbackColor,
+              theme?.seat?.labelColor,
+            );
         const value = s.companion ? companionText : String(s.num);
         if (!flip && !s.companion && value.length <= 2) {
           ctx.fillText(value, s.x, s.y, 13);
@@ -202,5 +212,8 @@ export function rowRaster(bytes: number, compact: boolean) {
     if (reuse) state.sprite.texture.source.update();
     return node;
   }
-  return Object.assign(paint, { pixels: () => allocated });
+  return Object.assign(paint, {
+    pixels: () => allocated,
+    owns: (node: Container) => cache.has(node),
+  });
 }

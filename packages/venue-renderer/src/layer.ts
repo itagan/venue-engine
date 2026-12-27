@@ -40,7 +40,12 @@ export function createLayer(
     hooks?: ViewerRenderHooks,
     rasterMaxScale = 4,
     themeVersion = 0,
+    incremental = false,
   ) {
+    // Only budget new work. Cached nodes retain document order on every pass.
+    const deadline = incremental ? performance.now() + 4 : Infinity;
+    let painted = 0,
+      pending = false;
     const paletteKey = bands.map((b) => b.id + ":" + b.color).join(",");
     const paletteMap = new Map(bands.map((b) => [b.id, b.color]));
 
@@ -61,22 +66,43 @@ export function createLayer(
     };
     const showSet = new Set<string | symbol>();
     let visibleIndex = 0;
+    // On a cold transition prepare the nearest chunks first, without changing z-order.
+    function inView(o: DrawShape) {
+      const b = o.b;
+      const bounds = o.chunk?.bounds;
+      const extent = Math.hypot(o.w, o.h) / 2 + Math.abs(o.cy) + 40;
+      return !(bounds
+        ? bounds.maxX + 40 < visible.x ||
+          bounds.maxY + 40 < visible.y ||
+          bounds.minX - 40 > visible.right ||
+          bounds.minY - 40 > visible.bottom
+        : b.x + extent < visible.x ||
+          b.y + extent < visible.y ||
+          b.x - extent > visible.right ||
+          b.y - extent > visible.bottom);
+    }
+    const batch = detail ? 5 : 18;
+    let first: Set<DrawShape> | undefined;
+    if (incremental && !cache.size) {
+      const center = view.center;
+      const distance = (o: DrawShape) => {
+        const r = o.chunk?.bounds;
+        const x = r ? (r.minX + r.maxX) / 2 : o.b.x,
+          y = r ? (r.minY + r.maxY) / 2 : o.b.y;
+        return (x - center.x) ** 2 + (y - center.y) ** 2;
+      };
+      first = new Set(
+        blocks
+          .filter(inView)
+          .sort((a, b) => distance(a) - distance(b))
+          .slice(0, batch),
+      );
+    }
     blocks.forEach((o) => {
       const b = o.b;
       const cacheId = o.chunk?.key ?? b.id;
-      const bounds = o.chunk?.bounds;
       const extent = Math.hypot(o.w, o.h) / 2 + Math.abs(o.cy) + 40;
-      if (
-        bounds
-          ? bounds.maxX + 40 < visible.x ||
-            bounds.maxY + 40 < visible.y ||
-            bounds.minX - 40 > visible.right ||
-            bounds.minY - 40 > visible.bottom
-          : b.x + extent < visible.x ||
-            b.y + extent < visible.y ||
-            b.x - extent > visible.right ||
-            b.y - extent > visible.bottom
-      ) {
+      if (!inView(o)) {
         const hidden = cache.get(cacheId);
         if (hidden && o.chunk) {
           hidden.node.destroy({ children: true });
@@ -128,11 +154,26 @@ export function createLayer(
         entry.shape.b.polygon !== o.b.polygon ||
         entry.shape.b.holes !== o.b.holes
       ) {
+        // A count cap also bounds deferred Pixi uploads, which are outside the CPU timer.
+        if (
+          incremental &&
+          ((first && !first.has(o)) ||
+            (painted && (painted >= batch || performance.now() >= deadline)))
+        ) {
+          pending = true;
+          if (entry) entry.node.visible = false;
+          return;
+        }
+        painted++;
         // If drawSeatCanvas is supplied, unselected chunks stay on the fast rowRaster path
         // (selected chunks automatically fall through to vector paintShape + drawSelection).
         const useVectorCustom = !!(hooks?.drawSeat && !hooks?.drawSeatCanvas);
         const reuse =
-          !useVectorCustom && o.chunk && entry?.shape === o && entry.key === key
+          !useVectorCustom &&
+          o.chunk &&
+          entry?.shape === o &&
+          entry.key === key &&
+          (!detail || raster.owns(entry.node))
             ? entry.node
             : undefined;
         if (!reuse) entry?.node.destroy({ children: true });
@@ -185,6 +226,7 @@ export function createLayer(
         if (!showSet.has(id)) entry.node.visible = false;
       }
     }
+    return pending;
   }
   return {
     draw,

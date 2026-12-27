@@ -1,3 +1,4 @@
+import { seatInk } from "./seat-ink";
 import { isObjectLikeKind } from "@itagan/venue-model/viewer";
 import { BitmapText, Container, Graphics, Text } from "pixi.js";
 import {
@@ -327,7 +328,15 @@ export function paintShape(
       else if (s.accessible)
         g.circle(s.x, s.y, 3.6).stroke({ color: "white", width: 1.5 });
       else if (showNumbers)
-        label(String(s.num), s.x, s.y, "white", 8, 13, true);
+        label(
+          String(s.num),
+          s.x,
+          s.y,
+          seatInk(seatColor, theme?.seat?.labelColor),
+          8,
+          13,
+          true,
+        );
     }
     if (s.note && !customSeat)
       g.circle(s.x + 5, s.y - 5, 2.4)

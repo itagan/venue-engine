@@ -99,6 +99,7 @@ export function createViewerCache(
   return {
     overview,
     painted,
+    restoringDetail: false,
     limits,
     usage: () => cacheUsage(limits, overview, painted),
     releaseOverview() {
@@ -127,6 +128,7 @@ export function createViewerCache(
       visibleCache = undefined;
     },
     reset() {
+      this.restoringDetail = false;
       invalidateAtlas();
       overview.release();
       painted.release();
