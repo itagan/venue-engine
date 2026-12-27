@@ -691,6 +691,7 @@ export function createPixiViewer(
     panBy(dx: number, dy: number) {
       if (view && Number.isFinite(dx) && Number.isFinite(dy)) {
         cameraMoved();
+        if (dx || dy) gestureMotion();
         view.position.set(view.x + dx, view.y + dy);
         redraw(true);
       }

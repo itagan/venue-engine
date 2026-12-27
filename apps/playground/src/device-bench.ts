@@ -79,6 +79,7 @@ export function createSession(
     last: 0,
     firstTargetEntity: 0,
     measuring: false,
+    trace: undefined as undefined | (() => void),
   };
   const init = now();
   const viewer = createSceneViewer(doc, {
@@ -94,6 +95,7 @@ export function createSession(
     onPaint(id, count) {
       if (!count) return;
       paint.calls++;
+      paint.trace?.();
       if (paint.measuring) {
         paint.last = now();
         paint.first ||= paint.last;
@@ -195,7 +197,16 @@ export function phase(name: string, values: number[], calls: number[]) {
     paintCalls: calls,
   };
 }
-export type Phase = ReturnType<typeof phase>;
+interface FrameTiming {
+  renderPasses: number;
+  actionEndMs: number;
+  rafMs: number;
+  callbackMs: number;
+  firstPaintMs: number | null;
+  lastPaintMs: number | null;
+  viewportRenderedMs: number | null;
+}
+export type Phase = ReturnType<typeof phase> & { timing?: FrameTiming[] };
 export async function measure(
   s: Session,
   host: HTMLElement,
@@ -218,26 +229,66 @@ export async function measure(
   ) {
     const values: number[] = [],
       calls: number[] = [];
-    let last = now();
-    for (let i = 0; !done(i); i++) {
-      check();
-      if (i > 600 || now() - last > 5000) throw Error("采样超时");
-      const before = paint.calls;
-      action(i);
-      const stamp = await new Promise<number>((resolve) =>
-        requestAnimationFrame(resolve),
-      );
-      const t = now();
-      if (!phases.length) {
-        animationRafMs.push(round(stamp - start));
-        animationCallbackMs.push(round(t - start));
+    const timing: FrameTiming[] = [];
+    let current: FrameTiming | undefined;
+    const trace = phases.length >= 2;
+    const off = trace
+      ? viewer.onViewportChange(() => {
+          if (current) current.viewportRenderedMs = round(now() - start);
+        })
+      : undefined;
+    if (trace)
+      paint.trace = () => {
+        if (!current) return;
+        current.lastPaintMs = round(now() - start);
+        current.firstPaintMs ??= current.lastPaintMs;
+      };
+    try {
+      let last = now();
+      for (let i = 0; !done(i); i++) {
+        check();
+        if (i > 600 || now() - last > 5000) throw Error("采样超时");
+        const before = paint.calls;
+        const draws = trace ? viewer.textureBudget().draws : 0;
+        if (trace)
+          current = {
+            renderPasses: 0,
+            actionEndMs: 0,
+            rafMs: 0,
+            callbackMs: 0,
+            firstPaintMs: null,
+            lastPaintMs: null,
+            viewportRenderedMs: null,
+          };
+        action(i);
+        if (current) current.actionEndMs = round(now() - start);
+        const stamp = await new Promise<number>((resolve) =>
+          requestAnimationFrame(resolve),
+        );
+        const t = now();
+        if (current) {
+          current.renderPasses = viewer.textureBudget().draws - draws;
+          current.rafMs = round(stamp - start);
+          current.callbackMs = round(t - start);
+          timing.push(current);
+        }
+        if (!phases.length) {
+          animationRafMs.push(round(stamp - start));
+          animationCallbackMs.push(round(t - start));
+        }
+        check();
+        values.push(t - last);
+        calls.push(paint.calls - before);
+        last = t;
       }
-      check();
-      values.push(t - last);
-      calls.push(paint.calls - before);
-      last = t;
+      phases.push({
+        ...phase(name, values, calls),
+        timing: trace ? timing : undefined,
+      });
+    } finally {
+      off?.();
+      paint.trace = undefined;
     }
-    phases.push(phase(name, values, calls));
   }
   await frame();
   check();

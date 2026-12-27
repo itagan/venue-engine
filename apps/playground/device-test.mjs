@@ -75,6 +75,17 @@ try {
       true,
       JSON.stringify(r.transition),
     );
+    for (const p of r.phases.slice(2)) {
+      assert.equal(p.timing.length, p.stats.frames);
+      for (const [i, t] of p.timing.entries()) {
+        assert.equal(t.firstPaintMs !== null, p.paintCalls[i] > 0);
+        assert.ok(t.callbackMs >= t.actionEndMs);
+        if (t.firstPaintMs !== null)
+          assert.ok(
+            t.lastPaintMs >= t.firstPaintMs && t.lastPaintMs <= t.callbackMs,
+          );
+      }
+    }
     const timing = r.transition.focusTiming;
     assert.equal(timing.animationRafMs.length, r.phases[0].stats.frames);
     assert.equal(
@@ -83,6 +94,11 @@ try {
     );
     assert.ok(timing.viewportRenderedMs.length > 0 && timing.completeMs > 0);
     if (r.config.seats === 10000 && r.config.policy === "settle") {
+      if (r.config.scale === 0.8)
+        assert.ok(
+          Math.max(...r.phases[2].paintCalls) <= 8,
+          JSON.stringify(r.phases[2]),
+        );
       // Crossing an integer density or the number threshold must not invalidate the viewport.
       assert.ok(
         Math.max(...r.phases[3].paintCalls) < 9,
@@ -90,6 +106,17 @@ try {
       );
       assert.equal(r.phases[4].paintCalls.at(-1), 0);
       assert.equal(r.transition.zoomRecoveryBusy, false);
+      const idle = r.phases[6];
+      if (r.config.scale >= 1.65) {
+        const firstDraw = idle.timing.findIndex((t) => t.renderPasses > 0);
+        assert.ok(firstDraw >= 0);
+        assert.equal(
+          idle.paintCalls[firstDraw],
+          0,
+          "restore cached numbers before resizing",
+        );
+      }
+      assert.equal(idle.timing.at(-1).renderPasses, 0);
       assert.ok(r.phases[6].paintCalls.some((n) => n > 0));
       assert.equal(
         r.phases[1].paintCalls.find((n) => n > 0),

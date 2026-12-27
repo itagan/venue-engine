@@ -36,6 +36,7 @@ export function createLayer(
 
   const budget = createDetailBudget();
   let refining = false;
+  let wasMoving = false;
   function draw<T extends DrawShape>(
     app: Application,
     view: CameraContainer,
@@ -65,20 +66,35 @@ export function createLayer(
     const paletteKey = bands.map((b) => b.id + ":" + b.color).join(",");
     const paletteMap = new Map(bands.map((b) => [b.id, b.color]));
 
+    // Restore existing digits before changing density. Disposing a fringe of
+    // BitmapText containers also costs CPU, so drain it over subsequent frames.
+    const settling = wasMoving && !moving && !incremental;
+    wasMoving = moving;
+    const drain = refining && !moving && !incremental;
+    let spare = moving || drain ? 64 : 0;
+    const disposalLimit = settling ? 0 : detail ? 2 : 8;
+    let disposed = 0;
     const live = new Set(blocks.map((o) => o.chunk?.key ?? o.b.id));
-    // Retain a bounded fringe for reversing a pinch. Raster allocations still
-    // obey rowBytes and the idle pass evicts everything outside the viewport.
-    let spare = moving ? 64 : 0;
-    for (const [id, entry] of cache)
-      if (!live.has(id)) {
-        if (entry.shape.chunk && spare > 0) {
+    function retire(id: string | symbol) {
+      const entry = cache.get(id);
+      if (!entry) return;
+      if (entry.shape.chunk && spare > 0) {
+        if (
+          moving ||
+          disposed >= disposalLimit ||
+          (disposed > 0 && performance.now() >= deadline)
+        ) {
           spare--;
           entry.node.visible = false;
-          continue;
+          if (drain) pending = true;
+          return;
         }
-        entry.node.destroy({ children: true });
-        cache.delete(id);
+        disposed++;
       }
+      entry.node.destroy({ children: true });
+      cache.delete(id);
+    }
+    for (const id of cache.keys()) if (!live.has(id)) retire(id);
     // Quantized overscan keeps cached labels stable during small pans.
     const unitSize = overscan / view.scale.x;
     const edge = (px: number) => Math.floor(px / overscan) * unitSize;
@@ -135,13 +151,8 @@ export function createLayer(
       const extent = Math.hypot(o.w, o.h) / 2 + Math.abs(o.cy) + 40;
       if (!inView(o)) {
         const hidden = cache.get(cacheId);
-        if (hidden && o.chunk && spare <= 0) {
-          hidden.node.destroy({ children: true });
-          cache.delete(cacheId);
-        } else if (hidden) {
-          if (o.chunk) spare--;
-          hidden.node.visible = false;
-        }
+        if (hidden && o.chunk) retire(cacheId);
+        else if (hidden) hidden.node.visible = false;
         return;
       }
       showSet.add(cacheId);
@@ -197,10 +208,26 @@ export function createLayer(
         entry.shape.b.parts !== o.b.parts ||
         entry.shape.b.polygon !== o.b.polygon ||
         entry.shape.b.holes !== o.b.holes;
+      // Increasing density cannot sharpen a vector fallback or make an oversized
+      // run eligible for a canvas. Revisit eligibility when zooming back out.
+      if (
+        entry &&
+        separate &&
+        !invalid &&
+        resolution > entry.resolution &&
+        !raster.owns(entry.node)
+      )
+        entry.resolution = resolution;
       const resize = entry?.resolution !== resolution;
       let repainted = false;
       // Only defer density changes on valid content. Never delay a selection or status patch.
-      if (entry && !invalid && resize && refining && exhausted()) {
+      if (
+        entry &&
+        !invalid &&
+        resize &&
+        refining &&
+        ((settling && separate && detail) || exhausted())
+      ) {
         pending = true;
       } else if (!entry || invalid || resize) {
         // A count cap also bounds deferred Pixi uploads, which are outside the CPU timer.
@@ -223,6 +250,11 @@ export function createLayer(
           (!baseDetail || raster.owns(entry.node))
             ? entry.node
             : undefined;
+        // Number geometry and ink depend on content and selection, not raster density.
+        // Only transfer on a pure resize. Patches must invalidate the old glyphs.
+        const numbers =
+          !invalid && resize && separate ? entry?.numbers : undefined;
+        if (numbers) entry?.node.removeChild(numbers);
         if (!reuse) entry?.node.destroy({ children: true });
         else entry?.numbers?.destroy({ children: true });
         const node =
@@ -258,7 +290,15 @@ export function createLayer(
             drawBlockSelection,
           );
         if (!reuse) layer.addChildAt(node, visibleIndex);
-        entry = { node, resolution, shape: o, key, revision: o.visualRevision };
+        if (numbers) node.addChild(numbers);
+        entry = {
+          node,
+          numbers,
+          resolution,
+          shape: o,
+          key,
+          revision: o.visualRevision,
+        };
         cache.set(cacheId, entry);
         onPaint?.(b.id, o.list.length);
       }
@@ -297,11 +337,13 @@ export function createLayer(
     pixels: raster.pixels,
     clear() {
       budget.reset();
+      wasMoving = false;
       refining = false;
       cache.clear();
     },
     release() {
       budget.reset();
+      wasMoving = false;
       refining = false;
       for (const entry of cache.values())
         entry.node.destroy({ children: true });

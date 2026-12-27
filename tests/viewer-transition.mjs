@@ -266,7 +266,44 @@ try {
           });
           v.focusSeat(doc.seats[0].id, { minScale: 3 });
           await new Promise(requestAnimationFrame);
-          return { ink, bytes: v.textureBudget().rowBytes };
+          const result = { ink, bytes: v.textureBudget().rowBytes };
+          if (showRowLabels && !mirrored) {
+            const canvas = host.querySelector("canvas");
+            function contrast() {
+              // Synchronous render while the WebGL buffer is still readable.
+              v.setMarquee(false);
+              ctx.drawImage(
+                canvas,
+                canvas.width / 2 - 20,
+                canvas.height / 2 - 20,
+                40,
+                40,
+                0,
+                0,
+                40,
+                40,
+              );
+              const green = ctx
+                .getImageData(0, 0, 40, 40)
+                .data.filter((_, i) => i % 4 === 1);
+              return Math.max(...green) - Math.min(...green);
+            }
+            const frame = () => new Promise(requestAnimationFrame);
+            v.scale(2);
+            await frame();
+            if (contrast() > 10)
+              throw Error("digits still visible during zoom");
+            for (let i = 0; i < 30; i++) await frame();
+            if (contrast() < 60)
+              throw Error("digits missing after raster to vector transition");
+            v.scale(0.5);
+            await frame();
+            v.patchSeatStates([[doc.seats[0].id, { color: "#000000" }]]);
+            for (let i = 0; i < 30; i++) await frame();
+            if (contrast() < 180)
+              throw Error("stale digit ink after a mid-zoom patch");
+          }
+          return result;
         } finally {
           v.destroy();
         }

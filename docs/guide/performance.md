@@ -159,5 +159,6 @@ bash tests/hour.sh    # 1 小时连续轮换压力测试
 - 每轮分为 260 ms 定位动画、完成后 32 帧、往返拖动、连续缩放及缩放停稳后 20 帧。RC.4 随后用 12 帧单向放大至约两倍，再采样 32 帧并检查中心命中。以实际 zoomScale 为准，zoomRecoveryBusy 表示放大停稳窗口末帧仍有绘制回调。记录各阶段的逐帧间隔、绘制回调数、FPS、P50/P95/P99、最大值及超过 16.7/33.3/50/100 ms 的帧数。不要把各轮峰值的中位数当作所有帧的最大值。画布上方的场馆规模和渲染后端为当前实例，下方的帧数据在本轮结束后更新。
 - `firstTargetEntityPaintMs` 是定位完成后目标实体首次出现座位绘制回调的时间，实体内可能有多个分块。`lastObservedPaintMs` 是 32 帧窗口内最后一次座位绘制回调的时间。无对应绘制为 null。窗口末帧仍有绘制时 `recoveryWindowBusy` 为 true。两者均不能证明具体座号已经上屏。中心几何命中通过 `hitMatches` 单独校验。
 - RC.4 的 focusTiming 以请求定位为时间零点，单位为毫秒。animationRafMs 是动画采样帧的浏览器时间戳，animationCallbackMs 是采样回调执行时刻，completeMs 是相机定位完成时刻。viewportRenderedMs 记录定位和恢复期间视口变更通知的时刻，通知发生在渲染提交之后，无视口变更的补绘不会触发。firstPaintMs 是定位完成后首次非空座位分块绘制回调时刻。结合逐帧间隔复核异常，不可据此断定 GPU 呈现时刻或卡顿原因。
+- RC.5 自动测试的拖动、往返缩放、单向放大及两个停稳阶段增加逐帧 `timing`，时间均相对定位请求。actionEndMs 为操作返回时间，rafMs 和 callbackMs 分别为浏览器帧时间戳和实际采样时刻。firstPaintMs、lastPaintMs 只统计非空分块，viewportRenderedMs 只记录视口通知，未发生对应事件时为 null。renderPasses 统计这段时间内 Viewer 完成的绘制次数。只切换已缓存座号的可见性也会渲染，此时 paintCalls 可以为零。请检查停稳整个窗口的帧间隔，避免仅关注固定帧序号。
 - 纹理峰值是 SDK 估算值。画布无残留不能排除所有内存泄漏。自动操作通过 SDK API 驱动，真实触控误选等问题请在手动录制及实际应用中复核。
 - 已构建后在 `apps/playground` 执行 `node device-test.mjs --full` 可用 Chrome 移动模拟回归全矩阵、触控、销毁、取消和导出流程。浏览器模拟结果需与实测报告分开。
