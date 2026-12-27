@@ -2,7 +2,7 @@
 
 本文档记录 `@itagan/venue-engine` 与 `@itagan/venue-three` 各轮迭代的核心变更。历史评审与验证报告保留在 `reviews/` 目录中，原始性能采样见 `reviews/sdk-*-metrics.json`。`*-local.0` 版本均为本地验证版本，未发布至 npm；`0.11.0-alpha.0` 为已发布的首个预发布版本（dist-tag `alpha`）。
 
-## [0.40.0-rc.1] 本地候选版
+## [0.40.0]
 
 - 实体注册表在宿主拒绝注册或注销时恢复原配置和顺序。旧的 `bounds` 和 `editorCommand` 入口标记弃用并保留兼容。
 - 修复未设置独立座位命名空间的旧图在更换区块 ID 后，编辑器缓存仍返回旧座位 ID 的问题。
