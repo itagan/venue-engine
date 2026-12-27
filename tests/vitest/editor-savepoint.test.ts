@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createEditor } from "../../packages/venue-core/src/editor";
 import { createVisualFeed } from "../../packages/venue-engine/src/session";
-import { block, type Plan } from "@itagan/venue-model";
+import { block, readPlan, type Plan } from "@itagan/venue-model";
+import { validateVenueDocument } from "@itagan/venue-model/viewer";
 
 function makePlan(id = "plan-1", name = "Hall A"): Plan {
   return {
@@ -232,4 +233,96 @@ it("drops prior-scope responses after switching away and back with a new epoch",
   expect(feed.revision).toBe(-1);
   full("A:3", 1);
   expect(delivered).toEqual([1, 2, 1]);
+});
+
+it.each([
+  [
+    "a deleted row style",
+    (p: Plan) => {
+      p.areas[0].blocks[0].rowBands = { 0: "deleted" };
+    },
+  ],
+  [
+    "a non-text floor name",
+    (p: Plan) => {
+      Reflect.set(p.areas[0], "name", 0);
+    },
+  ],
+  [
+    "a non-text palette color",
+    (p: Plan) => {
+      Reflect.set(p.bands[0], "color", null);
+    },
+  ],
+] as const)(
+  "rejects %s before advancing the editor or saving a new Plan",
+  (_, corrupt) => {
+    const ed = createEditor(makePlan());
+    const baseline = ed.editBase;
+    const receipt = ed.captureSavePoint();
+    expect(() => ed.edit(() => corrupt(ed.plan.value))).toThrow(
+      expect.objectContaining({ code: expect.stringMatching(/^INVALID_/) }),
+    );
+    expect(ed.editBase).toBe(baseline);
+
+    const draft = ed.beginTransaction();
+    draft.preview(() => corrupt(ed.plan.value));
+    expect(() => draft.commit()).toThrow(
+      expect.objectContaining({ code: expect.stringMatching(/^INVALID_/) }),
+    );
+    expect(ed.editBase).toBe(baseline);
+    expect(ed.past.value).toEqual([]);
+    expect(ed.markSaved(receipt)).toBe(true);
+
+    const invalid = makePlan();
+    corrupt(invalid);
+    expect(() => createEditor(invalid)).toThrow(
+      expect.objectContaining({ code: expect.stringMatching(/^INVALID_/) }),
+    );
+    expect(() => ed.open(invalid)).toThrow(
+      expect.objectContaining({ code: expect.stringMatching(/^INVALID_/) }),
+    );
+    expect(ed.editBase).toBe(baseline);
+    expect(ed.captureSavePoint().snapshot).toBe(receipt.snapshot);
+    expect(
+      validateVenueDocument(readPlan(receipt.snapshot).document),
+    ).toBeUndefined();
+  },
+);
+
+it("preserves legacy inherited row colors and validates explicit styles", () => {
+  const p = makePlan();
+  p.bands.push({ id: "b2", name: "Premium", color: "#123456" });
+  const b = p.areas[0].blocks[0];
+  b.rowBands = { 0: "", 1: "b2" };
+  b.overrides["0-0"] = { removed: true };
+  const { plan, document } = readPlan(JSON.stringify(p));
+  expect(plan.areas[0].blocks[0].rowBands).toEqual(b.rowBands);
+  expect(
+    document.seats.filter((s) => s.rowIndex === 0).map((s) => s.styleId),
+  ).toEqual(["b1", "b1", "b1"]);
+  expect(
+    document.seats.filter((s) => s.rowIndex === 1).map((s) => s.styleId),
+  ).toEqual(["b2", "b2", "b2", "b2"]);
+  expect(validateVenueDocument(document)).toBeUndefined();
+});
+
+it("rejects unknown style IDs at the direct editor inputs", () => {
+  const ed = createEditor(makePlan());
+  const origin = ed.editBase;
+  expect(() => ed.applyBand("missing")).toThrow(
+    expect.objectContaining({ code: "INVALID_ARGUMENT" }),
+  );
+  expect(ed.band.value).toBe("b1");
+  ed.select(["blk-1"]);
+  expect(() => ed.applyBand("missing")).toThrow(
+    expect.objectContaining({ code: "INVALID_ARGUMENT" }),
+  );
+  ed.band.value = "missing";
+  ed.brush.value = "row";
+  expect(() => ed.paint(new Set([ed.shapes.value[0].list[0].id]))).toThrow(
+    expect.objectContaining({ code: "INVALID_ARGUMENT" }),
+  );
+  expect(ed.editBase).toBe(origin);
+  expect(ed.dirty.value).toBe(false);
 });

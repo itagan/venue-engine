@@ -427,6 +427,7 @@ function checkStructure(plan: Plan) {
   if (
     !plan ||
     !validId(plan.id) ||
+    typeof plan.name !== "string" ||
     !Array.isArray(plan.areas) ||
     !plan.areas.length ||
     !Array.isArray(plan.bands) ||
@@ -438,15 +439,23 @@ function checkStructure(plan: Plan) {
     );
   const bands = new Set<string>();
   for (const band of plan.bands) {
-    if (!validId(band?.id) || bands.has(band.id))
+    if (
+      !validId(band?.id) ||
+      bands.has(band.id) ||
+      typeof band.color !== "string"
+    )
       throw new VenueError(
         "INVALID_ARGUMENT",
-        "样式组 ID 无效或重复 · " + (band?.id ?? bands.size + 1),
+        "样式组 ID 或颜色无效 · " + (band?.id ?? bands.size + 1),
       );
     bands.add(band.id);
   }
   for (const [index, area] of plan.areas.entries()) {
-    if (!validId(area?.id) || !Array.isArray(area.blocks))
+    if (
+      !validId(area?.id) ||
+      typeof area.name !== "string" ||
+      !Array.isArray(area.blocks)
+    )
       throw new VenueError(
         "INVALID_DOCUMENT",
         "区域或对象列表无效 · " + (index + 1),
@@ -459,6 +468,7 @@ function checkStructure(plan: Plan) {
     for (const [i, b] of area.blocks.entries()) {
       if (
         !validId(b?.id) ||
+        typeof b.name !== "string" ||
         !["rows", "table", "standing", "stage", "text", "boundary"].includes(
           b.kind,
         )
@@ -515,6 +525,13 @@ function checkStructure(plan: Plan) {
                 v.fit?.aisleBefore,
               ].some((flag) => flag !== undefined && typeof flag !== "boolean"),
           ) ||
+          (b.rowBands !== undefined &&
+            (!b.rowBands ||
+              typeof b.rowBands !== "object" ||
+              Array.isArray(b.rowBands) ||
+              Object.values(b.rowBands).some(
+                (id) => id !== "" && !bands.has(id),
+              ))) ||
           !bands.has(b.band)
         )
           throw new VenueError(
