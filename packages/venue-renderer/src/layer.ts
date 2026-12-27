@@ -2,10 +2,47 @@ import { createDetailBudget } from "./detail-budget";
 import { rowRaster } from "./row-raster";
 import type { Application, Container, Graphics } from "pixi.js";
 import type { CameraContainer } from "./camera";
-import { world, fitViewport } from "@itagan/venue-geometry";
+import { world, fitViewport, local, type Point } from "@itagan/venue-geometry";
 import { shouldFlipLabels, type DrawShape, type Palette } from "./shape";
 import { paintShape, paintSeatNumbers } from "./render";
 import type { ViewerLabels, ViewerRenderHooks, ViewerTheme } from "./theme";
+
+function distanceToChunk(shape: DrawShape, center: Point) {
+  const box = shape.chunk?.bounds;
+  if (!box) return 0; // No lower bound for unsplit geometry.
+  const x = Math.max(box.minX - center.x, 0, center.x - box.maxX);
+  const y = Math.max(box.minY - center.y, 0, center.y - box.maxY);
+  return x * x + y * y;
+}
+
+/** Chunk bounds can overlap on rotated, curved and staggered rows. Verify the
+ * first candidate against the actual seat positions in competing chunks. */
+function orderByCenter<T extends DrawShape>(blocks: T[], center: Point) {
+  const ranked = blocks.map((block) => ({
+    block,
+    distance: block.list.length ? distanceToChunk(block, center) : Infinity,
+  }));
+  ranked.sort((a, b) =>
+    a.distance === b.distance ? 0 : a.distance - b.distance,
+  );
+  let nearest = Infinity;
+  let first = 0;
+  for (let i = 0; i < ranked.length && ranked[i].distance < nearest; i++) {
+    const { block } = ranked[i];
+    const point = local(block.b, center);
+    for (const seat of block.list) {
+      const dx = seat.x - point.x;
+      const dy = seat.y - point.y;
+      const distance = dx * dx + dy * dy;
+      if (distance < nearest) {
+        first = i;
+        nearest = distance;
+      }
+    }
+  }
+  if (first > 0) ranked.unshift(...ranked.splice(first, 1));
+  return ranked.map(({ block }) => block);
+}
 
 export interface DetailDiagnostics {
   raster: number;
@@ -45,6 +82,8 @@ export function createLayer(
   const budget = createDetailBudget();
   let refining = false;
   let wasMoving = false;
+  let centered:
+    { source: DrawShape[]; center: Point; visible: DrawShape[] } | undefined;
   function draw<T extends DrawShape>(
     app: Application,
     view: CameraContainer,
@@ -141,12 +180,33 @@ export function createLayer(
           b.x - extent > visible.right ||
           b.y - extent > visible.bottom);
     }
-    const batch = incremental ? budget.begin(start, detail) : detail ? 3 : 8;
-    if (!incremental) budget.reset();
+    const prioritize =
+      detail && !moving && (incremental || (refining && splitNumbers));
+    const batched = incremental || prioritize;
+    const batch = batched ? budget.begin(start, detail) : detail ? 3 : 8;
+    if (!batched) budget.reset();
+    let queue = blocks;
+    if (prioritize) {
+      const center = view.center;
+      if (
+        centered?.source !== blocks ||
+        centered.center.x !== center.x ||
+        centered.center.y !== center.y
+      ) {
+        centered = {
+          source: blocks,
+          center,
+          visible: orderByCenter(blocks, center),
+        };
+      }
+      queue = centered.visible as T[];
+    } else centered = undefined;
     const exhausted = () =>
       painted > 0 && (painted >= batch || performance.now() >= deadline);
     let first: DrawShape | undefined;
-    if (incremental && !cache.size) {
+    if (incremental && !cache.size && prioritize) {
+      first = queue.find(inView);
+    } else if (incremental && !cache.size) {
       const center = view.center;
       const distance = (o: DrawShape) => {
         const r = o.chunk?.bounds;
@@ -165,7 +225,7 @@ export function createLayer(
         }
       }
     }
-    blocks.forEach((o) => {
+    queue.forEach((o) => {
       const b = o.b;
       const cacheId = o.chunk?.key ?? b.id;
       const extent = Math.hypot(o.w, o.h) / 2 + Math.abs(o.cy) + 40;
@@ -316,7 +376,10 @@ export function createLayer(
             hooks,
             drawBlockSelection,
           );
-        if (!reuse) layer.addChildAt(node, visibleIndex);
+        if (!reuse) {
+          if (prioritize) layer.addChild(node);
+          else layer.addChildAt(node, visibleIndex);
+        }
         if (numbers) node.addChild(numbers);
         entry = {
           node,
@@ -354,9 +417,11 @@ export function createLayer(
         if (detail && separate && !entry.numbers)
           diagnostics.labelsDeferred = true;
       }
-      if (layer.children[visibleIndex] !== entry.node)
-        layer.setChildIndex(entry.node, visibleIndex);
-      visibleIndex++;
+      if (!prioritize) {
+        if (layer.children[visibleIndex] !== entry.node)
+          layer.setChildIndex(entry.node, visibleIndex);
+        visibleIndex++;
+      }
       entry.node.visible = true;
       entry.node.position.set(b.x, b.y);
       entry.node.angle = b.rotation;
@@ -367,7 +432,21 @@ export function createLayer(
         if (!showSet.has(id)) entry.node.visible = false;
       }
     }
-    if (!pending) budget.reset();
+    if (prioritize) {
+      // Restore document order before submitting the frame, regardless of
+      // which chunks were painted first or left pending.
+      for (const block of blocks) {
+        const node = cache.get(block.chunk?.key ?? block.b.id)?.node;
+        if (!node?.visible) continue;
+        if (layer.children[visibleIndex] !== node)
+          layer.setChildIndex(node, visibleIndex);
+        visibleIndex++;
+      }
+    }
+    if (!pending) {
+      budget.reset();
+      centered = undefined;
+    }
     refining = moving || (refining && pending);
     return pending;
   }
@@ -378,12 +457,14 @@ export function createLayer(
       budget.reset();
       wasMoving = false;
       refining = false;
+      centered = undefined;
       cache.clear();
     },
     release() {
       budget.reset();
       wasMoving = false;
       refining = false;
+      centered = undefined;
       for (const entry of cache.values())
         entry.node.destroy({ children: true });
       cache.clear();
