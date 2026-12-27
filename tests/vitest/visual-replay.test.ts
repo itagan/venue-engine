@@ -136,6 +136,63 @@ describe("visual synchronization recovery", () => {
     sync.update(sample(2).seatStates);
     expect(r.seatStates.get("s")?.flags).toBe(2);
   });
+  it("retries clear when an empty replacement failed on a reused 2D target", () => {
+    const r = renderer();
+    r.seatStates.set("stale", { flags: 9 });
+    const setSeatStates = vi.fn(
+      (values: ReadonlyMap<string, SeatVisualState>) => {
+        r.seatStates.clear();
+        apply(r.seatStates, values);
+      },
+    );
+    setSeatStates.mockImplementationOnce(() => {
+      throw Error("before clear");
+    });
+    const sync = createSceneSync({ ...r.target, setSeatStates });
+
+    expect(() => sync.update({ seatStates: new Map() })).toThrow(
+      "before clear",
+    );
+    expect(sync.snapshot().seatStates.size).toBe(0);
+    sync.clear();
+    expect(setSeatStates).toHaveBeenCalledTimes(2);
+    expect(r.seatStates.size).toBe(0);
+  });
+
+  it("requires a complete state replay after a partially applied full replacement", () => {
+    const world3d = createSceneSync(renderer(false).target);
+    world3d.update(sample(1));
+
+    const r = renderer();
+    r.seatStates.set("stale", { flags: 9 });
+    const setSeatStates = vi.fn(
+      (values: ReadonlyMap<string, SeatVisualState>) => {
+        r.seatStates.clear();
+        apply(r.seatStates, values);
+      },
+    );
+    setSeatStates.mockImplementationOnce((values) => {
+      apply(r.seatStates, values);
+      throw Error("before removing old states");
+    });
+    const sync = createSceneSync({ ...r.target, setSeatStates });
+    const saved = world3d.snapshot();
+
+    expect(() => sync.update(saved)).toThrow("before removing old states");
+    expect(sync.snapshot().markers).toEqual(saved.markers);
+    expect(sync.snapshot().seatStates.size).toBe(0);
+    expect(r.seatOverlays.size).toBe(0);
+
+    expect(() => sync.patch({ seatStates: sample(2).seatStates })).toThrow(
+      expect.objectContaining({ code: "CONFLICT" }),
+    );
+    expect(r.seatStates.get("stale")).toEqual({ flags: 9 });
+    expect(sync.update(saved)).toBe(true);
+    expect(sync.snapshot()).toEqual(saved);
+    expect(r.seatStates).toEqual(saved.seatStates);
+    expect(r.seatOverlays).toEqual(saved.seatOverlays);
+  });
+
   it("rejects reentrant calls before touching any sibling, including through iterators", () => {
     const r = renderer();
     const sync = createSceneSync({
