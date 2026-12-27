@@ -6,6 +6,8 @@
 
 0.40 的 Viewer 在 `seatLabelPolicy: "settle"` 下默认保留缩放与相机动画中已经绘制的座号。需要沿用 0.39 的隐藏行为时，设置 `lod.hideSeatLabelsDuring` 为 `{ zoom: true, transition: true }`。概览模式与座号显示倍率继续生效。
 
+首次调用 `createSceneSync.update()` 时，如果目标的全量座位状态写入抛错，座位状态通道会拒绝差量并抛出 `CONFLICT`。请重送权威全量，或调用 `clear()` 清空后重新初始化。空全量写入失败也会保留恢复要求。普通差量失败仍可用新的差量或全量修复，已经成功的通道保留。
+
 ## 0.32 → 0.39.0
 
 RC.6 的 Viewer 在 `seatLabelPolicy: "settle"` 下默认保留平移中的座号。需要沿用 RC.5 的隐藏行为时，设置 `lod.hideSeatLabelsDuring.pan` 为 true。缩放与定位动画的默认策略保持不变。
