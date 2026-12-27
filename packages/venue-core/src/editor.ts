@@ -131,12 +131,20 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     brush = ref<"seat" | "row" | "block">("seat"),
     snap = ref(true);
   const brushCount = ref(0);
+  function assertBand(id: string) {
+    if (!plan.value.bands.some((b) => b.id === id))
+      throw new VenueError("INVALID_ARGUMENT", "未知样式组 · " + id);
+  }
   function paint(touched: Set<string>) {
     if (!touched.size) return;
-    edit(() => paintShapes(shapes.value, touched, brush.value, band.value));
+    const id = band.value;
+    assertBand(id);
+    edit(() => paintShapes(shapes.value, touched, brush.value, id));
     brushCount.value = touched.size;
   }
-  const plan = ref(clone(data));
+  const initialPlan = clone(data);
+  checkPlanInputs(initialPlan);
+  const plan = ref(initialPlan);
   const index = ref(0),
     area = computed(() => plan.value.areas[index.value]);
   const tool: ToolCell = ref<Tool>("select"),
@@ -464,6 +472,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     patchPickedSeats(picks.value, change);
   }
   function applyBand(id: string) {
+    assertBand(id);
     if (!ids.value.length) {
       band.value = id;
       return;
