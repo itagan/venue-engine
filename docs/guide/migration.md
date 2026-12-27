@@ -12,6 +12,10 @@
 
 坐标类型推荐从 `/geometry` 导入 `PointXY`，从 `/space` 导入 `PointXZ`。状态同步从 `/scene` 导入 `createSceneSync`。原 `Point` 类型与 `/profiles.createSceneSync` 标记为弃用，0.40 仍保留兼容。
 
+旧 Plan 缺少 `seatNamespace` 时继续使用区块 ID 派生座位 ID。已关联库存或排座记录的区块在迁移中应保留原 ID。保留原始 Plan 用于回退，米制 `VenueDocument` 会随文档迁移保留几何和 ID，但无法还原 Plan 的完整编辑参数与隐藏槽位。
+
+验证回退时，可解包本地 0.39.0 SDK，设置 `PREVIOUS_VENUE_DIST` 指向包内 `dist`，在已构建的 0.40 SDK 仓库执行 `node tests/release-recovery.mjs`。该用例同时检查原始 Plan 和版本化场景快照能被旧 SDK 读取。
+
 ## 0.32 → 0.39.0
 
 RC.6 的 Viewer 在 `seatLabelPolicy: "settle"` 下默认保留平移中的座号。需要沿用 RC.5 的隐藏行为时，设置 `lod.hideSeatLabelsDuring.pan` 为 true。缩放与定位动画的默认策略保持不变。
