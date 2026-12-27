@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 通用空间对象
 
-`@itagan/venue-engine/space` · `0.39.0-rc.5` · [使用指南](/guide/space) · [入口速查](/guide/api)
+`@itagan/venue-engine/space` · `0.39.0-rc.6` · [使用指南](/guide/space) · [入口速查](/guide/api)
 
 ## 运行时导出
 

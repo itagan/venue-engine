@@ -51,7 +51,7 @@ export function createScene(
     /** LOD 切换阈值 */
     lod?: Omit<
       ViewerLodOptions,
-      "seatLabelPolicy" | "deferDetailDuringTransition"
+      "seatLabelPolicy" | "hideSeatLabelsDuring" | "deferDetailDuringTransition"
     >;
     /** 手势点击容差配置 */
     gesture?: ViewerGestureOptions;

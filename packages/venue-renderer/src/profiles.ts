@@ -20,6 +20,7 @@ import { cacheLimits, resolveRenderResolution } from "./cache-budget";
 export type { CacheBudget } from "./cache-budget";
 import { validateLayers } from "./viewer-layers";
 export type { LayerVisibility, WorldLayerOptions } from "./viewer-layers";
+import { validateLabelMotion } from "./viewer-motion";
 import { mergeViewerTheme } from "./theme";
 import {
   createEntityRegistry,
@@ -235,6 +236,14 @@ export function resolveSceneConfig(
     if (next.maxResolution !== undefined)
       resolveRenderResolution(next.maxResolution, false, 1);
     if (next.layers !== undefined) validateLayers(next.layers);
+    const lod = { ...config.lod, ...next.lod };
+    const motion = next.lod?.hideSeatLabelsDuring;
+    validateLabelMotion(motion);
+    if (motion)
+      lod.hideSeatLabelsDuring = {
+        ...config.lod?.hideSeatLabelsDuring,
+        ...motion,
+      };
     const styles = { ...config.markers?.styles };
     for (const [key, value] of Object.entries(next.markers?.styles ?? {})) {
       if (
@@ -253,7 +262,7 @@ export function resolveSceneConfig(
       cacheBudget: { ...config.cacheBudget, ...next.cacheBudget },
       camera: { ...config.camera, ...next.camera },
       gesture: { ...config.gesture, ...next.gesture },
-      lod: { ...config.lod, ...next.lod },
+      lod,
       theme: {
         ...mergeViewerTheme(config.theme, next.theme),
         seat: { ...config.theme?.seat, ...next.theme?.seat },
@@ -276,13 +285,13 @@ export function resolveSceneConfig(
     [config.textureWarningBytes, config.chunkSize].some(
       (v) => v !== undefined && (!Number.isSafeInteger(v) || v < 1),
     ) ||
-    Object.entries(config.lod!).some(([key, v]) =>
-      key === "seatLabelPolicy"
-        ? !["auto", "settle", "never"].includes(v as string)
-        : key === "deferDetailDuringTransition"
-          ? typeof v !== "boolean"
-          : typeof v !== "number" || !Number.isFinite(v) || v < 0,
-    ) ||
+    Object.entries(config.lod!).some(([key, v]) => {
+      if (key === "hideSeatLabelsDuring") return false; // validated per layer before merging
+      if (key === "seatLabelPolicy")
+        return !["auto", "settle", "never"].includes(v as string);
+      if (key === "deferDetailDuringTransition") return typeof v !== "boolean";
+      return typeof v !== "number" || !Number.isFinite(v) || v < 0;
+    }) ||
     Object.values(config.gesture!).some((v) => !Number.isFinite(v) || v < 0) ||
     !Number.isSafeInteger(limit) ||
     limit! < 0 ||

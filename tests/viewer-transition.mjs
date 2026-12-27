@@ -217,7 +217,7 @@ try {
     const samples = await page.evaluate(async () => {
       const { block, toVenueDocument, createSceneViewer } = window.sdk;
       const host = document.querySelector("main");
-      async function probe(showRowLabels, mirrored) {
+      async function probe(showRowLabels, mirrored, override = false) {
         const section = block("rows", "Rows", 0, 0, "0", {
           id: "b",
           seatNamespace: "s",
@@ -239,7 +239,12 @@ try {
         const v = createSceneViewer(doc, {
           profile: "compact",
           theme: { background: "#ffffff" },
-          lod: { seatLabelPolicy: "settle" },
+          lod: {
+            seatLabelPolicy: "settle",
+            ...(override
+              ? { hideSeatLabelsDuring: { pan: true, zoom: false } }
+              : {}),
+          },
         });
         try {
           await v.mount(host);
@@ -269,38 +274,112 @@ try {
           const result = { ink, bytes: v.textureBudget().rowBytes };
           if (showRowLabels && !mirrored) {
             const canvas = host.querySelector("canvas");
-            function contrast() {
-              // Synchronous render while the WebGL buffer is still readable.
-              v.setMarquee(false);
-              ctx.drawImage(
-                canvas,
-                canvas.width / 2 - 20,
-                canvas.height / 2 - 20,
-                40,
-                40,
-                0,
-                0,
-                40,
-                40,
-              );
-              const green = ctx
-                .getImageData(0, 0, 40, 40)
-                .data.filter((_, i) => i % 4 === 1);
-              return Math.max(...green) - Math.min(...green);
-            }
             const frame = () => new Promise(requestAnimationFrame);
-            v.scale(2);
+            // Read inside the render notification. Changing marquee settings to
+            // force a render would cancel the touches under test.
+            async function contrast(dx = 0) {
+              let ink;
+              const off = v.onViewportChange(() => {
+                ctx.drawImage(
+                  canvas,
+                  canvas.width / 2 + dx - 14,
+                  canvas.height / 2 - 14,
+                  28,
+                  28,
+                  0,
+                  0,
+                  28,
+                  28,
+                );
+                const green = ctx
+                  .getImageData(0, 0, 28, 28)
+                  .data.filter((_, i) => i % 4 === 1);
+                ink = Math.max(...green) - Math.min(...green);
+              });
+              v.invalidate();
+              await frame();
+              off();
+              if (ink === undefined) throw Error("missing viewport sample");
+              return ink;
+            }
+            // Read the digit at its translated position before the settle timer fires.
+            const pointer = (type, id, dx, pointerType = "touch") => {
+              const box = canvas.getBoundingClientRect();
+              canvas.dispatchEvent(
+                new PointerEvent("pointer" + type, {
+                  bubbles: true,
+                  pointerId: id,
+                  pointerType,
+                  button: 0,
+                  clientX: box.left + box.width / 2 + dx,
+                  clientY: box.top + box.height / 2,
+                }),
+              );
+            };
+            const visible = async (dx, label) => {
+              if ((await contrast(dx)) < 60)
+                throw Error("missing digit during " + label);
+            };
+            if (override) {
+              v.panBy(12, 0);
+              if ((await contrast(12)) > 10)
+                throw Error("pan override ignored");
+              v.panBy(-12, 0);
+              v.scale(1.2);
+              await visible(0, "zoom override");
+              return result;
+            }
+            v.panBy(12, 0);
+            await visible(12, "panBy");
+            v.panBy(-12, 0);
+            await visible(0, "return pan");
+            for (const kind of ["touch", "mouse"]) {
+              pointer("down", 1, 0, kind);
+              pointer("move", 1, 12, kind);
+              await visible(12, kind);
+              pointer("move", 1, 0, kind);
+              pointer("up", 1, 0, kind);
+              await visible(0, kind + " return");
+            }
+            pointer("down", 1, -50);
+            pointer("down", 2, 50);
+            pointer("move", 1, -38);
+            pointer("move", 2, 62);
+            await visible(12, "two-finger pan");
+            pointer("move", 1, -60);
+            pointer("move", 2, 60);
+            if ((await contrast()) > 10)
+              throw Error("pinch did not hide numbers");
+            pointer("up", 2, 60);
+            pointer("move", 1, -48);
+            await visible(12, "pinch to single finger");
+            pointer("up", 1, -48);
+            v.focusSeat(doc.seats[0].id, { minScale: 3 });
             await frame();
-            if (contrast() > 10)
+            const box = canvas.getBoundingClientRect();
+            canvas.dispatchEvent(
+              new WheelEvent("wheel", {
+                cancelable: true,
+                deltaY: -90,
+                clientX: box.left + box.width / 2,
+                clientY: box.top + box.height / 2,
+              }),
+            );
+            if ((await contrast()) > 10)
+              throw Error("wheel did not hide numbers");
+            v.focusSeat(doc.seats[0].id, { minScale: 3 });
+            await frame();
+            v.scale(2);
+            if ((await contrast()) > 10)
               throw Error("digits still visible during zoom");
             for (let i = 0; i < 30; i++) await frame();
-            if (contrast() < 60)
+            if ((await contrast()) < 60)
               throw Error("digits missing after raster to vector transition");
             v.scale(0.5);
             await frame();
             v.patchSeatStates([[doc.seats[0].id, { color: "#000000" }]]);
             for (let i = 0; i < 30; i++) await frame();
-            if (contrast() < 180)
+            if ((await contrast()) < 180)
               throw Error("stale digit ink after a mid-zoom patch");
           }
           return result;
@@ -312,6 +391,7 @@ try {
         await probe(true, false),
         await probe(false, false),
         await probe(true, true),
+        await probe(true, false, true),
       ];
     });
     console.log("Compact row label samples", samples);

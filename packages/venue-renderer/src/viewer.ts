@@ -41,6 +41,7 @@ import {
   projectViewerLabels,
   projectViewerRowRail,
 } from "./viewer-labels";
+import { seatLabelMotion } from "./viewer-motion";
 import { renderViewerFrame } from "./viewer-draw";
 import type { DrawShape, Palette } from "./shape";
 import {
@@ -130,6 +131,7 @@ export function createPixiViewer(
   const size = options.chunkSize ?? 256;
   if (!Number.isSafeInteger(size) || size < 1)
     throw new VenueError("INVALID_ARGUMENT", "分块大小无效");
+  const labelMotion = seatLabelMotion(options.lod);
   const model = createViewer(data);
   const issues = options.validate?.(data);
   if (issues?.length) throw new VenueError("CONFLICT", issues.join(", "));
@@ -167,17 +169,26 @@ export function createPixiViewer(
   const lodOverviewMaxScale = options.lod?.overviewMaxScale ?? 0.42;
   const lodDetailLabelMinScale = options.lod?.detailLabelMinScale ?? 1.65;
   const deferDetail = options.lod?.deferDetailDuringTransition ?? true;
-  const labelPolicy = options.lod?.seatLabelPolicy ?? "auto";
+  let gesture: "idle" | "pan" | "zoom" = "idle";
+  let renderedScale: number | undefined;
   let settleTimer: ReturnType<typeof setTimeout> | undefined;
   function finishGesture() {
     clearTimeout(settleTimer);
     settleTimer = undefined;
+    gesture = "idle";
   }
   function gestureMotion(event?: WheelEvent) {
-    if (event && !event.defaultPrevented) return;
+    if (!view) return;
+    // Two touches move in separate DOM events. Compare the net scale to the
+    // previous rendered frame so a two-finger translation stays a pan.
+    const zoom =
+      renderedScale !== undefined &&
+      Math.abs(view.scale.x - renderedScale) > 1e-8;
+    if (event && (!event.defaultPrevented || !zoom)) return;
+    gesture = zoom ? "zoom" : "pan";
     clearTimeout(settleTimer);
     settleTimer = setTimeout(() => {
-      settleTimer = undefined;
+      finishGesture();
       redraw();
     }, 100);
   }
@@ -380,7 +391,9 @@ export function createPixiViewer(
   }
   function draw() {
     if (!closed && view && !state.lost) {
-      const moving = focusTween.active || settleTimer !== undefined;
+      const motion = focusTween.active ? "transition" : gesture;
+      const moving = motion !== "idle";
+      renderedScale = view.scale.x;
       ({ renderedGridKey, renderedRouteKey, renderedSpatialKey } =
         renderViewerFrame({
           app,
@@ -404,10 +417,13 @@ export function createPixiViewer(
           lodDetailLabelMinScale,
           requestFrame: redraw,
           moving,
-          settleNumbers: labelPolicy === "settle",
-          holdOverview: moving && deferDetail && overview.sprite.visible,
-          hideNumbers:
-            labelPolicy === "never" || (labelPolicy === "settle" && moving),
+          settleNumbers: labelMotion.independent,
+          holdOverview:
+            moving &&
+            motion !== "pan" &&
+            deferDetail &&
+            overview.sprite.visible,
+          hideNumbers: labelMotion.hidden(motion),
           lodOverlayLabelMinScale,
           lodRasterMaxScale,
           overlayLabelMode,
@@ -482,7 +498,7 @@ export function createPixiViewer(
     unsubscribe?.();
     if (closed) return;
     closed = true;
-    clearTimeout(settleTimer);
+    finishGesture();
     view?.off("zoomed", cameraMoved);
     view?.off("moved", cameraMoved);
     if (canvasEl) {
@@ -577,7 +593,6 @@ export function createPixiViewer(
           // focus and fit from native input before a pending RAF moves the target.
           el.addEventListener("pointerdown", interrupt, true);
           el.addEventListener("wheel", interrupt, true);
-          el.addEventListener("wheel", gestureMotion, { passive: true });
           pipeline.attach(el);
           pointerEvents.attach(el);
         },
@@ -594,6 +609,8 @@ export function createPixiViewer(
       });
       if (!mounted) return;
       view = mounted.view;
+      // Observe the wheel after the camera has accepted and applied its delta.
+      app.canvas.addEventListener("wheel", gestureMotion, { passive: true });
       view.on("zoomed", cameraMoved);
       view.on("moved", cameraMoved);
       pointers = mounted.pointers;

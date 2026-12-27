@@ -101,8 +101,14 @@ export interface ViewerLodOptions {
   detailLabelMinScale?: number;
   /** Hold a visible overview during camera animation or continuous zoom. Defaults to true. */
   deferDetailDuringTransition?: boolean;
-  /** Ordinary seat numbers only. Settle waits for motion to stop. Default auto. */
+  /** Ordinary seat numbers only. Settle keeps numbers during pans and hides them during zoom and transitions. Default auto. */
   seatLabelPolicy?: "auto" | "settle" | "never";
+  /** Override motion defaults for auto or settle. Never and the detail threshold take precedence. */
+  hideSeatLabelsDuring?: {
+    pan?: boolean;
+    zoom?: boolean;
+    transition?: boolean;
+  };
   overlayLabelMinScale?: number;
   rasterMaxScale?: number;
 }

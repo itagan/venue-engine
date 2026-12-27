@@ -1,3 +1,4 @@
+import { seatLabelMotion } from "../../packages/venue-renderer/src/viewer-motion";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { VenueDocument } from "../../packages/venue-renderer/src/viewer";
 import type { PixiViewerOptions } from "../../packages/venue-renderer/src/viewer-types";
@@ -314,4 +315,55 @@ it("scopes equal names, preserves explicit false and zero, and ignores undefined
   a.clear();
   expect(() => a.resolve("hall")).toThrow();
   expect(b.resolve("hall").grid).toBe(false);
+});
+
+describe("viewer seat number motion", () => {
+  it("keeps settle numbers on pans and allows selective overrides", () => {
+    const modes = ["idle", "pan", "zoom", "transition"] as const;
+    expect(
+      modes.map(seatLabelMotion({ seatLabelPolicy: "settle" }).hidden),
+    ).toEqual([false, false, true, true]);
+    const lod = resolveSceneConfig(
+      "compact",
+      {
+        lod: {
+          seatLabelPolicy: "settle",
+          hideSeatLabelsDuring: { pan: true, zoom: false },
+        },
+      },
+      { lod: { hideSeatLabelsDuring: { transition: false } } },
+    ).lod;
+    expect(modes.map(seatLabelMotion(lod).hidden)).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
+    expect(
+      modes.map(seatLabelMotion({ ...lod, seatLabelPolicy: "never" }).hidden),
+    ).toEqual([true, true, true, true]);
+    expect(
+      modes.map(
+        seatLabelMotion({ hideSeatLabelsDuring: { zoom: true } }).hidden,
+      ),
+    ).toEqual([false, false, true, false]);
+  });
+  it("rejects unknown motion keys and non-boolean overrides before merging", () => {
+    for (const invalid of [
+      null,
+      true,
+      [],
+      { drag: true },
+      { zoom: 0 },
+      { pan: "false" },
+    ]) {
+      expect(() =>
+        resolveSceneConfig(
+          "auto",
+          { lod: { hideSeatLabelsDuring: invalid as never } },
+          { lod: { hideSeatLabelsDuring: { pan: true } } },
+        ),
+      ).toThrow();
+    }
+  });
 });
