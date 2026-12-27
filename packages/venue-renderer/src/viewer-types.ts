@@ -241,6 +241,10 @@ export type ViewerRenderDiagnostics = Readonly<{
   /** Estimated memory for row textures, including cached chunks offscreen. */
   rowTextureBytes: number;
   rowTextureLimitBytes: number;
+  /** New or redrawn row raster sources in this frame. */
+  rowTextureWrites: number;
+  /** Full pixel area of those sources. GPU upload extent and timing may differ. */
+  rowTextureWritePixels: number;
 }>;
 
 /** Options accepted by `createPixiViewer`. */

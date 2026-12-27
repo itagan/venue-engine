@@ -249,6 +249,10 @@ export function rowRaster(bytes: number, compact: boolean) {
   }
   return Object.assign(paint, {
     pixels: () => allocated,
+    pixelsOf(node: Container) {
+      const canvas = cache.get(node)?.canvas;
+      return canvas ? canvas.width * canvas.height : 0;
+    },
     owns: (node: Container) => cache.has(node),
   });
 }

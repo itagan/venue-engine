@@ -447,5 +447,6 @@ const options = {
 | `paintedChunks`、`pendingChunks` | 此帧重绘过、因预算留待后续绘制的座位分块数。已经复用的分块不会记为重绘。 |
 | `cpuFrameMs`、`cpuDetailMs` | 分别记录 CPU 帧处理时间和概览及详情更新的 CPU 时间。没有几何或可见范围更新时，详情时间为零。 |
 | `rowTextureBytes`、`rowTextureLimitBytes` | 分别为行纹理内存估算和配置上限。结合模式可判断零占用来自概览、矢量路径、禁用行缓存或暂无行分块。 |
+| `rowTextureWrites`、`rowTextureWritePixels` | 本帧新建或更新的行纹理源数量及其完整像素面积。仅复用已有行纹理时为零。 |
 
-CPU 计时覆盖向渲染器提交命令的工作。行纹理字节是缓存占用估算。当前诊断没有采集 GPU 上传或 GPU 执行耗时。
+CPU 计时覆盖向渲染器提交命令的工作。行纹理字节是缓存占用估算。行纹理源写入量可用于比较连续缩放或状态更新的压力。它不表示实际传输字节或 GPU 上传耗时，也不包含概览、图标与字体纹理。

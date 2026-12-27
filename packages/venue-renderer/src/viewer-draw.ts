@@ -101,6 +101,8 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
   const start = diagnostics ? performance.now() : 0;
   let cpuDetailMs = 0;
   let paintedChunks = 0;
+  let rowTextureWrites = 0;
+  let rowTextureWritePixels = 0;
   const scale = view.scale.x;
   const overviewMode =
     (ctx.floorSeatCount.get(floor) ?? 0) >= ctx.lodOverviewMinSeats &&
@@ -126,6 +128,8 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
             painted: 0,
             pending: 0,
             labelsDeferred: false,
+            rowTextureWrites: 0,
+            rowTextureWritePixels: 0,
           }
         : undefined;
       pending = cache.painted.draw(
@@ -153,6 +157,8 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
       if (diagnostics && metrics) {
         diagnostics.detail = metrics;
         paintedChunks = metrics.painted;
+        rowTextureWrites = metrics.rowTextureWrites;
+        rowTextureWritePixels = metrics.rowTextureWritePixels;
       }
     }
     // Keep the atlas under unfinished detail. Each pass reads current state,
@@ -299,6 +305,8 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
       vectorChunks,
       rowTextureBytes: cache.painted.pixels() * 4,
       rowTextureLimitBytes: cache.limits.rowBytes,
+      rowTextureWrites,
+      rowTextureWritePixels,
     });
   }
   return { renderedGridKey, renderedRouteKey, renderedSpatialKey };

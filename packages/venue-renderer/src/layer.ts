@@ -50,6 +50,8 @@ export interface DetailDiagnostics {
   painted: number;
   pending: number;
   labelsDeferred: boolean;
+  rowTextureWrites: number;
+  rowTextureWritePixels: number;
 }
 
 export function createLayer(
@@ -344,24 +346,30 @@ export function createLayer(
         if (numbers) entry?.node.removeChild(numbers);
         if (!reuse) entry?.node.destroy({ children: true });
         else entry?.numbers?.destroy({ children: true });
+        const rasterNode =
+          !useVectorCustom &&
+          o.chunk &&
+          raster(
+            o,
+            bands,
+            baseDetail,
+            selection,
+            resolution,
+            hideLabels,
+            reuse,
+            paletteMap,
+            theme,
+            labels,
+            rasterMaxScale,
+            hooks?.drawSeatCanvas,
+            separate && !joined,
+          );
+        if (diagnostics && rasterNode) {
+          diagnostics.rowTextureWrites++;
+          diagnostics.rowTextureWritePixels += raster.pixelsOf(rasterNode);
+        }
         const node =
-          (!useVectorCustom &&
-            o.chunk &&
-            raster(
-              o,
-              bands,
-              baseDetail,
-              selection,
-              resolution,
-              hideLabels,
-              reuse,
-              paletteMap,
-              theme,
-              labels,
-              rasterMaxScale,
-              hooks?.drawSeatCanvas,
-              separate && !joined,
-            )) ||
+          rasterNode ||
           paintShape(
             o,
             bands,

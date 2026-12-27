@@ -25,6 +25,10 @@
 | **0.26.0** | 多渲染后端 `renderBackend: "auto"` 自动降级与 `getRenderBackend()`、`SeatOverlay.icon` 与 `OverlayIconCache`、`setCameraOptions` / `getCameraOptions`、`getViewportMetrics` 视口溢出度量、`projectRowRail` 排号条投影、`toSpatialVolumes` / `checkClearance` 实体中文名兜底 |
 | **0.24.0** | 14 个公开入口 API 契约冻结（`tests/api-surface.mjs`）、`createSeatStateSync` / `createSceneSync` / `focusBounds`、2D/3D 模块拆分与 SemVer 兼容矩阵 |
 
+## 0.40 扩展交付
+
+开发线按文档与编辑、配置与接入、渲染与规模、运行时恢复、排座与统一交付五个批次推进。[查看扩展计划](../plan-0.40-expanded)。
+
 ## 二、多场景支撑度
 
 | 场景 | 当前已具备的底层能力 | 后续演进方向 |
