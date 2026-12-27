@@ -51,7 +51,12 @@ export function createLayer(
     hooks?: ViewerRenderHooks,
     rasterMaxScale = 4,
     themeVersion = 0,
-    { incremental = false, moving = false, settleNumbers = false } = {},
+    {
+      incremental = false,
+      moving = false,
+      settleNumbers = false,
+      deferNumbers = false,
+    } = {},
   ) {
     // Only budget new work. Cached nodes retain document order on every pass.
     const splitNumbers =
@@ -188,6 +193,7 @@ export function createLayer(
         ? `${clip.x},${clip.y},${clip.right},${clip.bottom},${b.x},${b.y},${b.rotation}`
         : "";
       let entry = cache.get(cacheId);
+      const hadNumbers = !!entry?.numbers;
       const separate = splitNumbers && !!o.chunk;
       const baseDetail = detail && !separate;
       // A round trip can end a few ulps above an integer density.
@@ -303,7 +309,8 @@ export function createLayer(
         onPaint?.(b.id, o.list.length);
       }
       if (entry.numbers) entry.numbers.visible = detail;
-      else if (separate && detail) {
+      // Keep cached glyphs during zoom. Cold chunks wait for the settle budget.
+      else if (separate && detail && (!deferNumbers || hadNumbers)) {
         if (!repainted && refining && exhausted()) pending = true;
         else {
           entry.numbers = entry.node.addChild(

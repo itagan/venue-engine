@@ -35,6 +35,7 @@ export interface ViewerFrameContext {
   lodOverviewMaxScale: number;
   moving: boolean;
   settleNumbers: boolean;
+  deferNumbers: boolean;
   holdOverview: boolean;
   requestFrame(): void;
   hideNumbers: boolean;
@@ -82,7 +83,7 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
     (ctx.holdOverview || scale < ctx.lodOverviewMaxScale);
   const region = `${scale}|${Math.floor(-view.x / ctx.overscan)}|${Math.floor(-view.y / ctx.overscan)}|${Math.floor((app.screen.width - view.x) / ctx.overscan)}|${Math.floor((app.screen.height - view.y) / ctx.overscan)}\0${floor}`;
   const detail = !ctx.hideNumbers && scale + 1e-8 >= ctx.lodDetailLabelMinScale;
-  const drawKey = `${ctx.paletteVersion}|${ctx.contentRevision}|${overviewMode}|${detail}|${ctx.moving}|${region}`;
+  const drawKey = `${ctx.paletteVersion}|${ctx.contentRevision}|${overviewMode}|${detail}|${ctx.moving}|${ctx.deferNumbers}|${region}`;
   // Immediate focus/fit retains synchronous detail for callers applying a patch next frame.
   if (overviewMode) cache.restoringDetail = ctx.holdOverview;
   if (drawKey !== cache.lastDrawKey) {
@@ -110,6 +111,7 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
           incremental: progressive && blocks.length > 6,
           moving: ctx.moving,
           settleNumbers: ctx.settleNumbers,
+          deferNumbers: ctx.deferNumbers,
         },
       );
     }

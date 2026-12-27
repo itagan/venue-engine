@@ -26,8 +26,8 @@ export function seatLabelMotion(lod?: ViewerLodOptions) {
   const hide = {
     idle: false,
     pan: flags?.pan ?? false,
-    zoom: flags?.zoom ?? settle,
-    transition: flags?.transition ?? settle,
+    zoom: flags?.zoom ?? false,
+    transition: flags?.transition ?? false,
   };
   return {
     independent: !never && (settle || hide.pan || hide.zoom || hide.transition),
