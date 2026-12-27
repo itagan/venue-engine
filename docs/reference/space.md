@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`BoxClearanceResult`、`BoxClearanceTarget`、`ClearanceIssue`、`ContactMode`、`OcclusionIssue`、`Point`、`Sightline`、`SightlinePoint`、`Solid`、`SpatialPolicy`、`SpatialVolume`
+`BoxClearanceResult`、`BoxClearanceTarget`、`ClearanceIssue`、`ContactMode`、`OcclusionIssue`、`Point`、`PointXZ`、`Sightline`、`SightlinePoint`、`Solid`、`SpatialPolicy`、`SpatialVolume`
 
 ## 完整声明
 
