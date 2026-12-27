@@ -39,17 +39,187 @@ try {
     args: ["--enable-unsafe-swiftshader"],
   });
   const compare = process.env.COMPARE === "1";
+  const centerOnly = process.env.CENTER_ONLY === "1";
   const page = await browser.newPage({
-    deviceScaleFactor: compare ? 2 : 1,
-    hasTouch: compare,
+    deviceScaleFactor: compare || centerOnly ? 2 : 1,
+    hasTouch: compare || centerOnly,
     viewport: { width: 390, height: 844 },
   });
   page.on("pageerror", (e) => console.error(e.message));
   await page.goto(server.resolvedUrls.local[0]);
   await page.waitForFunction(() => !!window.sdk);
-  const sizes = compare
-    ? [10000, 30000, 60000]
-    : [500, 2000, 5000, 10000, 30000, 50000];
+  if (centerOnly || (!compare && !process.env.VENUE_DIST)) {
+    const results = await page.evaluate(
+      async ({ trials }) => {
+        const { block, toVenueDocument, createSceneViewer } = window.sdk;
+        const host = document.querySelector("main");
+        const frame = () => new Promise(requestAnimationFrame);
+        const ctx = document.createElement("canvas").getContext("2d");
+        ctx.canvas.width = ctx.canvas.height = 8;
+        const samples = [];
+        for (const { scale, trial, warm, warmFrom = 1.49 } of trials) {
+          // Angled blocks have overlapping chunk bounding boxes. Sample the
+          // actual focus seat, independent of paints elsewhere in its entity.
+          const blocks = Array.from({ length: 4 }, (_, i) =>
+            block(
+              "rows",
+              "B" + i,
+              (i % 2) * 720,
+              Math.floor(i / 2) * 720,
+              "a",
+              {
+                id: "b" + i,
+                seatNamespace: "s" + i,
+                rows: 20,
+                cols: 25,
+                gap: 20,
+                step: 22,
+                rotation: 38,
+              },
+            ),
+          );
+          const doc = toVenueDocument({
+            version: 1,
+            id: "p",
+            name: "p",
+            metersPerUnit: 0.03,
+            bands: [{ id: "a", name: "A", color: "#1be0a7" }],
+            areas: [{ id: "f", name: "F", elevation: 0, blocks }],
+          });
+          const seat = doc.seats[1000 + (trial % 3) * 50 + 18];
+          const viewer = createSceneViewer(doc, {
+            diagnostics: true,
+            profile: "compact",
+            lod: { seatLabelPolicy: "settle", detailLabelMinScale: 1.65 },
+            theme: { seat: { labelColor: "#000000" }, background: "#ffffff" },
+          });
+          try {
+            await viewer.mount(host);
+            await frame();
+            if (warm) {
+              viewer.focusSeat(seat.id, { minScale: warmFrom });
+              await frame();
+            }
+            const canvas = host.querySelector("canvas");
+            const initialMode = viewer.getRenderDiagnostics()?.detailMode;
+            const counts = [];
+            const times = [];
+            let ended,
+              center,
+              done,
+              centerFrame,
+              peakCpu = 0;
+            viewer.onViewportChange(() => {
+              if (ended === undefined || done !== undefined) return;
+              const diag = viewer.getRenderDiagnostics();
+              if (!diag) throw Error("Missing render diagnostics");
+              const now = performance.now();
+              times.push(now);
+              counts.push(diag.paintedChunks);
+              peakCpu = Math.max(peakCpu, diag.cpuFrameMs);
+              ctx.drawImage(
+                canvas,
+                canvas.width / 2 - 4,
+                canvas.height / 2 - 4,
+                8,
+                8,
+                0,
+                0,
+                8,
+                8,
+              );
+              const pixels = ctx.getImageData(0, 0, 8, 8).data;
+              let ink = 0;
+              for (let i = 0; i < pixels.length; i += 4)
+                if (pixels[i + 1] < 120 && pixels[i + 2] < 120) ink++;
+              if (ink >= 3 && center === undefined) {
+                center = now - ended;
+                centerFrame = counts.length;
+              }
+              if (diag.pendingChunks === 0 && diag.detailMode !== "overview")
+                done = now - ended;
+            });
+            viewer.focusSeat(seat.id, {
+              minScale: scale,
+              durationMs: 260,
+              onComplete: () => {
+                ended = performance.now();
+              },
+            });
+            for (let f = 0; f < 60 && done === undefined; f++) {
+              if (ended !== undefined) viewer.invalidate();
+              await frame();
+            }
+            samples.push({
+              scale,
+              trial,
+              warm,
+              initialMode,
+              center: center === undefined ? null : +center.toFixed(1),
+              centerFrame: centerFrame ?? null,
+              total: done === undefined ? null : +done.toFixed(1),
+              frames: counts.length,
+              maxPaint: Math.max(...counts),
+              peakCpu: +peakCpu.toFixed(1),
+              maxInterval: +Math.max(
+                0,
+                ...times.slice(1).map((t, i) => t - times[i]),
+              ).toFixed(1),
+              finalLabels: viewer.getRenderDiagnostics()?.seatLabels,
+            });
+          } finally {
+            viewer.destroy();
+          }
+        }
+        return samples;
+      },
+      {
+        trials: centerOnly
+          ? [false, true].flatMap((warm) =>
+              [1.64, 1.65, 1.7].flatMap((scale) =>
+                Array.from(
+                  { length: Number(process.env.CENTER_ROUNDS ?? 3) },
+                  (_, trial) => ({
+                    scale,
+                    trial,
+                    warm,
+                    warmFrom: Number(process.env.CENTER_WARM_FROM ?? 1.49),
+                  }),
+                ),
+              ),
+            )
+          : [
+              { scale: 1.64, trial: 1, warm: false },
+              { scale: 1.65, trial: 1, warm: false },
+              { scale: 1.65, trial: 1, warm: true, warmFrom: 0.99 },
+            ],
+      },
+    );
+    console.log(JSON.stringify(results));
+    if (!process.env.VENUE_DIST) {
+      for (const row of results) {
+        assert.ok(row.total !== null, "center benchmark did not settle");
+        if (row.scale < 1.65)
+          assert.equal(row.centerFrame, null, "premature seat number");
+        else {
+          assert.equal(
+            row.centerFrame,
+            1,
+            "center seat number missed the first recovery frame",
+          );
+          assert.ok(
+            row.maxPaint <= 5,
+            "numbered recovery exceeded the chunk cap",
+          );
+        }
+      }
+    }
+  }
+  const sizes = centerOnly
+    ? []
+    : compare
+      ? [10000, 30000, 60000]
+      : [500, 2000, 5000, 10000, 30000, 50000];
   for (const scale of compare ? [3, 1.1, 0.8] : [3])
     for (let trial = 0; trial < (compare ? 3 : 1); trial++)
       for (const n of sizes) {
@@ -233,7 +403,7 @@ try {
             assert.equal(row.calls, 15);
         }
       }
-  if (!compare && !process.env.VENUE_DIST) {
+  if (!centerOnly && !compare && !process.env.VENUE_DIST) {
     // Capture in the viewport notification, while the WebGL drawing buffer is valid.
     const samples = await page.evaluate(async () => {
       const { block, toVenueDocument, createSceneViewer } = window.sdk;

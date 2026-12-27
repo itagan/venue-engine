@@ -429,6 +429,12 @@ const options = {
 - `markers.seatPlacement` 默认 `auto`。无显式偏移的座位标记优先放在上方，冲突时在本座中心显示紧凑徽标。空间不足会按优先级隐藏。密集场馆建议使用 `compact` 直接居中。原有上下堆叠用 `stack`。外部 DOM 必须使用投影返回的中心、宽高，避免硬编码偏移量。极低倍率时紧凑徽标可能跨座。pickMarker 仅返回徽标盒命中，业务分发应使用 pickTarget 或 onPickTarget，几何命中其他座位时优先该座位。
 - 普通座号对三位或六位十六进制填色自动选择深浅文字。透明叠加或特殊底图可用 `theme.seat.labelColor` 指定固定颜色。自绘座位自行控制文字。
 
+## 0.40 中心座号恢复
+
+停稳且达到显示倍率后，Viewer 用实际座位坐标确定首个分块，避免旋转或弧形排座的重叠包围盒选错。后续从视口中心向外补绘，提交帧时保持场馆文档的原有层顺序。已有底图需要补座号时，停稳首帧优先生成数字。后续帧可在同一批次补齐座号和纹理精度。
+
+冷启动首帧仍只构建一个分块。后续最多每帧处理 5 个带座号的分块，已有底图的恢复也根据连续帧间隔调整批量。低于座号显示倍率时仍隐藏数字。可运行 `CENTER_ONLY=1 CENTER_ROUNDS=6 node tests/viewer-transition.mjs`，对比 2,000 席旋转排座在 1.64×、1.65× 和 1.70× 时的中心首显与视口补齐。设置 `VENUE_DIST` 可用同一个脚本跑已有 SDK 构建。设置 `CENTER_WARM_FROM=0.99` 可让已有底图用例同时跨过纹理精度档位。
+
 ## 渲染诊断
 
 调用 `createSceneViewer(doc, { diagnostics: true })` 或在 `createPixiViewer` 顶层传入同一选项。读取 `viewer.getRenderDiagnostics()` 可取得最近一帧的只读快照，读取时无需重绘。默认关闭，首帧完成前和销毁后返回 `undefined`。
