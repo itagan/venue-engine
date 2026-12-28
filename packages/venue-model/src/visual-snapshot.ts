@@ -62,6 +62,7 @@ export function createVisualChannel<T extends object>(
   send: (changes: Map<string, T | null>) => void,
   replace?: (values: Snapshot<T>) => void,
   accept?: (id: string, value: T) => boolean,
+  sendOne?: (id: string, value: T | null) => void,
 ) {
   let applied = new Map<string, T>();
   const uncertain = new Set<string>();
@@ -85,6 +86,30 @@ export function createVisualChannel<T extends object>(
     }
     uncertain.clear();
     initialized = true;
+  }
+
+  function patch(changes: Map<string, T | null>) {
+    // A single immutable record needs no second map traversal. Keep the
+    // confirmed value outside the collection owned by the receiving target.
+    if (sendOne && changes.size === 1 && !uncertain.size) {
+      const [id, next] = changes.entries().next().value!;
+      const old = applied.get(id);
+      const value = next && accept && !accept(id, next) ? null : next;
+      if (next && !value && !old) return false;
+      if (value && old && same(old, value)) return false;
+      const pending = value && copy(value);
+      try {
+        sendOne(id, pending);
+      } catch (error) {
+        uncertain.add(id);
+        throw error;
+      }
+      initialized = true;
+      if (pending) applied.set(id, pending);
+      else applied.delete(id);
+      return true;
+    }
+    return deliver(changes);
   }
 
   function deliver(changes: Map<string, T | null>, full?: Snapshot<T>) {
@@ -154,7 +179,7 @@ export function createVisualChannel<T extends object>(
       return run(() => {
         if (replacementFailed)
           throw new VenueError("CONFLICT", "全量视觉状态写入失败，请重送全量");
-        return deliver(new Map(input));
+        return patch(new Map(input));
       });
     },
     update(next: Snapshot<T>) {

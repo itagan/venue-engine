@@ -130,7 +130,7 @@ const committed = tx.commit();
 
 ### 共享编辑输入
 
-从 `@itagan/venue-engine/interaction` 导入纯函数。宿主先检查弹窗、焦点与业务权限，再调用 `editorCommand(event)` 解析 cancel、save、selectAll、duplicate、delete、undo 或 redo。输入法合成和已经处理的事件不会产生命令。活跃拖动中的撤销、重做用于取消预览，松手不提交。无手势时由宿主处理历史。
+从 `@itagan/venue-engine/interaction` 导入纯函数。宿主先检查弹窗、焦点与业务权限，再调用 `resolveEditorShortcut(event)` 解析 cancel、save、selectAll、duplicate、delete、undo 或 redo。输入法合成和已经处理的事件不会产生命令。活跃拖动中的撤销、重做用于取消预览，松手不提交。无手势时由宿主处理历史。
 
 `nudgeDelta(key, fast, ticks, fastStep)` 按按下时的原位计算总位移，普通步长为快速步长的十分之一。会场默认快步为 1 米，演出设计器传 10 个绘图单位。二维返回值的 y 对应会场平面 z。
 

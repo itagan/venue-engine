@@ -1,9 +1,9 @@
 import { constrainDrag } from "./editor-input";
-import { local, VenueError, type Point } from "@itagan/venue-geometry";
-import { align, box, bounds, type Guide } from "./guides";
+import { local, VenueError, type PointXY } from "@itagan/venue-geometry";
+import { align, box, selectionBounds, type Guide } from "./guides";
 
 /** Flat projection, clockwise degrees. No document, DOM or history dependency. */
-export type EditObject = Point & {
+export type EditObject = PointXY & {
   id: string;
   rotation: number;
   w: number;
@@ -11,10 +11,10 @@ export type EditObject = Point & {
   cy?: number;
   locked?: boolean;
 };
-export type ObjectChange = { ids: string[]; delta: Point; degrees: number };
+export type ObjectChange = { ids: string[]; delta: PointXY; degrees: number };
 const shape = (o: EditObject) => ({ b: o, w: o.w, h: o.h, cy: o.cy ?? 0 });
-const angle = (a: Point, b: Point) => Math.atan2(a.y - b.y, a.x - b.x);
-export function objectAt(items: readonly EditObject[], p: Point) {
+const angle = (a: PointXY, b: PointXY) => Math.atan2(a.y - b.y, a.x - b.x);
+export function objectAt(items: readonly EditObject[], p: PointXY) {
   for (let i = items.length - 1; i >= 0; i--) {
     const o = items[i],
       q = local(o, p);
@@ -31,7 +31,7 @@ export function objectHandle(o: EditObject, scale: number) {
 export function objectGesture(
   items: readonly EditObject[],
   selection: readonly string[],
-  start: Point,
+  start: PointXY,
   scale: number,
   add = false,
   references: readonly EditObject[] = [],
@@ -61,11 +61,11 @@ export function objectGesture(
   } else if (!add) ids.clear();
   const sources = items.filter((o) => ids.has(o.id));
   const blocked = sources.some((o) => o.locked);
-  const moving = bounds(sources.map(shape));
+  const moving = selectionBounds(sources.map(shape));
   const targets = [...items, ...references]
     .filter((o) => !ids.has(o.id))
-    .map((o) => bounds([shape(o)]));
-  return (p: Point, snap = true, lockAxis = false) => {
+    .map((o) => selectionBounds([shape(o)]));
+  return (p: PointXY, snap = true, lockAxis = false) => {
     const delta = { x: p.x - start.x, y: p.y - start.y };
     const drag = Math.hypot(delta.x, delta.y) * scale >= 3;
     let guides: Guide[] = [],

@@ -1,6 +1,6 @@
 import {
   align,
-  bounds,
+  selectionBounds,
   constrainFeature,
   drawFeature,
   featureAt,
@@ -14,7 +14,7 @@ export interface SpaceDragState {
   start: { x: number; y: number };
   item?: SpaceItem;
   tools: DraftTools;
-  targets: ReturnType<typeof bounds>[];
+  targets: ReturnType<typeof selectionBounds>[];
 }
 
 export interface ObjectSpaceDeps {
@@ -58,7 +58,7 @@ export interface ObjectSpaceDeps {
 }
 
 function targetBounds(o: EditObject) {
-  return bounds([{ b: o, w: o.w, h: o.h, cy: o.cy ?? 0 }]);
+  return selectionBounds([{ b: o, w: o.w, h: o.h, cy: o.cy ?? 0 }]);
 }
 
 /**

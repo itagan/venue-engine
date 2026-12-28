@@ -1,5 +1,5 @@
 {
-  "version": "0.41.0-rc.1",
+  "version": "0.41.0-rc.2",
   "entryCount": 14,
   "entries": {
     "@itagan/venue-engine": {
@@ -73,7 +73,6 @@
         "aisleCuts",
         "align",
         "block",
-        "bounds",
         "box",
         "buildStands",
         "canSplitGrid",
@@ -92,7 +91,6 @@
         "describeRow",
         "diffPlanChanges",
         "drawFeature",
-        "editorCommand",
         "fanCenter",
         "fanControls",
         "fanHandle",
@@ -302,7 +300,6 @@
         "BoxBounds",
         "Ellipse",
         "MinimapProjection",
-        "Point",
         "PointXY",
         "RotationPoint",
         "RulerTick",
@@ -321,14 +318,12 @@
     "@itagan/venue-engine/interaction": {
       "values": [
         "align",
-        "bounds",
         "box",
         "constrainDrag",
         "constrainFeature",
         "createGestures",
         "createSceneInput",
         "drawFeature",
-        "editorCommand",
         "featureAt",
         "nudgeDelta",
         "objectAt",
@@ -452,7 +447,6 @@
         "createEntityRegistry",
         "createMarkerSync",
         "createSceneProfiles",
-        "createSceneSync",
         "createSceneViewer",
         "createSeatOverlaySync",
         "createSeatStateSync",
@@ -675,7 +669,6 @@
     "@itagan/venue-engine/space": {
       "values": [
         "blocksSight",
-        "bounds",
         "canStackOn",
         "checkClearance",
         "checkSightlines",
@@ -697,7 +690,6 @@
         "ClearanceIssue",
         "ContactMode",
         "OcclusionIssue",
-        "Point",
         "PointXZ",
         "Sightline",
         "SightlinePoint",

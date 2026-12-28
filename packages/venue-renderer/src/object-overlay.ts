@@ -1,5 +1,5 @@
 import type { Graphics } from "pixi.js";
-import { world, type Point } from "@itagan/venue-geometry";
+import { world, type PointXY } from "@itagan/venue-geometry";
 import { objectHandle, type EditObject } from "@itagan/venue-interaction";
 
 export interface ObjectOverlayContext {
@@ -12,7 +12,7 @@ export interface ObjectOverlayContext {
   byId: ReadonlyMap<string, EditObject>;
   zoom: number;
   marquee?: { x: number; y: number; w: number; h: number };
-  guides?: readonly { from: Point; to: Point; gap?: number }[];
+  guides?: readonly { from: PointXY; to: PointXY; gap?: number }[];
   showGuides: boolean;
 }
 

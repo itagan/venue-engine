@@ -23,13 +23,9 @@ export {
 } from "./solid";
 
 export { footprintBounds };
-/** @deprecated Use footprintBounds for the world XZ plane. */
-export const bounds = footprintBounds;
 
 /** World coordinates in meters on the ground plane. */
 export type PointXZ = GroundPoint;
-/** @deprecated Use PointXZ to distinguish the ground plane from drawing XY. */
-export type Point = PointXZ;
 
 export type ContactMode = "footprint" | "volume" | undefined;
 

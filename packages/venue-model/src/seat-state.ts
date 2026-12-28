@@ -168,6 +168,10 @@ export function createSeatStateChannel(
     (changes) => target.patchSeatStates(new Map(changes)),
     target.setSeatStates?.bind(target),
     accept,
+    (id, state) =>
+      target.patchSeatStates(
+        new Map<string, SeatVisualState | null>().set(id, state),
+      ),
   );
 }
 

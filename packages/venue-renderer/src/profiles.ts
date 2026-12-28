@@ -93,9 +93,6 @@ export {
   type SeatOverlay,
   type SeatOverlayIcon,
 } from "@itagan/venue-model/seat-state";
-import { createSceneSync as syncScene } from "@itagan/venue-model/scene-sync";
-/** @deprecated Import createSceneSync from @itagan/venue-engine/scene. */
-export const createSceneSync = syncScene;
 export type {
   GeometryInput,
   GeometryChecks,

@@ -1,4 +1,4 @@
-import type { Point } from "./index";
+import type { PointXY } from "./index";
 
 export interface UnderlayCalibrationResult {
   /** Meters per source drawing/pixel unit. */
@@ -18,8 +18,8 @@ export interface UnderlayCalibrationResult {
  * segment angle from two reference points and a known real-world distance.
  */
 export function calibrateUnderlayScale(
-  p1: Point,
-  p2: Point,
+  p1: PointXY,
+  p2: PointXY,
   knownMeters: number,
   imageSize?: { width: number; height: number },
 ): UnderlayCalibrationResult | undefined {

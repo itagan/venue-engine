@@ -11,7 +11,7 @@ import {
   createSeatLookup,
   pointDistance,
   world,
-  type Point,
+  type PointXY,
   transform,
 } from "@itagan/venue-geometry";
 import { createDrawingModes } from "./editor-modes";
@@ -65,7 +65,7 @@ import {
   applyDraftShape,
 } from "./editor-drag";
 import { hitTest, hoverFeedback } from "./editor-hit";
-import { bounds, box, type Guide } from "./guides";
+import { selectionBounds, box, type Guide } from "./guides";
 
 type Value<T> = { value: T };
 
@@ -91,7 +91,7 @@ export interface InteractionHost {
   seatMove: Value<boolean>;
   toggleSeats: boolean;
   notify(message: string): void;
-  make(kind: Kind, p: Point): Block;
+  make(kind: Kind, p: PointXY): Block;
   add(b: Block): void;
   beginTransaction(label?: string): InteractionTransaction;
   select(ids: string[]): void;
@@ -106,12 +106,17 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     tooltip = ref("");
   // Screen movement changes the projection, never the sampled world points.
   const measurement = ref<{
-    from: Point;
-    to: Point;
+    from: PointXY;
+    to: PointXY;
     meters: number;
     done: boolean;
   } | null>(null);
-  function measure(from: Point, to: Point, done: boolean, axisLock: boolean) {
+  function measure(
+    from: PointXY,
+    to: PointXY,
+    done: boolean,
+    axisLock: boolean,
+  ) {
     if (axisLock) to = lockMeasureAxis(from, to);
     const m = plan.value.metersPerUnit;
     const meters = pointDistance(
@@ -129,9 +134,9 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
   }
   const guides = ref<Guide[]>([]);
   const distances = ref<{ x: number; y: number; value: string }[]>([]);
-  const touched = new Map<string, Point & { angle: number }>();
+  const touched = new Map<string, PointXY & { angle: number }>();
   const brushing = ref(0);
-  function sweep(from: Point, to: Point) {
+  function sweep(from: PointXY, to: PointXY) {
     brushing.value = sweepBrushSegment(
       shapes.value,
       from,
@@ -156,7 +161,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     touched.clear();
     brushing.value = 0;
   }
-  const corners = ref<Point[]>([]);
+  const corners = ref<PointXY[]>([]);
   const modes = createDrawingModes({
     corners,
     tool,
@@ -175,7 +180,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     polygonKey,
   } = modes;
   const seatAt = createSeatLookup();
-  function hit(p: Point): HitResult | undefined {
+  function hit(p: PointXY): HitResult | undefined {
     return hitTest(p, {
       shapes: shapes.value,
       chosen: chosen.value,
@@ -190,7 +195,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
   function downMeasure(
     base: GestureBase,
     e: PointerInput,
-    p: Point,
+    p: PointXY,
   ): MeasureGesture {
     const d: MeasureGesture = { ...base, mode: "measure" };
     const last = measurement.value;
@@ -205,7 +210,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
   function downBrush(
     base: GestureBase,
     e: PointerInput,
-    p: Point,
+    p: PointXY,
     found: ReturnType<typeof hit>,
   ): Gesture | null {
     if (e.altKey) {
@@ -215,7 +220,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     sweep(p, p);
     return { ...base, mode: "brush" };
   }
-  function downCreate(base: GestureBase, t: Kind, p: Point): CreateGesture {
+  function downCreate(base: GestureBase, t: Kind, p: PointXY): CreateGesture {
     const draft = ed.make(t, p);
     if (t === "rows" && ed.freeRow.value)
       Object.assign(draft, {
@@ -279,10 +284,10 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
       ...base,
       mode: "move",
       poses: moving.map(capturePose),
-      moving: bounds(shapes.value.filter((o) => group.has(o.b.id))),
+      moving: selectionBounds(shapes.value.filter((o) => group.has(o.b.id))),
       targets: shapes.value
         .filter((o) => !group.has(o.b.id))
-        .map((o) => bounds([o])),
+        .map((o) => selectionBounds([o])),
     };
     if (b.kind === "rows" && group.size === 1)
       d.join = joinTargets({ ...b }, ed.area.value.blocks);
@@ -378,7 +383,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     port.capture(e.pointerId);
     redraw();
   }
-  function hoverMove(e: PointerInput, p: Point) {
+  function hoverMove(e: PointerInput, p: PointXY) {
     if (modes.bending) {
       bend(p);
       return;
@@ -417,7 +422,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
   }
   function dragBend(
     d: BendGesture,
-    p: Point,
+    p: PointXY,
     dx: number,
     dy: number,
     e: PointerInput,
@@ -464,12 +469,12 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     if (result.stop) redraw();
     return result.stop;
   }
-  function dragRotate(d: Gesture, p: Point, e: PointerInput) {
+  function dragRotate(d: Gesture, p: PointXY, e: PointerInput) {
     applyRotate(d, p, e.shiftKey);
   }
   function dragShape(
     d: Gesture,
-    p: Point,
+    p: PointXY,
     dx: number,
     dy: number,
     e: PointerInput,

@@ -12,27 +12,16 @@ import {
   type ViewerLodOptions,
   createSceneViewer,
   createEntityRegistry,
-  createSceneSync as legacySceneSync,
 } from "@itagan/venue-engine/profiles";
-import {
-  type PointXY,
-  type Point as LegacyXY,
-} from "@itagan/venue-engine/geometry";
+import { type PointXY } from "@itagan/venue-engine/geometry";
 import { mountObjectEditor } from "@itagan/venue-engine/objects";
 import { seats } from "@itagan/venue-engine/layout";
 import {
-  bounds as legacySelectionBounds,
-  editorCommand,
   selectionBounds,
   resolveEditorShortcut,
 } from "@itagan/venue-engine/interaction";
 import { createSceneSync } from "@itagan/venue-engine/scene";
-import {
-  bounds as legacyFootprintBounds,
-  footprintBounds,
-  type PointXZ,
-  type Point as LegacyXZ,
-} from "@itagan/venue-engine/space";
+import { footprintBounds, type PointXZ } from "@itagan/venue-engine/space";
 import { findRoute } from "@itagan/venue-engine/routing";
 import { solveAllocation } from "@itagan/venue-seating";
 import { createThreeVenue } from "@itagan/venue-three";
@@ -61,16 +50,6 @@ selectionBounds([]);
 const xy: PointXY = { x: 0, y: 1 };
 const xz: PointXZ = { x: xy.x, z: xy.y };
 footprintBounds([xz]);
-legacyFootprintBounds([xz]);
-legacySelectionBounds([]);
-editorCommand({ key: "Escape" });
-const oldXY: LegacyXY = xy;
-const oldXZ: LegacyXZ = xz;
-const newXY: PointXY = oldXY;
-const newXZ: PointXZ = oldXZ;
-footprintBounds([newXZ]);
-// @ts-expect-error XZ is required, even when the point comes from the legacy XY alias.
-footprintBounds([newXY]);
 // @ts-expect-error The caller must choose the mapping from XY to XZ.
 footprintBounds([xy]);
 // @ts-expect-error A plan must be projected first.
@@ -93,7 +72,21 @@ createSceneSync({
   { seatStates: new Map() },
   { draftId: "open-1", document: doc, geometryRevision: 1, previewSequence: 0 },
 );
-const compatibleSync: typeof createSceneSync = legacySceneSync;
-compatibleSync(target).snapshot();
 declare const request: Parameters<typeof solveAllocation>[0];
 solveAllocation(request);
+// @ts-expect-error Removed in 0.41 after migration in 0.40.
+import { type Point as oldGeometryPoint } from "@itagan/venue-engine/geometry";
+// @ts-expect-error Removed in 0.41 after migration in 0.40.
+import { type Point as oldSpacePoint } from "@itagan/venue-engine/space";
+// @ts-expect-error Removed in 0.41 after migration in 0.40.
+import { bounds as oldSpaceBounds } from "@itagan/venue-engine/space";
+// @ts-expect-error Removed in 0.41 after migration in 0.40.
+import { bounds as oldCoreBounds } from "@itagan/venue-engine/core";
+// @ts-expect-error Removed in 0.41 after migration in 0.40.
+import { editorCommand as oldCoreEditorCommand } from "@itagan/venue-engine/core";
+// @ts-expect-error Removed in 0.41 after migration in 0.40.
+import { bounds as oldInteractionBounds } from "@itagan/venue-engine/interaction";
+// @ts-expect-error Removed in 0.41 after migration in 0.40.
+import { editorCommand as oldInteractionEditorCommand } from "@itagan/venue-engine/interaction";
+// @ts-expect-error Removed in 0.41 after migration in 0.40.
+import { createSceneSync as oldProfilesCreateSceneSync } from "@itagan/venue-engine/profiles";

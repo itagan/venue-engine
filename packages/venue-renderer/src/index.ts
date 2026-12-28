@@ -16,7 +16,7 @@ import { geometry, ovalRow, world, focusViewport } from "@itagan/venue-model";
 import { VenueError } from "@itagan/venue-model/viewer";
 import {
   sameRing,
-  bounds as groupBounds,
+  selectionBounds as groupBounds,
   createInteraction,
   box,
   type Editor,

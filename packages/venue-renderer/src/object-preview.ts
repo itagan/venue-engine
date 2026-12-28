@@ -1,5 +1,5 @@
 import { Color, type Graphics } from "pixi.js";
-import { world, type Point } from "@itagan/venue-geometry";
+import { world, type PointXY } from "@itagan/venue-geometry";
 import { VenueError } from "@itagan/venue-model/viewer";
 
 /** 样式字段：颜色为 CSS 颜色串，线宽/虚线单位为屏幕 CSS 像素。 */
@@ -139,7 +139,7 @@ export function normalizePreviewShapes(
 }
 
 /** Closed ring in drawing units. */
-function ring(s: ObjectPreviewShape, scale: number): Point[] {
+function ring(s: ObjectPreviewShape, scale: number): PointXY[] {
   if (s.kind === "polygon")
     return s.points.map((p) => ({ x: p.x / scale, y: p.z / scale }));
   if (s.kind === "circle") {
@@ -165,7 +165,7 @@ function ring(s: ObjectPreviewShape, scale: number): Point[] {
 
 function dashed(
   g: Graphics,
-  points: readonly Point[],
+  points: readonly PointXY[],
   dash: number,
   gap: number,
 ) {

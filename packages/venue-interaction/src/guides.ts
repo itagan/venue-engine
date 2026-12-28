@@ -1,11 +1,11 @@
-import { world, type Point } from "@itagan/venue-geometry";
+import { world, type PointXY } from "@itagan/venue-geometry";
 type Shape = {
-  b: Point & { rotation: number };
+  b: PointXY & { rotation: number };
   w: number;
   h: number;
   cy: number;
 };
-export function box(a: Point, b: Point) {
+export function box(a: PointXY, b: PointXY) {
   const x = Math.min(a.x, b.x),
     y = Math.min(a.y, b.y),
     w = Math.abs(a.x - b.x),
@@ -15,14 +15,19 @@ export function box(a: Point, b: Point) {
     y,
     w,
     h,
-    contains: (p: Point) =>
+    contains: (p: PointXY) =>
       p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h,
   };
 }
 
 type Axis = "x" | "y";
 type Bounds = { x: [number, number]; y: [number, number] };
-export type Guide = { from: Point; to: Point; gap?: number; seam?: boolean };
+export type Guide = {
+  from: PointXY;
+  to: PointXY;
+  gap?: number;
+  seam?: boolean;
+};
 export function selectionBounds(shapes: Shape[]): Bounds {
   const x: [number, number] = [Infinity, -Infinity],
     y: [number, number] = [Infinity, -Infinity];
@@ -54,7 +59,7 @@ function line(
 export function align(
   moving: Bounds,
   targets: Bounds[],
-  delta: Point,
+  delta: PointXY,
   tolerance: number,
   only?: "x" | "y",
 ) {
@@ -103,6 +108,3 @@ export function align(
   }
   return { delta, guides };
 }
-
-/** @deprecated Use selectionBounds for drawing-plane selection. */
-export const bounds = selectionBounds;

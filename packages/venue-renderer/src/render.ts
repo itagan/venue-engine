@@ -5,7 +5,7 @@ import {
   polygonHolePoints,
   polygonPoints,
   world,
-  type Point,
+  type PointXY,
 } from "@itagan/venue-geometry";
 import {
   shouldFlipLabels,
@@ -20,7 +20,7 @@ import {
   type ViewerTheme,
 } from "./theme";
 // Pick a wide interior span so the caption stays inside sloped or concave edges.
-function caption(points: Point[], height: number) {
+function caption(points: PointXY[], height: number) {
   let best = { x: 0, y: 0, w: 0 },
     score = 0;
   for (let i = -8; i <= 8; i++) {

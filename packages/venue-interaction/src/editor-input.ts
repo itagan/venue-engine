@@ -32,6 +32,3 @@ export function constrainDrag(x: number, y: number, lock: boolean) {
   const axis = !lock ? undefined : Math.abs(x) >= Math.abs(y) ? "x" : "y";
   return { x: axis === "y" ? 0 : x, y: axis === "x" ? 0 : y, axis } as const;
 }
-
-/** @deprecated Use resolveEditorShortcut to interpret keyboard input. */
-export const editorCommand = resolveEditorShortcut;

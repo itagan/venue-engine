@@ -3,12 +3,17 @@ import { createDetailBudget } from "./detail-budget";
 import { rowRaster, type RowCacheSkipReason } from "./row-raster";
 import type { Application, Container, Graphics } from "pixi.js";
 import type { CameraContainer } from "./camera";
-import { world, fitViewport, local, type Point } from "@itagan/venue-geometry";
+import {
+  world,
+  fitViewport,
+  local,
+  type PointXY,
+} from "@itagan/venue-geometry";
 import { shouldFlipLabels, type DrawShape, type Palette } from "./shape";
 import { paintShape, paintSeatNumbers } from "./render";
 import type { ViewerLabels, ViewerRenderHooks, ViewerTheme } from "./theme";
 
-function distanceToChunk(shape: DrawShape, center: Point) {
+function distanceToChunk(shape: DrawShape, center: PointXY) {
   const box = shape.chunk?.bounds;
   if (!box) return 0; // No lower bound for unsplit geometry.
   const x = Math.max(box.minX - center.x, 0, center.x - box.maxX);
@@ -18,7 +23,7 @@ function distanceToChunk(shape: DrawShape, center: Point) {
 
 /** Chunk bounds can overlap on rotated, curved and staggered rows. Verify the
  * first candidate against the actual seat positions in competing chunks. */
-function orderByCenter<T extends DrawShape>(blocks: T[], center: Point) {
+function orderByCenter<T extends DrawShape>(blocks: T[], center: PointXY) {
   const ranked = blocks.map((block) => ({
     block,
     distance: block.list.length ? distanceToChunk(block, center) : Infinity,
@@ -90,7 +95,7 @@ export function createLayer(
   let refining = false;
   let wasMoving = false;
   let centered:
-    { source: DrawShape[]; center: Point; visible: DrawShape[] } | undefined;
+    { source: DrawShape[]; center: PointXY; visible: DrawShape[] } | undefined;
   function draw<T extends DrawShape>(
     app: Application,
     view: CameraContainer,

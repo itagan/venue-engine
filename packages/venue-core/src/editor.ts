@@ -26,7 +26,7 @@ import {
   type Kind,
   type Plan,
   type Block,
-  type Point,
+  type PointXY,
   type Override,
 } from "@itagan/venue-model";
 import { type Cell, type StateFactory, plainState } from "./state";
@@ -539,7 +539,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
         )
       : {}),
   };
-  function make(kind: Kind, p: Point) {
+  function make(kind: Kind, p: PointXY) {
     const defaults = {
       rows: {
         rows: layout.value === "linear" ? 3 : 7,

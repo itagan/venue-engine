@@ -1,4 +1,4 @@
-import type { Point } from "./index";
+import type { PointXY } from "./index";
 export type Ellipse = { a: number; b: number; start: number; end: number };
 export function ovalPoint(e: Ellipse, t: number) {
   const x = e.a * Math.sin(t),
@@ -24,7 +24,9 @@ export function ovalRow(e: Ellipse, offset: number) {
     const a = p.angle - mid.angle;
     points.push({ x, y, angle: Math.atan2(Math.sin(a), Math.cos(a)), length });
   }
-  function at(fraction: number): Point & { angle: number; parameter: number } {
+  function at(
+    fraction: number,
+  ): PointXY & { angle: number; parameter: number } {
     const d = length * fraction;
     let lo = 0,
       hi = points.length - 1;

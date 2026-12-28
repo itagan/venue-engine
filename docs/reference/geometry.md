@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 空间计算
 
-`@itagan/venue-engine/geometry` · `0.41.0-rc.1` · [使用指南](/guide/concepts) · [入口速查](/guide/api)
+`@itagan/venue-engine/geometry` · `0.41.0-rc.2` · [使用指南](/guide/concepts) · [入口速查](/guide/api)
 
 ## 运行时导出
 
@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`AlignmentGuide`、`AlignmentIndex`、`AlignmentItem`、`AlignmentSnapOptions`、`BoundsInput`、`BoxBounds`、`Ellipse`、`MinimapProjection`、`Point`、`PointXY`、`RotationPoint`、`RulerTick`、`SnapPointResult`、`SnapTranslationResult`、`SpatialBounds`、`SpatialIndex`、`SpatialItem`、`UnderlayCalibrationResult`、`VenueErrorCode`、`VenueErrorMessages`、`Viewport`、`WorldBox`
+`AlignmentGuide`、`AlignmentIndex`、`AlignmentItem`、`AlignmentSnapOptions`、`BoundsInput`、`BoxBounds`、`Ellipse`、`MinimapProjection`、`PointXY`、`RotationPoint`、`RulerTick`、`SnapPointResult`、`SnapTranslationResult`、`SpatialBounds`、`SpatialIndex`、`SpatialItem`、`UnderlayCalibrationResult`、`VenueErrorCode`、`VenueErrorMessages`、`Viewport`、`WorldBox`
 
 ## 完整声明
 

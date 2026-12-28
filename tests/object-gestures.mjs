@@ -97,19 +97,25 @@ const wallSnap = objectGesture([a], [], a, 1, false, [b])({ x: 98, y: 20 });
 assert.equal(wallSnap.change.delta.x, 100);
 assert.ok(wallSnap.guides.some((g) => g.gap > 0));
 
-import { editorCommand, constrainDrag } from "@itagan/venue-interaction";
+import {
+  resolveEditorShortcut,
+  constrainDrag,
+} from "@itagan/venue-interaction";
 assert.equal(
-  editorCommand({ key: "Z", metaKey: true, shiftKey: true }),
+  resolveEditorShortcut({ key: "Z", metaKey: true, shiftKey: true }),
   "redo",
 );
-assert.equal(editorCommand({ key: "z", ctrlKey: true }), "undo");
-assert.equal(editorCommand({ key: "Delete", isComposing: true }), undefined);
+assert.equal(resolveEditorShortcut({ key: "z", ctrlKey: true }), "undo");
 assert.equal(
-  editorCommand({ key: "Backspace", defaultPrevented: true }),
+  resolveEditorShortcut({ key: "Delete", isComposing: true }),
   undefined,
 );
 assert.equal(
-  editorCommand({ key: "a", ctrlKey: true, altKey: true }),
+  resolveEditorShortcut({ key: "Backspace", defaultPrevented: true }),
+  undefined,
+);
+assert.equal(
+  resolveEditorShortcut({ key: "a", ctrlKey: true, altKey: true }),
   undefined,
 );
 assert.deepEqual(nudgeDelta("ArrowRight", false, 3, 10), { x: 3, y: 0 });

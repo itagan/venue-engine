@@ -1,4 +1,4 @@
-import { local, world, type Point } from "@itagan/venue-geometry";
+import { local, world, type PointXY } from "@itagan/venue-geometry";
 import type { Shape } from "@itagan/venue-placement";
 import { box } from "./guides";
 
@@ -8,10 +8,10 @@ import { box } from "./guides";
  */
 export function sweepBrushSegment(
   shapes: readonly Shape[],
-  from: Point,
-  to: Point,
+  from: PointXY,
+  to: PointXY,
   brushMode: string,
-  touched: Map<string, Point & { angle: number }>,
+  touched: Map<string, PointXY & { angle: number }>,
 ): number {
   for (const { b, list, w, h, cy } of shapes) {
     if (!list.length) continue;
@@ -61,8 +61,8 @@ export function sweepBrushSegment(
  */
 export function selectIdsInBox(
   shapes: readonly Shape[],
-  from: Point,
-  to: Point,
+  from: PointXY,
+  to: PointXY,
   tool: string,
   base: readonly string[],
 ): string[] {
@@ -80,7 +80,7 @@ export function selectIdsInBox(
 /**
  * Constrain a measurement endpoint along the dominant horizontal or vertical axis.
  */
-export function lockMeasureAxis(from: Point, to: Point): Point {
+export function lockMeasureAxis(from: PointXY, to: PointXY): PointXY {
   return Math.abs(to.x - from.x) >= Math.abs(to.y - from.y)
     ? { x: to.x, y: from.y }
     : { x: from.x, y: to.y };

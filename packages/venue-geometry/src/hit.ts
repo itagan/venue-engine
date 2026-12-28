@@ -1,9 +1,9 @@
-import type { Point } from "./index";
+import type { PointXY } from "./index";
 export function createSeatLookup() {
   const cells = new WeakMap<object, Map<string, number[]>>();
-  function seatAt<T extends Point & { angle?: number }>(
+  function seatAt<T extends PointXY & { angle?: number }>(
     o: { list: T[] },
-    q: Point,
+    q: PointXY,
     half = 9,
     circle = false,
     preferNearest = false,

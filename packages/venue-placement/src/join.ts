@@ -1,10 +1,15 @@
-import { ovalRow, transform, world, type Point } from "@itagan/venue-geometry";
+import {
+  ovalRow,
+  transform,
+  world,
+  type PointXY,
+} from "@itagan/venue-geometry";
 import { fanMetrics, type Block } from "./base";
 import { overlapsFan } from "./stands";
 
 export function standEdge(b: Block, side: number) {
   const depth = (b.rows - 1) * b.step;
-  let p: Point, angle: number;
+  let p: PointXY, angle: number;
   if (b.ellipse) {
     const v = ovalRow(b.ellipse, 0).at(
       b.mirrored ? (1 - side) / 2 : (1 + side) / 2,
@@ -32,7 +37,7 @@ export function standEdge(b: Block, side: number) {
   }
   return { p, angle, at: world(b, p) };
 }
-function distance(a: Point, b: Point) {
+function distance(a: PointXY, b: PointXY) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 // Keep the pointer-down pose fixed so repeated snapping never accumulates rotation.
@@ -59,7 +64,7 @@ export function joinTargets(source: Block, blocks: Block[]) {
       y = target.at.y - d.y;
     return { target, edge, rotation, turn, x, y };
   });
-  return (pos: Point, tolerance: number) => {
+  return (pos: PointXY, tolerance: number) => {
     let best;
     for (const { target, edge, rotation, turn, x, y } of candidates) {
       const near = distance(pos, { x, y });

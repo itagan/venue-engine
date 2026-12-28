@@ -19,6 +19,9 @@ export interface SceneSyncTarget extends GeometryChecks {
    * Throw on failure. Asynchronous mounts must finish before creating a new sync. */
   replaceGeometry?(document: GeometryInput["document"]): void;
   patchMarkers(changes: Iterable<readonly [string, VenueMarker | null]>): void;
+  /** Optional authoritative replacement. If it throws, patches are blocked
+   * until a full retry or clear succeeds. Without this method even the initial
+   * snapshot uses patchSeatStates and only failed IDs need repair. */
   setSeatStates?(states: ReadonlyMap<string, SeatVisualState>): void;
   patchSeatStates(
     changes: Iterable<readonly [string, SeatVisualState | null]>,
@@ -70,7 +73,7 @@ function guarded<T extends object>(
 }
 
 /** Channels are acknowledged in order. Retry a failed patch with fresh
- * iterables or an authoritative snapshot. A failed replacement requires a full
+ * iterables or an authoritative snapshot. A failed setSeatStates replacement requires a full
  * update or clear before applying patches. Omitted channels are untouched. */
 export function createSceneSync(target: SceneSyncTarget) {
   let geometry: GeometryInput | undefined;
