@@ -184,7 +184,18 @@ export function createVisualChannel<T extends object>(
       return run(() => {
         if (replacementFailed)
           throw new VenueError("CONFLICT", "全量视觉状态写入失败，请重送全量");
-        return patch(new Map(input));
+        // Only the single-entry path is read-only. Materialize all other
+        // iterables before delivery to preserve duplicate and retry semantics.
+        return patch(
+          sendOne &&
+            !uncertain.size &&
+            input instanceof Map &&
+            input.size === 1 &&
+            input[Symbol.iterator] === Map.prototype.entries &&
+            input.entries === Map.prototype.entries
+            ? input
+            : new Map(input),
+        );
       });
     },
     update(next: Snapshot<T>) {

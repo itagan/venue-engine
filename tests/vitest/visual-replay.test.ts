@@ -355,3 +355,29 @@ it("isolates one-seat writes even when a target clears its batch before throwing
   expect(target.get("s")?.flags).toBe(1);
   expect(target).toEqual(channel.snapshot());
 });
+
+it("does not consume a caller's singleton map during repair or ignore its iterator", () => {
+  const { target, seatStates } = renderer();
+  const sync = createSceneSync(target);
+  const changes = new Map([["b", { colorKey: "green" }]]);
+  const send = target.patchSeatStates;
+  target.patchSeatStates = () => {
+    throw Error("offline");
+  };
+  expect(() => sync.seatStates.patch(new Map([["a", { flags: 1 }]]))).toThrow(
+    "offline",
+  );
+  target.patchSeatStates = send;
+  sync.seatStates.patch(changes);
+  expect([...changes.keys()]).toEqual(["b"]);
+  changes.get("b")!.colorKey = "blue";
+  expect(sync.snapshot().seatStates.get("b")?.colorKey).toBe("green");
+  Object.defineProperty(changes, Symbol.iterator, {
+    value: function* () {
+      yield ["c", { flags: 2 }];
+      yield ["c", { flags: 3 }];
+    },
+  });
+  sync.seatStates.patch(changes);
+  expect(seatStates.get("c")?.flags).toBe(3);
+});
