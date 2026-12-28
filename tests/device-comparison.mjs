@@ -25,6 +25,7 @@ function report(version, mountHitMs = 100, centerNumberMs = 100) {
         environment: { userAgent: "test", dpr: 2 },
         transition: {
           actualScale: scale,
+          firstHitMs: 80,
           hitMatches: true,
           zoomHitMatches: true,
           zoomRecoveryBusy: false,
@@ -33,6 +34,7 @@ function report(version, mountHitMs = 100, centerNumberMs = 100) {
             passed: true,
             sampledFrames: 5,
             validFrames: 2,
+            settledInk: scale === 1.64 ? 0 : 8,
             centerNumberMs: scale === 1.64 ? null : centerNumberMs,
             fullDetailMs: 200,
             sweep:
@@ -54,8 +56,9 @@ function report(version, mountHitMs = 100, centerNumberMs = 100) {
     ),
   };
 }
-const base = () => report("0.40.0"),
-  rc = (...args) => report("0.41.0-rc.1", ...args);
+assert.equal(compareDevice(report("0.40.0"), report("0.41.0")).status, "pass");
+const base = () => report("0.41.0"),
+  rc = (...args) => report("0.42.0-alpha.0", ...args);
 const a = base(),
   b = rc(111);
 assert.equal(compareDevice(a, rc(110)).status, "pass");
@@ -73,6 +76,11 @@ assert.throws(() => compareDevice(a, b));
 
 for (const mutate of [
   (r) => r.results.splice(5, 1),
+  (r) => (r.results[10].transition.labelProbe.settledInk = 0),
+  (r) => (r.results[10].transition.firstHitMs = null),
+  (r) => (r.results[5].transition.labelProbe.settledInk = 10),
+  (r) => (r.results[10].transition.labelProbe.fullDetailMs = null),
+  (r) => (r.version = "0.41.0"),
   (r) => (r.results[5].transition.labelProbe.centerNumberMs = 17),
   (r) => (r.results[10].transition.labelProbe.validFrames = 0),
   (r) => (r.results[10].transition.labelProbe.sweep[2].ink = 64),

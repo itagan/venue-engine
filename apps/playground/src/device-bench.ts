@@ -374,6 +374,9 @@ export async function measure(
     }
     return color >= 3 ? ink : null;
   }
+  const expectedVisible =
+    s.policy !== "never" && scale >= (s.probe === "pitch" ? 1.6 : 1.65);
+  let settledInk: number | null = null;
   let validFrames = 0;
   let firstHitMs: number | null = null;
   let centerNumberMs: number | null = null;
@@ -383,7 +386,7 @@ export async function measure(
     const stamp = now();
     viewportRenderedMs.push(round(stamp - start));
     if (end === undefined) return;
-    if (firstHitMs === null) {
+    if (firstHitMs === null || pixels) {
       const box = canvas.getBoundingClientRect();
       if (
         viewer.hitTest({
@@ -391,7 +394,8 @@ export async function measure(
           clientY: box.top + box.height / 2,
         }).placeId === target.id
       )
-        firstHitMs = stamp - start;
+        firstHitMs ??= stamp - start;
+      else return;
     }
     // Read the rendered surface only in dedicated probe runs. Capture before
     // the browser discards the WebGL drawing buffer.
@@ -399,18 +403,19 @@ export async function measure(
     const diag = viewer.getRenderDiagnostics();
     if (!diag) return;
     sampledFrames++;
-    if (centerNumberMs === null) {
-      const ink = readInk(pixels);
-      if (ink === null) return;
-      validFrames++;
-      if (ink >= 3) centerNumberMs = stamp - end;
-    }
+    if (Math.abs(viewer.getViewportMetrics().scale - scale) > 1e-6) return;
+    const ink = readInk(pixels);
+    if (ink === null) return;
+    validFrames++;
+    if (ink >= 3) centerNumberMs ??= stamp - end;
     if (
-      !diag.pendingChunks &&
+      diag.pendingChunks === 0 &&
       diag.detailMode !== "overview" &&
       diag.seatLabels !== "deferred"
-    )
+    ) {
+      settledInk = ink;
       fullDetailMs = stamp - end;
+    }
   });
   try {
     start = now();
@@ -533,11 +538,11 @@ export async function measure(
       });
     }
   }
-  const expectedVisible =
-    s.policy !== "never" && scale >= (s.probe === "pitch" ? 1.6 : 1.65);
   const passed =
     validFrames > 0 &&
     fullDetailMs !== null &&
+    settledInk !== null &&
+    settledInk >= 3 === expectedVisible &&
     (centerNumberMs !== null) === expectedVisible &&
     sweep.every((r) => r.hitMatches && r.ink >= 3 === r.expected);
   const elapsed = (t: number) =>
@@ -565,6 +570,7 @@ export async function measure(
           centerNumberMs,
           fullDetailMs,
           sampledFrames,
+          settledInk,
           validFrames,
           expectedVisible,
           passed,

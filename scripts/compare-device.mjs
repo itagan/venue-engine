@@ -15,13 +15,17 @@ function median(values) {
 // must still be confirmed from the operator's run log.
 export function compareDevice(...reports) {
   assert([2, 4].includes(reports.length), "需要一对或两对报告");
+  const current = reports[0].version === "0.41.0";
   const stamps = new Set();
   let context;
   const samples = reports.map(({ schema, version, results }, index) => {
     assert.equal(schema, 1);
-    if (index % 2 === 0) assert.equal(version, "0.40.0");
+    if (index % 2 === 0) assert.equal(version, current ? "0.41.0" : "0.40.0");
     else {
-      assert.match(version, /^0\.41\.0(?:-[\w.-]+)?$/);
+      assert.match(
+        version,
+        current ? /^0\.42\.0(?:-[\w.-]+)?$/ : /^0\.41\.0(?:-[\w.-]+)?$/,
+      );
       assert.equal(version, reports[1].version);
     }
     const quick = [],
@@ -72,6 +76,20 @@ export function compareDevice(...reports) {
             sample.validFrames <= sample.sampledFrames,
           "缺少有效中心像素，请使用同版设备页重采",
         );
+        if (current) {
+          const ink = sample.settledInk;
+          assert(
+            Number.isInteger(ink) &&
+              ink >= 0 &&
+              ink <= 61 &&
+              ink >= 3 === scale >= 1.65,
+            "收敛帧座号像素异常",
+          );
+          assert(
+            Number.isFinite(t.firstHitMs) && t.firstHitMs > 0,
+            "缺少中心命中",
+          );
+        }
         const { centerNumberMs: center, fullDetailMs: full } = sample;
         assert(Number.isFinite(full) && full > 0, "详情未恢复");
         assert(
