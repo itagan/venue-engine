@@ -49,6 +49,8 @@ export interface DrawShape {
     band: string;
     tint?: string;
     opacity?: number;
+    numberPitch?: number;
+    suppressNumber?: boolean;
     num: number | string;
     autoRow: string;
     rowLabel?: string;
@@ -62,6 +64,9 @@ export interface DrawShape {
   h: number;
   cy: number;
   handle?: Point;
+  pitchScale?: number;
+  pitchRevision?: number;
+  hasNumbers?: boolean;
   visualRevision?: number;
   joined?: boolean;
 }

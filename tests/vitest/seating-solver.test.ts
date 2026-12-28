@@ -159,8 +159,8 @@ it("rechecks all four input versions and rejects malformed worker replies", asyn
     { unassigned: null },
   ]) {
     const bad = malformed === null ? null : { ...preview, ...malformed };
-    expect(() => validatePreview(request, bad as unknown as typeof preview)).toThrow(
-      expect.objectContaining({ code: "SOLVER_ERROR" }),
-    );
+    expect(() =>
+      validatePreview(request, bad as unknown as typeof preview),
+    ).toThrow(expect.objectContaining({ code: "SOLVER_ERROR" }));
   }
 });

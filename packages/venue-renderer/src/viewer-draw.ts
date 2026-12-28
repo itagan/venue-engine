@@ -50,6 +50,7 @@ export interface ViewerFrameContext {
   holdOverview: boolean;
   requestFrame(): void;
   hideNumbers: boolean;
+  pitch?: { show: number; hide: number };
   lodDetailLabelMinScale: number;
   lodOverlayLabelMinScale: number;
   lodRasterMaxScale: number;
@@ -108,7 +109,9 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
     (ctx.floorSeatCount.get(floor) ?? 0) >= ctx.lodOverviewMinSeats &&
     (ctx.holdOverview || scale < ctx.lodOverviewMaxScale);
   const region = `${scale}|${Math.floor(-view.x / ctx.overscan)}|${Math.floor(-view.y / ctx.overscan)}|${Math.floor((app.screen.width - view.x) / ctx.overscan)}|${Math.floor((app.screen.height - view.y) / ctx.overscan)}\0${floor}`;
-  const detail = !ctx.hideNumbers && scale + 1e-8 >= ctx.lodDetailLabelMinScale;
+  const detail =
+    !ctx.hideNumbers &&
+    (!!ctx.pitch || scale + 1e-8 >= ctx.lodDetailLabelMinScale);
   const drawKey = `${ctx.paletteVersion}|${ctx.contentRevision}|${overviewMode}|${detail}|${ctx.moving}|${ctx.deferNumbers}|${region}`;
   // Immediate focus/fit retains synchronous detail for callers applying a patch next frame.
   if (overviewMode) cache.restoringDetail = ctx.holdOverview;
@@ -128,6 +131,7 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
             painted: 0,
             pending: 0,
             labelsDeferred: false,
+            eligible: false,
             rowTextureWrites: 0,
             rowTextureWritePixels: 0,
           }
@@ -147,6 +151,8 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
         ctx.lodRasterMaxScale,
         ctx.themeVersion,
         {
+          pitch: ctx.pitch,
+          fallback: ctx.lodDetailLabelMinScale,
           incremental: progressive && blocks.length > 6,
           moving: ctx.moving,
           settleNumbers: ctx.settleNumbers,
@@ -287,13 +293,14 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
           : rowRasterChunks
             ? "rowRaster"
             : "vector";
-    const seatLabels = !detail
-      ? "hidden"
-      : hasOverview || metrics?.labelsDeferred
-        ? "deferred"
-        : rowRasterChunks || vectorChunks
-          ? "visible"
-          : "hidden";
+    const seatLabels =
+      !detail || (ctx.pitch && metrics && !metrics.eligible && !hasOverview)
+        ? "hidden"
+        : hasOverview || metrics?.labelsDeferred
+          ? "deferred"
+          : rowRasterChunks || vectorChunks
+            ? "visible"
+            : "hidden";
     diagnostics.lastFrame = Object.freeze({
       detailMode,
       seatLabels,

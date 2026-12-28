@@ -572,6 +572,7 @@
         "ExtensionValue",
         "FloorChangeField",
         "FloorDiffEntry",
+        "GeometryInput",
         "MarkerAnchor",
         "MarkerOptions",
         "MarkerStyle",

@@ -1,7 +1,7 @@
 // Size + relative-performance budgets. Run after `npm run build`.
 //   node tests/budgets.mjs          check against reviews/budgets.json
 //   node tests/budgets.mjs --write  refresh baseline (review the diff before committing)
-// Sizes: transitive gzip bytes per entry, +10% tolerance. Perf: median ms divided by a CPU
+// Sizes: transitive gzip bytes per entry, +4% over verified 0.40 artifacts. Perf: median ms divided by a CPU
 // calibration loop (machine-independent ratio), 3x tolerance, so it only catches real regressions.
 import assert from "node:assert/strict";
 import { dirname, resolve } from "node:path";
@@ -143,8 +143,8 @@ if (process.argv.includes("--write")) {
   }
   const errors = [];
   for (const [k, v] of Object.entries(sizes)) {
-    if (v > base.sizes[k] * 1.1)
-      errors.push(`size ${k}: ${v} > ${base.sizes[k]} +10%`);
+    if (v > base.sizes[k] * 1.04)
+      errors.push(`size ${k}: ${v} > ${base.sizes[k]} +4%`);
   }
   for (const [k, v] of Object.entries(perf))
     if (v > base.perf[k] * 3)

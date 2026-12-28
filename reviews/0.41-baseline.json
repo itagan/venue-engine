@@ -262,5 +262,21 @@
       "maxInterval": 18,
       "finalLabels": "visible"
     }
-  ]
+  ],
+  "sizes": {
+    ".": 27200,
+    "./core": 50345,
+    "./editor": 60207,
+    "./viewer": 48403,
+    "./profiles": 58057,
+    "./geometry": 6806,
+    "./objects": 49295,
+    "./layout": 20480,
+    "./interaction": 12290,
+    "./scene": 36182,
+    "./space": 4935,
+    "./routing": 13090,
+    "@itagan/venue-three": 21849,
+    "@itagan/venue-seating": 19706
+  }
 }

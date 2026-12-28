@@ -138,7 +138,7 @@ export function rowRaster(bytes: number, compact: boolean) {
           seat: s,
           color: fillColor,
           alpha: seatAlpha,
-          showNumber: detail,
+          showNumber: detail && !s.suppressNumber,
           ctx,
         })
       ) {
@@ -213,7 +213,7 @@ export function rowRaster(bytes: number, compact: boolean) {
       for (const s of list) {
         if (
           customDrawn?.has(s.id) ||
-          (!s.companion && (!detail || s.accessible))
+          (!s.companion && (!detail || s.suppressNumber || s.accessible))
         )
           continue;
         ctx.fillStyle = s.companion

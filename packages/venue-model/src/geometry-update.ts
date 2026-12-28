@@ -45,6 +45,7 @@ export function stageGeometry(
     if (geometryRevision !== undefined) {
       if (checks.onGeometryMismatch)
         checks.onGeometryMismatch(draftId, geometryRevision);
+      // eslint-disable-next-line no-console -- strict diagnostics without a host reporter
       else console.warn("几何数据与修订号不一致", draftId, geometryRevision);
     }
   }

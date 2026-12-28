@@ -20,6 +20,7 @@ import { cacheLimits, resolveRenderResolution } from "./cache-budget";
 export type { CacheBudget } from "./cache-budget";
 import { validateLayers } from "./viewer-layers";
 export type { LayerVisibility, WorldLayerOptions } from "./viewer-layers";
+import { resolvePitch } from "./seat-pitch";
 import { validateLabelMotion } from "./viewer-motion";
 import { mergeViewerTheme } from "./theme";
 import {
@@ -241,6 +242,7 @@ export function resolveSceneConfig(
     const lod = { ...config.lod, ...next.lod };
     const motion = next.lod?.hideSeatLabelsDuring;
     validateLabelMotion(motion);
+    resolvePitch(lod.seatLabelPitch);
     if (motion)
       lod.hideSeatLabelsDuring = {
         ...config.lod?.hideSeatLabelsDuring,
@@ -288,7 +290,8 @@ export function resolveSceneConfig(
       (v) => v !== undefined && (!Number.isSafeInteger(v) || v < 1),
     ) ||
     Object.entries(config.lod!).some(([key, v]) => {
-      if (key === "hideSeatLabelsDuring") return false; // validated per layer before merging
+      if (key === "hideSeatLabelsDuring" || key === "seatLabelPitch")
+        return false; // validated per layer before merging
       if (key === "seatLabelPolicy")
         return !["auto", "settle", "never"].includes(v as string);
       if (key === "deferDetailDuringTransition") return typeof v !== "boolean";

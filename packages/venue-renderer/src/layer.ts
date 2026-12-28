@@ -1,3 +1,4 @@
+import { pitchVisible } from "./seat-pitch";
 import { createDetailBudget } from "./detail-budget";
 import { rowRaster } from "./row-raster";
 import type { Application, Container, Graphics } from "pixi.js";
@@ -50,6 +51,7 @@ export interface DetailDiagnostics {
   painted: number;
   pending: number;
   labelsDeferred: boolean;
+  eligible: boolean;
   rowTextureWrites: number;
   rowTextureWritePixels: number;
 }
@@ -78,6 +80,7 @@ export function createLayer(
       node: Container;
       resolution: number;
       numbers?: Container;
+      pitchRevision?: number;
     }
   >();
 
@@ -101,12 +104,16 @@ export function createLayer(
     rasterMaxScale = 4,
     themeVersion = 0,
     {
+      pitch,
+      fallback = 1.65,
       incremental = false,
       moving = false,
       settleNumbers = false,
       deferNumbers = false,
       diagnostics,
     }: {
+      pitch?: { show: number; hide: number };
+      fallback?: number;
       incremental?: boolean;
       moving?: boolean;
       settleNumbers?: boolean;
@@ -227,6 +234,7 @@ export function createLayer(
         }
       }
     }
+    const allowNumbers = detail;
     queue.forEach((o) => {
       const b = o.b;
       const cacheId = o.chunk?.key ?? b.id;
@@ -238,6 +246,10 @@ export function createLayer(
         return;
       }
       showSet.add(cacheId);
+      const detail =
+        allowNumbers &&
+        (!pitch || pitchVisible(o, view.scale.x, pitch, fallback));
+      if (diagnostics && detail && o.list.length) diagnostics.eligible = true;
       const clip =
         !o.chunk &&
         o.list.length >= 1000 &&
@@ -273,6 +285,11 @@ export function createLayer(
       const hadNumbers = !!entry?.numbers;
       const separate = splitNumbers && !!o.chunk;
       const baseDetail = detail && !separate;
+      if (separate && entry && entry.pitchRevision !== o.pitchRevision) {
+        entry.numbers?.destroy({ children: true });
+        entry.numbers = undefined;
+        entry.pitchRevision = o.pitchRevision;
+      }
       // A round trip can end a few ulps above an integer density.
       const resolution = !o.chunk
         ? 0
@@ -287,6 +304,7 @@ export function createLayer(
         !entry ||
         entry.shape !== o ||
         entry.key !== key ||
+        (!separate && entry.pitchRevision !== o.pitchRevision) ||
         entry.revision !== o.visualRevision ||
         entry.shape.b.parts !== o.b.parts ||
         entry.shape.b.polygon !== o.b.polygon ||
@@ -396,6 +414,7 @@ export function createLayer(
           shape: o,
           key,
           revision: o.visualRevision,
+          pitchRevision: o.pitchRevision,
         };
         cache.set(cacheId, entry);
         onPaint?.(b.id, o.list.length);
