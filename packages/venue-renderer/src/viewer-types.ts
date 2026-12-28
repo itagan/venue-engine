@@ -115,6 +115,9 @@ export interface FitOptions {
 }
 
 export interface ProjectRowRailOptions {
+  /** Default row-center. Other modes choose the visible seat nearest a viewport edge or container-local CSS x. */
+  anchor?:
+    "row-center" | "viewport-left" | "viewport-right" | { screenX: number };
   /** 指定楼层 ID，默认使用当前激活楼层 */
   floorId?: string;
   /** 可选仅统计指定区块/看台（entityId）内的座位排 */
@@ -135,9 +138,9 @@ export interface ProjectRowRailOptions {
 export interface ProjectedRowRailItem {
   /** 排号文本（如 "1"、"A"） */
   rowLabel: string;
-  /** 该排中心点在画布容器内的屏幕 X 坐标（CSS px） */
+  /** 排号锚点（默认整排中心）在画布容器内的屏幕 X 坐标（CSS px） */
   screenX: number;
-  /** 该排中心点在画布容器内的屏幕 Y 坐标（CSS px） */
+  /** 排号锚点（默认整排中心）在画布容器内的屏幕 Y 坐标（CSS px） */
   screenY: number;
   /** 该排最左端座位中心在画布容器内的屏幕 X 坐标（CSS px） */
   minScreenX: number;

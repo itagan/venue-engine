@@ -8,6 +8,7 @@ import type { EntityRegistry } from "./entity-registry";
 export function projectDocument(
   doc: VenueDocument,
   entityRegistry?: EntityRegistry,
+  showRowLabels = true,
 ) {
   const scale = doc.presentation?.metersPerUnit ?? 0.03;
   if (!Number.isFinite(scale) || scale <= 0)
@@ -59,7 +60,7 @@ export function projectDocument(
       layout: v?.fan ? "fan" : undefined,
       stadiumId: v?.stadium ? e.id : undefined,
       flipLabels: !!(v?.stadium || v?.fan),
-      showRowLabels: !v?.stadium,
+      showRowLabels: showRowLabels && !v?.stadium,
     };
     // Outlines already include mirroring. Invert it before normalizing to local units.
     if (e.outline?.length) {

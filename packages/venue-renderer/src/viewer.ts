@@ -1,3 +1,4 @@
+import { projectViewerRowRail } from "./viewer-row-rail";
 export type { Palette as ViewerPalette } from "./shape";
 import { resolveRenderResolution } from "./cache-budget";
 export type { RowCacheSkipReason } from "./row-raster";
@@ -56,11 +57,7 @@ import {
 import { createViewerPointerEvents } from "./viewer-hover";
 import { createViewerEvents } from "./viewer-events";
 export { createSeatOverlaySync } from "./viewer-events";
-import {
-  groupRoutesByFloor,
-  projectViewerLabels,
-  projectViewerRowRail,
-} from "./viewer-labels";
+import { groupRoutesByFloor, projectViewerLabels } from "./viewer-labels";
 import { resolvePitch, indexPitch } from "./seat-pitch";
 import { seatLabelMotion, paintBudget } from "./viewer-motion";
 import { renderViewerFrame, type ViewerDiagnosticsState } from "./viewer-draw";
@@ -163,6 +160,7 @@ export function createPixiViewer(
   const { floors, scale: metersPerUnit } = projectDocument(
     data,
     options.entityRegistry,
+    options.lod?.showRowLabels,
   );
   const chunkPaintBudgetMs = paintBudget(options.lod?.chunkPaintBudgetMs);
   const pitch = resolvePitch(options.lod?.seatLabelPitch);
@@ -921,6 +919,8 @@ export function createPixiViewer(
     projectRowRail(opts?: ProjectRowRailOptions): ProjectedRowRailItem[] {
       if (!view) return [];
       return projectViewerRowRail({
+        anchor: opts?.anchor,
+        screenWidth: app.screen.width,
         floor: opts?.floorId ?? floor,
         entityId: opts?.entityId,
         filter: opts?.filter,

@@ -398,7 +398,7 @@ export function paintShape(
         s.autoRow,
         s.x + offset * Math.cos(a),
         selection.has(b.id) && Math.abs(labelY - top) < 7 ? top - 8 : labelY,
-        "#536c70",
+        theme?.rowLabelColor ?? "#536c70",
         10,
         17,
       );

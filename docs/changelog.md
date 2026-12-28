@@ -2,6 +2,12 @@
 
 所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
 
+## [0.42.0-rc.2] 离线测试候选版
+
+- 在缺少 randomUUID 的环境中用 getRandomValues 生成 UUID v4，兼容局域网 HTTP 编辑器。
+- 新增 lod.showRowLabels 和 theme.rowLabelColor，可独立控制画布内自动排号。
+- projectRowRail 支持视口左右边缘及自定义 CSS 横坐标，默认沿用整排中心。
+
 ## [0.42.0-rc.1] 离线测试候选版
 
 - 统一中心座号像素、完整恢复与逐帧性能的测量口径。对照基线为 0.41.0。

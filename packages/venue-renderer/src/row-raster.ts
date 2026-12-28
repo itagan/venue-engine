@@ -208,7 +208,7 @@ export function rowRaster(bytes: number, compact: boolean) {
       if (bakeRows) {
         ctx.save();
         ctx.font = `500 10px ${fontFamily}`;
-        ctx.fillStyle = "#536c70";
+        ctx.fillStyle = theme?.rowLabelColor ?? "#536c70";
         for (const s of list) {
           if (s.skipRowLabel || !s.autoRow) continue;
           ctx.save();

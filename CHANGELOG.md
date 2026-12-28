@@ -2,6 +2,12 @@
 
 本文档记录 `@itagan/venue-engine` 与 `@itagan/venue-three` 各轮迭代的核心变更。历史评审与验证报告保留在 `reviews/` 目录中，原始性能采样见 `reviews/sdk-*-metrics.json`。`*-local.0` 版本均为本地验证版本，未发布至 npm；`0.11.0-alpha.0` 为已发布的首个预发布版本（dist-tag `alpha`）。
 
+## [0.42.0-rc.2] 离线测试候选版
+
+- 在缺少 randomUUID 的环境中用 getRandomValues 生成 UUID v4，兼容局域网 HTTP 编辑器。
+- 新增 lod.showRowLabels 和 theme.rowLabelColor，可独立控制画布内自动排号。
+- projectRowRail 支持视口左右边缘及自定义 CSS 横坐标，默认沿用整排中心。
+
 ## [0.42.0-rc.1] 离线测试候选版
 
 - 统一中心座号像素、完整恢复与逐帧性能的测量口径。对照基线为 0.41.0。

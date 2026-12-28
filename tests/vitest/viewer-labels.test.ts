@@ -1,9 +1,9 @@
+import { projectViewerRowRail } from "../../packages/venue-renderer/src/viewer-row-rail";
 import { describe, expect, it } from "vitest";
 import {
   computeFocusFrame,
   groupRoutesByFloor,
   projectViewerLabels,
-  projectViewerRowRail,
   resolveFocusSeatFrame,
 } from "../../packages/venue-renderer/src/viewer-labels";
 
@@ -550,6 +550,7 @@ describe("resolveFocusSeatFrame & groupRoutesByFloor", () => {
       },
     ];
     const items = projectViewerRowRail({
+      screenWidth: 400,
       floor: "f1",
       scale: 2,
       screenHeight: 400,
@@ -593,6 +594,7 @@ describe("resolveFocusSeatFrame & groupRoutesByFloor", () => {
       },
     ];
     const centerItems = projectViewerRowRail({
+      screenWidth: 400,
       floor: "f1",
       entityId: "center",
       scale: 1,
@@ -650,4 +652,90 @@ describe("resolveFocusSeatFrame & groupRoutesByFloor", () => {
     // Seat overlay and feature overlap near (100, 100); feature wins via priorityOrder
     expect(labels.map((l) => l.id)).toEqual(["feat-1"]);
   });
+});
+
+describe("viewport row anchors", () => {
+  const seats = [
+    [-100, 300],
+    [70, 19],
+    [20, 33],
+    [50, 25],
+    [9, -1],
+    [102, 10],
+  ].map(([x, z], i) => ({
+    id: String(i),
+    floorId: "f",
+    entityId: "b",
+    rowLabel: "A",
+    position: { x, z, y: 0 },
+  }));
+  const ctx = {
+    floor: "f",
+    screenWidth: 100,
+    screenHeight: 50,
+    scale: 1,
+    metersPerUnit: 1,
+    seats: seats as never,
+    placeOwner: new Set(seats.map((s) => s.id)),
+    toGlobal: (p: { x: number; y: number }) => p,
+  };
+  it("keeps the row center by default, even if the center is off screen", () => {
+    expect(projectViewerRowRail(ctx)).toEqual(
+      projectViewerRowRail({ ...ctx, anchor: "row-center" }),
+    );
+    const left = projectViewerRowRail({ ...ctx, anchor: "viewport-left" })[0];
+    expect(left).toMatchObject({ screenX: 20, screenY: 33, seatCount: 6 });
+    expect(left.worldCenter.z).toBeGreaterThan(50);
+    expect(
+      projectViewerRowRail({ ...ctx, anchor: "viewport-right" })[0],
+    ).toMatchObject({ screenX: 70, screenY: 19 });
+    expect(
+      projectViewerRowRail({ ...ctx, anchor: { screenX: 45 } })[0],
+    ).toMatchObject({ screenX: 50, screenY: 25 });
+  });
+  it("tracks pan, excludes filtered and offscreen seats, and rejects invalid CSS coordinates", () => {
+    const anchor = "viewport-left" as const;
+    const pan = (dx: number) =>
+      projectViewerRowRail({
+        ...ctx,
+        anchor,
+        toGlobal: ({ x, y }) => ({ x: x + dx, y }),
+      });
+    expect(pan(-21)[0]).toMatchObject({ screenX: 29, screenY: 25 });
+    expect(pan(-200)).toEqual([]);
+    expect(
+      projectViewerRowRail({ ...ctx, anchor, filter: (s) => s.id !== "2" })[0]
+        .screenX,
+    ).toBe(50);
+    expect(() =>
+      projectViewerRowRail({ ...ctx, anchor: { screenX: NaN } }),
+    ).toThrow(expect.objectContaining({ code: "INVALID_ARGUMENT" }));
+  });
+});
+
+it("projects a custom rail with a bounded number of camera transforms", () => {
+  const seats = Array.from({ length: 10000 }, (_, i) => ({
+    id: String(i),
+    floorId: "f",
+    entityId: i < 5000 ? "a" : "b",
+    rowLabel: "A",
+    position: { x: i, z: (i % 2) + 2 },
+  }));
+  let calls = 0;
+  const [item] = projectViewerRowRail({
+    anchor: { screenX: 72 },
+    scale: 2,
+    metersPerUnit: 0.5,
+    floor: "f",
+    screenWidth: 120,
+    screenHeight: 80,
+    seats: seats as never,
+    placeOwner: new Set(seats.map((s) => s.id)),
+    toGlobal: ({ x, y }) => {
+      calls++;
+      return { x: x * 2 - 4, y: y * 2 + 12 };
+    },
+  });
+  expect(item).toMatchObject({ screenX: 72, screenY: 24 });
+  expect(calls).toBeLessThan(10);
 });

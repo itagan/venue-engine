@@ -334,7 +334,8 @@ export function resolveSceneConfig(
         return false; // validated per layer before merging
       if (key === "seatLabelPolicy")
         return !["auto", "settle", "never"].includes(v as string);
-      if (key === "deferDetailDuringTransition") return typeof v !== "boolean";
+      if (key === "deferDetailDuringTransition" || key === "showRowLabels")
+        return typeof v !== "boolean";
       return typeof v !== "number" || !Number.isFinite(v) || v < 0;
     }) ||
     Object.values(config.gesture!).some((v) => !Number.isFinite(v) || v < 0) ||

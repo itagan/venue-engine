@@ -23,6 +23,8 @@ export interface ViewerTheme {
   selectionIconColor?: string;
   tableFill?: string;
   tableStroke?: string;
+  /** Automatic row labels only. Defaults to #536c70. */
+  rowLabelColor?: string;
   tableLabelColor?: string;
   standingLabelColor?: string;
   noteFill?: string;
@@ -96,6 +98,8 @@ export interface ViewerLabels {
 }
 
 export interface ViewerLodOptions {
+  /** Set false to suppress automatic in-canvas row labels. Keeps explicit labels and row rail projection. */
+  showRowLabels?: boolean;
   overviewMinSeats?: number;
   overviewMaxScale?: number;
   detailLabelMinScale?: number;

@@ -497,3 +497,24 @@ const actualScale = viewer.getViewportMetrics().scale;
 ```
 
 `focusSeat` 的 `minScale` 是下限。`viewer.scale(k)` 立即调整相机，受相机上下限约束。以 `actualScale` 核实结果，避免使用四舍五入的 `zoom` 百分比计算。相机变化后座号可能仍在分帧恢复，检查像素时应在渲染后的 `onViewportChange` 回调内读取，并核对中心命中和待绘分块。
+
+## 画布内自动排号与外部排号条
+
+```ts
+const viewer = createSceneViewer(doc, {
+  lod: { showRowLabels: true, seatLabelPolicy: "settle" },
+  theme: { rowLabelColor: "#536c70" },
+});
+
+// 挂载后，在视口变化时重新读取。宿主决定排号条的布局与样式。
+const left = viewer.projectRowRail({ anchor: "viewport-left" });
+const right = viewer.projectRowRail({ anchor: "viewport-right" });
+const custom = viewer.projectRowRail({ anchor: { screenX: 36 } });
+viewer.patchAppearance({ theme: { rowLabelColor: "#c3d4df" } });
+```
+
+- `lod.showRowLabels` 是创建时配置。默认沿用区块显隐和拼接去重规则。设为 false 仅隐藏自动排号，保留显式自定义文字、座号、无障碍信息、命中与外部投影。仅需外部排号条时可关闭画布内排号。
+- `theme.rowLabelColor` 默认为 `#536c70`，对矢量和行纹理都生效。座位数字颜色单独使用 `theme.seat.labelColor`。
+- `projectRowRail()` 默认 `row-center`。另三种锚点在同一排中选择中心位于视口内、横坐标最接近目标的座位。左右边缘为 0 和画布宽度，自定义 `screenX` 是相对画布左侧的 CSS 像素，无需乘 DPR。距离相同取输入顺序靠前的座位。无可见中心的排不返回，非有限自定义坐标抛出 INVALID_ARGUMENT。
+- `screenX` 和 `screenY` 表示选定锚点，按锚点 Y 排序。`worldCenter`、横向范围和席数仍对应过滤后的整排。同名排默认合并，使用 `entityId`、`filter` 或 `formatRowLabel` 自定义分组。平移缩放后应重新投影，宿主仍可将排号条固定在任意 CSS 位置。
+- 0.41 和 0.42 RC.1 回退时移除新配置，外部排号条恢复到默认整排中心。没有文档格式迁移。

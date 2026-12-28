@@ -936,6 +936,138 @@ try {
   });
   assert.deepEqual(featurePick.hiddenHit, {});
 
+  // Simulate LAN HTTP without installing an application polyfill.
+  const ids = await page.evaluate(
+    async (url) => {
+      const { block, splitGrid, resetSeatIds, seatId } = await import(url);
+      const original = Object.getOwnPropertyDescriptor(crypto, "randomUUID");
+      Object.defineProperty(crypto, "randomUUID", {
+        value: undefined,
+        configurable: true,
+      });
+      try {
+        const a = block("rows", "A", 0, 0, "a", { rows: 2, cols: 4 });
+        const copy = structuredClone(a);
+        resetSeatIds(copy);
+        const parts = JSON.parse(JSON.stringify(splitGrid(a, 2)));
+        if (seatId(parts[1], "0-0") !== seatId(a, "0-2"))
+          throw Error("lost original seat ID");
+        return [
+          a.id,
+          a.seatNamespace,
+          copy.seatNamespace,
+          parts[1].id,
+          ...parts.map((p) => p.seatNamespace),
+        ];
+      } finally {
+        if (original) Object.defineProperty(crypto, "randomUUID", original);
+        else delete crypto.randomUUID;
+      }
+    },
+    "/@fs" + resolve("packages/venue-engine/dist/core.js"),
+  );
+  assert.equal(new Set(ids).size, ids.length);
+  for (const id of ids)
+    assert.match(
+      id,
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+
+  const countInk = async () => {
+    const shot = await page.screenshot({
+      clip: { x: 0, y: 0, width: 300, height: 300 },
+    });
+    return page.evaluate(async (data) => {
+      const image = new Image();
+      image.src = "data:image/png;base64," + data;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 300;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(image, 0, 0);
+      const pixels = ctx.getImageData(0, 0, 300, 300).data;
+      let red = 0,
+        blue = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] > 180 && pixels[i + 1] < 90 && pixels[i + 2] < 90) red++;
+        if (pixels[i] < 90 && pixels[i + 1] < 90 && pixels[i + 2] > 180) blue++;
+      }
+      return { red, blue };
+    }, shot.toString("base64"));
+  };
+  for (const mode of [
+    "vector",
+    "raster",
+    "rotated",
+    "curved",
+    "hidden",
+    "hidden-raster",
+  ]) {
+    const stats = await page.evaluate(async (mode) => {
+      const { doc, createSceneViewer, waitRaf } = window.__custom;
+      const host = document.getElementById("host");
+      host.replaceChildren();
+      const entity = {
+        ...doc.entities[0],
+        width: 4,
+        height: 1,
+        rotation: mode === "rotated" ? 30 : 0,
+      };
+      const seats = Array.from({ length: 4 }, (_, i) => ({
+        ...doc.seats[0],
+        id: "row" + i,
+        rowLabel: "A",
+        autoRow: "A",
+        rowIndex: 0,
+        columnIndex: i,
+        seatLabel: String(i + 1),
+        position: {
+          x: i - 1,
+          y: 0,
+          z: mode === "curved" ? (i - 1) ** 2 * 0.2 : 0,
+        },
+      }));
+      const v = createSceneViewer(
+        { ...doc, entities: [entity], seats, underlays: [] },
+        {
+          profile: "compact",
+          diagnostics: true,
+          chunkSize: mode.includes("raster") ? 2 : 256,
+          lod: {
+            showRowLabels: !mode.startsWith("hidden"),
+            seatLabelPolicy: "settle",
+          },
+          theme: { rowLabelColor: "#ff0000", background: "#ffffff" },
+        },
+      );
+      window.rowViewer = v;
+      await v.mount(host);
+      v.focusSeat("row1", { minScale: 2, durationMs: 0 });
+      await waitRaf();
+      const rail = v.projectRowRail({ anchor: "viewport-left" });
+      const hit = v.hitTest({ clientX: 150, clientY: 150 });
+      return { hit: hit.placeId, rail, diag: v.getRenderDiagnostics() };
+    }, mode);
+    assert.equal(stats.hit, "row1", mode);
+    assert.equal(stats.rail[0].rowLabel, "A");
+    if (mode.includes("raster"))
+      assert.ok(stats.diag.rowRasterChunks > 0, JSON.stringify(stats));
+    const before = await countInk();
+    assert.equal(
+      before.red > 0,
+      !mode.startsWith("hidden"),
+      JSON.stringify({ mode, before, stats }),
+    );
+    await page.evaluate(async () => {
+      window.rowViewer.patchAppearance({ theme: { rowLabelColor: "#0000ff" } });
+      await window.__custom.waitRaf();
+    });
+    const after = await countInk();
+    assert.equal(after.red, 0);
+    assert.equal(after.blue > 0, !mode.startsWith("hidden"), mode);
+    await page.evaluate(() => window.rowViewer.destroy());
+  }
+
   assert.deepEqual(errors, []);
 
   console.log("viewer-customize-e2e tests passed", {
