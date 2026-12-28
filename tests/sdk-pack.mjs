@@ -449,9 +449,48 @@ try {
  const restoredState=incoming.snapshot();
  if(!restoredViewer.projectMarkers().some(m=>m.id==="state")||
    restoredState.seatStates.get(id)?.flags!==2||restoredState.seatOverlays.get(id)?.label!=="A")throw Error("2D visual replay mismatch");
+ // 24 more physical round trips. Retain only the latest synchronizer
+ // snapshot, including changes to the non-rendering channel in Three.
+ let carry=incoming.snapshot();
  incoming.clear();
  if(restoredViewer.projectMarkers().length)throw Error("2D marker remained after clear");
  restoredViewer.destroy();
+ const frames=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+ const memory:number[]=[];
+ for(let turn=2;turn<=25;turn++){
+   const model=mountThreeVenue(container,doc);
+   try{
+     const sync=createSceneSync(model);
+     sync.update(carry);
+     if(sync.seatOverlays!==undefined)throw Error("unexpected overlay adapter");
+     model.fit(false);
+     await frames();
+     if(!model.projectMarkers().some(m=>m.id==="state"))throw Error("lost marker in Three");
+     sync.patch({seatStates:[[id,{flags:turn}]],seatOverlays:[[id,turn%2?{label:String(turn)}:null]]});
+     carry=sync.snapshot();
+   }finally{
+     model.dispose();
+     const m=model.renderer.info.memory;
+     memory.push(m.geometries+m.textures);
+   }
+   if(container.querySelector("canvas"))throw Error("3D canvas retained");
+   const flat=createSceneViewer(snapshot,{profile:"high-density"});
+   try{
+     await flat.mount(container);
+     const sync=createSceneSync(flat);
+     sync.update(carry);
+     flat.focusSeat(id);
+     await frames();
+     carry=sync.snapshot();
+     if(!flat.projectMarkers().some(m=>m.id==="state")||
+        carry.seatStates.get(id)?.flags!==turn||
+        carry.seatOverlays.get(id)?.label!==(turn%2?String(turn):undefined))
+       throw Error("visual roundtrip failed at "+turn);
+   }finally{flat.destroy()}
+   if(container.querySelector("canvas"))throw Error("2D canvas retained");
+ }
+ if(memory.some(n=>n>memory[0]))throw Error("Three resources grew after disposal: "+memory);
+ document.body.dataset.roundtrips=JSON.stringify({turns:25,memory});
  // Standalone document with room bounds and spatial features (no authoring parameters).
  const origin={x:0,y:1,z:0};
  const room:VenueRoomBounds={width:20,depth:16,height:6,origin:"northwest-floor"};
@@ -534,7 +573,6 @@ try {
  const started=performance.now();
  let warnings=0
  const big=createPixiViewer(large,{chunkSize:128,textureWarningBytes:5000000,onTexturePressure:()=>warnings++,onPaint:(_,n)=>{if(n>0&&rendered.length<200)rendered.push(n)}});
- const frames=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  await big.mount(container);await frames();
  const load=performance.now()-started;
  const budget=big.textureBudget()
@@ -960,6 +998,9 @@ try {
   assert.deepEqual(errors, []);
   const metrics = await page.evaluate(() => document.body.dataset.bench);
   console.log("viewer metrics", metrics);
+  const replay = await page.evaluate(() => document.body.dataset.roundtrips);
+  assert.equal(JSON.parse(replay).turns, 25);
+  console.log("Packed visual round trips", replay);
   if (url.searchParams.has("mobile"))
     assert.deepEqual(JSON.parse(metrics).buffer, [390, 760]);
   if (process.env.VENUE_GATE === "1") {
