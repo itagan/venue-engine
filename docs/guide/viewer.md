@@ -5,6 +5,22 @@
 - **无界面查询索引**：`createViewer(doc)`（从 `@itagan/venue-engine` 或 `@itagan/venue-engine/scene` 导入），零渲染依赖，可在 Node.js 中运行。
 - **PixiJS 高性能查看器**：`createPixiViewer(doc, options?)`（从 `@itagan/venue-engine/viewer` 导入），内置均匀网格索引、总览/详情 LOD 分块缓存、WebGL 分片上传、上下文丢失恢复与触控手势。
 
+## 局部座距（0.41 开发中） {#seat-pitch}
+
+```ts
+const viewer = createPixiViewer(doc, {
+  lod: {
+    seatLabelPolicy: "settle",
+    detailLabelMinScale: 1.65,
+    seatLabelPitch: { showPx: 32, hidePx: 28 },
+  },
+});
+```
+
+省略 `seatLabelPitch` 时沿用倍率策略。启用后，同一实体同一排内的连续列按相邻座位中心的直线距离计算，两侧都有邻座时取较短的一侧。距离按屏幕 CSS 像素换算，不乘 DPR。示例中首次达到 32 像素才显示，回落到 28 像素以下才隐藏。两个阈值须为有限正数，隐藏值不得大于显示值，省略时等于显示值。
+
+用 `rowIndex` 和 `columnIndex` 表达行列，并在过道后第一席设置 `aisleBefore`。缺少可靠邻座时回退到倍率判断。概览、`never` 和运动隐藏规则仍生效。
+
 ## 创建与挂载
 
 ```ts

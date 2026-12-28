@@ -39,6 +39,7 @@ const renderSample: ViewerRenderDiagnostics | undefined = createPixiViewer(
   doc,
   {
     diagnostics: true,
+    lod: { seatLabelPitch: { showPx: 20, hidePx: 16 } },
   },
 ).getRenderDiagnostics();
 void renderSample?.detailMode;
@@ -72,6 +73,16 @@ declare const route: Parameters<typeof findRoute>[1];
 findRoute(doc, route, route);
 declare const target: Parameters<typeof createSceneSync>[0];
 createSceneSync(target).snapshot();
+createSceneSync({
+  ...target,
+  strictGeometry: true,
+  replaceGeometry(document) {
+    void document;
+  },
+}).update(
+  { seatStates: new Map() },
+  { draftId: "open-1", document: doc, geometryRevision: 1, previewSequence: 0 },
+);
 const compatibleSync: typeof createSceneSync = legacySceneSync;
 compatibleSync(target).snapshot();
 declare const request: Parameters<typeof solveAllocation>[0];

@@ -1,3 +1,4 @@
+import { createSceneSync } from "../../packages/venue-model/src/scene-sync";
 import { describe, expect, it } from "vitest";
 import { toVenueDocument } from "@itagan/venue-model";
 import { block } from "@itagan/venue-placement";
@@ -583,4 +584,91 @@ it("keeps the recovery watermark when a notification throws and allows retry", (
   expect(feed.push(batch)).toBe("resync");
   expect(attempts).toBe(2);
   expect(feed.push(batch, true)).toBe("applied");
+});
+
+describe("geometry and visual replay", () => {
+  function fixture(strictGeometry = false) {
+    const document = makeDoc();
+    const input = { document, draftId: "A:1" };
+    const calls: number[] = [];
+    const mismatches: number[] = [];
+    let failGeometry = false,
+      failVisual = false;
+    const states = new Map<string, number>();
+    const sync = createSceneSync({
+      strictGeometry,
+      onGeometryMismatch: (_, n) => mismatches.push(n),
+      replaceGeometry(doc) {
+        if (failGeometry) throw Error("geometry");
+        calls.push(doc.seats[0].position.x);
+        states.clear();
+      },
+      patchMarkers() {},
+      patchSeatStates(delta) {
+        for (const [id, state] of delta) {
+          if (state) states.set(id, state.flags!);
+          else states.delete(id);
+          if (failVisual) throw Error("visual");
+        }
+      },
+    });
+    const frame = {
+      seatStates: new Map([[document.seats[0].id, { flags: 1 }]]),
+    };
+    return {
+      input,
+      frame,
+      sync,
+      states,
+      calls,
+      mismatches,
+      fail(g: boolean, v: boolean) {
+        failGeometry = g;
+        failVisual = v;
+      },
+    };
+  }
+  it("detects in-place seat moves, equal copies and a reopened scene", () => {
+    const { input, sync, frame, calls, states } = fixture();
+    const seats = input.document.seats;
+    const first = seats[0].position.x;
+    expect(sync.update(frame, input)).toBe(true);
+    expect(sync.update(frame, structuredClone(input))).toBe(false);
+    seats[0].position.x += 1;
+    expect(sync.update(frame, input)).toBe(true);
+    expect(states.get(seats[0].id)).toBe(1);
+    sync.update(frame, { ...input, draftId: "A:2" });
+    expect(calls).toEqual([first, first + 1, first + 1]);
+    sync.reset();
+    expect(sync.update(frame, input)).toBe(true);
+  });
+  it.each([true, false])(
+    "separates preview sequence and revision in strict=%s",
+    (strict) => {
+      const { input, sync, frame, mismatches } = fixture(strict);
+      const next = { ...input, geometryRevision: 3, previewSequence: 0 };
+      sync.update(frame, next);
+      next.document.seats[0].position.x++;
+      expect(sync.update(frame, next)).toBe(strict);
+      next.previewSequence++;
+      expect(sync.update(frame, next)).toBe(true);
+      expect(mismatches).toEqual(strict ? [3] : []);
+      expect(sync.update(frame, input)).toBe(true);
+      expect(() =>
+        sync.update(frame, { ...next, geometryRevision: -1 }),
+      ).toThrow();
+    },
+  );
+  it("retries failed geometry, then only the failed channel", () => {
+    const { input, sync, frame, fail, calls, states } = fixture();
+    fail(true, false);
+    expect(() => sync.update(frame, input)).toThrow("geometry");
+    fail(false, true);
+    expect(() => sync.update(frame, input)).toThrow("visual");
+    fail(false, false);
+    expect(sync.update(frame, input)).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(states.size).toBe(1);
+    expect(sync.update(frame, input)).toBe(false);
+  });
 });

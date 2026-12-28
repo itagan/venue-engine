@@ -117,6 +117,7 @@ export {
 } from "@itagan/venue-model/seat-state";
 export {
   createSceneSync,
+  type GeometryInput,
   type SceneSyncTarget,
   type SceneSyncSnapshot,
   type SceneSyncPatch,

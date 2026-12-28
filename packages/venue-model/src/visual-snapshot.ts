@@ -76,7 +76,11 @@ export function createVisualChannel<T extends object>(
       else if (value) changes.set(id, copy(value));
     }
     if (!changes.size) return false;
-    attempt(changes, () => send(changes));
+    // A target can retain, mutate or clear its delivery. Keep acknowledgements private.
+    const delivery = new Map<string, T | null>();
+    for (const [id, value] of changes)
+      delivery.set(id, value && !Object.isFrozen(value) ? copy(value) : value);
+    attempt(changes, () => send(delivery));
     for (const [id, value] of changes) {
       if (value === null) applied.delete(id);
       else applied.set(id, value);

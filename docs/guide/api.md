@@ -416,3 +416,32 @@ projection.dispose()
 ```
 
 通过编辑器的命令、事务或 `edit` 更新 Plan，在变更通知后读取 `document`。投影按需更新，连续编辑可以合并为一次投影。普通对象编辑复用未变的实体和座位引用。结构、楼层、比例、名称、配色和预览等变化走全量路径。桥接器使用编辑器的序列化规则读取响应式数据，无需额外传入 Vue 或 React 适配器。文档递归冻结，直接改写 Plan 不会产生编辑通知。调用 `dispose()` 后解除订阅并保留最后一次成功读取的文档。
+
+## 几何同步（0.41 开发中） {#geometry-input}
+
+`/scene` 的 `createSceneSync(target).update(snapshot, input?)` 返回本次是否产生更新。省略第二个参数时仅同步视觉通道。对象编辑器的 `update` 也接受相同的几何字段。
+
+```ts
+import { createSceneSync, type GeometryInput } from "@itagan/venue-engine/scene";
+
+const input: GeometryInput = {
+  document: doc,
+  draftId: "hall-A/open-3",
+  geometryRevision: 12,
+  previewSequence: 4,
+};
+const sync = createSceneSync({
+  ...visualChannels,
+  strictGeometry: import.meta.env.DEV,
+  replaceGeometry(document) {
+    mountEmptySceneSynchronously(document);
+  },
+});
+sync.update({ markers, seatStates, seatOverlays }, input);
+```
+
+示例中的通道和同步挂载函数由宿主提供。每次重新打开都要更换 `draftId`，可选 `floorId` 默认首层。几何变更推进 `geometryRevision`，同一修订的预览推进 `previewSequence`。两者须为非负安全整数。宿主丢弃过期异步结果，SDK 不按序号大小排序。
+
+无几何修订时与独立快照比较。生产环境提供修订后，同草稿、文档 ID、楼层、修订和预览序号会跳过深比较。开发环境可显式启用 `strictGeometry`，发现修订复用时调用 `onGeometryMismatch(draftId, revision)` 或输出警告，并重新应用数据。
+
+几何替换须同步完成，成功时目标各视觉通道应为空，失败时抛错并保留旧目标。异步挂载请等待完成后新建同步器。几何替换时一次传入全部期望的视觉状态，遗漏的通道为空。若视觉回放中途失败，重送同一几何和完整快照即可重试，已确认的几何无需重复替换。

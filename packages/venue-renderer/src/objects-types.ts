@@ -1,4 +1,7 @@
-import type { VenueDocument } from "@itagan/venue-model";
+import type {
+  GeometryInput,
+  GeometryChecks,
+} from "@itagan/venue-model/scene-sync";
 import type { MarkerOptions } from "@itagan/venue-model/markers";
 import type { CacheBudget } from "./cache-budget";
 import type { DraftingTheme, DraftEvent, DraftTools } from "./drafting";
@@ -6,15 +9,10 @@ import type { EditorHandleTheme } from "./editor-handles";
 import type { EntityRegistry } from "./entity-registry";
 import type { ViewerRenderHooks, ViewerTheme } from "./theme";
 
-export type ObjectSnapshot = {
-  document: VenueDocument;
-  /** 同文档同修订必须保证几何、标签和展示配置不变。 */
-  geometryRevision?: number;
-  draftId: string;
+export type ObjectSnapshot = GeometryInput & {
   revision: number;
   selection: readonly string[];
   locked: readonly string[];
-  floorId?: string;
 };
 
 export type ObjectIntent = {
@@ -26,7 +24,7 @@ export type ObjectIntent = {
   degrees: number;
 };
 
-export type ObjectEditorOptions = {
+export type ObjectEditorOptions = GeometryChecks & {
   cacheBudget?: CacheBudget;
   /** Optional device pixel ratio cap (1–4). Defaults to 2. */
   maxResolution?: number;

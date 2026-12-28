@@ -126,7 +126,8 @@ export function paintSeatNumbers(
   const fallback =
     b.tint ?? colors.get(b.band) ?? theme?.fallbackColor ?? "#70817c";
   for (const s of o.list) {
-    if (selection.has(s.id) || s.companion || s.accessible) continue;
+    if (s.suppressNumber || selection.has(s.id) || s.companion || s.accessible)
+      continue;
     const color = s.tint ?? colors.get(s.band) ?? fallback;
     label(
       String(s.num),
@@ -329,7 +330,7 @@ export function paintShape(
             selected: marked,
             color: seatColor,
             alpha: seatAlpha,
-            showNumber: showNumbers,
+            showNumber: showNumbers && !s.suppressNumber,
             graphics: g,
           }
         : undefined;
@@ -364,7 +365,7 @@ export function paintShape(
       if (s.companion) label(companionText, s.x, s.y, "white", 10, 12);
       else if (s.accessible)
         g.circle(s.x, s.y, 3.6).stroke({ color: "white", width: 1.5 });
-      else if (showNumbers)
+      else if (showNumbers && !s.suppressNumber)
         label(
           String(s.num),
           s.x,

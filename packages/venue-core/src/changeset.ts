@@ -67,7 +67,7 @@ function deepEqual(a: unknown, b: unknown): boolean {
 export function refreshGeometryInputs(
   before: Plan,
   after: Plan,
-  reverted?: ReadonlySet<string>,
+  previewInputs?: WeakSet<object>,
 ) {
   const previous = new Map(
     before.areas.flatMap((a) => a.blocks.map((b) => [b.id, b] as const)),
@@ -75,7 +75,7 @@ export function refreshGeometryInputs(
   for (const area of after.areas) {
     for (const block of area.blocks) {
       const old = previous.get(block.id);
-      if (!old) continue;
+
       for (const key of [
         "overrides",
         "seatIds",
@@ -84,10 +84,15 @@ export function refreshGeometryInputs(
         "path",
       ] as const) {
         const value = block[key];
-        if (value && (reverted?.has(block.id) || !deepEqual(old[key], value))) {
+        // A field can return to its original value while another field
+        // (e.g. x) keeps this block dirty for the entire gesture.
+        if (!value) continue;
+        const changed = !old || !deepEqual(old[key], value);
+        if (changed || previewInputs?.has(value)) {
           Object.assign(block, {
             [key]: Array.isArray(value) ? value.slice() : { ...value },
           });
+          if (changed) previewInputs?.add(block[key]!);
         }
       }
     }

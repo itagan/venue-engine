@@ -50,7 +50,7 @@ try {
   await page.waitForFunction(() => !!window.sdk);
   if (centerOnly || (!compare && !process.env.VENUE_DIST)) {
     const results = await page.evaluate(
-      async ({ trials }) => {
+      async ({ trials, blockCount }) => {
         const { block, toVenueDocument, createSceneViewer } = window.sdk;
         const host = document.querySelector("main");
         const frame = () => new Promise(requestAnimationFrame);
@@ -60,7 +60,7 @@ try {
         for (const { scale, trial, warm, warmFrom = 1.49 } of trials) {
           // Angled blocks have overlapping chunk bounding boxes. Sample the
           // actual focus seat, independent of paints elsewhere in its entity.
-          const blocks = Array.from({ length: 4 }, (_, i) =>
+          const blocks = Array.from({ length: blockCount }, (_, i) =>
             block(
               "rows",
               "B" + i,
@@ -174,6 +174,7 @@ try {
         return samples;
       },
       {
+        blockCount: process.env.CENTER_10K === "1" ? 20 : 4,
         trials: centerOnly
           ? [false, true].flatMap((warm) =>
               [1.64, 1.65, 1.7].flatMap((scale) =>
