@@ -213,11 +213,37 @@ export function checkSightlines(
   sightlines: readonly Sightline[],
 ): OcclusionIssue[] {
   const issues: OcclusionIssue[] = [];
+  // Keep the index local to this batch. Small calls avoid the setup cost.
+  const bounds =
+    sightlines.length > 16
+      ? volumes.map(({ shape }) => {
+          if (shape.holes?.length) return;
+          const b = volumeBounds(shape);
+          // segmentIntersectionT accepts u just outside an edge.
+          const pad = 1e-6 * Math.max(1, b.maxX - b.minX, b.maxY - b.minY);
+          return {
+            minX: b.minX - pad,
+            maxX: b.maxX + pad,
+            minY: b.minY - pad,
+            maxY: b.maxY + pad,
+          };
+        })
+      : undefined;
   for (const line of sightlines) {
     const y0 = line.from.y ?? 0;
     const y1 = line.to.y ?? 0;
     const lineIssues: OcclusionIssue[] = [];
-    for (const volume of volumes) {
+    for (let i = 0; i < volumes.length; i++) {
+      const volume = volumes[i];
+      const b = bounds?.[i];
+      if (
+        b &&
+        ((line.from.x < b.minX && line.to.x < b.minX) ||
+          (line.from.x > b.maxX && line.to.x > b.maxX) ||
+          (line.from.z < b.minY && line.to.z < b.minY) ||
+          (line.from.z > b.maxY && line.to.z > b.maxY))
+      )
+        continue;
       if (volume.id === line.sourceId || volume.id === line.targetId) continue;
       if (
         line.floorId !== undefined &&

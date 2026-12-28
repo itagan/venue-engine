@@ -209,4 +209,44 @@ const entHits = checkEntitySightlines(entities, [
 assert.equal(entHits.length, 1);
 assert.equal(entHits[0].blockerId, "ent-wall");
 
+// The batch broad phase must be equivalent to individual exact queries.
+// Include ties, tangent circles, a near-endpoint hit and a cutout.
+{
+  const shapes = [
+    wall,
+    { ...wall, id: "tie" },
+    pillar,
+    glass,
+    {
+      ...wall,
+      id: "hole",
+      floorId: undefined,
+      shape: {
+        ...wall.shape,
+        holes: [wall.shape.polygon.map(({ x, z }) => ({ x: x / 2, z: z / 2 }))],
+      },
+    },
+  ];
+  const rays = Array.from({ length: 130 }, (_, i) => ({
+    id: String(i),
+    floorId: i % 5 ? "f1" : "f2",
+    sourceId: i % 7 ? "seat" : "tie",
+    from: { x: -6, y: i % 6, z: i === 1 ? 2.000001 : ((i % 19) - 9) / 2 },
+    to: { x: 8, y: 1, z: i === 1 ? 2.000001 : ((i % 13) - 6) / 2 },
+  }));
+  assert.deepEqual(
+    checkEntitySightlines(entities, rays),
+    checkSightlines(vols, rays),
+  );
+  const compare = () =>
+    assert.deepEqual(
+      checkSightlines(shapes, rays),
+      rays.flatMap((ray) => checkSightlines(shapes, [ray])),
+    );
+  compare();
+  shapes[1].policy = { blocksSight: false };
+  shapes[2] = { ...pillar, shape: { ...pillar.shape, center: { x: 0, z: 1 } } };
+  compare();
+}
+
 console.log("sightlines tests passed");
