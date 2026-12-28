@@ -224,6 +224,7 @@ export function createEditorHistory(deps: EditorHistoryDeps) {
     let active = true;
     const isActive = () => active && activeTransaction && txToken === token;
     let lastPreview = new Set<string>();
+    const previewInputs = new WeakSet<object>();
     let baseFull: Plan | undefined;
 
     function cancel() {
@@ -262,7 +263,7 @@ export function createEditorHistory(deps: EditorHistoryDeps) {
           const reverted = new Set(
             [...lastPreview].filter((id) => !current.has(id)),
           );
-          refreshGeometryInputs(baseFull, plan.value, reverted);
+          refreshGeometryInputs(baseFull, plan.value, previewInputs);
           lastPreview = current;
           deliver(
             reverted.size
