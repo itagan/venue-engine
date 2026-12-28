@@ -51,7 +51,7 @@ try {
   await page.waitForFunction(() => !!window.sdk);
   if (centerOnly || (!compare && !process.env.VENUE_DIST)) {
     const results = await page.evaluate(
-      async ({ trials, blockCount, budget }) => {
+      async ({ trials, blockCount, budget, grid }) => {
         const { block, toVenueDocument, createSceneViewer } = window.sdk;
         const host = document.querySelector("main");
         const frame = () => new Promise(requestAnimationFrame);
@@ -65,8 +65,8 @@ try {
             block(
               "rows",
               "B" + i,
-              (i % 2) * 720,
-              Math.floor(i / 2) * 720,
+              grid ? (i % 5) * 560 : (i % 2) * 720,
+              grid ? Math.floor(i / 5) * 520 : Math.floor(i / 2) * 720,
               "a",
               {
                 id: "b" + i,
@@ -75,7 +75,7 @@ try {
                 cols: 25,
                 gap: 20,
                 step: 22,
-                rotation: 38,
+                rotation: grid ? 0 : 38,
               },
             ),
           );
@@ -87,7 +87,10 @@ try {
             bands: [{ id: "a", name: "A", color: "#1be0a7" }],
             areas: [{ id: "f", name: "F", elevation: 0, blocks }],
           });
-          const seat = doc.seats[1000 + (trial % 3) * 50 + 18];
+          const seat =
+            doc.seats[
+              grid ? doc.seats.length / 2 : 1000 + (trial % 3) * 50 + 18
+            ];
           const viewer = createSceneViewer(doc, {
             diagnostics: true,
             profile: "compact",
@@ -101,6 +104,18 @@ try {
           try {
             await viewer.mount(host);
             await frame();
+            if (grid) {
+              viewer.focusSeat(seat.id, {
+                minScale: Math.max(1.65, scale),
+                durationMs: 0,
+              });
+              await frame();
+              await frame();
+              viewer.fit({ durationMs: 0 });
+              await frame();
+              await frame();
+              await frame();
+            }
             if (warm) {
               viewer.focusSeat(seat.id, { minScale: warmFrom });
               await frame();
@@ -157,7 +172,12 @@ try {
                 center = now - ended;
                 centerFrame = counts.length;
               }
-              if (diag.pendingChunks === 0 && diag.detailMode !== "overview")
+              if (
+                diag.pendingChunks === 0 &&
+                diag.detailMode !== "overview" &&
+                diag.seatLabels !== "deferred" &&
+                color >= 3
+              )
                 done = now - ended;
             });
             viewer.focusSeat(seat.id, {
@@ -198,6 +218,7 @@ try {
         return samples;
       },
       {
+        grid: process.env.CENTER_GRID === "1",
         budget: process.env.CENTER_BUDGET_MS
           ? Number(process.env.CENTER_BUDGET_MS)
           : undefined,
@@ -207,18 +228,19 @@ try {
               (process.env.CENTER_10K === "1" ? 10000 : 2000),
           ) / 500,
         trials: centerOnly
-          ? [false, true].flatMap((warm) =>
-              [1.64, 1.65, 1.7].flatMap((scale) =>
-                Array.from(
-                  { length: Number(process.env.CENTER_ROUNDS ?? 3) },
-                  (_, trial) => ({
-                    scale,
-                    trial,
-                    warm,
-                    warmFrom: Number(process.env.CENTER_WARM_FROM ?? 1.49),
-                  }),
+          ? (process.env.CENTER_GRID === "1" ? [false] : [false, true]).flatMap(
+              (warm) =>
+                [1.64, 1.65, 1.7].flatMap((scale) =>
+                  Array.from(
+                    { length: Number(process.env.CENTER_ROUNDS ?? 3) },
+                    (_, trial) => ({
+                      scale,
+                      trial,
+                      warm,
+                      warmFrom: Number(process.env.CENTER_WARM_FROM ?? 1.49),
+                    }),
+                  ),
                 ),
-              ),
             )
           : [
               { scale: 1.64, trial: 1, warm: false },

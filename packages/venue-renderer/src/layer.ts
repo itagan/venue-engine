@@ -182,6 +182,12 @@ export function createLayer(
       bottom: edge(app.screen.height - view.y) + 2 * unitSize,
     };
 
+    // Numbered chunks already have a 40-unit margin for glyphs. At low
+    // zoom a full extra quantization cell can cost several rows of uploads.
+    const inset =
+      compact && detail && splitNumbers && unitSize > 32
+        ? Math.min(unitSize - 32, unitSize * 0.75)
+        : 0;
     let visibleIndex = 0;
     // On a cold transition prepare the nearest chunks first, without changing z-order.
     const extentOf = (o: DrawShape) =>
@@ -191,10 +197,10 @@ export function createLayer(
       const bounds = o.chunk?.bounds;
       const extent = o.chunk ? 0 : extentOf(o);
       return !(bounds
-        ? bounds.maxX + 40 < visible.x ||
-          bounds.maxY + 40 < visible.y ||
-          bounds.minX - 40 > visible.right ||
-          bounds.minY - 40 > visible.bottom
+        ? bounds.maxX + 40 < visible.x + inset ||
+          bounds.maxY + 40 < visible.y + inset ||
+          bounds.minX - 40 > visible.right - inset ||
+          bounds.minY - 40 > visible.bottom - inset
         : b.x + extent < visible.x ||
           b.y + extent < visible.y ||
           b.x - extent > visible.right ||

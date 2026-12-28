@@ -55,6 +55,33 @@ describe("local projected seat pitch", () => {
     );
     expect(list.map((s) => s.numberPitch)).toEqual([20, 20, undefined]);
   });
+  it("keeps focus labels local to the row and resets history on a new projection", () => {
+    const thresholds = resolvePitch({ showPx: 32, hidePx: 28 })!;
+    function projection(distance: number) {
+      const list = [
+        ["0", 0, 0],
+        ["2", 0, 50],
+        ["3", 40, 50],
+        ["1", distance, 0],
+      ].map(([id, x, y]) => ({ id, x, y })) as DrawShape["list"];
+      indexPitch(
+        list,
+        (id) => ({ rowIndex: +id >> 1, columnIndex: +id % 2 }) as VenueSeat,
+      );
+      const shape = { list } as DrawShape;
+      return (scale: number) => {
+        pitchVisible(shape, scale, thresholds, 1.65);
+        return [!list[0].suppressNumber, !list[1].suppressNumber];
+      };
+    }
+    const focus = projection(20);
+    expect(focus(1.5)).toEqual([false, true]);
+    expect(focus(1.6)).toEqual([true, true]);
+    expect(focus(1.5)).toEqual([true, true]);
+    expect(projection(20)(1.5)).toEqual([false, true]);
+    expect(projection(30)(1.5)).toEqual([true, true]);
+    expect(focus(1.39)).toEqual([false, true]);
+  });
   it("rejects unusable thresholds", () => {
     for (const v of [
       { showPx: 0 },
