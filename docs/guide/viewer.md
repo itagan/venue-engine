@@ -5,7 +5,7 @@
 - **无界面查询索引**：`createViewer(doc)`（从 `@itagan/venue-engine` 或 `@itagan/venue-engine/scene` 导入），零渲染依赖，可在 Node.js 中运行。
 - **PixiJS 高性能查看器**：`createPixiViewer(doc, options?)`（从 `@itagan/venue-engine/viewer` 导入），内置均匀网格索引、总览/详情 LOD 分块缓存、WebGL 分片上传、上下文丢失恢复与触控手势。
 
-## 局部座距（0.41 开发中） {#seat-pitch}
+## 局部座距（0.41 RC.1） {#seat-pitch}
 
 ```ts
 const viewer = createPixiViewer(doc, {
@@ -469,7 +469,7 @@ const options = {
 CPU 计时覆盖向渲染器提交命令的工作。行纹理字节是缓存占用估算。行纹理源写入量可用于比较连续缩放或状态更新的压力。它不表示实际传输字节或 GPU 上传耗时，也不包含概览、图标与字体纹理。
 
 
-### 详情绘制与缓存排查（0.41 开发中）
+### 详情绘制与缓存排查（0.41 RC.1）
 
 `createSceneViewer` 和 `createPixiViewer` 均可设置 `lod.chunkPaintBudgetMs`。默认 4 ms，传入有限正数。它限制渐进恢复时每帧用于构建详情的 CPU 时间，至少允许一个分块开始绘制。已经开始的绘制不会被打断，GPU 上传和整帧耗时可能更长。首帧仍优先恢复中心区域，后续帧仍受动态分块上限约束。
 
