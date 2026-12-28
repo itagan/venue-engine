@@ -25,11 +25,16 @@ function visitDiff<T extends object>(
   emit: (id: string, value: T | null) => void,
 ) {
   if (previous === next) return;
+  // Equal sizes alone cannot rule out a delete + insert. When every key
+  // was present, a full refresh needs no second scan over the old snapshot.
+  let removals = previous.size !== next.size;
   for (const [id, value] of next) {
     const old = previous.get(id);
+    if (!old) removals = true;
     if (!old || !same(old, value)) emit(id, value);
   }
-  for (const id of previous.keys()) if (!next.has(id)) emit(id, null);
+  if (removals)
+    for (const id of previous.keys()) if (!next.has(id)) emit(id, null);
 }
 
 export function diffValues<T extends object>(
@@ -89,7 +94,7 @@ export function createVisualChannel<T extends object>(
   }
 
   function patch(changes: Map<string, T | null>) {
-    // A single immutable record needs no second map traversal. Keep the
+    // A single record needs no second map traversal. Keep the
     // confirmed value outside the collection owned by the receiving target.
     if (sendOne && changes.size === 1 && !uncertain.size) {
       const [id, next] = changes.entries().next().value!;

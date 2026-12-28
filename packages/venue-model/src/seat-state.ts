@@ -1,8 +1,4 @@
-import {
-  createVisualChannel,
-  diffValues,
-  copyChanges,
-} from "./visual-snapshot";
+import { createVisualChannel, diffValues } from "./visual-snapshot";
 export interface SeatVisualState {
   /** 颜色 key（对应 palette 中的 id）或直接 hex 色值 */
   colorKey?: string;
@@ -136,10 +132,23 @@ export function createSeatOverlayChannel(
       old.ringColor === value.ringColor &&
       old.badgeColor === value.badgeColor &&
       sameOverlayIcon(old.icon, value.icon),
-    (changes) =>
-      target.patchSeatOverlays(new Map(copyChanges(changes, copyOverlay))),
+    (changes) => {
+      // Detach nested icons without allocating an intermediate array of pairs.
+      const batch = new Map<string, SeatOverlay | null>();
+      changes.forEach((value, id) =>
+        batch.set(id, value && copyOverlay(value)),
+      );
+      target.patchSeatOverlays(batch);
+    },
     undefined,
     accept,
+    (id, value) =>
+      target.patchSeatOverlays(
+        new Map<string, SeatOverlay | null>().set(
+          id,
+          value && copyOverlay(value),
+        ),
+      ),
   );
 }
 

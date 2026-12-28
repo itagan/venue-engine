@@ -4,6 +4,7 @@ import { availableParallelism } from "node:os";
 const TESTS = [
   { cmd: "node", file: "tests/device-comparison.mjs" },
   { cmd: "tsx", file: "tests/visual-session.mjs" },
+  { cmd: "tsx", file: "tests/visual-delta.mjs" },
   { cmd: "node", file: "tests/release-recovery.mjs" },
   { cmd: "node", file: "tests/publish.mjs" },
   { cmd: "node", file: "tests/editor-sequence.mjs" },
