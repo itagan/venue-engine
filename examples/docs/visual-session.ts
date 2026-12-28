@@ -70,7 +70,17 @@ export function openVisualSession(scope: string, initial: Mount, load: Load) {
       return Promise.resolve();
     if (pending) return pending.task;
     const controller = new AbortController();
-    const task = Promise.resolve().then(() => pull(controller.signal));
+    // A loader may ignore abort indefinitely. Release all waiting callers
+    // even then. The signal checks in pull still fence off a late result.
+    const cancelled = new Promise<void>((resolve) => {
+      controller.signal.addEventListener("abort", () => resolve(), {
+        once: true,
+      });
+    });
+    const task = Promise.race([
+      Promise.resolve().then(() => pull(controller.signal)),
+      cancelled,
+    ]);
     pending = { controller, task };
     return task;
   }
@@ -133,6 +143,7 @@ export function openVisualSession(scope: string, initial: Mount, load: Load) {
       closed = true;
       generation++;
       pending?.controller.abort();
+      pending = undefined;
       active.dispose();
     },
   };

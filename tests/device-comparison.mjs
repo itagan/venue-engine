@@ -93,3 +93,31 @@ for (const mutate of [
   mutate(candidate);
   assert.throws(() => compareDevice(a, candidate));
 }
+
+// Reports from the previous comparison predate the settled-frame probe.
+const legacy = report("0.40.0");
+for (const row of legacy.results) {
+  delete row.transition.firstHitMs;
+  if (row.transition.labelProbe) delete row.transition.labelProbe.settledInk;
+}
+assert.equal(compareDevice(legacy, base()).status, "pass");
+function asymmetric(r, drag) {
+  for (const row of r.results) {
+    row.phases[0].p95RawMs = drag;
+    row.phases[1].p95RawMs = 50;
+  }
+  return r;
+}
+assert.deepEqual(
+  compareDevice(asymmetric(base(), 10), asymmetric(rc(), 12)).rounds[0].over,
+  ["dragP95Ms"],
+);
+for (const [scale, field, expected] of [
+  [1.64, "fullDetailMs", "belowFullDetailMs"],
+  [1.7, "centerNumberMs", "aboveCenterNumberMs"],
+]) {
+  const candidate = rc();
+  for (const row of candidate.results)
+    if (row.config.scale === scale) row.transition.labelProbe[field] *= 1.15;
+  assert.deepEqual(compareDevice(base(), candidate).rounds[0].over, [expected]);
+}

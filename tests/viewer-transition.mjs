@@ -117,8 +117,38 @@ try {
               await frame();
             }
             if (warm) {
-              viewer.focusSeat(seat.id, { minScale: warmFrom });
+              viewer.focusSeat(seat.id, {
+                minScale: warmFrom,
+                ...(scale === 3 ? { durationMs: 0 } : {}),
+              });
               await frame();
+              if (scale === 3) {
+                // Require a cache hit at the requested density before timing.
+                // Mixed raster/vector frames may retain a hidden atlas.
+                const ready = () => {
+                  const d = viewer.getRenderDiagnostics();
+                  return (
+                    d?.pendingChunks === 0 &&
+                    d.seatLabels === "visible" &&
+                    d.rowRasterChunks > 0 &&
+                    d.rowTextureWrites === 0 &&
+                    d.paintedChunks === 0 &&
+                    Math.abs(viewer.getViewportMetrics().scale - warmFrom) <
+                      1e-6
+                  );
+                };
+                for (let i = 0; i < 60 && !ready(); i++) {
+                  viewer.invalidate();
+                  await frame();
+                }
+                if (!ready())
+                  throw Error(
+                    JSON.stringify([
+                      viewer.getRenderDiagnostics(),
+                      viewer.textureBudget(),
+                    ]),
+                  );
+              }
             }
             const canvas = host.querySelector("canvas");
             const initialMode = viewer.getRenderDiagnostics()?.detailMode;
@@ -131,6 +161,7 @@ try {
               center,
               done,
               centerFrame,
+              peakDetail = 0,
               peakCpu = 0;
             viewer.onViewportChange(() => {
               if (ended === undefined || done !== undefined) return;
@@ -141,6 +172,7 @@ try {
               counts.push(diag.paintedChunks);
               writes += diag.rowTextureWrites;
               rasterFrames += diag.rowRasterChunks;
+              peakDetail = Math.max(peakDetail, diag.cpuDetailMs);
               peakCpu = Math.max(peakCpu, diag.cpuFrameMs);
               ctx.clearRect(0, 0, 8, 8);
               ctx.drawImage(
@@ -204,7 +236,8 @@ try {
               maxPaint: Math.max(...counts),
               writes,
               rasterFrames,
-              peakCpu: +peakCpu.toFixed(1),
+              peakDetail: +peakDetail.toFixed(2),
+              peakCpu: +peakCpu.toFixed(2),
               maxInterval: +Math.max(
                 0,
                 ...times.slice(1).map((t, i) => t - times[i]),
@@ -230,14 +263,20 @@ try {
         trials: centerOnly
           ? (process.env.CENTER_GRID === "1" ? [false] : [false, true]).flatMap(
               (warm) =>
-                [1.64, 1.65, 1.7].flatMap((scale) =>
+                (process.env.CENTER_HIGH === "1"
+                  ? [3]
+                  : [1.64, 1.65, 1.7]
+                ).flatMap((scale) =>
                   Array.from(
                     { length: Number(process.env.CENTER_ROUNDS ?? 3) },
                     (_, trial) => ({
                       scale,
                       trial,
                       warm,
-                      warmFrom: Number(process.env.CENTER_WARM_FROM ?? 1.49),
+                      warmFrom: Number(
+                        process.env.CENTER_WARM_FROM ??
+                          (scale === 3 ? 2.99 : 1.49),
+                      ),
                     }),
                   ),
                 ),
@@ -257,7 +296,9 @@ try {
         if (
           centerOnly &&
           row.warm &&
-          Number(process.env.CENTER_WARM_FROM ?? 1.49) === 1.49
+          (process.env.CENTER_WARM_FROM === undefined ||
+            Number(process.env.CENTER_WARM_FROM) ===
+              (row.scale === 3 ? 2.99 : 1.49))
         ) {
           assert.ok(row.rasterFrames > 0, "missing warm row textures");
           assert.equal(

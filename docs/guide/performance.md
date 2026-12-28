@@ -145,6 +145,14 @@ bash tests/hour.sh    # 1 小时连续轮换压力测试
 - [二维选座查看器开发指南](./viewer)
 - [常见问题及故障排查](./troubleshooting)
 
+## 0.42 候选版对照
+
+用同一份设备页源码分别构建 0.41.0 和候选包。两版都使用万席、settle、快速五轮和 1.64×、1.65×、1.70× 临界探针各五轮。旧设备页缺少收敛帧像素，不能直接作为新基线。每个设备和浏览器分别执行 `node scripts/compare-device.mjs base.json rc.json`。需要复采时，在同一命令末尾追加两份全新报告 `base2.json rc2.json`。
+
+快速轮分别比较挂载命中、定位首次命中、拖动 P95、缩放 P95 及两者较大值。临界轮比较各倍率完整恢复时间和可见倍率的中心字形时间。1.64× 必须无字形。单项中位数变慢超过 10% 需独立复测，同项再次超限阻断。像素探针不参与纯交互计时。不得合并不同设备的样本。
+
+SDK 桌面探针使用 `CENTER_ONLY=1 CENTER_ROUNDS=5 CENTER_HIGH=1 node tests/viewer-transition.mjs`。3× 热缓存先在同一纹理密度的 2.99× 等待待绘归零，再聚焦到 3×。用 `CENTER_GRID=1` 替换 `CENTER_HIGH=1` 可测平面布局的三个临界倍率。
+
 ## 用手机测试当前 SDK
 
 在仓库根目录运行 `npm run device:lan`。脚本构建本地 SDK 和 Playground，只在本机一个局域网 IPv4 地址提供静态文件。手机和电脑连同一个可信 Wi-Fi，打开终端打印的 `/device.html` 地址。电脑需保持唤醒。多网卡时可通过 `DEVICE_HOST` 指定本机私网地址，端口默认 5191，可通过 `DEVICE_PORT` 修改。只重启上次的构建用 `npm run device:preview`，结束按 Ctrl+C。静态服务不提供源码、上传或报告存储。GitHub Pages 部署后也可以从 Playground 顶栏进入真机测试。

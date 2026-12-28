@@ -49,14 +49,14 @@ export function compareDevice(...reports) {
           session.screen?.width > 0 &&
           session.screen.height > 0,
       );
-      const current = {
+      const environmentKey = {
         settings,
         environment,
         screen: session.screen,
         backend: session.backend.backend,
       };
-      context ??= current;
-      assert.deepEqual(current, context, "环境或配置不一致");
+      context ??= environmentKey;
+      assert.deepEqual(environmentKey, context, "环境或配置不一致");
       assert(
         Number.isFinite(Date.parse(row.time)) &&
           !stamps.has(Date.parse(row.time)),
@@ -71,6 +71,7 @@ export function compareDevice(...reports) {
         const sample = t.labelProbe;
         assert(
           sample?.passed === true &&
+            Number.isInteger(sample.sampledFrames) &&
             Number.isInteger(sample.validFrames) &&
             sample.validFrames > 0 &&
             sample.validFrames <= sample.sampledFrames,
@@ -136,7 +137,27 @@ export function compareDevice(...reports) {
         [1, 2, 3, 4, 5],
         "快速及三个临界倍率各需要独立五轮",
       );
+    const phase = (name) =>
+      median(
+        quick.map((row) => row.phases.find((p) => p.name === name)?.p95RawMs),
+      );
     return {
+      ...(current
+        ? {
+            dragP95Ms: phase("往返拖动"),
+            zoomP95Ms: phase("连续缩放"),
+            firstHitMs: median(quick.map((r) => r.transition.firstHitMs)),
+            belowFullDetailMs: median(
+              below.map((r) => r.transition.labelProbe.fullDetailMs),
+            ),
+            aboveFullDetailMs: median(
+              above.map((r) => r.transition.labelProbe.fullDetailMs),
+            ),
+            aboveCenterNumberMs: median(
+              above.map((r) => r.transition.labelProbe.centerNumberMs),
+            ),
+          }
+        : {}),
       mountHitMs: median(quick.map((r) => r.session.mountHitMs)),
       interactionP95Ms: median(
         quick.map((r) =>

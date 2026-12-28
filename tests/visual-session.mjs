@@ -59,8 +59,10 @@ assert.ok(pulls[3].signal.aborted);
 const b = mounted();
 const reopened = openVisualSession("A", b, async () => batch(0));
 await reopened.receive(batch(0), true);
-pulls[3].resolve(batch(11));
+// Closing must settle callers without waiting for a non-cooperative loader.
 await lost;
+pulls[3].resolve(batch(11));
+await Promise.resolve();
 await session.receive(batch(12), true);
 assert.equal(a.seats.get("s").flags, 6);
 assert.equal(b.seats.get("s").flags, 0);
@@ -138,8 +140,9 @@ const stale = same.receive(batch(7));
 await Promise.resolve();
 await same.receive(batch(9), true);
 assert.ok(signal.aborted);
-wait.resolve(batch(20));
 await stale;
+wait.resolve(batch(20));
+await Promise.resolve();
 assert.equal(same.revision, 9);
 const normal = screen.target.patchSeatStates;
 screen.target.patchSeatStates = (changes) => {
