@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`CacheBudget`、`CameraState2D`、`EntityRegistry`、`EntityRenderContext`、`EntitySpec`、`FitOptions`、`FocusEntityOptions`、`FocusSeatOptions`、`LayerVisibility`、`OverlayLabelMode`、`ProjectLabelsOptions`、`ProjectRowRailOptions`、`ProjectedLabel2D`、`ProjectedRowRailItem`、`RenderBackendInfo`、`RenderBackendPreference`、`RenderBackendType`、`RouteOverlay`、`SeatOverlay`、`SeatOverlayIcon`、`SeatRenderContext`、`SeatVisualState`、`VenueDocument`、`VenueEntity`、`VenueSeat`、`ViewerBounds`、`ViewerCameraOptions`、`ViewerGestureOptions`、`ViewerLabels`、`ViewerLodOptions`、`ViewerMarqueeOptions`、`ViewerRenderAdapter`、`ViewerRenderDiagnostics`、`ViewerRenderHooks`、`ViewerTheme`、`ViewerViewportMetrics`、`ViewerViewportState`、`WorldLayerOptions`
+`AdapterInitOptions`、`CacheBudget`、`CameraState2D`、`EntityRegistry`、`EntityRenderContext`、`EntitySpec`、`FitOptions`、`FocusEntityOptions`、`FocusSeatOptions`、`HoverEntityListener`、`HoverListener`、`LayerVisibility`、`MarkerAnchor`、`MarkerViewport`、`OverlayLabelMode`、`PixiViewerOptions`、`PointerHitListener`、`Position3`、`ProjectLabelsOptions`、`ProjectRowRailOptions`、`ProjectedLabel2D`、`ProjectedRowRailItem`、`RenderBackendInfo`、`RenderBackendPreference`、`RenderBackendType`、`RouteOverlay`、`RowCacheSkipReason`、`SceneTarget`、`SeatCanvasContext`、`SeatOverlay`、`SeatOverlayIcon`、`SeatRenderContext`、`SeatVisualState`、`SpatialFeatureStyle`、`VenueDocument`、`VenueEntity`、`VenueSeat`、`VenueSpatialFeature`、`ViewerBounds`、`ViewerCameraOptions`、`ViewerGestureOptions`、`ViewerLabels`、`ViewerLodOptions`、`ViewerMarqueeOptions`、`ViewerPalette`、`ViewerPointerHit`、`ViewerRenderAdapter`、`ViewerRenderDiagnostics`、`ViewerRenderHooks`、`ViewerTheme`、`ViewerViewportMetrics`、`ViewerViewportState`、`WorldLayerOptions`
 
 ## 完整声明
 

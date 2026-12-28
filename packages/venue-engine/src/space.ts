@@ -1,3 +1,5 @@
+import type { SpatialPolicy } from "@itagan/venue-model";
+export type { SpatialPolicy };
 import {
   VenueError,
   createSpatialIndex,
@@ -28,21 +30,6 @@ export const bounds = footprintBounds;
 export type PointXZ = GroundPoint;
 /** @deprecated Use PointXZ to distinguish the ground plane from drawing XY. */
 export type Point = PointXZ;
-
-export interface SpatialPolicy {
-  /** Default true for physical objects. Independent of rendering or picking. */
-  occupiesSpace?: boolean;
-  /** Disallow any solid above/below this footprint on the same floor. */
-  reserveFootprint?: boolean;
-  /** Disallow other occupying objects from overlapping or covering this footprint. */
-  protected?: boolean;
-  /** Allow another non-protected occupying object to rest strictly above this object. */
-  stackable?: boolean;
-  /** Whether the object participates in hit picking (defaults to true). */
-  pickable?: boolean;
-  /** Default follows occupancy. Only evaluated for explicit sightlines. */
-  blocksSight?: boolean;
-}
 
 export type ContactMode = "footprint" | "volume" | undefined;
 

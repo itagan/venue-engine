@@ -18,6 +18,12 @@ export function validateLabelMotion(flags: Flags | undefined) {
     throw new VenueError("INVALID_ARGUMENT", "座号运动配置无效");
 }
 
+export function paintBudget(ms = 4) {
+  if (!Number.isFinite(ms) || ms <= 0)
+    throw new VenueError("INVALID_ARGUMENT", "绘制预算无效");
+  return ms;
+}
+
 export function seatLabelMotion(lod?: ViewerLodOptions) {
   const flags = lod?.hideSeatLabelsDuring;
   validateLabelMotion(flags);

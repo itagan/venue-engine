@@ -1,3 +1,4 @@
+export type { Palette as ViewerPalette } from "./shape";
 import {
   createSceneInput,
   type SceneInputOptions,
@@ -17,11 +18,12 @@ import {
 } from "pixi.js";
 import { VenueError } from "@itagan/venue-model/viewer";
 import { cacheLimits, resolveRenderResolution } from "./cache-budget";
+export type { RowCacheSkipReason } from "./row-raster";
 export type { CacheBudget } from "./cache-budget";
 import { validateLayers } from "./viewer-layers";
 export type { LayerVisibility, WorldLayerOptions } from "./viewer-layers";
 import { resolvePitch } from "./seat-pitch";
-import { validateLabelMotion } from "./viewer-motion";
+import { validateLabelMotion, paintBudget } from "./viewer-motion";
 import { mergeViewerTheme } from "./theme";
 import {
   createEntityRegistry,
@@ -29,13 +31,51 @@ import {
   type EntitySpec,
 } from "./entity-registry";
 export { createEntityRegistry, type EntityRegistry, type EntitySpec };
-import {
-  createPixiViewer,
-  type OverlayLabelMode,
-  type ProjectLabelsOptions,
-  type VenueDocument,
+import { createPixiViewer, type VenueDocument } from "./viewer";
+// Keep the facade's viewer types in sync without re-exporting runtime factories.
+export type {
+  AdapterInitOptions,
+  EntityRenderContext,
+  FitOptions,
+  FocusEntityOptions,
+  FocusSeatOptions,
+  HoverEntityListener,
+  HoverListener,
+  MarkerViewport,
+  OverlayLabelMode,
+  PixiViewerOptions,
+  PointerHitListener,
+  Position3,
+  ProjectLabelsOptions,
+  ProjectRowRailOptions,
+  ProjectedLabel2D,
+  ProjectedRowRailItem,
+  RenderBackendInfo,
+  RenderBackendPreference,
+  RenderBackendType,
+  RouteOverlay,
+  SeatCanvasContext,
+  SeatRenderContext,
+  SeatVisualState,
+  SpatialFeatureStyle,
+  VenueDocument,
+  VenueEntity,
+  VenueSeat,
+  VenueSpatialFeature,
+  ViewerBounds,
+  ViewerCameraOptions,
+  ViewerGestureOptions,
+  ViewerLabels,
+  ViewerLodOptions,
+  ViewerMarqueeOptions,
+  ViewerPointerHit,
+  ViewerRenderAdapter,
+  ViewerRenderDiagnostics,
+  ViewerRenderHooks,
+  ViewerTheme,
+  ViewerViewportMetrics,
+  ViewerViewportState,
 } from "./viewer";
-export type { OverlayLabelMode, ProjectLabelsOptions };
 import {
   createMarkerStore,
   createSceneInteraction,
@@ -57,6 +97,8 @@ import { createSceneSync as syncScene } from "@itagan/venue-model/scene-sync";
 /** @deprecated Import createSceneSync from @itagan/venue-engine/scene. */
 export const createSceneSync = syncScene;
 export type {
+  GeometryInput,
+  GeometryChecks,
   SceneSyncTarget,
   SceneSyncSnapshot,
   SceneSyncPatch,
@@ -243,6 +285,7 @@ export function resolveSceneConfig(
     const motion = next.lod?.hideSeatLabelsDuring;
     validateLabelMotion(motion);
     resolvePitch(lod.seatLabelPitch);
+    paintBudget(lod.chunkPaintBudgetMs);
     if (motion)
       lod.hideSeatLabelsDuring = {
         ...config.lod?.hideSeatLabelsDuring,

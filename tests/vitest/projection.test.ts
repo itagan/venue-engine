@@ -119,6 +119,27 @@ it("reports uncloneable projection input without publishing partial changes", ()
 });
 
 describe("editor projection", () => {
+  it("accepts Vue reactive roots and ref state through the editor bridge", async () => {
+    const { reactive, ref, isProxy } = await import("vue");
+    const plan = reactive(fixture());
+    expect(() => createPlanProjection(plan)).toThrow(/Proxy/);
+    const editor = createEditor(plan, {
+      state: { ...plainState, ref: ref as StateFactory["ref"] },
+    });
+    const bridge = createEditorProjection(editor);
+    expect(isProxy(editor.plan.value)).toBe(true);
+    const base = editor.editBase;
+    const before = bridge.document;
+    editor.edit(() => {
+      editor.plan.value.areas[0].blocks[0].x++;
+    });
+    expect(editor.editBase).not.toBe(base);
+    expect(bridge.document).toEqual(toVenueDocument(editor.exportPlan()));
+    expect(bridge.document.entities.at(-1)).toBe(before.entities.at(-1));
+    editor.undo();
+    expect(bridge.document).toEqual(before);
+    bridge.dispose();
+  });
   it("coalesces commits from a reactive host and reuses untouched objects", () => {
     // Like Vue ref, expose proxies for nested objects. structuredClone rejects them.
     const proxies = new WeakMap<object, object>();

@@ -6,10 +6,10 @@ import {
 export { stageGeometry, type GeometryInput, type GeometryChecks };
 import { VenueError } from "./errors";
 import { exclusive, type createVisualChannel } from "./visual-snapshot";
-import { createMarkerSync, type VenueMarker } from "./markers";
+import { createMarkerChannel, type VenueMarker } from "./markers";
 import {
-  createSeatOverlaySync,
-  createSeatStateSync,
+  createSeatOverlayChannel,
+  createSeatStateChannel,
   type SeatOverlay,
   type SeatVisualState,
 } from "./seat-state";
@@ -40,6 +40,17 @@ export interface SceneSyncPatch {
   seatOverlays?: Iterable<readonly [string, SeatOverlay | null]>;
 }
 
+// Preserve all floors. A target may switch floors without a geometry update.
+// Build the large seat index only if a channel actually needs it.
+function geometryIds({ document }: GeometryInput) {
+  let seats: Set<string> | undefined;
+  const entities = new Set(document.entities.map((e) => e.id));
+  const floors = new Set(document.floors.map((f) => f.id));
+  const seat = (id: string) =>
+    (seats ??= new Set(document.seats.map((s) => s.id))).has(id);
+  return { seat, entities, floors };
+}
+
 /** Direct child calls share the scene lock. Reject reentry before any sibling
  * can be changed, including a nested reset or clear during target delivery. */
 function guarded<T extends object>(
@@ -64,13 +75,28 @@ function guarded<T extends object>(
 export function createSceneSync(target: SceneSyncTarget) {
   let geometry: GeometryInput | undefined;
   const run = exclusive();
-  const markers = createMarkerSync(target);
-  const seatStates = createSeatStateSync(target);
-  // Keep optional 2D data while a 3D target is active, without claiming that
-  // the target can render overlays or exposing an unsupported child adapter.
-  const seatOverlays = createSeatOverlaySync({
-    patchSeatOverlays: target.patchSeatOverlays?.bind(target) ?? (() => {}),
-  });
+  let ids: ReturnType<typeof geometryIds> | undefined;
+  const markers = createMarkerChannel(
+    target,
+    (_, { anchor: a }) =>
+      !ids ||
+      (a.kind === "point"
+        ? ids.floors.has(a.floorId)
+        : a.kind === "seat"
+          ? ids.seat(a.id)
+          : ids.entities.has(a.id)),
+  );
+  const seatStates = createSeatStateChannel(
+    target,
+    (id) => !ids || ids.entities.has(id) || ids.seat(id),
+  );
+  // A 3D target retains 2D-only overlay data for the return trip.
+  const seatOverlays = createSeatOverlayChannel(
+    {
+      patchSeatOverlays: target.patchSeatOverlays?.bind(target) ?? (() => {}),
+    },
+    (id) => !ids || ids.seat(id),
+  );
   return {
     markers: guarded(markers, run),
     seatStates: guarded(seatStates, run),
@@ -102,6 +128,7 @@ export function createSceneSync(target: SceneSyncTarget) {
             )
               throw new VenueError("INVALID_ARGUMENT", "几何替换需要同步完成");
             geometry = staged;
+            ids = geometryIds(staged);
             markers.reset();
             seatStates.reset();
             seatOverlays.reset();
@@ -138,6 +165,7 @@ export function createSceneSync(target: SceneSyncTarget) {
     reset() {
       run(() => {
         geometry = undefined;
+        ids = undefined;
         markers.reset();
         seatStates.reset();
         seatOverlays.reset();

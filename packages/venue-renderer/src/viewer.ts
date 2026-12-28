@@ -1,6 +1,25 @@
+export type { Palette as ViewerPalette } from "./shape";
 import { resolveRenderResolution } from "./cache-budget";
+export type { RowCacheSkipReason } from "./row-raster";
 export type { CacheBudget } from "./cache-budget";
-export type { ViewerRenderDiagnostics } from "./viewer-types";
+export type {
+  ViewerRenderDiagnostics,
+  PixiViewerOptions,
+} from "./viewer-types";
+export type {
+  ViewerPointerHit,
+  HoverListener,
+  HoverEntityListener,
+  PointerHitListener,
+} from "./viewer-hover";
+export type { SeatCanvasContext, SpatialFeatureStyle } from "./theme";
+export type { AdapterInitOptions } from "./render-adapter";
+export type { VenueSpatialFeature, Position3 } from "@itagan/venue-model";
+export type {
+  MarkerAnchor,
+  MarkerViewport,
+  SceneTarget,
+} from "@itagan/venue-model/markers";
 import { createViewerLayers, type LayerVisibility } from "./viewer-layers";
 export type { LayerVisibility, WorldLayerOptions } from "./viewer-layers";
 import { buildViewerTextureBudget, mountViewerCanvas } from "./viewer-mount";
@@ -43,7 +62,7 @@ import {
   projectViewerRowRail,
 } from "./viewer-labels";
 import { resolvePitch, indexPitch } from "./seat-pitch";
-import { seatLabelMotion } from "./viewer-motion";
+import { seatLabelMotion, paintBudget } from "./viewer-motion";
 import { renderViewerFrame, type ViewerDiagnosticsState } from "./viewer-draw";
 import type { DrawShape, Palette } from "./shape";
 import {
@@ -145,6 +164,7 @@ export function createPixiViewer(
     data,
     options.entityRegistry,
   );
+  const chunkPaintBudgetMs = paintBudget(options.lod?.chunkPaintBudgetMs);
   const pitch = resolvePitch(options.lod?.seatLabelPitch);
   if (pitch)
     for (const shapes of floors.values())
@@ -465,6 +485,7 @@ export function createPixiViewer(
           hideNumbers: labelMotion.hidden(motion),
           lodOverlayLabelMinScale,
           lodRasterMaxScale,
+          chunkPaintBudgetMs,
           overlayLabelMode,
           floorSeatCount,
           placeOwner,

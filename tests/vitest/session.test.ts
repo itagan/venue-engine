@@ -672,3 +672,81 @@ describe("geometry and visual replay", () => {
     expect(sync.update(frame, input)).toBe(false);
   });
 });
+
+describe("geometry-scoped replay", () => {
+  it("keeps optional fields when the host supplies reactive proxies", () => {
+    const document = makeDoc();
+    document.room = undefined;
+    let mounts = 0;
+    const sync = createSceneSync({
+      replaceGeometry() {
+        mounts++;
+      },
+      patchMarkers() {},
+      patchSeatStates() {},
+    });
+    const input = { draftId: "a", document: new Proxy(document, {}) };
+    sync.update({}, input);
+    expect(sync.update({}, input)).toBe(false);
+    expect(mounts).toBe(1);
+  });
+  it("drops stale anchors and states on same-count replacement and retry", () => {
+    const document = makeDoc();
+    const id = document.seats[0].id;
+    const input = { draftId: "a", document };
+    const sync = createSceneSync({
+      replaceGeometry() {},
+      patchMarkers() {},
+      patchSeatStates() {},
+    });
+    const frame = {
+      markers: new Map([
+        ["m", { id: "m", label: "a", anchor: { kind: "seat" as const, id } }],
+      ]),
+      seatStates: new Map([
+        [id, { flags: 1 }],
+        [document.entities[0].id, { flags: 2 }],
+      ]),
+      seatOverlays: new Map([[id, { label: "S" }]]),
+    };
+    sync.update(frame, input);
+    expect(sync.snapshot().seatStates.has(id)).toBe(true);
+    document.seats[0].id = "fresh";
+    sync.update(frame, input);
+    expect([...sync.snapshot().seatStates.keys()]).toEqual([
+      document.entities[0].id,
+    ]);
+    expect(sync.snapshot().seatOverlays.size).toBe(0);
+    expect(sync.snapshot().markers.size).toBe(0);
+    expect(sync.update(frame, input)).toBe(false);
+    expect(sync.seatStates.patch([[id, { flags: 1 }]])).toBe(false);
+    expect(sync.patch({ markers: frame.markers })).toBe(false);
+    expect(sync.patch({ seatStates: [["fresh", { flags: 1 }]] })).toBe(true);
+    sync.reset();
+    expect(sync.patch({ seatStates: [[id, { flags: 1 }]] })).toBe(true);
+  });
+});
+
+it("keeps the last value per ID in a full feed including tombstones", () => {
+  let state: ReadonlyMap<string, { flags?: number }> = new Map();
+  const feed = createVisualFeed("a", {
+    setSeatStates: (v) => {
+      state = v;
+    },
+    patchSeatStates() {},
+  });
+  feed.push(
+    {
+      scope: "a",
+      revision: 0,
+      changes: [
+        ["gone", { flags: 1 }],
+        ["kept", null],
+        ["gone", null],
+        ["kept", { flags: 2 }],
+      ],
+    },
+    true,
+  );
+  expect([...state]).toEqual([["kept", { flags: 2 }]]);
+});

@@ -98,6 +98,25 @@ try {
     "--offline",
     "./" + pack.filename,
   ]);
+  const sceneOnly = join(cwd, "scene-only.js");
+  writeFileSync(
+    sceneOnly,
+    'export {createSceneSync,createSeatOverlaySync} from "@itagan/venue-engine/scene"',
+  );
+  const sceneBundle = await build({
+    root: cwd,
+    configFile: false,
+    logLevel: "silent",
+    build: {
+      write: false,
+      lib: { entry: sceneOnly, formats: ["es"], fileName: "scene-only" },
+    },
+  });
+  for (const chunk of [sceneBundle].flat().flatMap((b) => b.output)) {
+    assert.equal(chunk.type, "chunk");
+    assert.deepEqual(chunk.imports, []);
+    assert.ok(!Object.keys(chunk.modules).some((id) => id.includes("pixi.js")));
+  }
   // Import one helper from the packed ESM. Unused scene and spatial code must disappear.
   const tiny = join(cwd, "only-diff.js");
   writeFileSync(tiny, 'export {diffMarkers} from "@itagan/venue-engine/scene"');
@@ -397,6 +416,13 @@ try {
  if(!rejectedMount||container.querySelector("canvas"))throw Error("failed mount retained canvas");
  const spatial=mountThreeVenue(container,doc);
  const live=spatial.venue;
+ spatial.fit(false);
+ const fitX=spatial.controls.target.x;
+ const savedRoom=doc.room;
+ doc.room={width:fitX*2+20,depth:20};
+ spatial.fit(false);
+ if(spatial.controls.target.x!==fitX)throw Error("uncommitted room moved 3D camera");
+ doc.room=savedRoom;
  let rejectedUpdate=false;
  try{spatial.update({...doc,seats:[...doc.seats,doc.seats[0]]})}catch{rejectedUpdate=true}
  if(!rejectedUpdate||spatial.venue!==live||!live.focus(id))throw Error("failed update lost live scene");

@@ -29,6 +29,46 @@ for (const file of program.getSourceFiles()) {
       .update(printer.printFile(file))
       .digest("hex");
 }
+// Check the packed declaration, including methods on inferred factory results.
+// Only direct references are public contracts. Private implementation fields
+// inside a named exported type do not require additional public aliases.
+for (const entry of list.filter((e) =>
+  ["scene", "profiles", "viewer"].includes(e.id),
+)) {
+  const file = program.getSourceFile(entry.path);
+  const local = new Set(
+    file.statements
+      .filter(
+        (s) => ts.isInterfaceDeclaration(s) || ts.isTypeAliasDeclaration(s),
+      )
+      .map((s) => s.name.text),
+  );
+  for (const statement of file.statements) {
+    if (
+      !ts.isExportDeclaration(statement) ||
+      !ts.isNamedExports(statement.exportClause)
+    )
+      continue;
+    for (const item of statement.exportClause.elements)
+      local.delete((item.propertyName ?? item.name).text);
+  }
+  function check(node) {
+    if (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName)) {
+      assert.ok(
+        !local.has(node.typeName.text),
+        entry.name + " missing public signature type " + node.typeName.text,
+      );
+    }
+    ts.forEachChild(node, check);
+  }
+  for (const statement of file.statements)
+    if (
+      ts.isFunctionDeclaration(statement) &&
+      entry.values.includes(statement.name?.text)
+    )
+      check(statement);
+}
+
 const shared = {};
 for (const kind of ["values", "types"]) {
   const groups = new Map();

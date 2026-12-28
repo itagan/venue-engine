@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`CacheBudget`、`EntityRegistry`、`EntitySpec`、`LayerVisibility`、`MarkerAnchor`、`MarkerOptions`、`MarkerStyle`、`OverlayLabelMode`、`ProjectLabelsOptions`、`ProjectedMarker`、`ScaleProfile`、`SceneAppearance`、`SceneConfig`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`SceneSyncPatch`、`SceneSyncSnapshot`、`SceneSyncTarget`、`SceneTarget`、`SceneViewerOptions`、`SeatOverlay`、`SeatOverlayIcon`、`VenueMarker`、`WorldLayerOptions`
+`AdapterInitOptions`、`CacheBudget`、`EntityRegistry`、`EntityRenderContext`、`EntitySpec`、`FitOptions`、`FocusEntityOptions`、`FocusSeatOptions`、`GeometryChecks`、`GeometryInput`、`HoverEntityListener`、`HoverListener`、`LayerVisibility`、`MarkerAnchor`、`MarkerOptions`、`MarkerStyle`、`MarkerViewport`、`OverlayLabelMode`、`PixiViewerOptions`、`PointerHitListener`、`Position3`、`ProjectLabelsOptions`、`ProjectRowRailOptions`、`ProjectedLabel2D`、`ProjectedMarker`、`ProjectedRowRailItem`、`RenderBackendInfo`、`RenderBackendPreference`、`RenderBackendType`、`RouteOverlay`、`RowCacheSkipReason`、`ScaleProfile`、`SceneAppearance`、`SceneConfig`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`SceneSyncPatch`、`SceneSyncSnapshot`、`SceneSyncTarget`、`SceneTarget`、`SceneViewerOptions`、`SeatCanvasContext`、`SeatOverlay`、`SeatOverlayIcon`、`SeatRenderContext`、`SeatVisualState`、`SpatialFeatureStyle`、`VenueDocument`、`VenueEntity`、`VenueMarker`、`VenueSeat`、`VenueSpatialFeature`、`ViewerBounds`、`ViewerCameraOptions`、`ViewerGestureOptions`、`ViewerLabels`、`ViewerLodOptions`、`ViewerMarqueeOptions`、`ViewerPalette`、`ViewerPointerHit`、`ViewerRenderAdapter`、`ViewerRenderDiagnostics`、`ViewerRenderHooks`、`ViewerTheme`、`ViewerViewportMetrics`、`ViewerViewportState`、`WorldLayerOptions`
 
 ## 完整声明
 

@@ -1,5 +1,5 @@
 import type { VenueDocument } from "./scene";
-import { sameValue } from "./plain-data";
+import { sameValue, snapshot } from "./plain-data";
 import { validateVenueDocument, VenueError } from "./viewer";
 
 export interface GeometryInput {
@@ -59,7 +59,8 @@ export function stageGeometry(
     owned = structuredClone(document);
   } catch (error) {
     if ((error as Error).name !== "DataCloneError") throw error;
-    owned = JSON.parse(JSON.stringify(document));
+    // JSON roundtrips erase optional keys and change -0 to 0.
+    owned = snapshot(document) as VenueDocument;
   }
   return {
     document: owned,

@@ -1,4 +1,8 @@
-import { createVisualChannel, diffValues } from "./visual-snapshot";
+import {
+  createVisualChannel,
+  diffValues,
+  copyChanges,
+} from "./visual-snapshot";
 export interface SeatVisualState {
   /** 颜色 key（对应 palette 中的 id）或直接 hex 色值 */
   colorKey?: string;
@@ -117,6 +121,13 @@ export function createSeatOverlaySync(target: {
     changes: Iterable<readonly [string, SeatOverlay | null]>,
   ): void;
 }) {
+  return createSeatOverlayChannel(target);
+}
+
+export function createSeatOverlayChannel(
+  target: Parameters<typeof createSeatOverlaySync>[0],
+  accept?: (id: string, value: SeatOverlay) => boolean,
+) {
   return createVisualChannel<SeatOverlay>(
     copyOverlay,
     (old, value) =>
@@ -125,7 +136,10 @@ export function createSeatOverlaySync(target: {
       old.ringColor === value.ringColor &&
       old.badgeColor === value.badgeColor &&
       sameOverlayIcon(old.icon, value.icon),
-    (changes) => target.patchSeatOverlays(changes),
+    (changes) =>
+      target.patchSeatOverlays(new Map(copyChanges(changes, copyOverlay))),
+    undefined,
+    accept,
   );
 }
 
@@ -140,11 +154,20 @@ export function createSeatStateSync(target: {
     changes: Iterable<readonly [string, SeatVisualState | null]>,
   ): void;
 }) {
+  return createSeatStateChannel(target);
+}
+
+export function createSeatStateChannel(
+  target: Parameters<typeof createSeatStateSync>[0],
+  accept?: (id: string, value: SeatVisualState) => boolean,
+) {
   return createVisualChannel<SeatVisualState>(
     cloneState,
     sameVisualState,
-    (changes) => target.patchSeatStates(changes),
+    // State records are frozen. Only the collection needs isolation.
+    (changes) => target.patchSeatStates(new Map(changes)),
     target.setSeatStates?.bind(target),
+    accept,
   );
 }
 
@@ -195,7 +218,14 @@ export function createSeatStateStore(
       );
     },
     patch(changes) {
-      return apply(new Map(changes));
+      // Native maps already represent the last write per ID. Materialize
+      // custom iterables before mutating the store, including proxy iterators.
+      return apply(
+        changes instanceof Map &&
+          changes[Symbol.iterator] === Map.prototype.entries
+          ? changes
+          : new Map(changes),
+      );
     },
     clear() {
       return apply(new Map(), true);

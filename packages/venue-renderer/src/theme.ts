@@ -113,6 +113,8 @@ export interface ViewerLodOptions {
   };
   overlayLabelMinScale?: number;
   rasterMaxScale?: number;
+  /** Soft CPU budget per progressive detail pass in ms. Default 4. */
+  chunkPaintBudgetMs?: number;
 }
 
 export interface ViewerCameraOptions {
