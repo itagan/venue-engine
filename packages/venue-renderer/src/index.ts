@@ -87,6 +87,7 @@ export function createScene(
   const layer = new Container(),
     overlay = new Graphics();
   const showOverlayLayer = options?.layers?.overlays !== false;
+  const showRowLabels = options?.lod?.showRowLabels ?? true;
   const lodOverviewMinSeats = options?.lod?.overviewMinSeats ?? 2000;
   const lodOverviewMaxScale = options?.lod?.overviewMaxScale ?? 0.42;
   const lodDetailLabelMinScale = options?.lod?.detailLabelMinScale ?? 1.65;
@@ -98,6 +99,7 @@ export function createScene(
     false,
     drawBlockSelection,
     limits.rowBytes,
+    showRowLabels,
   );
   const overview = createOverview(Math.sqrt(limits.overviewBytes / 4));
   let overviewVersion = 0;
@@ -378,6 +380,9 @@ export function createScene(
           undefined,
           options?.theme,
           options?.labels,
+          undefined,
+          undefined,
+          showRowLabels,
         ),
       );
       draftNode.alpha = 0.76;

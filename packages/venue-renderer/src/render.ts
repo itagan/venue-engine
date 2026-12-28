@@ -161,6 +161,7 @@ export function paintShape(
     h: number,
     cy: number,
   ) => void,
+  showRowLabels = true,
 ) {
   const { b, w, h, cy, list } = o;
   const seatSize = theme?.seat?.size ?? 14.8;
@@ -383,6 +384,7 @@ export function paintShape(
     if (s.rowLabel) label(s.rowLabel, s.x, s.y - 10, "#173b3b", 7, 17);
     if (
       b.kind === "rows" &&
+      showRowLabels &&
       shouldShowRowLabels(b) &&
       !joined &&
       (!clip || s.columnIndex === 0) &&

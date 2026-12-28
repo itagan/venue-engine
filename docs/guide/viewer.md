@@ -518,3 +518,15 @@ viewer.patchAppearance({ theme: { rowLabelColor: "#c3d4df" } });
 - `projectRowRail()` 默认 `row-center`。另三种锚点在同一排中选择中心位于视口内、横坐标最接近目标的座位。左右边缘为 0 和画布宽度，自定义 `screenX` 是相对画布左侧的 CSS 像素，无需乘 DPR。距离相同取输入顺序靠前的座位。无可见中心的排不返回，非有限自定义坐标抛出 INVALID_ARGUMENT。
 - `screenX` 和 `screenY` 表示选定锚点，按锚点 Y 排序。`worldCenter`、横向范围和席数仍对应过滤后的整排。同名排默认合并，使用 `entityId`、`filter` 或 `formatRowLabel` 自定义分组。平移缩放后应重新投影，宿主仍可将排号条固定在任意 CSS 位置。
 - 0.41 和 0.42 RC.1 回退时移除新配置，外部排号条恢复到默认整排中心。没有文档格式迁移。
+
+### 排号能力的入口差异
+
+| 入口 | 自动排号开关 | 排号颜色 | 外部排号投影 | 释放 |
+| --- | --- | --- | --- | --- |
+| createSceneViewer | 创建时 lod.showRowLabels | theme.rowLabelColor，可用 patchAppearance 更新 | projectRowRail | destroy |
+| createPixiViewer | 创建时 lod.showRowLabels | theme.rowLabelColor，可用 setTheme 更新 | projectRowRail | destroy |
+| VenueEditor | 从 0.42 RC.3 起创建时生效 | 创建时 theme.rowLabelColor | 无 | destroy |
+| mountObjectEditor | 无独立开关 | 创建时 theme.rowLabelColor | 无 | destroy |
+| mountThreeVenue | 不绘制二维排号 | 不适用 | 无 | dispose |
+
+编辑器预览与正式图层使用相同的开关。切换到三维时由宿主隐藏二维排号条，返回二维后按当前视口重新投影。

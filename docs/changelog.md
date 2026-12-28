@@ -2,6 +2,10 @@
 
 所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
 
+## [0.42.0-rc.3] 离线测试候选版
+
+- 修复 VenueEditor 在正式绘制和预览时忽略 lod.showRowLabels 的问题。默认行为、手工标注与座号显示策略保持不变。
+
 ## [0.42.0-rc.2] 离线测试候选版
 
 - 在缺少 randomUUID 的环境中用 getRandomValues 生成 UUID v4，兼容局域网 HTTP 编辑器。

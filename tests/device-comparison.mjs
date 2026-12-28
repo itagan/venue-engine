@@ -58,7 +58,7 @@ function report(version, mountHitMs = 100, centerNumberMs = 100) {
 }
 assert.equal(compareDevice(report("0.40.0"), report("0.41.0")).status, "pass");
 const base = () => report("0.41.0"),
-  rc = (...args) => report("0.42.0-rc.2", ...args);
+  rc = (...args) => report("0.42.0-rc.3", ...args);
 const a = base(),
   b = rc(111);
 assert.equal(compareDevice(a, rc(110)).status, "pass");

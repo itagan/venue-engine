@@ -74,6 +74,7 @@ export function createLayer(
     cy: number,
   ) => void,
   rowBytes = (compact ? 16 : 24) * 1024 * 1024,
+  showRowLabels = true,
 ) {
   const overscan = compact ? 96 : 192;
   const raster = rowRaster(rowBytes, compact);
@@ -433,6 +434,7 @@ export function createLayer(
             labels,
             hooks,
             drawBlockSelection,
+            showRowLabels,
           );
         if (!reuse) {
           if (prioritize) layer.addChild(node);

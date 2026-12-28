@@ -1068,6 +1068,49 @@ try {
     await page.evaluate(() => window.rowViewer.destroy());
   }
 
+  // The editor accepts ViewerLodOptions too. Exercise the real editor path,
+  // not just the read-only viewer with a similar options type.
+  for (const showRowLabels of [true, false]) {
+    await page.evaluate(
+      async ({ layout, entry, showRowLabels }) => {
+        const { block } = await import(layout);
+        const { VenueEditor } = await import(entry);
+        const container = document.getElementById("host");
+        const b = block("rows", "A", 0, 0, "a", { rows: 3, cols: 5 });
+        const data = {
+          version: 1,
+          id: "p",
+          name: "p",
+          metersPerUnit: 0.03,
+          bands: [{ id: "a", name: "A", color: "#0000ff" }],
+          areas: [{ id: "f", name: "F", elevation: 0, blocks: [b] }],
+        };
+        const editor = new VenueEditor({
+          container,
+          data,
+          theme: { rowLabelColor: "#ff0000" },
+          lod: { showRowLabels },
+        });
+        window.testEditor = editor;
+        await editor.ready;
+        await window.__custom.waitRaf();
+      },
+      {
+        layout: "/@fs" + resolve("packages/venue-engine/dist/layout.js"),
+        entry: "/@fs" + resolve("packages/venue-engine/dist/editor.js"),
+        showRowLabels,
+      },
+    );
+    const ink = await countInk();
+    assert.ok(ink.blue > 0, "editor seats must remain visible");
+    await page.evaluate(() => window.testEditor.destroy());
+    assert.equal(
+      ink.red > 0,
+      showRowLabels,
+      JSON.stringify({ showRowLabels, ink }),
+    );
+  }
+
   assert.deepEqual(errors, []);
 
   console.log("viewer-customize-e2e tests passed", {

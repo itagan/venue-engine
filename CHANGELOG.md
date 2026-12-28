@@ -2,6 +2,10 @@
 
 本文档记录 `@itagan/venue-engine` 与 `@itagan/venue-three` 各轮迭代的核心变更。历史评审与验证报告保留在 `reviews/` 目录中，原始性能采样见 `reviews/sdk-*-metrics.json`。`*-local.0` 版本均为本地验证版本，未发布至 npm；`0.11.0-alpha.0` 为已发布的首个预发布版本（dist-tag `alpha`）。
 
+## [0.42.0-rc.3] 离线测试候选版
+
+- 修复 VenueEditor 在正式绘制和预览时忽略 lod.showRowLabels 的问题。默认行为、手工标注与座号显示策略保持不变。
+
 ## [0.42.0-rc.2] 离线测试候选版
 
 - 在缺少 randomUUID 的环境中用 getRandomValues 生成 UUID v4，兼容局域网 HTTP 编辑器。
