@@ -271,6 +271,19 @@ function summary(r: Result) {
         (t.zoomHitMatches ? "中心命中正确" : "中心命中异常") +
         (t.zoomRecoveryBusy ? "（采样末帧仍在绘制）" : ""),
     );
+  if (t?.labelProbe) {
+    const probe = t.labelProbe;
+    const ms = (v: number | null) =>
+      v === null ? "未观察到" : round(v) + " ms";
+    lines.push(
+      "首屏命中 " +
+        ms(r.session?.mountHitMs ?? null) +
+        " · 中心座号 " +
+        ms(probe.centerNumberMs) +
+        " · 完整恢复 " +
+        ms(probe.fullDetailMs),
+    );
+  }
   if (r.leftoverCanvas !== undefined)
     lines.push("销毁后剩余画布 " + r.leftoverCanvas);
   return lines.join("\n");
@@ -358,7 +371,16 @@ async function run() {
     manual || cycle
       ? [c]
       : (suite === "all" ? sizes : [c.seats]).flatMap((seats) =>
-          (suite === "quick" ? [c.scale] : scales).map((scale) => ({
+          (suite === "quick"
+            ? [c.scale]
+            : suite === "threshold" || suite === "pitch"
+              ? [1.64, 1.65, 1.7]
+              : scales
+          ).map((scale) => ({
+            probe:
+              suite === "threshold" || suite === "pitch"
+                ? (suite as "threshold" | "pitch")
+                : undefined,
             ...c,
             seats,
             scale,
