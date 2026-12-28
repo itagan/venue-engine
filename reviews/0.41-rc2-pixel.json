@@ -1,0 +1,45 @@
+{
+  "context": {
+    "settings": {
+      "seats": 10000,
+      "policy": "settle",
+      "profile": "compact",
+      "placement": "auto",
+      "defer": true
+    },
+    "environment": {
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+      "language": "zh-CN",
+      "viewport": [
+        390,
+        844
+      ],
+      "dpr": 2,
+      "cores": 10,
+      "touch": 1
+    },
+    "screen": {
+      "width": 364,
+      "height": 321
+    },
+    "backend": "webgl"
+  },
+  "rounds": [
+    {
+      "baseline": {
+        "mountHitMs": 8.400000095367432,
+        "interactionP95Ms": 18.700000286102295,
+        "centerNumberMs": 17.699999809265137,
+        "fullDetailMs": 134.5
+      },
+      "candidate": {
+        "mountHitMs": 8.100000381469727,
+        "interactionP95Ms": 18.5,
+        "centerNumberMs": 17.59999990463257,
+        "fullDetailMs": 135
+      },
+      "over": []
+    }
+  ],
+  "status": "pass"
+}
