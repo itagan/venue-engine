@@ -13,6 +13,18 @@ import {
   type ViewerTheme,
 } from "./theme";
 
+export type RowCacheSkipReason =
+  | "disabled"
+  | "geometry"
+  | "scale"
+  | "canvas"
+  | "selection"
+  | "labels"
+  | "dimensions"
+  | "budget"
+  | "vector"
+  | "custom";
+
 /** Bounded, screen-resolution cache for local seat runs. Parent transforms stay on the container. */
 export function rowRaster(bytes: number, compact: boolean) {
   let allocated = 0;
@@ -34,7 +46,7 @@ export function rowRaster(bytes: number, compact: boolean) {
     maxScale = 4,
     drawSeatCanvas?: ViewerRenderHooks["drawSeatCanvas"],
     allowRowLabels = false,
-  ) {
+  ): Container | RowCacheSkipReason {
     const { b, list } = shape;
     // Straight runs can share a texture with their fixed row legend. Keep complex
     // layout, custom paint and oversized geometry on the original vector path.
@@ -50,28 +62,25 @@ export function rowRaster(bytes: number, compact: boolean) {
       !b.parts?.length &&
       (theme?.seat?.size ?? 14.8) <= 16;
     const offset = b.mirrored ? 24 : -24;
+    if (!bytes) return "disabled";
+    if (!shape.chunk || !list.length) return "geometry";
+    if (scale > maxScale) return "scale";
+    if (typeof CanvasRenderingContext2D.prototype.roundRect !== "function")
+      return "canvas";
+    if (selection.has(b.id)) return "selection";
     if (
-      !bytes ||
-      !shape.chunk ||
-      !list.length ||
-      selection.has(b.id) ||
-      (shape.chunk.last &&
-        (b.section || ((b.rows ?? 0) > 1 && (b.start !== 1 || !b.letters)))) ||
-      scale > maxScale ||
-      typeof CanvasRenderingContext2D.prototype.roundRect !== "function" ||
-      list.some(
-        (s) =>
-          s.rowLabel ||
-          (!bakeRows && showRows && s.autoRow && !s.skipRowLabel) ||
-          selection.has(s.id),
-      )
+      shape.chunk.last &&
+      (b.section || ((b.rows ?? 0) > 1 && (b.start !== 1 || !b.letters)))
     )
-      return;
+      return "labels";
     let minX = Infinity,
       maxX = -Infinity,
       minY = Infinity,
       maxY = -Infinity;
     for (const s of list) {
+      if (selection.size && selection.has(s.id)) return "selection";
+      if (s.rowLabel || (!bakeRows && showRows && s.autoRow && !s.skipRowLabel))
+        return "labels";
       if (bakeRows && !s.skipRowLabel && s.autoRow) {
         minX = Math.min(minX, s.x + offset);
         maxX = Math.max(maxX, s.x + offset);
@@ -85,11 +94,13 @@ export function rowRaster(bytes: number, compact: boolean) {
       top = minY - 11;
     const width = Math.ceil((maxX + 11 - left) * scale),
       height = Math.ceil((maxY + 11 - top) * scale);
-    if (width * height > 128000 || Math.max(width, height) > 2048) return;
+    if (width * height > 128000 || Math.max(width, height) > 2048)
+      return "dimensions";
     const node = reuse ?? new Container();
     let state = cache.get(node);
     if (!state) {
-      if (reuse || (allocated + width * height) * 4 > bytes) return;
+      if (reuse) return "vector";
+      if ((allocated + width * height) * 4 > bytes) return "budget";
       const canvas = document.createElement("canvas");
       canvas.width = width;
       canvas.height = height;

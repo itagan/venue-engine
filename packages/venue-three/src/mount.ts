@@ -241,7 +241,8 @@ export function mountThreeVenueWith(
   const keyLight = new DirectionalLight();
   scene.add(hemiLight, keyLight);
 
-  let currentDoc = initialDoc;
+  // Camera and shell must follow the last committed room, not later host mutations.
+  let room = initialDoc.room && { ...initialDoc.room };
   let roomShell: ReturnType<typeof createRoomShell> | undefined;
   let roomShellOpts: RoomShellOptions | undefined = options.roomShell;
   let roomKey = "";
@@ -298,11 +299,11 @@ export function mountThreeVenueWith(
     keyLight.intensity = p.keyIntensity;
   }
 
-  function rebuildRoom(doc: VenueDocument) {
-    const show = (options.showRoom ?? true) && !!doc.room;
-    const width = doc.room?.width ?? 0;
-    const depth = doc.room?.depth ?? 0;
-    const height = doc.room?.height ?? 8;
+  function rebuildRoom(bounds: VenueDocument["room"]) {
+    const show = (options.showRoom ?? true) && !!bounds;
+    const width = bounds?.width ?? 0;
+    const depth = bounds?.depth ?? 0;
+    const height = bounds?.height ?? 8;
     const nextKey = show ? `${width}:${depth}:${height}` : "none";
     if (nextKey === roomKey) return;
     const replacement = show
@@ -329,9 +330,12 @@ export function mountThreeVenueWith(
     }
   }
 
-  function defaultView(doc: VenueDocument): { pos: Vec3; target: Vec3 } {
-    const width = doc.room?.width ?? 24;
-    const depth = doc.room?.depth ?? 18;
+  function defaultView(bounds: VenueDocument["room"]): {
+    pos: Vec3;
+    target: Vec3;
+  } {
+    const width = bounds?.width ?? 24;
+    const depth = bounds?.depth ?? 18;
     const span = Math.max(width, depth, 8);
     return {
       pos: { x: width * 0.5, y: span * 0.85, z: depth * 1.45 },
@@ -445,8 +449,8 @@ export function mountThreeVenueWith(
   try {
     observer = new ResizeObserver(resize);
     applyLighting(options.lighting ?? "neutral");
-    rebuildRoom(initialDoc);
-    const initView = defaultView(initialDoc);
+    rebuildRoom(room);
+    const initView = defaultView(room);
     setCamera(initView.pos, initView.target, false);
     bindVenueInput();
 
@@ -509,7 +513,7 @@ export function mountThreeVenueWith(
       detachVenueInput = [];
       try {
         bindVenueInput(next);
-        rebuildRoom(doc);
+        rebuildRoom(doc.room);
       } catch (error) {
         clearVenueInput();
         detachVenueInput = oldBindings;
@@ -517,7 +521,7 @@ export function mountThreeVenueWith(
         throw error;
       }
       const old = venue;
-      currentDoc = doc;
+      room = doc.room && { ...doc.room };
       venue = next;
       scene.add(next.root);
       scene.remove(old.root);
@@ -534,7 +538,7 @@ export function mountThreeVenueWith(
       if (disposed) return;
       roomShellOpts = { ...next };
       roomKey = "";
-      rebuildRoom(currentDoc);
+      rebuildRoom(room);
       schedule();
     },
     setHideNearWall(enabled) {
@@ -623,7 +627,7 @@ export function mountThreeVenueWith(
       return true;
     },
     fit(animate = true) {
-      const v = defaultView(currentDoc);
+      const v = defaultView(room);
       setCamera(v.pos, v.target, animate);
     },
     redraw: schedule,

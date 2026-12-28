@@ -54,6 +54,7 @@ export interface ViewerFrameContext {
   lodDetailLabelMinScale: number;
   lodOverlayLabelMinScale: number;
   lodRasterMaxScale: number;
+  chunkPaintBudgetMs: number;
   overlayLabelMode?: OverlayLabelMode;
   floorSeatCount: ReadonlyMap<string, number>;
   placeOwner: ReadonlyMap<string, unknown>;
@@ -132,6 +133,7 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
             pending: 0,
             labelsDeferred: false,
             eligible: false,
+            skips: {},
             rowTextureWrites: 0,
             rowTextureWritePixels: 0,
           }
@@ -152,6 +154,7 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
         ctx.themeVersion,
         {
           pitch: ctx.pitch,
+          budgetMs: ctx.chunkPaintBudgetMs,
           fallback: ctx.lodDetailLabelMinScale,
           incremental: progressive && blocks.length > 6,
           moving: ctx.moving,
@@ -312,6 +315,7 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
       vectorChunks,
       rowTextureBytes: cache.painted.pixels() * 4,
       rowTextureLimitBytes: cache.limits.rowBytes,
+      rowCacheSkippedReasons: Object.freeze(metrics?.skips ?? {}),
       rowTextureWrites,
       rowTextureWritePixels,
     });

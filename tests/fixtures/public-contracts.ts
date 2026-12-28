@@ -7,6 +7,10 @@ import {
   type ViewerRenderDiagnostics,
 } from "@itagan/venue-engine/viewer";
 import {
+  type ProjectedRowRailItem,
+  type ViewerRenderDiagnostics as ProfileDiagnostics,
+  type ViewerLodOptions,
+  createSceneViewer,
   createEntityRegistry,
   createSceneSync as legacySceneSync,
 } from "@itagan/venue-engine/profiles";
@@ -43,6 +47,12 @@ const renderSample: ViewerRenderDiagnostics | undefined = createPixiViewer(
   },
 ).getRenderDiagnostics();
 void renderSample?.detailMode;
+const lod: ViewerLodOptions = { seatLabelPitch: { showPx: 26 } };
+const profiled = createSceneViewer(doc, { lod });
+const rail: readonly ProjectedRowRailItem[] = profiled.projectRowRail();
+const diag: ProfileDiagnostics | undefined = profiled.getRenderDiagnostics();
+void rail;
+void diag;
 createThreeVenue(doc);
 createEntityRegistry();
 seats(plan.areas[0].blocks[0]);

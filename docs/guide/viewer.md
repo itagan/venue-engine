@@ -463,6 +463,24 @@ const options = {
 | `paintedChunks`、`pendingChunks` | 此帧重绘过、因预算留待后续绘制的座位分块数。已经复用的分块不会记为重绘。 |
 | `cpuFrameMs`、`cpuDetailMs` | 分别记录 CPU 帧处理时间和概览及详情更新的 CPU 时间。没有几何或可见范围更新时，详情时间为零。 |
 | `rowTextureBytes`、`rowTextureLimitBytes` | 分别为行纹理内存估算和配置上限。结合模式可判断零占用来自概览、矢量路径、禁用行缓存或暂无行分块。 |
+| `rowCacheSkippedReasons` | 各种回退原因对应的可见矢量座位分块数。仅概览时为空，复用已绘制的分块时保留其原因。 |
 | `rowTextureWrites`、`rowTextureWritePixels` | 本帧新建或更新的行纹理源数量及其完整像素面积。仅复用已有行纹理时为零。 |
 
 CPU 计时覆盖向渲染器提交命令的工作。行纹理字节是缓存占用估算。行纹理源写入量可用于比较连续缩放或状态更新的压力。它不表示实际传输字节或 GPU 上传耗时，也不包含概览、图标与字体纹理。
+
+
+### 详情绘制与缓存排查（0.41 开发中）
+
+`createSceneViewer` 和 `createPixiViewer` 均可设置 `lod.chunkPaintBudgetMs`。默认 4 ms，传入有限正数。它限制渐进恢复时每帧用于构建详情的 CPU 时间，至少允许一个分块开始绘制。已经开始的绘制不会被打断，GPU 上传和整帧耗时可能更长。首帧仍优先恢复中心区域，后续帧仍受动态分块上限约束。
+
+先看 `detailMode`。如果处于详情模式而 `rowTextureBytes` 为零，按 `rowCacheSkippedReasons` 的计数定位原因。未出现的键视为零，单个分块只记录一个原因。
+
+| 原因 | 含义 |
+|---|---|
+| `disabled`、`budget` | 行纹理预算为零，或剩余空间不足 |
+| `scale`、`dimensions` | 纹理密度或画布尺寸超限 |
+| `geometry`、`labels` | 未分块的几何或需矢量绘制的排号、区块文字 |
+| `selection`、`custom` | 选中态或自定义绘制需要矢量路径 |
+| `canvas`、`vector` | 浏览器缺少所需绘制能力，或继续复用已有矢量节点 |
+
+从 `/profiles` 可以直接导入 `ProjectedRowRailItem`、`ProjectRowRailOptions`、`ViewerRenderDiagnostics`、`RowCacheSkipReason` 和 `ViewerLodOptions`。诊断默认关闭，使用 `diagnostics: true` 开启。
