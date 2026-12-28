@@ -304,3 +304,15 @@ it("keeps mixed snapshots, patches, duplicate IDs and target changes equivalent"
     expect(sync.snapshot().seatOverlays).toEqual(expected.seatOverlays);
   }
 });
+
+it("isolates acknowledged markers and overlay offsets from the delivery target", () => {
+  const r = renderer();
+  const sync = createSceneSync(r.target);
+  sync.update(sample(1));
+  r.markers.get("p")!.offset!.x = 42;
+  r.seatOverlays.get("s")!.icon!.offset!.x = 42;
+  expect(sync.snapshot()).toEqual(sample(1));
+  sync.patch(sample(2));
+  r.markers.get("p")!.label = "mutated";
+  expect(sync.snapshot()).toEqual(sample(2));
+});

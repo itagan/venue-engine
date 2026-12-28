@@ -1,3 +1,4 @@
+import { stageGeometry } from "@itagan/venue-model/scene-sync";
 import { createEditorTools } from "./editor-tools";
 export type { EditorTool, ToolPoint } from "./editor-tools";
 import {
@@ -9,12 +10,7 @@ export type { CacheBudget } from "./cache-budget";
 import { editorFrames } from "./editor-frame";
 import { Application, Container, Graphics } from "pixi.js";
 import { CameraContainer } from "./camera";
-import type { VenueDocument } from "@itagan/venue-model";
-import {
-  validateVenueDocument,
-  isObjectLikeKind,
-  VenueError,
-} from "@itagan/venue-model/viewer";
+import { isObjectLikeKind, VenueError } from "@itagan/venue-model/viewer";
 import {
   objectGesture,
   selectionBounds,
@@ -325,37 +321,33 @@ export async function mountObjectEditor(
     draw();
   }
   function update(next: ObjectSnapshot, force = false) {
-    const floor = next.floorId ?? next.document.floors[0]?.id;
-    if (
-      !force &&
-      snapshot &&
-      next.draftId === snapshot.draftId &&
-      next.document.id === snapshot.document.id &&
-      floor === (snapshot.floorId ?? snapshot.document.floors[0]?.id) &&
-      (next.geometryRevision === undefined
-        ? next.document === snapshot.document &&
-          snapshot.revision === next.revision
-        : next.geometryRevision === snapshot.geometryRevision)
-    ) {
+    const staged = stageGeometry(force ? undefined : snapshot, next, options);
+    if (!staged) {
       cancel();
       const locked = new Set(next.locked);
       for (const o of objects) o.locked = locked.has(o.id);
-      snapshot = next;
+      snapshot = {
+        ...next,
+        document: snapshot.document,
+        floorId: snapshot.floorId,
+      };
       select(next.selection);
       return;
     }
-    const projection = projectDocumentChecked(next.document);
+    const floor = staged.floorId!;
+    const projection = projectDocument(staged.document, options.entityRegistry);
     options.onProject?.();
     const list = projection.floors.get(floor);
     if (!list) throw new VenueError("UNKNOWN_FLOOR", "未知楼层");
     const reset =
       !snapshot ||
       snapshot.draftId !== next.draftId ||
-      snapshot.floorId !== next.floorId ||
+      snapshot.document.id !== staged.document.id ||
+      snapshot.floorId !== floor ||
       scale !== projection.scale;
     cancel();
     renderedSpatialKey = "";
-    snapshot = next;
+    snapshot = { ...next, ...staged };
     scale = projection.scale;
     shapes = list;
     overview.invalidate();
@@ -418,11 +410,6 @@ export async function mountObjectEditor(
     markers.rebuild(snapshot.document);
     select(next.selection);
     if (reset) fit();
-  }
-  function projectDocumentChecked(doc: VenueDocument) {
-    const error = validateVenueDocument(doc);
-    if (error) throw new VenueError("INVALID_DOCUMENT", error);
-    return projectDocument(doc, options.entityRegistry);
   }
   function point(e: MouseEvent) {
     const p = view.local(canvas.getBoundingClientRect(), e.clientX, e.clientY);

@@ -1,3 +1,10 @@
+import {
+  stageGeometry,
+  type GeometryInput,
+  type GeometryChecks,
+} from "./geometry-update";
+export { stageGeometry, type GeometryInput, type GeometryChecks };
+import { VenueError } from "./errors";
 import { exclusive, type createVisualChannel } from "./visual-snapshot";
 import { createMarkerSync, type VenueMarker } from "./markers";
 import {
@@ -7,7 +14,10 @@ import {
   type SeatVisualState,
 } from "./seat-state";
 
-export interface SceneSyncTarget {
+export interface SceneSyncTarget extends GeometryChecks {
+  /** Synchronously replace the mounted target with an empty visual state.
+   * Throw on failure. Asynchronous mounts must finish before creating a new sync. */
+  replaceGeometry?(document: GeometryInput["document"]): void;
   patchMarkers(changes: Iterable<readonly [string, VenueMarker | null]>): void;
   setSeatStates?(states: ReadonlyMap<string, SeatVisualState>): void;
   patchSeatStates(
@@ -52,6 +62,7 @@ function guarded<T extends object>(
  * iterables or an authoritative snapshot. A failed replacement requires a full
  * update or clear before applying patches. Omitted channels are untouched. */
 export function createSceneSync(target: SceneSyncTarget) {
+  let geometry: GeometryInput | undefined;
   const run = exclusive();
   const markers = createMarkerSync(target);
   const seatStates = createSeatStateSync(target);
@@ -73,9 +84,30 @@ export function createSceneSync(target: SceneSyncTarget) {
         seatOverlays: seatOverlays.snapshot(),
       }));
     },
-    update(snapshot: SceneSyncSnapshot): boolean {
+    /** Supply all desired channels on geometry replacement. Omitted channels start empty. */
+    update(snapshot: SceneSyncSnapshot, input?: GeometryInput): boolean {
       return run(() => {
         let changed = false;
+        if (input) {
+          if (!target.replaceGeometry)
+            throw new VenueError("INVALID_ARGUMENT", "缺少几何更新目标");
+          const staged = stageGeometry(geometry, input, target);
+          if (staged) {
+            const result: unknown = target.replaceGeometry(
+              structuredClone(staged.document),
+            );
+            if (
+              result &&
+              typeof (result as PromiseLike<unknown>).then === "function"
+            )
+              throw new VenueError("INVALID_ARGUMENT", "几何替换需要同步完成");
+            geometry = staged;
+            markers.reset();
+            seatStates.reset();
+            seatOverlays.reset();
+            changed = true;
+          }
+        }
         if (snapshot.markers && markers.update(snapshot.markers))
           changed = true;
         if (snapshot.seatStates && seatStates.update(snapshot.seatStates))
@@ -105,6 +137,7 @@ export function createSceneSync(target: SceneSyncTarget) {
     },
     reset() {
       run(() => {
+        geometry = undefined;
         markers.reset();
         seatStates.reset();
         seatOverlays.reset();

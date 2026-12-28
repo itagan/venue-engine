@@ -806,6 +806,18 @@ try {
  if(projections!==1) throw Error("selection reprojected");
  objects.update({...initial,revision:3,geometryRevision:2});
  if(Number(projections)!==2) throw Error("geometry not updated");
+ const mutable=structuredClone(snapshot);
+ const external={...initial,geometryRevision:undefined,document:mutable};
+ objects.update(external);
+ objects.update({...external,document:structuredClone(mutable)});
+ if(Number(projections)!==3)throw Error("identical geometry reprojected");
+ mutable.seats[0].position.x+=0.1;
+ objects.update(external);
+ if(Number(projections)!==4)throw Error("in-place move missed");
+ objects.update({...initial,previewSequence:1});
+ objects.update({...initial,previewSequence:2});
+ if(Number(projections)!==6)throw Error("preview missed");
+ objects.update({...initial,geometryRevision:2});
  checkTool(objects.toolkit);
  await checkEditorSurface(objects.toolkit,objects.fit,"objects");
  if(issues.length)throw Error(issues.join("; "));
