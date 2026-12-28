@@ -149,7 +149,6 @@ export function projectViewerRowRail(
     let clearLeft = Infinity;
     let clearRight = Infinity;
     if (seatBands) {
-      const offset = origin ?? ctx.toGlobal({ x: 0, y: 0 });
       const yTol = height * 0.75;
       const minB = yBand(p.y - yTol);
       const maxB = yBand(p.y + yTol);
