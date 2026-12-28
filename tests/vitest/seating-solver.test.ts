@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  allocationRevision,
+  validatePreview,
   createSolverRegistry,
   diagnoseAllocation,
   solveAllocation,
@@ -134,4 +136,31 @@ describe("seating solver and diagnostics", () => {
     expect(registry.unregister("custom")).toBe(true);
     expect(registry.unregister("missing")).toBe(false);
   });
+});
+
+it("rechecks all four input versions and rejects malformed worker replies", async () => {
+  const parts = { geometry: "g", people: "p", locks: "l", rules: "r" };
+  const request = {
+    revision: allocationRevision(parts),
+    people: ["p"],
+    seats: ["s"],
+    candidates: [{ personId: "p", seatId: "s", cost: 0 }],
+  };
+  const preview = await solveAllocation(request);
+  for (const key of Object.keys(parts)) {
+    const revision = allocationRevision({ ...parts, [key]: "changed" });
+    expect(() => validatePreview({ ...request, revision }, preview)).toThrow(
+      expect.objectContaining({ code: "REVISION_MISMATCH" }),
+    );
+  }
+  for (const malformed of [
+    null,
+    { assignments: [null] },
+    { unassigned: null },
+  ]) {
+    const bad = malformed === null ? null : { ...preview, ...malformed };
+    expect(() => validatePreview(request, bad as unknown as typeof preview)).toThrow(
+      expect.objectContaining({ code: "SOLVER_ERROR" }),
+    );
+  }
 });
