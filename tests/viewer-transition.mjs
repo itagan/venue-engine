@@ -365,7 +365,22 @@ try {
                 },
               });
               const samples = [];
-              for (let i = 0; !complete || pre < (compare ? 32 : 12); i++) {
+              // Under a tight CPU budget the 15 chunks may need one frame
+              // each. The density test must start after the initial atlas
+              // has been released, or it measures an interrupted transition.
+              const checkDensity = !compare && n === 10000 && !offset;
+              for (
+                let i = 0;
+                !complete ||
+                pre < (compare ? 32 : 12) ||
+                (checkDensity && v.textureBudget().overviewBytes > 0);
+                i++
+              ) {
+                if (checkDensity && pre >= 24)
+                  throw Error(
+                    "initial detail did not settle: " +
+                      JSON.stringify({ calls, batches }),
+                  );
                 if (i > 100) throw Error("animation did not finish");
                 if (complete) pre++;
                 const before = calls;
@@ -385,7 +400,7 @@ try {
               const total = calls,
                 paintedSeats = seats,
                 rows = v.textureBudget().rowBytes;
-              if (!compare && n === 10000 && !offset) {
+              if (checkDensity) {
                 // End at a higher density. The current frame must reuse valid content,
                 // then converge progressively without an overview flash.
                 calls = 0;
@@ -398,8 +413,10 @@ try {
                   const before = calls;
                   await frame();
                   lastBatch = calls - before;
-                  if (lastBatch > 3 || v.textureBudget().overviewBytes)
-                    throw Error("unbounded refinement or atlas flash");
+                  if (lastBatch > 3)
+                    throw Error("unbounded refinement: " + lastBatch);
+                  if (v.textureBudget().overviewBytes)
+                    throw Error("atlas flash during density refinement");
                 }
                 if (calls === zoomCalls || lastBatch)
                   throw Error("density did not settle");
