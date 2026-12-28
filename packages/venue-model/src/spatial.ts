@@ -3,7 +3,7 @@ import {
   createSpatialIndex,
   inside,
   world,
-  type Point,
+  type PointXY,
 } from "@itagan/venue-geometry";
 import type { VenueDocument, VenueSeat } from "./scene";
 
@@ -28,7 +28,7 @@ export interface VenueEntitySummary {
 }
 
 // 轮廓点已在世界空间，矩形先变换四角。圆与边相切也算重叠。
-function touches(points: Point[], p: Point, radius: number) {
+function touches(points: PointXY[], p: PointXY, radius: number) {
   if (inside(points, p)) return true;
   return points.some((a, i) => {
     const b = points[(i + 1) % points.length],

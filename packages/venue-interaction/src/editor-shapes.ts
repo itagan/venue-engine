@@ -1,4 +1,4 @@
-import { transform, type Point } from "@itagan/venue-geometry";
+import { transform, type PointXY } from "@itagan/venue-geometry";
 import type { Block } from "@itagan/venue-placement";
 
 export interface CurveBendUpdate {
@@ -14,8 +14,8 @@ export interface CurveBendUpdate {
  */
 export function computeCurveBend(
   b: Pick<Block, "rotation" | "cols">,
-  mid: Point,
-  p: Point,
+  mid: PointXY,
+  p: PointXY,
 ): CurveBendUpdate {
   const depth = Math.max(
     -200,

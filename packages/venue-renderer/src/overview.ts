@@ -3,7 +3,7 @@ import {
   polygonPoints,
   createSpatialIndex,
   world,
-  type Point,
+  type PointXY,
   type SpatialIndex,
 } from "@itagan/venue-geometry";
 import { isObjectLikeKind } from "@itagan/venue-model/viewer";
@@ -269,7 +269,7 @@ export function createOverview(
     entries: DrawShape[],
     colors: Map<string, string>,
     k: number,
-    dirty?: (p: Point) => boolean,
+    dirty?: (p: PointXY) => boolean,
     xy?: Float64Array,
   ) {
     let offset = 0;
@@ -363,7 +363,7 @@ export function createOverview(
 
   /** 在整数像素边界重放相交块，保留透明席位下方的图形和原始叠放顺序。 */
   function patch(
-    points: Iterable<Point>,
+    points: Iterable<PointXY>,
     blocks: DrawShape[],
     index: SpatialIndex<DrawShape>,
     renderer: Renderer,

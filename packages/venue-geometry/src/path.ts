@@ -1,8 +1,8 @@
-import type { Point } from "./index";
+import type { PointXY } from "./index";
 import { VenueError } from "./errors";
 
 // Catmull–Rom through the user anchors, resampled by cumulative arc length.
-export function samplePath(points: Point[], gap: number, count?: number) {
+export function samplePath(points: PointXY[], gap: number, count?: number) {
   if (
     points.length < 2 ||
     points.length > 64 ||

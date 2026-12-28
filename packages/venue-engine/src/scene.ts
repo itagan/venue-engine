@@ -4,6 +4,8 @@ export {
   createSceneInteraction,
   diffMarkers,
   findSceneFocus,
+  type MarkerRecord,
+  type MarkerCellTest,
   type MarkerAnchor,
   type VenueMarker,
   type MarkerStyle,
@@ -27,6 +29,7 @@ import type { SceneSnapshot } from "./session";
 export {
   sceneSnapshot,
   reviewSceneCommand,
+  type SceneSessionPolicy,
   type SceneSnapshot,
   createSceneSession,
   createVisualFeed,
@@ -109,6 +112,7 @@ export type {
 } from "@itagan/venue-model";
 export {
   createSeatStateStore,
+  type SeatStateStore,
   createSeatStateSync,
   createSeatOverlaySync,
   diffSeatStates,
@@ -117,6 +121,8 @@ export {
 } from "@itagan/venue-model/seat-state";
 export {
   createSceneSync,
+  type GeometryInput,
+  type GeometryChecks,
   type SceneSyncTarget,
   type SceneSyncSnapshot,
   type SceneSyncPatch,
@@ -259,6 +265,7 @@ export {
   separation,
   checkClearance,
   checkSightlines,
+  type Solid,
   type ContactMode,
   type ClearanceIssue,
   type SightlinePoint,

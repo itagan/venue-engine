@@ -98,6 +98,25 @@ try {
     "--offline",
     "./" + pack.filename,
   ]);
+  const sceneOnly = join(cwd, "scene-only.js");
+  writeFileSync(
+    sceneOnly,
+    'export {createSceneSync,createSeatOverlaySync} from "@itagan/venue-engine/scene"',
+  );
+  const sceneBundle = await build({
+    root: cwd,
+    configFile: false,
+    logLevel: "silent",
+    build: {
+      write: false,
+      lib: { entry: sceneOnly, formats: ["es"], fileName: "scene-only" },
+    },
+  });
+  for (const chunk of [sceneBundle].flat().flatMap((b) => b.output)) {
+    assert.equal(chunk.type, "chunk");
+    assert.deepEqual(chunk.imports, []);
+    assert.ok(!Object.keys(chunk.modules).some((id) => id.includes("pixi.js")));
+  }
   // Import one helper from the packed ESM. Unused scene and spatial code must disappear.
   const tiny = join(cwd, "only-diff.js");
   writeFileSync(tiny, 'export {diffMarkers} from "@itagan/venue-engine/scene"');
@@ -397,6 +416,13 @@ try {
  if(!rejectedMount||container.querySelector("canvas"))throw Error("failed mount retained canvas");
  const spatial=mountThreeVenue(container,doc);
  const live=spatial.venue;
+ spatial.fit(false);
+ const fitX=spatial.controls.target.x;
+ const savedRoom=doc.room;
+ doc.room={width:fitX*2+20,depth:20};
+ spatial.fit(false);
+ if(spatial.controls.target.x!==fitX)throw Error("uncommitted room moved 3D camera");
+ doc.room=savedRoom;
  let rejectedUpdate=false;
  try{spatial.update({...doc,seats:[...doc.seats,doc.seats[0]]})}catch{rejectedUpdate=true}
  if(!rejectedUpdate||spatial.venue!==live||!live.focus(id))throw Error("failed update lost live scene");
@@ -806,6 +832,18 @@ try {
  if(projections!==1) throw Error("selection reprojected");
  objects.update({...initial,revision:3,geometryRevision:2});
  if(Number(projections)!==2) throw Error("geometry not updated");
+ const mutable=structuredClone(snapshot);
+ const external={...initial,geometryRevision:undefined,document:mutable};
+ objects.update(external);
+ objects.update({...external,document:structuredClone(mutable)});
+ if(Number(projections)!==3)throw Error("identical geometry reprojected");
+ mutable.seats[0].position.x+=0.1;
+ objects.update(external);
+ if(Number(projections)!==4)throw Error("in-place move missed");
+ objects.update({...initial,previewSequence:1});
+ objects.update({...initial,previewSequence:2});
+ if(Number(projections)!==6)throw Error("preview missed");
+ objects.update({...initial,geometryRevision:2});
  checkTool(objects.toolkit);
  await checkEditorSurface(objects.toolkit,objects.fit,"objects");
  if(issues.length)throw Error(issues.join("; "));

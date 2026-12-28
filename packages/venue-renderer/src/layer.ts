@@ -1,13 +1,19 @@
+import { pitchVisible } from "./seat-pitch";
 import { createDetailBudget } from "./detail-budget";
-import { rowRaster } from "./row-raster";
+import { rowRaster, type RowCacheSkipReason } from "./row-raster";
 import type { Application, Container, Graphics } from "pixi.js";
 import type { CameraContainer } from "./camera";
-import { world, fitViewport, local, type Point } from "@itagan/venue-geometry";
+import {
+  world,
+  fitViewport,
+  local,
+  type PointXY,
+} from "@itagan/venue-geometry";
 import { shouldFlipLabels, type DrawShape, type Palette } from "./shape";
 import { paintShape, paintSeatNumbers } from "./render";
 import type { ViewerLabels, ViewerRenderHooks, ViewerTheme } from "./theme";
 
-function distanceToChunk(shape: DrawShape, center: Point) {
+function distanceToChunk(shape: DrawShape, center: PointXY) {
   const box = shape.chunk?.bounds;
   if (!box) return 0; // No lower bound for unsplit geometry.
   const x = Math.max(box.minX - center.x, 0, center.x - box.maxX);
@@ -17,7 +23,7 @@ function distanceToChunk(shape: DrawShape, center: Point) {
 
 /** Chunk bounds can overlap on rotated, curved and staggered rows. Verify the
  * first candidate against the actual seat positions in competing chunks. */
-function orderByCenter<T extends DrawShape>(blocks: T[], center: Point) {
+function orderByCenter<T extends DrawShape>(blocks: T[], center: PointXY) {
   const ranked = blocks.map((block) => ({
     block,
     distance: block.list.length ? distanceToChunk(block, center) : Infinity,
@@ -45,11 +51,13 @@ function orderByCenter<T extends DrawShape>(blocks: T[], center: Point) {
 }
 
 export interface DetailDiagnostics {
+  skips: Partial<Record<RowCacheSkipReason, number>>;
   raster: number;
   vector: number;
   painted: number;
   pending: number;
   labelsDeferred: boolean;
+  eligible: boolean;
   rowTextureWrites: number;
   rowTextureWritePixels: number;
 }
@@ -78,6 +86,8 @@ export function createLayer(
       node: Container;
       resolution: number;
       numbers?: Container;
+      pitchRevision?: number;
+      skip?: RowCacheSkipReason;
     }
   >();
 
@@ -85,7 +95,7 @@ export function createLayer(
   let refining = false;
   let wasMoving = false;
   let centered:
-    { source: DrawShape[]; center: Point; visible: DrawShape[] } | undefined;
+    { source: DrawShape[]; center: PointXY; visible: DrawShape[] } | undefined;
   function draw<T extends DrawShape>(
     app: Application,
     view: CameraContainer,
@@ -101,17 +111,23 @@ export function createLayer(
     rasterMaxScale = 4,
     themeVersion = 0,
     {
+      pitch,
+      fallback = 1.65,
       incremental = false,
       moving = false,
       settleNumbers = false,
       deferNumbers = false,
+      budgetMs = 4,
       diagnostics,
     }: {
+      pitch?: { show: number; hide: number };
+      fallback?: number;
       incremental?: boolean;
       moving?: boolean;
       settleNumbers?: boolean;
       deferNumbers?: boolean;
       diagnostics?: DetailDiagnostics;
+      budgetMs?: number;
     } = {},
   ) {
     // Only budget new work. Cached nodes retain document order on every pass.
@@ -121,7 +137,7 @@ export function createLayer(
       !hooks?.drawSeatCanvas &&
       !hooks?.drawSelection;
     const start = incremental || refining ? performance.now() : 0;
-    const deadline = incremental || refining ? start + 4 : Infinity;
+    const deadline = incremental || refining ? start + budgetMs : Infinity;
     let painted = 0,
       pending = false;
     const paletteKey = bands.map((b) => b.id + ":" + b.color).join(",");
@@ -165,13 +181,15 @@ export function createLayer(
       right: edge(app.screen.width - view.x) + 2 * unitSize,
       bottom: edge(app.screen.height - view.y) + 2 * unitSize,
     };
-    const showSet = new Set<string | symbol>();
+
     let visibleIndex = 0;
     // On a cold transition prepare the nearest chunks first, without changing z-order.
+    const extentOf = (o: DrawShape) =>
+      Math.hypot(o.w, o.h) / 2 + Math.abs(o.cy) + 40;
     function inView(o: DrawShape) {
       const b = o.b;
       const bounds = o.chunk?.bounds;
-      const extent = Math.hypot(o.w, o.h) / 2 + Math.abs(o.cy) + 40;
+      const extent = o.chunk ? 0 : extentOf(o);
       return !(bounds
         ? bounds.maxX + 40 < visible.x ||
           bounds.maxY + 40 < visible.y ||
@@ -206,43 +224,46 @@ export function createLayer(
     const exhausted = () =>
       painted > 0 && (painted >= batch || performance.now() >= deadline);
     let first: DrawShape | undefined;
-    if (incremental && !cache.size && prioritize) {
-      first = queue.find(inView);
-    } else if (incremental && !cache.size) {
-      const center = view.center;
-      const distance = (o: DrawShape) => {
-        const r = o.chunk?.bounds;
-        const x = r ? Math.min(r.maxX, Math.max(center.x, r.minX)) : o.b.x,
-          y = r ? Math.min(r.maxY, Math.max(center.y, r.minY)) : o.b.y;
-        return (x - center.x) ** 2 + (y - center.y) ** 2;
-      };
-      let nearest = Infinity;
-      for (const block of blocks) {
-        if (!inView(block)) continue;
-        const d = distance(block);
-        if (d < nearest) {
-          nearest = d;
-          first = block;
-          if (!d) break;
+    if (incremental && !cache.size) {
+      if (prioritize) first = queue.find(inView);
+      else {
+        const center = view.center;
+        let nearest = Infinity;
+        for (const block of blocks) {
+          if (!inView(block)) continue;
+          const d = block.chunk
+            ? distanceToChunk(block, center)
+            : (block.b.x - center.x) ** 2 + (block.b.y - center.y) ** 2;
+          if (d < nearest) {
+            nearest = d;
+            first = block;
+            if (!d) break;
+          }
         }
       }
     }
+    const allowNumbers = detail;
     queue.forEach((o) => {
       const b = o.b;
       const cacheId = o.chunk?.key ?? b.id;
-      const extent = Math.hypot(o.w, o.h) / 2 + Math.abs(o.cy) + 40;
+
       if (!inView(o)) {
         const hidden = cache.get(cacheId);
         if (hidden && o.chunk) retire(cacheId);
         else if (hidden) hidden.node.visible = false;
         return;
       }
-      showSet.add(cacheId);
+
+      const detail =
+        allowNumbers &&
+        (!pitch || pitchVisible(o, view.scale.x, pitch, fallback));
+      if (diagnostics && detail && o.list.length) diagnostics.eligible = true;
       const clip =
         !o.chunk &&
         o.list.length >= 1000 &&
         (detail ||
-          extent * view.scale.x > Math.max(app.screen.width, app.screen.height))
+          extentOf(o) * view.scale.x >
+            Math.max(app.screen.width, app.screen.height))
           ? visible
           : undefined;
       let marked = "";
@@ -273,6 +294,11 @@ export function createLayer(
       const hadNumbers = !!entry?.numbers;
       const separate = splitNumbers && !!o.chunk;
       const baseDetail = detail && !separate;
+      if (separate && entry && entry.pitchRevision !== o.pitchRevision) {
+        entry.numbers?.destroy({ children: true });
+        entry.numbers = undefined;
+        entry.pitchRevision = o.pitchRevision;
+      }
       // A round trip can end a few ulps above an integer density.
       const resolution = !o.chunk
         ? 0
@@ -287,6 +313,7 @@ export function createLayer(
         !entry ||
         entry.shape !== o ||
         entry.key !== key ||
+        (!separate && entry.pitchRevision !== o.pitchRevision) ||
         entry.revision !== o.visualRevision ||
         entry.shape.b.parts !== o.b.parts ||
         entry.shape.b.polygon !== o.b.polygon ||
@@ -346,24 +373,26 @@ export function createLayer(
         if (numbers) entry?.node.removeChild(numbers);
         if (!reuse) entry?.node.destroy({ children: true });
         else entry?.numbers?.destroy({ children: true });
-        const rasterNode =
-          !useVectorCustom &&
-          o.chunk &&
-          raster(
-            o,
-            bands,
-            baseDetail,
-            selection,
-            resolution,
-            hideLabels,
-            reuse,
-            paletteMap,
-            theme,
-            labels,
-            rasterMaxScale,
-            hooks?.drawSeatCanvas,
-            separate && !joined,
-          );
+        const result = useVectorCustom
+          ? "custom"
+          : !o.chunk
+            ? "geometry"
+            : raster(
+                o,
+                bands,
+                baseDetail,
+                selection,
+                resolution,
+                hideLabels,
+                reuse,
+                paletteMap,
+                theme,
+                labels,
+                rasterMaxScale,
+                hooks?.drawSeatCanvas,
+                separate && !joined,
+              );
+        const rasterNode = typeof result === "string" ? undefined : result;
         if (diagnostics && rasterNode) {
           diagnostics.rowTextureWrites++;
           diagnostics.rowTextureWritePixels += raster.pixelsOf(rasterNode);
@@ -396,6 +425,8 @@ export function createLayer(
           shape: o,
           key,
           revision: o.visualRevision,
+          pitchRevision: o.pitchRevision,
+          skip: typeof result === "string" ? result : undefined,
         };
         cache.set(cacheId, entry);
         onPaint?.(b.id, o.list.length);
@@ -419,7 +450,11 @@ export function createLayer(
       }
       if (diagnostics && o.list.length) {
         if (raster.owns(entry.node)) diagnostics.raster++;
-        else diagnostics.vector++;
+        else {
+          diagnostics.vector++;
+          const reason = entry.skip!;
+          diagnostics.skips[reason] = (diagnostics.skips[reason] ?? 0) + 1;
+        }
         if (repainted) diagnostics.painted++;
         if (pendingChunk) diagnostics.pending++;
         if (detail && separate && !entry.numbers)
@@ -434,12 +469,6 @@ export function createLayer(
       entry.node.position.set(b.x, b.y);
       entry.node.angle = b.rotation;
     });
-    // Hide any cached blocks not passed in (when caller pre-filters via spatial index)
-    if (showSet.size < cache.size) {
-      for (const [id, entry] of cache) {
-        if (!showSet.has(id)) entry.node.visible = false;
-      }
-    }
     if (prioritize) {
       // Restore document order before submitting the frame, regardless of
       // which chunks were painted first or left pending.

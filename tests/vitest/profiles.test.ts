@@ -415,3 +415,15 @@ it("notifies a resubscribing listener at most once per registry update", () => {
   registry.unregister("x-table");
   expect(calls).toBe(2);
 });
+
+it("validates the progressive CPU budget across profiles", () => {
+  for (const chunkPaintBudgetMs of [-1, 0, NaN, Infinity]) {
+    expect(() =>
+      resolveSceneConfig("compact", { lod: { chunkPaintBudgetMs } }),
+    ).toThrow(expect.objectContaining({ code: "INVALID_ARGUMENT" }));
+  }
+  expect(
+    resolveSceneConfig("balanced", { lod: { chunkPaintBudgetMs: 2.5 } }).lod
+      ?.chunkPaintBudgetMs,
+  ).toBe(2.5);
+});

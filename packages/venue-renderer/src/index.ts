@@ -16,7 +16,7 @@ import { geometry, ovalRow, world, focusViewport } from "@itagan/venue-model";
 import { VenueError } from "@itagan/venue-model/viewer";
 import {
   sameRing,
-  bounds as groupBounds,
+  selectionBounds as groupBounds,
   createInteraction,
   box,
   type Editor,
@@ -51,7 +51,10 @@ export function createScene(
     /** LOD 切换阈值 */
     lod?: Omit<
       ViewerLodOptions,
-      "seatLabelPolicy" | "hideSeatLabelsDuring" | "deferDetailDuringTransition"
+      | "seatLabelPitch"
+      | "seatLabelPolicy"
+      | "hideSeatLabelsDuring"
+      | "deferDetailDuringTransition"
     >;
     /** 手势点击容差配置 */
     gesture?: ViewerGestureOptions;

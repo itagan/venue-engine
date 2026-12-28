@@ -4,11 +4,11 @@ import {
   inside,
   polygonPoints,
   VenueError,
-  type Point,
+  type PointXY,
 } from "@itagan/venue-geometry";
 import { block, geometry, seats, type Block, type Shape } from "./base";
 
-function edgeDistance(p: Point, a: Point, b: Point) {
+function edgeDistance(p: PointXY, a: PointXY, b: PointXY) {
   const x = b.x - a.x,
     y = b.y - a.y;
   const t = Math.max(
@@ -17,7 +17,7 @@ function edgeDistance(p: Point, a: Point, b: Point) {
   );
   return Math.hypot(p.x - a.x - x * t, p.y - a.y - y * t);
 }
-function samePolygon(a?: Point[], b?: Point[]) {
+function samePolygon(a?: PointXY[], b?: PointXY[]) {
   if (a === b) return true;
   if (!a || !b || a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {
@@ -27,7 +27,7 @@ function samePolygon(a?: Point[], b?: Point[]) {
 }
 function footprint(b: Block) {
   const pts = polygonPoints(b);
-  return (point: Point, padding: number) => {
+  return (point: PointXY, padding: number) => {
     const p = local(b, point);
     if (pts)
       return (
@@ -43,7 +43,7 @@ function footprint(b: Block) {
 }
 // Index physical seats once per gesture. Text and pricing boundaries do not block placement.
 export function obstacles(shapes: Shape[], ignore = new Set<string>()) {
-  const cells = new Map<string, Point[]>(),
+  const cells = new Map<string, PointXY[]>(),
     fixtures: ReturnType<typeof footprint>[] = [];
   for (const { b, list } of shapes) {
     if (ignore.has(b.id)) continue;
@@ -70,7 +70,7 @@ export function obstacles(shapes: Shape[], ignore = new Set<string>()) {
       cells.get(k)!.push(p);
     }
   }
-  return (p: Point) => {
+  return (p: PointXY) => {
     const x = Math.floor(p.x / 16),
       y = Math.floor(p.y / 16);
     for (let i = x - 1; i <= x + 1; i++)
@@ -127,7 +127,10 @@ export function fillBoundary(
 }
 
 // Search nearby translations as a group, never deform a stand or change row order.
-export function clearPosition(points: Point[], blocked: (p: Point) => boolean) {
+export function clearPosition(
+  points: PointXY[],
+  blocked: (p: PointXY) => boolean,
+) {
   let last = 0;
   function clear(dx: number, dy: number) {
     // Probe the last collision first when testing a nearby candidate.

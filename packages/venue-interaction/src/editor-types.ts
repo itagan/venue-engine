@@ -1,4 +1,4 @@
-import type { Point } from "@itagan/venue-geometry";
+import type { PointXY } from "@itagan/venue-geometry";
 import type {
   Block,
   FanGrip,
@@ -9,7 +9,7 @@ import type {
   joinTargets,
   obstacles,
 } from "@itagan/venue-placement";
-import type { bounds } from "./guides";
+import type { selectionBounds } from "./guides";
 
 export interface InteractionTransaction {
   readonly active: boolean;
@@ -36,10 +36,10 @@ export interface KeyboardInput {
 }
 
 export interface InteractionPort {
-  worldAt: (event: PointerInput) => Point;
-  screenAt: (x: number, y: number) => Point;
+  worldAt: (event: PointerInput) => PointXY;
+  screenAt: (x: number, y: number) => PointXY;
   scale: () => number;
-  origin: () => Point;
+  origin: () => PointXY;
   pan: (x: number, y: number) => void;
   capture: (id: number) => void;
   release: () => void;
@@ -54,7 +54,7 @@ export type HitResult = {
   bend?: boolean;
   vertex?: number;
   rotate?: boolean;
-  corner?: Point;
+  corner?: PointXY;
 };
 
 export type GesturePose = {
@@ -66,7 +66,7 @@ export type GesturePose = {
   h: number;
   rows: number;
   cols: number;
-  polygon?: Point[];
+  polygon?: PointXY[];
   curve: number;
   gap: number;
   fanAngle?: number;
@@ -74,10 +74,10 @@ export type GesturePose = {
 };
 
 export type GestureBase = {
-  from: Point;
-  to: Point;
+  from: PointXY;
+  to: PointXY;
   tx?: InteractionTransaction;
-  screen: Point;
+  screen: PointXY;
   poses: GesturePose[];
   base: string[];
   id: number;
@@ -91,14 +91,14 @@ export type MeasureGesture = GestureBase & {
 export type CreateGesture = GestureBase & { mode: "create"; draft: Block };
 export type BendGesture = GestureBase & { mode: "bend"; grip?: FanGrip };
 export type VertexGesture = GestureBase & { mode: "vertex"; vertex: number };
-export type ResizeGesture = GestureBase & { mode: "resize"; corner: Point };
+export type ResizeGesture = GestureBase & { mode: "resize"; corner: PointXY };
 
 export type MoveGesture = GestureBase & {
   mode: "move";
   last?: PointerInput;
   join?: ReturnType<typeof joinTargets>;
-  moving?: ReturnType<typeof bounds>;
-  targets?: ReturnType<typeof bounds>[];
+  moving?: ReturnType<typeof selectionBounds>;
+  targets?: ReturnType<typeof selectionBounds>[];
   blocked?: ReturnType<typeof obstacles>;
 };
 

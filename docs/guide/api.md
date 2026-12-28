@@ -1,6 +1,6 @@
 # 完整公共 API 参考手册
 
-本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.40.0`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
+本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.41.0`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
 
 每个入口的完整自动同步导出列表与原始 TypeScript `.d.ts` 声明，请点击下表对应链接。
 
@@ -25,9 +25,9 @@
 
 ## 跨入口选择与迁移
 
-H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 createSceneSync。 `/profiles` 中的同名兼容导出已标记弃用，在 0.40 继续可用。使用动态 import 加载 profiles 下的 createSceneViewer。若将 profiles 同时作为静态入口，打包器可能把渲染依赖带入首屏。
+H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 createSceneSync。 `/profiles` 中的同名兼容导出已在 0.41 RC.2 移除。使用动态 import 加载 profiles 下的 createSceneViewer。若将 profiles 同时作为静态入口，打包器可能把渲染依赖带入首屏。
 
-按上表的任务选择入口。排位统一从 layout 导入 `seats`，注册表统一从 profiles 导入 `createEntityRegistry`，编辑器写入从 core 导入 `EditorCommand`。同一功能的兼容导出保留。三个包的安装示例见仓库 tests/fixtures/public-contracts.ts。
+按上表的任务选择入口。排位统一从 layout 导入 `seats`，注册表统一从 profiles 导入 `createEntityRegistry`，编辑器写入从 core 导入 `EditorCommand`。三个包的安装示例见仓库 tests/fixtures/public-contracts.ts。
 
 | 既有写法 | 推荐写法 | 数据语义 |
 |---|---|---|
@@ -36,7 +36,7 @@ H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 crea
 | geometry 与 space 同时导入 Point | 分别使用 `/geometry` 的 `PointXY`、`/space` 的 `PointXZ` | 前者使用 x/y，后者使用 x/z，调用方明确坐标转换 |
 | core 或 interaction 的 editorCommand | interaction 的 resolveEditorShortcut | 解释键盘输入 |
 
-旧 `bounds` 和 `editorCommand` 在 0.40 标记弃用，仍可调用，且与各自推荐入口共享同一个函数。注册表的变更若被订阅方拒绝，会恢复此前的扩展和顺序。注册表通知期间提交嵌套变更会抛出 `CONFLICT`。
+旧 `bounds` 和 `editorCommand` 在 0.40 标记弃用，0.41 RC.2 已移除。注册表的变更若被订阅方拒绝，会恢复此前的扩展和顺序。注册表通知期间提交嵌套变更会抛出 `CONFLICT`。
 
 发布前在构建后运行 `node tests/api-contracts.mjs`。它核对跨入口引用、双向类型兼容性、泛型声明与去注释后的声明文件摘要。变更后先核对声明页差异，再通过 `--write` 更新清单。摘要变化需要审查，不能直接据此判断破坏性。
 
@@ -62,7 +62,7 @@ H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 crea
 
 `update` 与 `patch` 返回布尔值，表示是否交付已知变更或执行恢复。初始空 Map 可能调用目标的全量设置方法，即使返回 `false`，所以这个返回值不能用于判断目标是否执行过回调。写入顺序为标记、座位状态、覆盖层。后续通道失败时，前面已经确认的通道保留。
 
-已知 ID 的差量失败可以用新差量或全量修复。目标的全量座位状态替换抛错后，该通道要求 `update` 重送权威全量或使用 `clear`，此时继续 `patch` 会抛出 `CONFLICT`。
+已知 ID 的差量失败可以用新差量或全量修复。仅实现 `patchSeatStates` 的目标通过差量接收初始快照，失败后也按已知 ID 修复。只有目标实现了 `setSeatStates` 且全量替换抛错后，该通道要求 `update` 重送权威全量或使用 `clear`，此时继续 `patch` 会抛出 `CONFLICT`。
 
 ## 核心 API 详细规范
 
@@ -236,6 +236,7 @@ H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 crea
     push(batch: VisualBatch, full?: boolean): "stale" | "resync" | "applied";
   };
   ```
+- `push` 只对当前作用域的有效批次返回上述三个状态。跨 `scope` 或修订号不是非负安全整数时抛出 `VenueError`（`INVALID_ARGUMENT`），不会投递数据、推进修订或解除断档。切换场次时先过滤过期请求，再用新作用域的全量恢复。即使作用域名称相同，重新打开后仍要核对请求代次。
 - `full` 默认 `false`。`onResync` 在每轮恢复首次出现 `resync` 时同步通知一次。完整快照被接受或调用 `reset` 后，下一轮可以再次通知。回调需要异步补拉，回调内调用 `push` 或 `reset` 会抛出 `CONFLICT`。回调同步抛错时，下次返回 `resync` 的投递可再次通知。
 - **返回值**：`"applied"` | `"stale"` | `"resync"`。
 - **使用示例**：见 [娱乐演出场景完整接入案例](./show)。
@@ -416,3 +417,38 @@ projection.dispose()
 ```
 
 通过编辑器的命令、事务或 `edit` 更新 Plan，在变更通知后读取 `document`。投影按需更新，连续编辑可以合并为一次投影。普通对象编辑复用未变的实体和座位引用。结构、楼层、比例、名称、配色和预览等变化走全量路径。桥接器使用编辑器的序列化规则读取响应式数据，无需额外传入 Vue 或 React 适配器。文档递归冻结，直接改写 Plan 不会产生编辑通知。调用 `dispose()` 后解除订阅并保留最后一次成功读取的文档。
+
+## 几何同步（0.41 RC.1） {#geometry-input}
+
+`/scene` 的 `createSceneSync(target).update(snapshot, input?)` 返回本次是否产生更新。省略第二个参数时仅同步视觉通道。对象编辑器的 `update` 也接受相同的几何字段。
+
+```ts
+import { createSceneSync, type GeometryInput } from "@itagan/venue-engine/scene";
+
+const input: GeometryInput = {
+  document: doc,
+  draftId: "hall-A/open-3",
+  geometryRevision: 12,
+  previewSequence: 4,
+};
+const sync = createSceneSync({
+  ...visualChannels,
+  strictGeometry: import.meta.env.DEV,
+  replaceGeometry(document) {
+    mountEmptySceneSynchronously(document);
+  },
+});
+sync.update({ markers, seatStates, seatOverlays }, input);
+```
+
+示例中的通道和同步挂载函数由宿主提供。每次重新打开都要更换 `draftId`，可选 `floorId` 默认首层。几何变更推进 `geometryRevision`，同一修订的预览推进 `previewSequence`。两者须为非负安全整数。宿主丢弃过期异步结果，SDK 不按序号大小排序。
+
+无几何修订时与独立快照比较。生产环境提供修订后，同草稿、文档 ID、楼层、修订和预览序号会跳过深比较。开发环境可显式启用 `strictGeometry`，发现修订复用时调用 `onGeometryMismatch(draftId, revision)` 或输出警告，并重新应用数据。
+
+几何替换须同步完成，成功时目标各视觉通道应为空，失败时抛错并保留旧目标。异步挂载请等待完成后新建同步器。几何替换时一次传入全部期望的视觉状态，遗漏的通道为空。若视觉回放中途失败，重送同一几何和完整快照即可重试，已确认的几何无需重复替换。
+
+### 场景重建时的视觉引用
+
+传入几何输入后，同步器按最近一次成功替换的文档核对引用。座位状态允许座位和实体 ID，座位覆盖仅接受座位 ID。标记根据锚点检查座位、实体或楼层。已经删除的锚点不会进入回放快照，重定向到无效锚点时会清除旧标记。索引覆盖全部楼层，切换楼层不会丢失其他楼层的有效数据。
+
+`clear()` 清空视觉通道并保留几何基准。`reset()` 同时放弃几何基准和引用检查，待下次传入几何时重新建立。未提供几何时维持原有的视觉同步行为。应用需在宿主侧保留跨场次的权威状态。

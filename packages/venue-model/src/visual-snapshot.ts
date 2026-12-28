@@ -18,19 +18,39 @@ export function exclusive() {
   };
 }
 
+function visitDiff<T extends object>(
+  previous: Snapshot<T>,
+  next: Snapshot<T>,
+  same: Equal<T>,
+  emit: (id: string, value: T | null) => void,
+) {
+  if (previous === next) return;
+  for (const [id, value] of next) {
+    const old = previous.get(id);
+    if (!old || !same(old, value)) emit(id, value);
+  }
+  for (const id of previous.keys()) if (!next.has(id)) emit(id, null);
+}
+
 export function diffValues<T extends object>(
   previous: Snapshot<T>,
   next: Snapshot<T>,
   same: Equal<T>,
 ): Array<[string, T | null]> {
   const changes: Array<[string, T | null]> = [];
-  if (previous === next) return changes;
-  for (const [id, value] of next) {
-    const old = previous.get(id);
-    if (!old || !same(old, value)) changes.push([id, value]);
-  }
-  for (const id of previous.keys()) if (!next.has(id)) changes.push([id, null]);
+  visitDiff(previous, next, same, (id, value) => changes.push([id, value]));
   return changes;
+}
+
+/** Detach nested marker/overlay values before crossing into host code. */
+export function copyChanges<T extends object>(
+  changes: Changes<T>,
+  copy: (value: T) => T,
+) {
+  return Array.from(
+    changes,
+    ([id, value]) => [id, value && copy(value)] as const,
+  );
 }
 
 /** Keep confirmed values separate from IDs touched by a failed patch, so
@@ -41,6 +61,8 @@ export function createVisualChannel<T extends object>(
   same: Equal<T>,
   send: (changes: Map<string, T | null>) => void,
   replace?: (values: Snapshot<T>) => void,
+  accept?: (id: string, value: T) => boolean,
+  sendOne?: (id: string, value: T | null) => void,
 ) {
   let applied = new Map<string, T>();
   const uncertain = new Set<string>();
@@ -50,7 +72,8 @@ export function createVisualChannel<T extends object>(
 
   function snapshot(values: Snapshot<T>) {
     const result = new Map<string, T>();
-    for (const [id, value] of values) result.set(id, copy(value));
+    for (const [id, value] of values)
+      if (!accept || accept(id, value)) result.set(id, copy(value));
     return result;
   }
 
@@ -65,17 +88,51 @@ export function createVisualChannel<T extends object>(
     initialized = true;
   }
 
-  function deliver(input: Changes<T>, full?: Snapshot<T>) {
-    const changes = new Map(input);
+  function patch(changes: Map<string, T | null>) {
+    // A single immutable record needs no second map traversal. Keep the
+    // confirmed value outside the collection owned by the receiving target.
+    if (sendOne && changes.size === 1 && !uncertain.size) {
+      const [id, next] = changes.entries().next().value!;
+      const old = applied.get(id);
+      const value = next && accept && !accept(id, next) ? null : next;
+      if (next && !value && !old) return false;
+      if (value && old && same(old, value)) return false;
+      const pending = value && copy(value);
+      try {
+        sendOne(id, pending);
+      } catch (error) {
+        uncertain.add(id);
+        throw error;
+      }
+      initialized = true;
+      if (pending) applied.set(id, pending);
+      else applied.delete(id);
+      return true;
+    }
+    return deliver(changes);
+  }
+
+  function deliver(changes: Map<string, T | null>, full?: Snapshot<T>) {
     for (const id of uncertain)
       if (!changes.has(id)) changes.set(id, (full ?? applied).get(id) ?? null);
     for (const [id, value] of changes) {
       const old = applied.get(id);
-      if (!full && old && value && same(old, value) && !uncertain.has(id))
+      if (value && accept && !accept(id, value)) {
+        // A marker may have moved from a valid seat to a removed anchor.
+        if (old || uncertain.has(id)) changes.set(id, null);
+        else changes.delete(id);
+      } else if (
+        !full &&
+        value &&
+        old &&
+        same(old, value) &&
+        !uncertain.has(id)
+      )
         changes.delete(id);
       else if (value) changes.set(id, copy(value));
     }
     if (!changes.size) return false;
+    // Each adapter exposes only detached entries to its target.
     attempt(changes, () => send(changes));
     for (const [id, value] of changes) {
       if (value === null) applied.delete(id);
@@ -85,8 +142,11 @@ export function createVisualChannel<T extends object>(
   }
 
   function update(next: Snapshot<T>) {
-    if (initialized || !replace)
-      return deliver(diffValues(applied, next, same), next);
+    if (initialized || !replace) {
+      const changes = new Map<string, T | null>();
+      visitDiff(applied, next, same, (id, value) => changes.set(id, value));
+      return deliver(changes, next);
+    }
     const pending = snapshot(next);
     const changed = !!(pending.size || uncertain.size || replacementFailed);
     try {
@@ -119,7 +179,7 @@ export function createVisualChannel<T extends object>(
       return run(() => {
         if (replacementFailed)
           throw new VenueError("CONFLICT", "全量视觉状态写入失败，请重送全量");
-        return deliver(input);
+        return patch(new Map(input));
       });
     },
     update(next: Snapshot<T>) {

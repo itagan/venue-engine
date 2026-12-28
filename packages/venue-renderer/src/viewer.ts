@@ -1,6 +1,25 @@
+export type { Palette as ViewerPalette } from "./shape";
 import { resolveRenderResolution } from "./cache-budget";
+export type { RowCacheSkipReason } from "./row-raster";
 export type { CacheBudget } from "./cache-budget";
-export type { ViewerRenderDiagnostics } from "./viewer-types";
+export type {
+  ViewerRenderDiagnostics,
+  PixiViewerOptions,
+} from "./viewer-types";
+export type {
+  ViewerPointerHit,
+  HoverListener,
+  HoverEntityListener,
+  PointerHitListener,
+} from "./viewer-hover";
+export type { SeatCanvasContext, SpatialFeatureStyle } from "./theme";
+export type { AdapterInitOptions } from "./render-adapter";
+export type { VenueSpatialFeature, Position3 } from "@itagan/venue-model";
+export type {
+  MarkerAnchor,
+  MarkerViewport,
+  SceneTarget,
+} from "@itagan/venue-model/markers";
 import { createViewerLayers, type LayerVisibility } from "./viewer-layers";
 export type { LayerVisibility, WorldLayerOptions } from "./viewer-layers";
 import { buildViewerTextureBudget, mountViewerCanvas } from "./viewer-mount";
@@ -42,7 +61,8 @@ import {
   projectViewerLabels,
   projectViewerRowRail,
 } from "./viewer-labels";
-import { seatLabelMotion } from "./viewer-motion";
+import { resolvePitch, indexPitch } from "./seat-pitch";
+import { seatLabelMotion, paintBudget } from "./viewer-motion";
 import { renderViewerFrame, type ViewerDiagnosticsState } from "./viewer-draw";
 import type { DrawShape, Palette } from "./shape";
 import {
@@ -144,6 +164,11 @@ export function createPixiViewer(
     data,
     options.entityRegistry,
   );
+  const chunkPaintBudgetMs = paintBudget(options.lod?.chunkPaintBudgetMs);
+  const pitch = resolvePitch(options.lod?.seatLabelPitch);
+  if (pitch)
+    for (const shapes of floors.values())
+      for (const shape of shapes) indexPitch(shape.list, model.getSeat);
   const space = createViewerSpace(
     data,
     floors,
@@ -316,26 +341,50 @@ export function createPixiViewer(
     redraw,
   );
 
+  let retryStyle: Set<string> | undefined;
   // Only mutate our private projection. Preserve geometry and the WeakMap hit index.
   function applyDirtyPlaces(dirty: Set<string>) {
+    // The state store has already coalesced IDs. A failed style callback
+    // must remain retryable even if the exact same batch is sent again.
+    if (retryStyle) for (const id of retryStyle) dirty.add(id);
     if (!dirty.size) return;
+    let styles: Map<string, SeatVisualState> | undefined;
+    if (options.style) {
+      styles = new Map();
+      retryStyle = dirty;
+      for (const id of dirty) {
+        const state = stateStore.get(id);
+        if (state && placeOwner.has(id))
+          styles.set(id, { ...(options.style(id, state) ?? state) });
+      }
+    }
+    retryStyle = undefined;
     const visibleSet = overview.sprite.visible ? undefined : cache.visible;
     let visibleDirty = false;
     for (const id of dirty) {
       const owner = placeOwner.get(id);
       if (!owner) continue;
-      const state = stateStore.get(id);
-      const visual = state && (options.style?.(id, state) ?? state);
+      const visual = styles ? styles.get(id) : stateStore.get(id);
       const target = owner.target;
-      target.band = visual?.colorKey ?? owner.band;
-      target.tint =
+      const band = visual?.colorKey ?? owner.band;
+      const tint =
         visual?.color ??
-        (target.band && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(target.band)
-          ? target.band
+        (band && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(band)
+          ? band
           : undefined);
-      target.opacity = Number.isFinite(visual?.alpha)
+      const opacity = Number.isFinite(visual?.alpha)
         ? Math.max(0, Math.min(1, visual!.alpha!))
         : 1;
+      if (
+        target.band === band &&
+        target.tint === tint &&
+        (target.opacity ?? 1) === opacity &&
+        !renderHooks
+      )
+        continue;
+      target.band = band;
+      target.tint = tint;
+      target.opacity = opacity;
       const shape = owner.draw;
       shape.visualRevision = (shape.visualRevision ?? 0) + 1;
       if (owner.floorId === floor && (!visibleSet || visibleSet.has(shape)))
@@ -421,6 +470,7 @@ export function createPixiViewer(
           lodOverviewMinSeats,
           lodOverviewMaxScale,
           lodDetailLabelMinScale,
+          pitch,
           requestFrame: redraw,
           moving,
           settleNumbers: labelMotion.independent,
@@ -435,6 +485,7 @@ export function createPixiViewer(
           hideNumbers: labelMotion.hidden(motion),
           lodOverlayLabelMinScale,
           lodRasterMaxScale,
+          chunkPaintBudgetMs,
           overlayLabelMode,
           floorSeatCount,
           placeOwner,
@@ -526,6 +577,7 @@ export function createPixiViewer(
     events.clear();
     model.destroy();
     stateStore.clear();
+    retryStyle = undefined;
     cache.destroy();
     space.clear();
     shapes = [];

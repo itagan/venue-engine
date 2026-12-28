@@ -216,9 +216,18 @@ export function validatePreview(
   input: AllocationRequest,
   result: AllocationPreview,
 ) {
-  input = expandCandidates(input);
+  if (!result || typeof result !== "object")
+    throw new VenueError("SOLVER_ERROR", "缺少排座结果");
   if (result.revision !== input.revision)
     throw new VenueError("REVISION_MISMATCH", "排座结果已过期");
+  if (
+    !Array.isArray(result.assignments) ||
+    !Array.isArray(result.unassigned) ||
+    result.assignments.some((a) => !a || typeof a !== "object") ||
+    result.unassigned.some((a) => !a || typeof a !== "object")
+  )
+    throw new VenueError("SOLVER_ERROR", "排座结果格式无效");
+  input = expandCandidates(input);
   const { costs } = prepare(input);
   validateRules(input);
   if (input.rules && conflictOf(input.rules, result.assignments))

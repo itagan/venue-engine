@@ -1,4 +1,12 @@
-import { createVisualChannel, diffValues } from "./visual-snapshot";
+export type {
+  MarkerCellTest,
+  RecordAtPoint as MarkerRecord,
+} from "./marker-index";
+import {
+  createVisualChannel,
+  diffValues,
+  copyChanges,
+} from "./visual-snapshot";
 import {
   createMarkerIndex,
   type MarkerCellTest,
@@ -449,8 +457,19 @@ function sameMarker(old: VenueMarker, m: VenueMarker) {
 export function createMarkerSync(target: {
   patchMarkers(changes: Iterable<readonly [string, VenueMarker | null]>): void;
 }) {
-  return createVisualChannel<VenueMarker>(copyMarker, sameMarker, (changes) =>
-    target.patchMarkers([...changes]),
+  return createMarkerChannel(target);
+}
+
+export function createMarkerChannel(
+  target: Parameters<typeof createMarkerSync>[0],
+  accept?: (id: string, value: VenueMarker) => boolean,
+) {
+  return createVisualChannel<VenueMarker>(
+    copyMarker,
+    sameMarker,
+    (changes) => target.patchMarkers(copyChanges(changes, copyMarker)),
+    undefined,
+    accept,
   );
 }
 

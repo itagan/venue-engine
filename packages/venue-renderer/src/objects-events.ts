@@ -1,4 +1,4 @@
-import type { Point } from "@itagan/venue-geometry";
+import type { PointXY } from "@itagan/venue-geometry";
 import {
   OBJECT_EDITOR_MAX_ZOOM,
   OBJECT_EDITOR_MIN_ZOOM,
@@ -16,14 +16,14 @@ export interface ObjectCanvasEventDeps {
     | {
         pointer: number;
         gesture: (
-          p: Point,
+          p: PointXY,
           snap: boolean,
           shift: boolean,
         ) => {
           ids: readonly string[];
           change?: {
             ids: string[];
-            delta: Point;
+            delta: PointXY;
             degrees: number;
           };
         };
@@ -46,7 +46,7 @@ export interface ObjectCanvasEventDeps {
   getDraftMeta: () => { draftId: string; revision: number };
   isEnabled: () => boolean;
   isSnap: () => boolean;
-  point: (e: MouseEvent) => Point;
+  point: (e: MouseEvent) => PointXY;
   endSpace: (e: PointerEvent) => void;
   select: (ids: readonly string[]) => void;
   onSelect: (ids: string[]) => void;

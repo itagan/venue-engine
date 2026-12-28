@@ -1,0 +1,145 @@
+{
+  "ack": {
+    "0.40.0": [
+      {
+        "previewFrames": 57,
+        "submitP95Ms": 0.4,
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": "1440x900",
+        "loadMs": 324,
+        "frames": 120,
+        "rafFps": 55.8,
+        "p95Ms": 16.7,
+        "ackMs": 114
+      },
+      {
+        "previewFrames": 57,
+        "submitP95Ms": 0.4,
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": "1440x900",
+        "loadMs": 323,
+        "frames": 120,
+        "rafFps": 55.8,
+        "p95Ms": 16.7,
+        "ackMs": 112
+      },
+      {
+        "previewFrames": 57,
+        "submitP95Ms": 0.4,
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": "1440x900",
+        "loadMs": 324,
+        "frames": 119,
+        "rafFps": 55.4,
+        "p95Ms": 16.8,
+        "ackMs": 113
+      },
+      {
+        "previewFrames": 57,
+        "submitP95Ms": 0.4,
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": "1440x900",
+        "loadMs": 324,
+        "frames": 119,
+        "rafFps": 55.4,
+        "p95Ms": 16.8,
+        "ackMs": 113
+      },
+      {
+        "previewFrames": 57,
+        "submitP95Ms": 0.4,
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": "1440x900",
+        "loadMs": 324,
+        "frames": 119,
+        "rafFps": 55.4,
+        "p95Ms": 16.8,
+        "ackMs": 114
+      }
+    ],
+    "0.41.0-rc.2": [
+      {
+        "previewFrames": 57,
+        "submitP95Ms": 0.4,
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": "1440x900",
+        "loadMs": 339,
+        "frames": 119,
+        "rafFps": 55.4,
+        "p95Ms": 16.7,
+        "ackMs": 113
+      },
+      {
+        "previewFrames": 57,
+        "submitP95Ms": 0.4,
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": "1440x900",
+        "loadMs": 340,
+        "frames": 120,
+        "rafFps": 55.8,
+        "p95Ms": 16.7,
+        "ackMs": 113
+      },
+      {
+        "previewFrames": 57,
+        "submitP95Ms": 0.4,
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": "1440x900",
+        "loadMs": 323,
+        "frames": 119,
+        "rafFps": 55.4,
+        "p95Ms": 16.8,
+        "ackMs": 112
+      },
+      {
+        "previewFrames": 57,
+        "submitP95Ms": 0.3,
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": "1440x900",
+        "loadMs": 340,
+        "frames": 119,
+        "rafFps": 55.3,
+        "p95Ms": 16.8,
+        "ackMs": 112
+      },
+      {
+        "previewFrames": 57,
+        "submitP95Ms": 0.4,
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": "1440x900",
+        "loadMs": 341,
+        "frames": 119,
+        "rafFps": 55.4,
+        "p95Ms": 16.7,
+        "ackMs": 126
+      }
+    ],
+    "mediansAndChangePercent": {
+      "loadMs": [
+        324,
+        340,
+        4.94
+      ],
+      "ackMs": [
+        113,
+        113,
+        0.0
+      ],
+      "p95Ms": [
+        16.8,
+        16.7,
+        -0.6
+      ],
+      "submitP95Ms": [
+        0.4,
+        0.4,
+        0.0
+      ],
+      "rafFps": [
+        55.4,
+        55.4,
+        0.0
+      ]
+    }
+  }
+}

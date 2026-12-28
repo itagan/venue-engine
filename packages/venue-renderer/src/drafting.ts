@@ -3,7 +3,7 @@ import {
   world,
   rulerTicks,
   pointDistance,
-  type Point,
+  type PointXY,
 } from "@itagan/venue-geometry";
 import {
   placeCaptions,
@@ -36,7 +36,7 @@ export type DraftEvent = { draftId: string; revision: number } & (
 export type Markup = {
   rect?: FeatureBox;
   guides?: Guide[];
-  line?: { a: Point; b: Point; fixed: boolean };
+  line?: { a: PointXY; b: PointXY; fixed: boolean };
   hint?: string;
 };
 
@@ -66,7 +66,7 @@ export function draftingLayer(
     tools: DraftTools,
     shapes: DrawShape[],
     chosen: Set<string>,
-    view: Point,
+    view: PointXY,
     zoom: number,
     unit: number,
     marks: Markup,
@@ -93,11 +93,11 @@ export function draftingLayer(
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const ppm = zoom / unit,
-      screen = (p: Point, k = zoom) => ({
+      screen = (p: PointXY, k = zoom) => ({
         x: view.x + p.x * k,
         y: view.y + p.y * k,
       });
-    function line(a: Point, b: Point, color: string, size = 1) {
+    function line(a: PointXY, b: PointXY, color: string, size = 1) {
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(b.x, b.y);
@@ -106,7 +106,7 @@ export function draftingLayer(
       ctx.stroke();
     }
     const badges: { x: number; y: number; w: number; h: number }[] = [];
-    function badge(value: string, p: Point, color: string) {
+    function badge(value: string, p: PointXY, color: string) {
       const w = ctx.measureText(value).width + 12;
       const anchor = {
         x: Math.max(

@@ -737,6 +737,45 @@ try {
   await client.detach();
   await page.evaluate(() => window.inputs.v.destroy());
 
+  const pitchResults = await page.evaluate(async () => {
+    const { doc, createSceneViewer, waitRaf } = window.__custom;
+    const data = structuredClone(doc);
+    data.seats = [0, 14, 25, 51, 65].map((x, i) => ({
+      ...doc.seats[0],
+      id: "pitch" + i,
+      columnIndex: i === 4 ? 5 : i,
+      aisleBefore: i === 2,
+      position: { x: (x - 32) * 0.05, y: 0, z: 0 },
+    }));
+    const results = [];
+    for (const path of ["vector", "canvas"]) {
+      const seen = new Map();
+      const hook = ({ seat, showNumber }) => {
+        seen.set(seat.id, showNumber);
+      };
+      const v = createSceneViewer(data, {
+        profile: "compact",
+        chunkSize: 2,
+        camera: { minScale: 1, maxScale: 1 },
+        lod: {
+          seatLabelPitch: { showPx: 20, hidePx: 16 },
+          detailLabelMinScale: 1.65,
+        },
+        renderHooks:
+          path === "vector"
+            ? { drawSeat: hook }
+            : { drawSeatCanvas: hook, drawSeat: hook },
+      });
+      await v.mount(document.getElementById("host"));
+      await waitRaf();
+      results.push(data.seats.map((s) => seen.get(s.id)));
+      v.destroy();
+    }
+    return results;
+  });
+  for (const row of pitchResults)
+    assert.deepEqual(row, [false, false, true, true, false]);
+
   const policies = await page.evaluate(async () => {
     const { doc, createSceneViewer, waitRaf } = window.__custom;
     const result = [];

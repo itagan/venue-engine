@@ -10,7 +10,7 @@ import {
   inside,
   local,
   polygonPoints,
-  type Point,
+  type PointXY,
 } from "@itagan/venue-geometry";
 import type { HitResult, InteractionHost } from "./editor";
 
@@ -21,10 +21,10 @@ export type HitContext = {
   ringSelection: unknown;
   tool: InteractionHost["tool"]["value"];
   scale: number;
-  seatAt: (o: Shape, q: Point) => Seat | undefined;
+  seatAt: (o: Shape, q: PointXY) => Seat | undefined;
 };
 
-export function hitTest(p: Point, ctx: HitContext): HitResult | undefined {
+export function hitTest(p: PointXY, ctx: HitContext): HitResult | undefined {
   const stack = [...ctx.shapes].reverse();
   // Handles stay reachable even where two groups overlap.
   for (const o of stack) {

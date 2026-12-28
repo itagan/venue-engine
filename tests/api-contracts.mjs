@@ -29,6 +29,46 @@ for (const file of program.getSourceFiles()) {
       .update(printer.printFile(file))
       .digest("hex");
 }
+// Check the packed declaration, including methods on inferred factory results.
+// Only direct references are public contracts. Private implementation fields
+// inside a named exported type do not require additional public aliases.
+for (const entry of list.filter((e) =>
+  ["scene", "profiles", "viewer"].includes(e.id),
+)) {
+  const file = program.getSourceFile(entry.path);
+  const local = new Set(
+    file.statements
+      .filter(
+        (s) => ts.isInterfaceDeclaration(s) || ts.isTypeAliasDeclaration(s),
+      )
+      .map((s) => s.name.text),
+  );
+  for (const statement of file.statements) {
+    if (
+      !ts.isExportDeclaration(statement) ||
+      !ts.isNamedExports(statement.exportClause)
+    )
+      continue;
+    for (const item of statement.exportClause.elements)
+      local.delete((item.propertyName ?? item.name).text);
+  }
+  function check(node) {
+    if (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName)) {
+      assert.ok(
+        !local.has(node.typeName.text),
+        entry.name + " missing public signature type " + node.typeName.text,
+      );
+    }
+    ts.forEachChild(node, check);
+  }
+  for (const statement of file.statements)
+    if (
+      ts.isFunctionDeclaration(statement) &&
+      entry.values.includes(statement.name?.text)
+    )
+      check(statement);
+}
+
 const shared = {};
 for (const kind of ["values", "types"]) {
   const groups = new Map();
@@ -39,12 +79,17 @@ for (const kind of ["values", "types"]) {
       checker.getExportsOfModule(mod).map((s) => [s.name, s]),
     );
     const runtime = kind === "values" ? await import(e.name) : null;
-    if (runtime && ["core", "interaction"].includes(e.id)) {
-      assert.equal(runtime.bounds, runtime.selectionBounds);
-      assert.equal(runtime.editorCommand, runtime.resolveEditorShortcut);
+    const retired = {
+      geometry: ["Point"],
+      space: ["Point", "bounds"],
+      core: ["bounds", "editorCommand"],
+      interaction: ["bounds", "editorCommand"],
+      profiles: ["createSceneSync"],
+    };
+    for (const key of retired[e.id] ?? []) {
+      assert(!exported.has(key), e.name + " still declares " + key);
+      if (runtime) assert(!(key in runtime), e.name + " still exports " + key);
     }
-    if (runtime && e.id === "space")
-      assert.equal(runtime.bounds, runtime.footprintBounds);
     for (const key of e[kind]) {
       const sym = exported.get(key);
       const value = runtime
@@ -64,15 +109,7 @@ for (const kind of ["values", "types"]) {
     if (all.length < 2) continue;
     const [first, ...rest] = all;
     for (const [id, v] of rest) {
-      if (kind === "values" && key === "bounds" && id === "space") {
-        assert.notEqual(first[1], v);
-        continue;
-      }
       const same = runtimeEqual(first[1], v);
-      if (kind === "types" && key === "Point" && id === "space") {
-        assert.ok(!same);
-        continue;
-      }
       assert.ok(same, `${kind} ${key} differs in ${first[0]} and ${id}`);
     }
     shared[kind][key] = all.map(([id]) => id).join(" ");

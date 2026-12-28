@@ -9,6 +9,7 @@ import {
 export const sizes = [500, 2000, 5000, 10000, 30000, 60000];
 export const scales = [3, 1.65, 1.1, 0.8];
 export interface Config {
+  probe?: "threshold" | "pitch";
   seats: number;
   scale: number;
   profile: ScaleProfile;
@@ -38,10 +39,13 @@ export function stats(values: number[]) {
     over100: count(100),
   };
 }
-function scene(n: number) {
+function scene(n: number, mixed: boolean) {
   // Same geometry and focus target as the release transition benchmark.
   const blocks = Array.from({ length: n / 500 }, (_, i) => ({
     ...__DEVICE_ROW__,
+    ...(mixed
+      ? { gap: i === Math.floor(n / 1000) ? 20 : i % 2 ? 16 : 22 }
+      : {}),
     name: "看台 " + (i + 1),
     x: (i % 5) * 560,
     y: Math.floor(i / 5) * 520,
@@ -69,9 +73,9 @@ export function createSession(
   fail: (msg: string) => void,
 ) {
   const start = now();
-  const doc = scene(c.seats);
+  const doc = scene(c.seats, c.probe === "pitch");
   const modelMs = round(now() - start);
-  const target = doc.seats[Math.floor(c.seats / 2)];
+  const target = doc.seats[Math.floor(c.seats / 2) + (c.probe ? 12 : 0)];
   const events: { ms: number; action: string; id: string }[] = [];
   const paint = {
     calls: 0,
@@ -84,11 +88,18 @@ export function createSession(
   const init = now();
   const viewer = createSceneViewer(doc, {
     profile: c.profile,
-    theme: { background: "#edf3f3" },
+    diagnostics: !!c.probe,
+    theme: {
+      background: "#edf3f3",
+      ...(c.probe ? { seat: { labelColor: "#000000" } } : {}),
+    },
     minHitRadiusPx: 12,
     lod: {
       seatLabelPolicy: c.policy,
       detailLabelMinScale: 1.65,
+      ...(c.probe === "pitch"
+        ? { seatLabelPitch: { showPx: 32, hidePx: 28 } }
+        : {}),
       deferDetailDuringTransition: c.defer,
     },
     markers: { seatPlacement: c.placement },
@@ -150,8 +161,11 @@ export function createSession(
     }
   });
   let mountMs = 0;
+  let mountHitMs: number | null = null;
   return {
     viewer,
+    probe: c.probe,
+    policy: c.policy,
     paint,
     target,
     events,
@@ -165,8 +179,32 @@ export function createSession(
     async mount() {
       const t = now();
       await viewer.mount(host);
-      await frame();
-      await frame();
+      const canvas = host.querySelector("canvas")!;
+      // Probe a known seat at its projected center on the fitted camera,
+      // independently of the later animated focus and glyph readback.
+      const probeHit = () => {
+        const { content, screen, scale } = viewer.getViewportMetrics();
+        const box = canvas.getBoundingClientRect();
+        const px = scale / doc.presentation!.metersPerUnit!;
+        const x =
+          content.screenBounds.minX +
+          (target.position.x - content.worldBounds.minX) * px;
+        const y =
+          content.screenBounds.minY +
+          (target.position.z - content.worldBounds.minZ) * px;
+        if (
+          viewer.hitTest({
+            clientX: box.left + (x * box.width) / screen.width,
+            clientY: box.top + (y * box.height) / screen.height,
+          }).placeId === target.id
+        )
+          mountHitMs = now() - t;
+      };
+      probeHit();
+      for (let i = 0; i < 2; i++) {
+        await frame();
+        if (mountHitMs === null) probeHit();
+      }
       mountMs = round(now() - t);
     },
     info() {
@@ -175,6 +213,7 @@ export function createSession(
         modelMs,
         initMs,
         mountMs,
+        mountHitMs,
         backend: viewer.getRenderBackendInfo(),
         screen: m.screen,
         scale: m.scale,
@@ -194,6 +233,11 @@ export function phase(name: string, values: number[], calls: number[]) {
     name,
     stats: stats(intervalsMs),
     intervalsMs,
+    p95RawMs: values.length
+      ? values.slice().sort((a, b) => a - b)[
+          Math.ceil(values.length * 0.95) - 1
+        ]
+      : null,
     paintCalls: calls,
   };
 }
@@ -292,9 +336,82 @@ export async function measure(
   }
   await frame();
   check();
-  const unsubscribe = viewer.onViewportChange(() =>
-    viewportRenderedMs.push(round(now() - start)),
-  );
+  const canvas = host.querySelector("canvas")!;
+  const pixels = s.probe
+    ? document
+        .createElement("canvas")
+        .getContext("2d", { willReadFrequently: true })
+    : null;
+  if (pixels) pixels.canvas.width = pixels.canvas.height = 8;
+  // The fixed fixture uses black labels on saturated seats. A blank or
+  // uniformly black drawing buffer proves neither visibility nor absence.
+  function readInk(pixels: CanvasRenderingContext2D) {
+    pixels.clearRect(0, 0, 8, 8);
+    pixels.drawImage(
+      canvas,
+      canvas.width / 2 - 4,
+      canvas.height / 2 - 4,
+      8,
+      8,
+      0,
+      0,
+      8,
+      8,
+    );
+    const rgba = pixels.getImageData(0, 0, 8, 8).data;
+    let ink = 0,
+      color = 0;
+    for (let i = 0; i < rgba.length; i += 4) {
+      if (
+        rgba[i + 3] > 200 &&
+        Math.max(rgba[i], rgba[i + 1], rgba[i + 2]) -
+          Math.min(rgba[i], rgba[i + 1], rgba[i + 2]) >
+          40
+      )
+        color++;
+      if (rgba[i + 3] > 200 && Math.max(rgba[i], rgba[i + 1], rgba[i + 2]) < 90)
+        ink++;
+    }
+    return color >= 3 ? ink : null;
+  }
+  let validFrames = 0;
+  let firstHitMs: number | null = null;
+  let centerNumberMs: number | null = null;
+  let fullDetailMs: number | null = null;
+  let sampledFrames = 0;
+  const unsubscribe = viewer.onViewportChange(() => {
+    const stamp = now();
+    viewportRenderedMs.push(round(stamp - start));
+    if (end === undefined) return;
+    if (firstHitMs === null) {
+      const box = canvas.getBoundingClientRect();
+      if (
+        viewer.hitTest({
+          clientX: box.left + box.width / 2,
+          clientY: box.top + box.height / 2,
+        }).placeId === target.id
+      )
+        firstHitMs = stamp - start;
+    }
+    // Read the rendered surface only in dedicated probe runs. Capture before
+    // the browser discards the WebGL drawing buffer.
+    if (!pixels || fullDetailMs !== null) return;
+    const diag = viewer.getRenderDiagnostics();
+    if (!diag) return;
+    sampledFrames++;
+    if (centerNumberMs === null) {
+      const ink = readInk(pixels);
+      if (ink === null) return;
+      validFrames++;
+      if (ink >= 3) centerNumberMs = stamp - end;
+    }
+    if (
+      !diag.pendingChunks &&
+      diag.detailMode !== "overview" &&
+      diag.seatLabels !== "deferred"
+    )
+      fullDetailMs = stamp - end;
+  });
   try {
     start = now();
     await sample(
@@ -314,8 +431,10 @@ export async function measure(
     );
     await sample(
       "详情恢复",
-      () => {},
-      (i) => i >= 32,
+      () => {
+        if (s.probe && fullDetailMs === null) viewer.invalidate();
+      },
+      (i) => i >= 32 && (!s.probe || fullDetailMs !== null || i >= 120),
     );
   } finally {
     unsubscribe();
@@ -357,6 +476,70 @@ export async function measure(
     clientX: rect.left + rect.width / 2,
     clientY: rect.top + rect.height / 2,
   }).placeId;
+  const zoomScale = viewer.getViewportMetrics().scale;
+  const sweep: {
+    targetScale: number;
+    actualScale: number;
+    ink: number;
+    expected: boolean;
+    hitMatches: boolean;
+  }[] = [];
+  // Outside timed phases. Keep the same camera and glyph cache throughout.
+  if (pixels && scale === 1.65) {
+    const pitch = s.probe === "pitch";
+    let shown = true;
+    for (const z of pitch
+      ? [1.35, 1.4, 1.5, 1.6, 1.7, 1.6, 1.5, 1.4, 1.35]
+      : [1.7, 1.65, 1.64]) {
+      check();
+      viewer.scale(z / viewer.getViewportMetrics().scale);
+      const actual = viewer.getViewportMetrics().scale;
+      if (Math.abs(actual - z) > 1e-6) throw Error("相机未达到目标倍率 " + z);
+      shown = pitch ? z >= (shown ? 1.4 : 1.6) : z >= 1.65;
+      const since = now();
+      let ink: number | null = null;
+      const off = viewer.onViewportChange(() => {
+        const diag = viewer.getRenderDiagnostics();
+        if (
+          now() - since >= 120 &&
+          diag &&
+          !diag.pendingChunks &&
+          diag.detailMode !== "overview" &&
+          diag.seatLabels !== "deferred"
+        )
+          ink = readInk(pixels);
+      });
+      try {
+        for (let frameNo = 0; ink === null && frameNo < 180; frameNo++) {
+          check();
+          viewer.invalidate();
+          await frame();
+        }
+      } finally {
+        off();
+      }
+      if (ink === null) throw Error("中心像素不可用或详情未恢复 " + z);
+      const hitMatches =
+        viewer.hitTest({
+          clientX: rect.left + rect.width / 2,
+          clientY: rect.top + rect.height / 2,
+        }).placeId === target.id;
+      sweep.push({
+        targetScale: z,
+        actualScale: actual,
+        ink,
+        expected: s.policy !== "never" && shown,
+        hitMatches,
+      });
+    }
+  }
+  const expectedVisible =
+    s.policy !== "never" && scale >= (s.probe === "pitch" ? 1.6 : 1.65);
+  const passed =
+    validFrames > 0 &&
+    fullDetailMs !== null &&
+    (centerNumberMs !== null) === expectedVisible &&
+    sweep.every((r) => r.hitMatches && r.ink >= 3 === r.expected);
   const elapsed = (t: number) =>
     t && end !== undefined ? round(t - end) : null;
   return {
@@ -369,13 +552,25 @@ export async function measure(
       completeMs: round(end! - start),
       firstPaintMs: paint.first ? round(paint.first - start) : null,
     },
-    zoomScale: viewer.getViewportMetrics().scale,
+    zoomScale,
     zoomHit: zoomHit ?? null,
     zoomHitMatches: zoomHit === target.id,
     zoomRecoveryBusy: phases[6].paintCalls.at(-1)! > 0,
     expected: target.id,
     hit: hit ?? null,
     hitMatches: hit === target.id,
+    firstHitMs,
+    labelProbe: s.probe
+      ? {
+          centerNumberMs,
+          fullDetailMs,
+          sampledFrames,
+          validFrames,
+          expectedVisible,
+          passed,
+          sweep,
+        }
+      : undefined,
     firstTargetEntityPaintMs: elapsed(paint.firstTargetEntity),
     lastObservedPaintMs: elapsed(paint.last),
     recoveryWindowBusy: phases[1].paintCalls.at(-1)! > 0,

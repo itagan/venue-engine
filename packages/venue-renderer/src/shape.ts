@@ -1,4 +1,4 @@
-import type { Point } from "@itagan/venue-geometry";
+import type { PointXY } from "@itagan/venue-geometry";
 
 // Structural contract shared by the live editor and the read-only projection.
 export type Palette = readonly { id: string; color: string; name?: string }[];
@@ -8,7 +8,7 @@ export interface DrawShape {
     bounds: import("@itagan/venue-geometry").SpatialBounds;
     last: boolean;
   };
-  b: Point & {
+  b: PointXY & {
     id: string;
     kind: string;
     name: string;
@@ -19,8 +19,8 @@ export interface DrawShape {
     band: string;
     tint?: string;
     opacity?: number;
-    polygon?: Point[];
-    holes?: Point[][];
+    polygon?: PointXY[];
+    holes?: PointXY[][];
     mirrored?: boolean;
     capacity?: number;
     objectType?: string;
@@ -39,16 +39,18 @@ export interface DrawShape {
     start?: number;
     letters?: boolean;
     ellipse?: object;
-    path?: Point[];
+    path?: PointXY[];
     boundaryId?: string;
   };
-  list: (Point & {
+  list: (PointXY & {
     id: string;
     key: string;
     angle: number;
     band: string;
     tint?: string;
     opacity?: number;
+    numberPitch?: number;
+    suppressNumber?: boolean;
     num: number | string;
     autoRow: string;
     rowLabel?: string;
@@ -61,7 +63,10 @@ export interface DrawShape {
   w: number;
   h: number;
   cy: number;
-  handle?: Point;
+  handle?: PointXY;
+  pitchScale?: number;
+  pitchRevision?: number;
+  hasNumbers?: boolean;
   visualRevision?: number;
   joined?: boolean;
 }

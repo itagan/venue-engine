@@ -76,7 +76,7 @@ type Delta = {
   entities: Map<number, VenueEntity>;
   seats: Map<number, VenueSeat>;
 };
-type Policy = {
+export type SceneSessionPolicy = {
   lockedPart?: (entityId: string, partId: string) => boolean;
   locked?: (id: string) => boolean;
   validate?: (document: SceneSnapshot["document"]) => readonly string[];
@@ -102,7 +102,7 @@ function immutable<T>(input: T): T {
 /** 面向已展开空间文档。命令只写绝对世界位姿，座位和轮廓跟随所属实体。 */
 export function createSceneSession(
   initial: SceneSnapshot,
-  policy: Policy = {},
+  policy: SceneSessionPolicy = {},
 ) {
   let current = sceneSnapshot(initial.document, initial.geometryRevision);
   const limit = policy.historyLimit ?? 80;
@@ -641,6 +641,12 @@ export function createVisualFeed(
       required = 0;
       notified = false;
     },
+    /**
+     * Return applied, stale or resync for a valid batch in the current scope.
+     * @throws VenueError INVALID_ARGUMENT for another scope or an invalid revision,
+     * before delivery or recovery. Filter obsolete requests before calling push.
+     * @throws VenueError CONFLICT for reentrant calls. Target errors propagate.
+     */
     push(batch: VisualBatch, full = false) {
       assertIdle();
       delivering = true;
@@ -668,12 +674,14 @@ export function createVisualFeed(
         // A throwing target may have applied part of this batch. Until a
         // successful acknowledgement, require a full snapshot at least this new.
         try {
-          const entries = new Map(batch.changes);
           if (full) {
             const states = new Map<string, SeatVisualState>();
-            for (const [id, s] of entries) if (s) states.set(id, s);
+            for (const [id, s] of batch.changes) {
+              if (s === null) states.delete(id);
+              else states.set(id, s);
+            }
             target.setSeatStates(states);
-          } else target.patchSeatStates(entries);
+          } else target.patchSeatStates(new Map(batch.changes));
         } catch (error) {
           required = incoming;
           throw error;
@@ -696,7 +704,7 @@ export function reviewSceneCommand(
   before: SceneSnapshot,
   latest: SceneSnapshot,
   input: SceneCommand,
-  policy: Policy = {},
+  policy: SceneSessionPolicy = {},
 ) {
   const command = structuredClone(input);
   if (

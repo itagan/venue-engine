@@ -10,7 +10,7 @@ import {
   polygonBounds,
   pointerRotation,
   transform,
-  type Point,
+  type PointXY,
 } from "@itagan/venue-geometry";
 import { constrainDrag } from "./editor-input";
 import { align, type Guide } from "./guides";
@@ -45,7 +45,7 @@ export function capturePose(b: Block): GesturePose {
 
 export function applyBend(
   d: BendGesture,
-  p: Point,
+  p: PointXY,
   dx: number,
   dy: number,
   shiftKey: boolean,
@@ -202,7 +202,7 @@ export function applyMove(
     snap: boolean;
     scale: number;
     metersPerUnit: number;
-    screenAt: (x: number, y: number) => Point;
+    screenAt: (x: number, y: number) => PointXY;
   },
 ): {
   stop: boolean;
@@ -269,7 +269,7 @@ export function applyMove(
   };
 }
 
-export function applyRotate(d: Gesture, p: Point, shiftKey: boolean) {
+export function applyRotate(d: Gesture, p: PointXY, shiftKey: boolean) {
   for (const { b, x, y, rotation } of d.poses) {
     b.rotation =
       -Math.round(

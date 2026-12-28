@@ -241,6 +241,10 @@ export type ViewerRenderDiagnostics = Readonly<{
   /** Estimated memory for row textures, including cached chunks offscreen. */
   rowTextureBytes: number;
   rowTextureLimitBytes: number;
+  /** Visible vector chunks by row texture fallback reason. Overview has no detail chunks. */
+  rowCacheSkippedReasons: Readonly<
+    Partial<Record<import("./row-raster").RowCacheSkipReason, number>>
+  >;
   /** New or redrawn row raster sources in this frame. */
   rowTextureWrites: number;
   /** Full pixel area of those sources. GPU upload extent and timing may differ. */

@@ -1,4 +1,4 @@
-import type { Point } from "@itagan/venue-geometry";
+import type { PointXY } from "@itagan/venue-geometry";
 export type Size = { width: number; depth: number };
 export type FeatureBox = Size & { x: number; z: number };
 export type SpaceItem = FeatureBox & {
@@ -41,7 +41,7 @@ export function constrainFeature(
   }
   return { width, depth, x: mm(x), z: mm(z) };
 }
-export function drawFeature(room: Size, a: Point, b: Point) {
+export function drawFeature(room: Size, a: PointXY, b: PointXY) {
   const x = [a.x, b.x].map((v) => mm(clamp(v, 0, room.width))),
     z = [a.y, b.y].map((v) => mm(clamp(v, 0, room.depth)));
   const width = mm(Math.abs(x[1] - x[0])),
@@ -56,7 +56,7 @@ export function drawFeature(room: Size, a: Point, b: Point) {
 }
 export function featureAt(
   items: readonly SpaceItem[],
-  p: Point,
+  p: PointXY,
   tolerance: number,
 ) {
   for (let i = items.length - 1; i >= 0; i--) {
@@ -93,15 +93,15 @@ export function nudgeDelta(
   }
 }
 
-export type Caption = Point & {
+export type Caption = PointXY & {
   text: string;
   width: number;
   priority: number;
   full?: boolean;
-  alternatives?: Point[];
+  alternatives?: PointXY[];
   owner?: string;
 };
-type Rect = Point & { w: number; h: number; owner?: string };
+type Rect = PointXY & { w: number; h: number; owner?: string };
 /** Screen pixels, centre anchors. Adapted from smart-seating venue-display:
  * forced captions reserve space first, automatic captions try alternate anchors. */
 export function placeCaptions(

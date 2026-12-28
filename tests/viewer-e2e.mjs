@@ -55,7 +55,11 @@ const doc = {
     })),
   ],
 };
-const viewer = createPixiViewer(doc, { theme: { background: "#ffffff" } });
+let rejectOnce=true;
+const viewer = createPixiViewer(doc, { theme: { background: "#ffffff" },style(id,state){
+  if(rejectOnce && state.flags===7){rejectOnce=false;throw Error("style failed");}
+  return state;
+} });
 const hovers = [];
 const entityHovers = [];
 viewer.onHover((id) => hovers.push(id ?? null));
@@ -174,6 +178,25 @@ try {
     await waitRaf();
     const drawsAfterBurst = viewer.textureBudget().draws;
 
+    viewer.patchSeatStates([["s_center", { color: "#0000ff", flags: 2 }]]);
+    await waitRaf();
+    if (viewer.textureBudget().draws !== drawsAfterBurst)
+      throw Error("redundant flag paint");
+    const batch = [
+      ["s_center", { color: "#0000aa" }],
+      ["s_far", { flags: 7 }],
+    ];
+    let failed = false;
+    try {
+      viewer.patchSeatStates(batch);
+    } catch (e) {
+      failed = e.message === "style failed";
+    }
+    if (!failed) throw Error("missing style error");
+    viewer.patchSeatStates(batch);
+    await waitRaf();
+    if (viewer.textureBudget().draws !== drawsAfterBurst + 1)
+      throw Error("style retry lost");
     // Overview mode: zoom out so scale < 0.42 (overview atlas active for 2001 seats)
     viewer.focusBounds(
       { minX: -40, minZ: -40, maxX: 40, maxZ: 40 },

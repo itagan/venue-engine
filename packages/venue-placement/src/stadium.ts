@@ -3,7 +3,7 @@ import {
   ovalPoint,
   transform,
   VenueError,
-  type Point,
+  type PointXY,
 } from "@itagan/venue-geometry";
 import { block, uid, placeFan, capacity, type Block } from "./base";
 import { ringTemplate, buildStands, type RingOptions } from "./stands";
@@ -22,7 +22,7 @@ export function stadiumLayers(
   o: StadiumOptions,
   m: number,
   band: string,
-  center: Point,
+  center: PointXY,
   existing: Block[] = [],
 ) {
   const { shape, tiers, height, rise, setback, rotation, rows, count } = o;

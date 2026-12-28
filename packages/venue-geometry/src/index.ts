@@ -30,25 +30,23 @@ export function metricBounds(
 ) {
   return { x, z: y, width, depth, rotation };
 }
-/** @deprecated Use PointXY for drawing-plane coordinates. */
-export type Point = { x: number; y: number };
 /** Coordinates in the drawing plane. */
-export type PointXY = Point;
-export function transform(p: Point, angle: number) {
+export type PointXY = { x: number; y: number };
+export function transform(p: PointXY, angle: number) {
   const a = (angle * Math.PI) / 180,
     c = Math.cos(a),
     s = Math.sin(a);
   return { x: p.x * c - p.y * s, y: p.x * s + p.y * c };
 }
-export function world(b: Point & { rotation: number }, p: Point) {
+export function world(b: PointXY & { rotation: number }, p: PointXY) {
   const d = transform(p, b.rotation);
   return { x: b.x + d.x, y: b.y + d.y };
 }
-export function local(b: Point & { rotation: number }, p: Point) {
+export function local(b: PointXY & { rotation: number }, p: PointXY) {
   return transform({ x: p.x - b.x, y: p.y - b.y }, -b.rotation);
 }
 export function polygonPoints(b: {
-  polygon?: Point[];
+  polygon?: PointXY[];
   mirrored?: boolean;
   w: number;
   h: number;
@@ -59,7 +57,7 @@ export function polygonPoints(b: {
   }));
 }
 export function polygonHolePoints(b: {
-  holes?: Point[][];
+  holes?: PointXY[][];
   mirrored?: boolean;
   w: number;
   h: number;
@@ -69,7 +67,7 @@ export function polygonHolePoints(b: {
     ring.map(({ x, y }) => ({ x: x * sx, y: y * b.h })),
   );
 }
-export function inside(points: Point[], p: Point) {
+export function inside(points: PointXY[], p: PointXY) {
   let result = false;
   for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
     const a = points[i],
@@ -82,14 +80,18 @@ export function inside(points: Point[], p: Point) {
   }
   return result;
 }
-/** Point-in-polygon test supporting optional cutout rings. */
-export function insidePolygon(outer: Point[], p: Point, holes?: Point[][]) {
+/** PointXY-in-polygon test supporting optional cutout rings. */
+export function insidePolygon(
+  outer: PointXY[],
+  p: PointXY,
+  holes?: PointXY[][],
+) {
   if (!inside(outer, p)) return false;
   return !holes?.some((ring) => inside(ring, p));
 }
-export function polygonBounds(points: Point[]) {
+export function polygonBounds(points: PointXY[]) {
   if (points.length < 3) return;
-  const cross = (a: Point, b: Point, c: Point) =>
+  const cross = (a: PointXY, b: PointXY, c: PointXY) =>
     (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
   const next = (i: number) => points[(i + 1) % points.length];
   let area = 0;
@@ -134,7 +136,7 @@ export function polygonBounds(points: Point[]) {
 // Include seat markers outside the furniture body and asymmetric rows.
 export function shapeBounds(
   b: { kind: string; w: number; h: number; tableShape?: string },
-  list: readonly Point[],
+  list: readonly PointXY[],
 ) {
   let w = b.w,
     h = b.h,

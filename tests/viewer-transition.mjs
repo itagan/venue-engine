@@ -38,7 +38,8 @@ try {
     channel: "chrome",
     args: ["--enable-unsafe-swiftshader"],
   });
-  const compare = process.env.COMPARE === "1";
+  const diagnosticPairs = process.env.COMPARE_DIAGNOSTICS === "1";
+  const compare = diagnosticPairs || process.env.COMPARE === "1";
   const centerOnly = process.env.CENTER_ONLY === "1";
   const page = await browser.newPage({
     deviceScaleFactor: compare || centerOnly ? 2 : 1,
@@ -50,7 +51,7 @@ try {
   await page.waitForFunction(() => !!window.sdk);
   if (centerOnly || (!compare && !process.env.VENUE_DIST)) {
     const results = await page.evaluate(
-      async ({ trials }) => {
+      async ({ trials, blockCount, budget }) => {
         const { block, toVenueDocument, createSceneViewer } = window.sdk;
         const host = document.querySelector("main");
         const frame = () => new Promise(requestAnimationFrame);
@@ -60,7 +61,7 @@ try {
         for (const { scale, trial, warm, warmFrom = 1.49 } of trials) {
           // Angled blocks have overlapping chunk bounding boxes. Sample the
           // actual focus seat, independent of paints elsewhere in its entity.
-          const blocks = Array.from({ length: 4 }, (_, i) =>
+          const blocks = Array.from({ length: blockCount }, (_, i) =>
             block(
               "rows",
               "B" + i,
@@ -90,7 +91,11 @@ try {
           const viewer = createSceneViewer(doc, {
             diagnostics: true,
             profile: "compact",
-            lod: { seatLabelPolicy: "settle", detailLabelMinScale: 1.65 },
+            lod: {
+              seatLabelPolicy: "settle",
+              detailLabelMinScale: 1.65,
+              ...(budget !== undefined ? { chunkPaintBudgetMs: budget } : {}),
+            },
             theme: { seat: { labelColor: "#000000" }, background: "#ffffff" },
           });
           try {
@@ -103,6 +108,9 @@ try {
             const canvas = host.querySelector("canvas");
             const initialMode = viewer.getRenderDiagnostics()?.detailMode;
             const counts = [];
+            let validFrames = 0,
+              writes = 0,
+              rasterFrames = 0;
             const times = [];
             let ended,
               center,
@@ -116,7 +124,10 @@ try {
               const now = performance.now();
               times.push(now);
               counts.push(diag.paintedChunks);
+              writes += diag.rowTextureWrites;
+              rasterFrames += diag.rowRasterChunks;
               peakCpu = Math.max(peakCpu, diag.cpuFrameMs);
+              ctx.clearRect(0, 0, 8, 8);
               ctx.drawImage(
                 canvas,
                 canvas.width / 2 - 4,
@@ -129,10 +140,20 @@ try {
                 8,
               );
               const pixels = ctx.getImageData(0, 0, 8, 8).data;
-              let ink = 0;
-              for (let i = 0; i < pixels.length; i += 4)
-                if (pixels[i + 1] < 120 && pixels[i + 2] < 120) ink++;
-              if (ink >= 3 && center === undefined) {
+              let ink = 0,
+                color = 0;
+              for (let i = 0; i < pixels.length; i += 4) {
+                if (pixels[i + 3] <= 200) continue;
+                const high = Math.max(pixels[i], pixels[i + 1], pixels[i + 2]);
+                if (
+                  high - Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) >
+                  40
+                )
+                  color++;
+                if (high < 90) ink++;
+              }
+              if (color >= 3) validFrames++;
+              if (color >= 3 && ink >= 3 && center === undefined) {
                 center = now - ended;
                 centerFrame = counts.length;
               }
@@ -155,11 +176,14 @@ try {
               trial,
               warm,
               initialMode,
+              validFrames,
               center: center === undefined ? null : +center.toFixed(1),
               centerFrame: centerFrame ?? null,
               total: done === undefined ? null : +done.toFixed(1),
               frames: counts.length,
               maxPaint: Math.max(...counts),
+              writes,
+              rasterFrames,
               peakCpu: +peakCpu.toFixed(1),
               maxInterval: +Math.max(
                 0,
@@ -174,6 +198,14 @@ try {
         return samples;
       },
       {
+        budget: process.env.CENTER_BUDGET_MS
+          ? Number(process.env.CENTER_BUDGET_MS)
+          : undefined,
+        blockCount:
+          Number(
+            process.env.CENTER_SEATS ??
+              (process.env.CENTER_10K === "1" ? 10000 : 2000),
+          ) / 500,
         trials: centerOnly
           ? [false, true].flatMap((warm) =>
               [1.64, 1.65, 1.7].flatMap((scale) =>
@@ -198,7 +230,20 @@ try {
     console.log(JSON.stringify(results));
     if (!process.env.VENUE_DIST) {
       for (const row of results) {
+        assert.ok(row.validFrames > 0, "missing center seat pixels");
         assert.ok(row.total !== null, "center benchmark did not settle");
+        if (
+          centerOnly &&
+          row.warm &&
+          Number(process.env.CENTER_WARM_FROM ?? 1.49) === 1.49
+        ) {
+          assert.ok(row.rasterFrames > 0, "missing warm row textures");
+          assert.equal(
+            row.writes,
+            0,
+            "warm recovery rewrote cached row textures",
+          );
+        }
         if (row.scale < 1.65)
           assert.equal(row.centerFrame, null, "premature seat number");
         else {
@@ -217,14 +262,27 @@ try {
   }
   const sizes = centerOnly
     ? []
-    : compare
-      ? [10000, 30000, 60000]
-      : [500, 2000, 5000, 10000, 30000, 50000];
-  for (const scale of compare ? [3, 1.1, 0.8] : [3])
-    for (let trial = 0; trial < (compare ? 3 : 1); trial++)
+    : diagnosticPairs
+      ? [10000]
+      : compare
+        ? [10000, 30000, 60000]
+        : [500, 2000, 5000, 10000, 30000, 50000];
+  for (const scale of diagnosticPairs ? [1.65] : compare ? [3, 1.1, 0.8] : [3])
+    for (
+      let trial = 0;
+      trial < (diagnosticPairs ? 10 : compare ? 3 : 1);
+      trial++
+    )
       for (const n of sizes) {
         const row = await page.evaluate(
-          async ({ n, scale, compare, offset, checkDiagnostics }) => {
+          async ({
+            n,
+            scale,
+            compare,
+            offset,
+            checkDiagnostics,
+            diagnostics,
+          }) => {
             const { block, toVenueDocument, createSceneViewer } = window.sdk;
             const blocks = Array.from({ length: n / 500 }, (_, i) =>
               block(
@@ -263,7 +321,7 @@ try {
             const v = createSceneViewer(doc, {
               profile: "compact",
               cacheBudget: compare ? undefined : { releaseInactive: true },
-              ...(checkDiagnostics && n === 2000 ? { diagnostics: true } : {}),
+              diagnostics: diagnostics ?? (checkDiagnostics && n === 2000),
               lod: compare
                 ? { seatLabelPolicy: "settle", detailLabelMinScale: 1.65 }
                 : undefined,
@@ -319,6 +377,11 @@ try {
                 samples.push(t - last);
                 last = t;
               }
+              if (
+                diagnostics !== undefined &&
+                Boolean(v.getRenderDiagnostics()) !== diagnostics
+              )
+                throw Error("diagnostics configuration mismatch");
               const total = calls,
                 paintedSeats = seats,
                 rows = v.textureBudget().rowBytes;
@@ -363,6 +426,10 @@ try {
                 n,
                 scale,
                 fromOverview,
+                diagnostics,
+                p95: [...samples].sort((a, b) => a - b)[
+                  Math.ceil(samples.length * 0.95) - 1
+                ],
                 batches,
                 restoreMs:
                   lastPaint === undefined ? null : +lastPaint.toFixed(1),
@@ -383,6 +450,9 @@ try {
             n,
             scale,
             compare,
+            diagnostics: diagnosticPairs
+              ? [false, true, true, false][trial % 4]
+              : undefined,
             offset: Number(process.env.SEAT_OFFSET ?? 0),
             checkDiagnostics:
               !compare && !process.env.SEAT_OFFSET && !process.env.VENUE_DIST,
@@ -491,6 +561,8 @@ try {
             if (
               sample.detailMode !== "vector" ||
               sample.vectorChunks < 1 ||
+              !Object.isFrozen(sample.rowCacheSkippedReasons) ||
+              sample.rowCacheSkippedReasons.disabled !== sample.vectorChunks ||
               sample.rowTextureLimitBytes !== 0 ||
               sample.rowTextureWrites ||
               sample.rowTextureWritePixels
@@ -526,6 +598,7 @@ try {
               if (
                 selected?.detailMode !== "mixed" ||
                 !selected.rowRasterChunks ||
+                !selected.rowCacheSkippedReasons.selection ||
                 !selected.vectorChunks
               )
                 throw Error(

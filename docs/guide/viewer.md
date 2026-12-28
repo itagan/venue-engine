@@ -5,6 +5,22 @@
 - **无界面查询索引**：`createViewer(doc)`（从 `@itagan/venue-engine` 或 `@itagan/venue-engine/scene` 导入），零渲染依赖，可在 Node.js 中运行。
 - **PixiJS 高性能查看器**：`createPixiViewer(doc, options?)`（从 `@itagan/venue-engine/viewer` 导入），内置均匀网格索引、总览/详情 LOD 分块缓存、WebGL 分片上传、上下文丢失恢复与触控手势。
 
+## 局部座距（0.41 RC.1） {#seat-pitch}
+
+```ts
+const viewer = createPixiViewer(doc, {
+  lod: {
+    seatLabelPolicy: "settle",
+    detailLabelMinScale: 1.65,
+    seatLabelPitch: { showPx: 32, hidePx: 28 },
+  },
+});
+```
+
+省略 `seatLabelPitch` 时沿用倍率策略。启用后，同一实体同一排内的连续列按相邻座位中心的直线距离计算，两侧都有邻座时取较短的一侧。距离按屏幕 CSS 像素换算，不乘 DPR。示例中首次达到 32 像素才显示，回落到 28 像素以下才隐藏。两个阈值须为有限正数，隐藏值不得大于显示值，省略时等于显示值。
+
+用 `rowIndex` 和 `columnIndex` 表达行列，并在过道后第一席设置 `aisleBefore`。缺少可靠邻座时回退到倍率判断。概览、`never` 和运动隐藏规则仍生效。
+
 ## 创建与挂载
 
 ```ts
@@ -447,6 +463,37 @@ const options = {
 | `paintedChunks`、`pendingChunks` | 此帧重绘过、因预算留待后续绘制的座位分块数。已经复用的分块不会记为重绘。 |
 | `cpuFrameMs`、`cpuDetailMs` | 分别记录 CPU 帧处理时间和概览及详情更新的 CPU 时间。没有几何或可见范围更新时，详情时间为零。 |
 | `rowTextureBytes`、`rowTextureLimitBytes` | 分别为行纹理内存估算和配置上限。结合模式可判断零占用来自概览、矢量路径、禁用行缓存或暂无行分块。 |
+| `rowCacheSkippedReasons` | 各种回退原因对应的可见矢量座位分块数。仅概览时为空，复用已绘制的分块时保留其原因。 |
 | `rowTextureWrites`、`rowTextureWritePixels` | 本帧新建或更新的行纹理源数量及其完整像素面积。仅复用已有行纹理时为零。 |
 
 CPU 计时覆盖向渲染器提交命令的工作。行纹理字节是缓存占用估算。行纹理源写入量可用于比较连续缩放或状态更新的压力。它不表示实际传输字节或 GPU 上传耗时，也不包含概览、图标与字体纹理。
+
+
+### 详情绘制与缓存排查（0.41 RC.1）
+
+`createSceneViewer` 和 `createPixiViewer` 均可设置 `lod.chunkPaintBudgetMs`。默认 4 ms，传入有限正数。它限制渐进恢复时每帧用于构建详情的 CPU 时间，至少允许一个分块开始绘制。已经开始的绘制不会被打断，GPU 上传和整帧耗时可能更长。首帧仍优先恢复中心区域，后续帧仍受动态分块上限约束。
+
+先看 `detailMode`。如果处于详情模式而 `rowTextureBytes` 为零，按 `rowCacheSkippedReasons` 的计数定位原因。未出现的键视为零，单个分块只记录一个原因。
+
+| 原因 | 含义 |
+|---|---|
+| `disabled`、`budget` | 行纹理预算为零，或剩余空间不足 |
+| `scale`、`dimensions` | 纹理密度或画布尺寸超限 |
+| `geometry`、`labels` | 未分块的几何或需矢量绘制的排号、区块文字 |
+| `selection`、`custom` | 选中态或自定义绘制需要矢量路径 |
+| `canvas`、`vector` | 浏览器缺少所需绘制能力，或继续复用已有矢量节点 |
+
+从 `/profiles` 可以直接导入 `ProjectedRowRailItem`、`ProjectRowRailOptions`、`ViewerRenderDiagnostics`、`RowCacheSkipReason` 和 `ViewerLodOptions`。诊断默认关闭，使用 `diagnostics: true` 开启。
+
+### 围绕当前视口中心调整到指定倍率
+
+挂载完成并等待定位动画结束后，用绝对倍率计算相对缩放系数。连续调用时保留同一个查看器和当前中心，无需在两次调整之间执行 `fit()`。
+
+```ts
+const targetScale = 1.4;
+const current = viewer.getViewportMetrics().scale;
+viewer.scale(targetScale / current);
+const actualScale = viewer.getViewportMetrics().scale;
+```
+
+`focusSeat` 的 `minScale` 是下限。`viewer.scale(k)` 立即调整相机，受相机上下限约束。以 `actualScale` 核实结果，避免使用四舍五入的 `zoom` 百分比计算。相机变化后座号可能仍在分帧恢复，检查像素时应在渲染后的 `onViewportChange` 回调内读取，并核对中心命中和待绘分块。

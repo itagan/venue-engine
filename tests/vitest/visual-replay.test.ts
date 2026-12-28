@@ -304,3 +304,54 @@ it("keeps mixed snapshots, patches, duplicate IDs and target changes equivalent"
     expect(sync.snapshot().seatOverlays).toEqual(expected.seatOverlays);
   }
 });
+
+it("isolates acknowledged markers and overlay offsets from the delivery target", () => {
+  const r = renderer();
+  const sync = createSceneSync(r.target);
+  sync.update(sample(1));
+  r.markers.get("p")!.offset!.x = 42;
+  r.seatOverlays.get("s")!.icon!.offset!.x = 42;
+  expect(sync.snapshot()).toEqual(sample(1));
+  sync.patch(sample(2));
+  r.markers.get("p")!.label = "mutated";
+  expect(sync.snapshot()).toEqual(sample(2));
+});
+
+it("repairs a failed initial snapshot on a patch-only target without requiring replacement", () => {
+  const target = new Map<string, SeatVisualState>();
+  let fail = true;
+  const sync = createSceneSync({
+    patchMarkers() {},
+    patchSeatStates(changes) {
+      apply(target, changes);
+      if (fail) throw Error("partial write");
+    },
+  });
+  expect(() => sync.update({ seatStates: sample(1).seatStates })).toThrow(
+    "partial write",
+  );
+  expect(sync.snapshot().seatStates.size).toBe(0);
+  fail = false;
+  expect(sync.patch({ seatStates: [["other", { flags: 2 }]] })).toBe(true);
+  expect([...target]).toEqual([["other", { flags: 2 }]]);
+});
+
+it("isolates one-seat writes even when a target clears its batch before throwing", () => {
+  let fail = false;
+  const target = new Map<string, SeatVisualState>();
+  const channel = createSeatStateSync({
+    patchSeatStates(changes) {
+      apply(target, changes);
+      if (changes instanceof Map) changes.clear();
+      if (fail) throw Error("after write");
+    },
+  });
+  channel.patch([["s", { flags: 1 }]]);
+  fail = true;
+  expect(() => channel.patch([["s", null]])).toThrow("after write");
+  expect(channel.snapshot().get("s")?.flags).toBe(1);
+  fail = false;
+  channel.patch([["other", { flags: 2 }]]);
+  expect(target.get("s")?.flags).toBe(1);
+  expect(target).toEqual(channel.snapshot());
+});

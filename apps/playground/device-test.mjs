@@ -132,6 +132,37 @@ try {
       );
     }
   }
+  for (const suite of ["threshold", "pitch"]) {
+    await tap("clear");
+    await choose("suite", suite);
+    await tap("start");
+    const rows = (await report()).results;
+    assert.equal(rows.length, 3);
+    for (const row of rows) {
+      assert.ok(!row.error, row.error);
+      const sample = row.transition.labelProbe;
+      assert.ok(
+        sample.sampledFrames > 0 && sample.fullDetailMs !== null,
+        JSON.stringify(sample),
+      );
+      assert.ok(sample.passed, JSON.stringify(sample));
+      assert.deepEqual(
+        sample.sweep.map((v) => v.ink >= 3),
+        row.config.scale !== 1.65
+          ? []
+          : suite === "pitch"
+            ? [false, false, false, true, true, true, true, true, false]
+            : [true, true, false],
+      );
+      assert.ok(row.transition.firstHitMs > 0);
+      assert.ok(row.session.mountHitMs > 0);
+      assert.equal(
+        sample.centerNumberMs !== null,
+        suite === "pitch" || row.config.scale >= 1.65,
+        JSON.stringify({ suite, scale: row.config.scale, sample }),
+      );
+    }
+  }
   await tap("clear");
   await tap("manual");
   await tap("start");

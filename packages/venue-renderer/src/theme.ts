@@ -99,6 +99,8 @@ export interface ViewerLodOptions {
   overviewMinSeats?: number;
   overviewMaxScale?: number;
   detailLabelMinScale?: number;
+  /** Optional local center spacing in CSS pixels. Isolated seats use detailLabelMinScale. */
+  seatLabelPitch?: { showPx: number; hidePx?: number };
   /** Hold a visible overview during camera animation or continuous zoom. Defaults to true. */
   deferDetailDuringTransition?: boolean;
   /** Ordinary seat numbers only. Settle reuses visible numbers during motion and defers new chunk numbers during zoom and transitions. Default auto. */
@@ -111,6 +113,8 @@ export interface ViewerLodOptions {
   };
   overlayLabelMinScale?: number;
   rasterMaxScale?: number;
+  /** Soft CPU budget per progressive detail pass in ms. Default 4. */
+  chunkPaintBudgetMs?: number;
 }
 
 export interface ViewerCameraOptions {

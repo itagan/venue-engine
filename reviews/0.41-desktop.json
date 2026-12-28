@@ -1,0 +1,103 @@
+{
+  "note": "Desktop Chrome touch emulation only. SDK bcbde0a, development build, not release evidence.",
+  "environment": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "language": "zh-CN",
+    "viewport": [
+      390,
+      844
+    ],
+    "dpr": 2,
+    "cores": 10,
+    "touch": 1
+  },
+  "screen": {
+    "width": 364,
+    "height": 321
+  },
+  "backend": {
+    "backend": "webgl",
+    "requested": "auto"
+  },
+  "config": {
+    "seats": 10000,
+    "scale": 1.65,
+    "policy": "settle",
+    "profile": "compact",
+    "placement": "auto",
+    "defer": true
+  },
+  "samples": [
+    {
+      "trial": 1,
+      "time": "2026-12-28T01:24:33.980Z",
+      "mountHitMs": 19.199999809265137,
+      "interactionP95Ms": 18.40000009536743
+    },
+    {
+      "trial": 2,
+      "time": "2026-12-28T01:24:36.712Z",
+      "mountHitMs": 9.5,
+      "interactionP95Ms": 18.40000009536743
+    },
+    {
+      "trial": 3,
+      "time": "2026-12-28T01:24:39.428Z",
+      "mountHitMs": 9.599999904632568,
+      "interactionP95Ms": 18.799999713897705
+    },
+    {
+      "trial": 4,
+      "time": "2026-12-28T01:24:42.144Z",
+      "mountHitMs": 9.400000095367432,
+      "interactionP95Ms": 17
+    },
+    {
+      "trial": 5,
+      "time": "2026-12-28T01:24:44.860Z",
+      "mountHitMs": 8.199999809265137,
+      "interactionP95Ms": 17.09999990463257
+    },
+    {
+      "trial": 1,
+      "time": "2026-12-28T01:25:01.510Z",
+      "centerNumberMs": 17.700000286102295,
+      "fullDetailMs": 135,
+      "sampledFrames": 8
+    },
+    {
+      "trial": 2,
+      "time": "2026-12-28T01:25:04.226Z",
+      "centerNumberMs": 18.09999990463257,
+      "fullDetailMs": 135.19999980926514,
+      "sampledFrames": 8
+    },
+    {
+      "trial": 3,
+      "time": "2026-12-28T01:25:06.942Z",
+      "centerNumberMs": 17.699999809265137,
+      "fullDetailMs": 135.5,
+      "sampledFrames": 8
+    },
+    {
+      "trial": 4,
+      "time": "2026-12-28T01:25:09.660Z",
+      "centerNumberMs": 17.59999990463257,
+      "fullDetailMs": 135.09999990463257,
+      "sampledFrames": 8
+    },
+    {
+      "trial": 5,
+      "time": "2026-12-28T01:25:12.377Z",
+      "centerNumberMs": 17.90000009536743,
+      "fullDetailMs": 134.59999990463257,
+      "sampledFrames": 8
+    }
+  ],
+  "medians": {
+    "mountHitMs": 9.5,
+    "interactionP95Ms": 18.40000009536743,
+    "centerNumberMs": 17.700000286102295,
+    "fullDetailMs": 135.09999990463257
+  }
+}

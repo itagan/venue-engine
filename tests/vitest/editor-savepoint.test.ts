@@ -398,3 +398,34 @@ it("keeps legacy fallback seat IDs coherent across rename, preview, save and rol
   expect(editor.captureSavePoint().snapshot).toBe(original);
   projection.dispose();
 });
+
+it("restores nested geometry during a preview that still has a pose change", () => {
+  const editor = createEditor(makePlan());
+  const projection = createEditorProjection(editor);
+  const b = editor.area.value.blocks[0];
+  const tx = editor.beginTransaction();
+  const check = () => {
+    const full = toVenueDocument(editor.exportPlan());
+    expect(projection.document).toEqual(full);
+    expect(editor.shapes.value[0].list.map((s) => s.id)).toEqual(
+      full.seats.map((s) => s.id),
+    );
+  };
+  check();
+  tx.preview(() => {
+    b.x += 10;
+    b.seatIds!["0-0"] = "temporary";
+    b.overrides["0-1"] = { removed: true };
+  });
+  check();
+  tx.preview(() => {
+    delete b.seatIds!["0-0"];
+    delete b.overrides["0-1"];
+  });
+  check();
+  tx.commit();
+  check();
+  editor.undo();
+  check();
+  projection.dispose();
+});

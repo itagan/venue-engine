@@ -1,4 +1,4 @@
-import { polygonBounds, type Point } from "@itagan/venue-geometry";
+import { polygonBounds, type PointXY } from "@itagan/venue-geometry";
 import type { Block, Kind } from "@itagan/venue-placement";
 import { computeCurveBend } from "./editor-shapes";
 import type { KeyboardInput } from "./editor-types";
@@ -6,12 +6,12 @@ import type { KeyboardInput } from "./editor-types";
 type Value<T> = { value: T };
 
 export interface DrawingModeDeps {
-  corners: Value<Point[]>;
+  corners: Value<PointXY[]>;
   tool: Value<Kind | "select" | "seat" | "brush" | "pan" | "measure">;
   tooltip: Value<string>;
   redraw: () => void;
   notify: (message: string) => void;
-  make: (kind: Kind, p: Point) => Block;
+  make: (kind: Kind, p: PointXY) => Block;
   add: (b: Block) => void;
 }
 
@@ -20,8 +20,8 @@ export interface DrawingModeDeps {
  * bending modes for `createInteraction`.
  */
 export function createDrawingModes(deps: DrawingModeDeps) {
-  let cursor: Point | undefined;
-  let bending: { b: Block; mid: Point } | undefined;
+  let cursor: PointXY | undefined;
+  let bending: { b: Block; mid: PointXY } | undefined;
 
   function clearPolygon() {
     deps.corners.value = [];
@@ -58,7 +58,7 @@ export function createDrawingModes(deps: DrawingModeDeps) {
     deps.redraw();
   }
 
-  function bend(p: Point) {
+  function bend(p: PointXY) {
     if (!bending) return;
     const { b, mid } = bending;
     const next = computeCurveBend(b, mid, p);
@@ -98,7 +98,7 @@ export function createDrawingModes(deps: DrawingModeDeps) {
     get cursor() {
       return cursor;
     },
-    setCursor(p: Point | undefined) {
+    setCursor(p: PointXY | undefined) {
       cursor = p;
     },
     get bending() {

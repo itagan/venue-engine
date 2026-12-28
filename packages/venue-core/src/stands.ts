@@ -1,4 +1,4 @@
-import { bounds } from "@itagan/venue-interaction";
+import { selectionBounds } from "@itagan/venue-interaction";
 import {
   buildStands,
   ringTemplate,
@@ -16,7 +16,7 @@ import {
   type Block,
   type Kind,
   type Plan,
-  type Point,
+  type PointXY,
   type Shape,
 } from "@itagan/venue-model";
 import type { FanSection } from "./editor";
@@ -92,7 +92,7 @@ export function computeAlignShifts(
   );
   if (units.length < 2) return [];
   const anchor = (items: Shape[]) => {
-    const [min, max] = bounds(items)[axis];
+    const [min, max] = selectionBounds(items)[axis];
     return edge === "min" ? min : edge === "max" ? max : (min + max) / 2;
   };
   const target = anchor(units.flat());
@@ -112,7 +112,7 @@ export interface StandActionDeps {
   getBand: () => string;
   getSelected: () => Block[];
   getCurrent: () => Block | undefined;
-  make: (kind: Kind, p: Point) => Block;
+  make: (kind: Kind, p: PointXY) => Block;
   add: (b: Block) => void;
   edit: (fn: () => void) => void;
   choose: () => void;
@@ -157,7 +157,7 @@ export function createStandActions(deps: StandActionDeps) {
     deps.edit(() => blocks.forEach((b, i) => Object.assign(b, updates[i])));
   }
 
-  function createStadium(options: StadiumOptions, center: Point) {
+  function createStadium(options: StadiumOptions, center: PointXY) {
     const plan = deps.getPlan();
     const area = deps.getArea();
     const layers = stadiumLayers(
@@ -190,7 +190,7 @@ export function createStandActions(deps: StandActionDeps) {
     });
   }
 
-  function createRing(options: RingOptions, center: Point) {
+  function createRing(options: RingOptions, center: PointXY) {
     if (!Number.isFinite(center.x) || !Number.isFinite(center.y))
       throw new VenueError("INVALID_ARGUMENT", "圆心无效");
     const { b, rotations } = ringTemplate(options, deps.getBand());

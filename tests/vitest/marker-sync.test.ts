@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   createMarkerSync,
+  createSceneSync,
   type VenueMarker,
 } from "../../packages/venue-engine/src/scene";
 import { createSeatOverlaySync } from "../../packages/venue-renderer/src/viewer-events";
-import { createSceneSync } from "../../packages/venue-renderer/src/profiles";
 import type { SeatOverlay } from "../../packages/venue-renderer/src/viewer-types";
 
 const marker = (id: string, label: string): VenueMarker => ({

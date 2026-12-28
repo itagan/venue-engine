@@ -199,3 +199,30 @@ it("keeps sparse writes coherent with subsequent snapshots, even on delivery fai
   expect(sync.update(full)).toBe(true);
   expect(target.get("b")?.flags).toBe(2);
 });
+
+it("isolates a native map patch from later writes and hostile delivery targets", () => {
+  const original = { flags: 1 };
+  const patch = new Map([["a", original]]);
+  const store = createSeatStateStore();
+  const sync = createSeatStateSync({
+    patchSeatStates(changes) {
+      store.patch(changes);
+      if (changes instanceof Map) changes.clear();
+    },
+  });
+  sync.patch(patch);
+  original.flags = 7;
+  patch.clear();
+  expect(sync.snapshot().get("a")?.flags).toBe(1);
+  expect(store.get("a")?.flags).toBe(1);
+  const broken = new Map<string, SeatVisualState>();
+  broken[Symbol.iterator] = function* (): Generator<
+    [string, SeatVisualState],
+    never
+  > {
+    yield ["a", { flags: 3 }];
+    throw Error("broken");
+  };
+  expect(() => store.patch(broken)).toThrow("broken");
+  expect(store.get("a")?.flags).toBe(1);
+});

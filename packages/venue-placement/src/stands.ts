@@ -1,4 +1,4 @@
-import { local, VenueError, type Point } from "@itagan/venue-geometry";
+import { local, VenueError, type PointXY } from "@itagan/venue-geometry";
 import {
   type FanGrip,
   block,
@@ -79,7 +79,7 @@ export function overlapsFan(a: Block, b: Block) {
 }
 export function buildStands(
   template: Block,
-  center: Point,
+  center: PointXY,
   rotations: number[],
   existing: Block[],
 ) {
@@ -119,8 +119,8 @@ export function buildStands(
 export function reshapeFan(
   base: Block,
   grip: FanGrip,
-  from: Point,
-  to: Point,
+  from: PointXY,
+  to: PointXY,
   snap: boolean,
 ) {
   const center = fanCenter(base),
@@ -140,7 +140,7 @@ export function reshapeFan(
       Math.max(1, base.cols + Math.round((delta * m.angle) / base.gap)),
     );
   } else {
-    const bearing = (p: Point) =>
+    const bearing = (p: PointXY) =>
       (Math.atan2(p.y - center.y, p.x - center.x) * 180) / Math.PI;
     const turn = ((bearing(to) - bearing(from) + 540) % 360) - 180;
     if (grip === "turn") {

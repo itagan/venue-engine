@@ -14,15 +14,15 @@ import {
   ovalRow,
   world,
   transform,
-  type Point,
+  type PointXY,
   type Ellipse,
 } from "@itagan/venue-geometry";
 export type Kind =
   "rows" | "table" | "standing" | "stage" | "text" | "boundary";
 export type Override = {
   excluded?: boolean;
-  offset?: Point;
-  fit?: Point & { angle: number; aisleBefore?: boolean };
+  offset?: PointXY;
+  fit?: PointXY & { angle: number; aisleBefore?: boolean };
   band?: string;
   removed?: boolean;
   accessible?: boolean;
@@ -45,7 +45,7 @@ export interface Block {
   tableShape?: string;
   objectType?: string;
   fontSize?: number;
-  polygon?: Point[];
+  polygon?: PointXY[];
   height: number;
   pitch: number;
   roll: number;
@@ -69,7 +69,7 @@ export interface Block {
   reverse: boolean;
   numbering: string;
   rowOffsets?: number[];
-  path?: Point[];
+  path?: PointXY[];
   boundaryId?: string;
   rowWidths?: number[];
   aisles: string;
@@ -327,7 +327,7 @@ export function fanCenter(b: Block) {
   const { radius, outer } = fanMetrics(b);
   return world(b, { x: 0, y: -(radius + outer) / 2 });
 }
-export function placeFan(b: Block, center: Point, rotation: number) {
+export function placeFan(b: Block, center: PointXY, rotation: number) {
   const { radius, outer } = fanMetrics(b);
   const d = transform({ x: 0, y: (outer + radius) / 2 }, rotation);
   b.x = center.x + d.x;

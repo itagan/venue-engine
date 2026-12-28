@@ -1,15 +1,15 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 场景预设与虚拟标记
 
-`@itagan/venue-engine/profiles` · `0.40.0` · [使用指南](/guide/viewer) · [入口速查](/guide/api)
+`@itagan/venue-engine/profiles` · `0.41.0` · [使用指南](/guide/viewer) · [入口速查](/guide/api)
 
 ## 运行时导出
 
-`createEntityRegistry`、`createMarkerSync`、`createSceneProfiles`、`createSceneSync`、`createSceneViewer`、`createSeatOverlaySync`、`createSeatStateSync`、`diffMarkers`、`resolveSceneConfig`
+`createEntityRegistry`、`createMarkerSync`、`createSceneProfiles`、`createSceneViewer`、`createSeatOverlaySync`、`createSeatStateSync`、`diffMarkers`、`resolveSceneConfig`
 
 ## 类型导出
 
-`CacheBudget`、`EntityRegistry`、`EntitySpec`、`LayerVisibility`、`MarkerAnchor`、`MarkerOptions`、`MarkerStyle`、`OverlayLabelMode`、`ProjectLabelsOptions`、`ProjectedMarker`、`ScaleProfile`、`SceneAppearance`、`SceneConfig`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`SceneSyncPatch`、`SceneSyncSnapshot`、`SceneSyncTarget`、`SceneTarget`、`SceneViewerOptions`、`SeatOverlay`、`SeatOverlayIcon`、`VenueMarker`、`WorldLayerOptions`
+`AdapterInitOptions`、`CacheBudget`、`EntityRegistry`、`EntityRenderContext`、`EntitySpec`、`FitOptions`、`FocusEntityOptions`、`FocusSeatOptions`、`GeometryChecks`、`GeometryInput`、`HoverEntityListener`、`HoverListener`、`LayerVisibility`、`MarkerAnchor`、`MarkerOptions`、`MarkerStyle`、`MarkerViewport`、`OverlayLabelMode`、`PixiViewerOptions`、`PointerHitListener`、`Position3`、`ProjectLabelsOptions`、`ProjectRowRailOptions`、`ProjectedLabel2D`、`ProjectedMarker`、`ProjectedRowRailItem`、`RenderBackendInfo`、`RenderBackendPreference`、`RenderBackendType`、`RouteOverlay`、`RowCacheSkipReason`、`ScaleProfile`、`SceneAppearance`、`SceneConfig`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`SceneSyncPatch`、`SceneSyncSnapshot`、`SceneSyncTarget`、`SceneTarget`、`SceneViewerOptions`、`SeatCanvasContext`、`SeatOverlay`、`SeatOverlayIcon`、`SeatRenderContext`、`SeatVisualState`、`SpatialFeatureStyle`、`VenueDocument`、`VenueEntity`、`VenueMarker`、`VenueSeat`、`VenueSpatialFeature`、`ViewerBounds`、`ViewerCameraOptions`、`ViewerGestureOptions`、`ViewerLabels`、`ViewerLodOptions`、`ViewerMarqueeOptions`、`ViewerPalette`、`ViewerPointerHit`、`ViewerRenderAdapter`、`ViewerRenderDiagnostics`、`ViewerRenderHooks`、`ViewerTheme`、`ViewerViewportMetrics`、`ViewerViewportState`、`WorldLayerOptions`
 
 ## 完整声明
 
