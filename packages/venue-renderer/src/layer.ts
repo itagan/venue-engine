@@ -80,6 +80,7 @@ export function createLayer(
   const cache = new Map<
     string | symbol,
     {
+      frame: number;
       shape: DrawShape;
       key: string;
       revision?: number;
@@ -92,6 +93,7 @@ export function createLayer(
   >();
 
   const budget = createDetailBudget();
+  let frame = 0;
   let refining = false;
   let wasMoving = false;
   let centered:
@@ -151,7 +153,13 @@ export function createLayer(
     let spare = moving || drain ? 64 : 0;
     const disposalLimit = settling ? 0 : detail ? 2 : 8;
     let disposed = 0;
-    const live = new Set(blocks.map((o) => o.chunk?.key ?? o.b.id));
+    // Reuse cache membership stamps on camera frames. The caller may reuse
+    // or mutate the blocks array, so array identity alone is insufficient.
+    frame++;
+    for (const block of blocks) {
+      const entry = cache.get(block.chunk?.key ?? block.b.id);
+      if (entry) entry.frame = frame;
+    }
     function retire(id: string | symbol) {
       const entry = cache.get(id);
       if (!entry) return;
@@ -171,7 +179,9 @@ export function createLayer(
       entry.node.destroy({ children: true });
       cache.delete(id);
     }
-    for (const id of cache.keys()) if (!live.has(id)) retire(id);
+    cache.forEach((entry, id) => {
+      if (entry.frame !== frame) retire(id);
+    });
     // Quantized overscan keeps cached labels stable during small pans.
     const unitSize = overscan / view.scale.x;
     const edge = (px: number) => Math.floor(px / overscan) * unitSize;
@@ -430,6 +440,7 @@ export function createLayer(
         }
         if (numbers) node.addChild(numbers);
         entry = {
+          frame,
           node,
           numbers,
           resolution,
