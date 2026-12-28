@@ -750,3 +750,46 @@ it("keeps the last value per ID in a full feed including tombstones", () => {
   );
   expect([...state]).toEqual([["kept", { flags: 2 }]]);
 });
+
+it("rejects a foreign scope without consuming recovery or mutating the target", () => {
+  const writes: string[] = [],
+    requests: number[] = [];
+  const feed = createVisualFeed(
+    "A",
+    {
+      setSeatStates() {
+        writes.push("full");
+      },
+      patchSeatStates() {
+        writes.push("patch");
+      },
+    },
+    { onResync: (_, __, revision) => requests.push(revision) },
+  );
+  const batch = (scope: string, revision: number) => ({
+    scope,
+    revision,
+    changes: [],
+  });
+  feed.push(batch("A", 1), true);
+  expect(feed.push(batch("A", 4))).toBe("resync");
+  for (const full of [false, true])
+    for (const invalid of [
+      batch("B", 0),
+      batch("B", 100),
+      batch("A", -1),
+      batch("A", 1.5),
+      batch("A", Number.MAX_SAFE_INTEGER + 1),
+    ])
+      expect(() => feed.push(invalid, full)).toThrow(
+        expect.objectContaining({ code: "INVALID_ARGUMENT" }),
+      );
+  expect(feed.revision).toBe(1);
+  expect(feed.requiredSnapshotRevision).toBe(4);
+  expect(feed.push(batch("A", 3), true)).toBe("resync");
+  expect(requests).toEqual([4]);
+  expect(writes).toEqual(["full"]);
+  expect(feed.push(batch("A", 4), true)).toBe("applied");
+  expect(feed.push(batch("A", 5))).toBe("applied");
+  expect(writes).toEqual(["full", "full", "patch"]);
+});

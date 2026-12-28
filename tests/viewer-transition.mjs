@@ -108,7 +108,8 @@ try {
             const canvas = host.querySelector("canvas");
             const initialMode = viewer.getRenderDiagnostics()?.detailMode;
             const counts = [];
-            let writes = 0,
+            let validFrames = 0,
+              writes = 0,
               rasterFrames = 0;
             const times = [];
             let ended,
@@ -126,6 +127,7 @@ try {
               writes += diag.rowTextureWrites;
               rasterFrames += diag.rowRasterChunks;
               peakCpu = Math.max(peakCpu, diag.cpuFrameMs);
+              ctx.clearRect(0, 0, 8, 8);
               ctx.drawImage(
                 canvas,
                 canvas.width / 2 - 4,
@@ -138,10 +140,20 @@ try {
                 8,
               );
               const pixels = ctx.getImageData(0, 0, 8, 8).data;
-              let ink = 0;
-              for (let i = 0; i < pixels.length; i += 4)
-                if (pixels[i + 1] < 120 && pixels[i + 2] < 120) ink++;
-              if (ink >= 3 && center === undefined) {
+              let ink = 0,
+                color = 0;
+              for (let i = 0; i < pixels.length; i += 4) {
+                if (pixels[i + 3] <= 200) continue;
+                const high = Math.max(pixels[i], pixels[i + 1], pixels[i + 2]);
+                if (
+                  high - Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) >
+                  40
+                )
+                  color++;
+                if (high < 90) ink++;
+              }
+              if (color >= 3) validFrames++;
+              if (color >= 3 && ink >= 3 && center === undefined) {
                 center = now - ended;
                 centerFrame = counts.length;
               }
@@ -164,6 +176,7 @@ try {
               trial,
               warm,
               initialMode,
+              validFrames,
               center: center === undefined ? null : +center.toFixed(1),
               centerFrame: centerFrame ?? null,
               total: done === undefined ? null : +done.toFixed(1),
@@ -217,6 +230,7 @@ try {
     console.log(JSON.stringify(results));
     if (!process.env.VENUE_DIST) {
       for (const row of results) {
+        assert.ok(row.validFrames > 0, "missing center seat pixels");
         assert.ok(row.total !== null, "center benchmark did not settle");
         if (
           centerOnly &&

@@ -641,6 +641,12 @@ export function createVisualFeed(
       required = 0;
       notified = false;
     },
+    /**
+     * Return applied, stale or resync for a valid batch in the current scope.
+     * @throws VenueError INVALID_ARGUMENT for another scope or an invalid revision,
+     * before delivery or recovery. Filter obsolete requests before calling push.
+     * @throws VenueError CONFLICT for reentrant calls. Target errors propagate.
+     */
     push(batch: VisualBatch, full = false) {
       assertIdle();
       delivering = true;

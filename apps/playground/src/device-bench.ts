@@ -43,7 +43,9 @@ function scene(n: number, mixed: boolean) {
   // Same geometry and focus target as the release transition benchmark.
   const blocks = Array.from({ length: n / 500 }, (_, i) => ({
     ...__DEVICE_ROW__,
-    ...(mixed ? { gap: i % 2 ? 16 : 22 } : {}),
+    ...(mixed
+      ? { gap: i === Math.floor(n / 1000) ? 20 : i % 2 ? 16 : 22 }
+      : {}),
     name: "看台 " + (i + 1),
     x: (i % 5) * 560,
     y: Math.floor(i / 5) * 520,
@@ -163,6 +165,7 @@ export function createSession(
   return {
     viewer,
     probe: c.probe,
+    policy: c.policy,
     paint,
     target,
     events,
@@ -340,6 +343,38 @@ export async function measure(
         .getContext("2d", { willReadFrequently: true })
     : null;
   if (pixels) pixels.canvas.width = pixels.canvas.height = 8;
+  // The fixed fixture uses black labels on saturated seats. A blank or
+  // uniformly black drawing buffer proves neither visibility nor absence.
+  function readInk(pixels: CanvasRenderingContext2D) {
+    pixels.clearRect(0, 0, 8, 8);
+    pixels.drawImage(
+      canvas,
+      canvas.width / 2 - 4,
+      canvas.height / 2 - 4,
+      8,
+      8,
+      0,
+      0,
+      8,
+      8,
+    );
+    const rgba = pixels.getImageData(0, 0, 8, 8).data;
+    let ink = 0,
+      color = 0;
+    for (let i = 0; i < rgba.length; i += 4) {
+      if (
+        rgba[i + 3] > 200 &&
+        Math.max(rgba[i], rgba[i + 1], rgba[i + 2]) -
+          Math.min(rgba[i], rgba[i + 1], rgba[i + 2]) >
+          40
+      )
+        color++;
+      if (rgba[i + 3] > 200 && Math.max(rgba[i], rgba[i + 1], rgba[i + 2]) < 90)
+        ink++;
+    }
+    return color >= 3 ? ink : null;
+  }
+  let validFrames = 0;
   let firstHitMs: number | null = null;
   let centerNumberMs: number | null = null;
   let fullDetailMs: number | null = null;
@@ -365,25 +400,9 @@ export async function measure(
     if (!diag) return;
     sampledFrames++;
     if (centerNumberMs === null) {
-      pixels.drawImage(
-        canvas,
-        canvas.width / 2 - 4,
-        canvas.height / 2 - 4,
-        8,
-        8,
-        0,
-        0,
-        8,
-        8,
-      );
-      const rgba = pixels.getImageData(0, 0, 8, 8).data;
-      let ink = 0;
-      for (let i = 0; i < rgba.length; i += 4)
-        if (
-          rgba[i + 3] > 200 &&
-          Math.max(rgba[i], rgba[i + 1], rgba[i + 2]) < 90
-        )
-          ink++;
+      const ink = readInk(pixels);
+      if (ink === null) return;
+      validFrames++;
       if (ink >= 3) centerNumberMs = stamp - end;
     }
     if (
@@ -457,6 +476,70 @@ export async function measure(
     clientX: rect.left + rect.width / 2,
     clientY: rect.top + rect.height / 2,
   }).placeId;
+  const zoomScale = viewer.getViewportMetrics().scale;
+  const sweep: {
+    targetScale: number;
+    actualScale: number;
+    ink: number;
+    expected: boolean;
+    hitMatches: boolean;
+  }[] = [];
+  // Outside timed phases. Keep the same camera and glyph cache throughout.
+  if (pixels && scale === 1.65) {
+    const pitch = s.probe === "pitch";
+    let shown = true;
+    for (const z of pitch
+      ? [1.35, 1.4, 1.5, 1.6, 1.7, 1.6, 1.5, 1.4, 1.35]
+      : [1.7, 1.65, 1.64]) {
+      check();
+      viewer.scale(z / viewer.getViewportMetrics().scale);
+      const actual = viewer.getViewportMetrics().scale;
+      if (Math.abs(actual - z) > 1e-6) throw Error("相机未达到目标倍率 " + z);
+      shown = pitch ? z >= (shown ? 1.4 : 1.6) : z >= 1.65;
+      const since = now();
+      let ink: number | null = null;
+      const off = viewer.onViewportChange(() => {
+        const diag = viewer.getRenderDiagnostics();
+        if (
+          now() - since >= 120 &&
+          diag &&
+          !diag.pendingChunks &&
+          diag.detailMode !== "overview" &&
+          diag.seatLabels !== "deferred"
+        )
+          ink = readInk(pixels);
+      });
+      try {
+        for (let frameNo = 0; ink === null && frameNo < 180; frameNo++) {
+          check();
+          viewer.invalidate();
+          await frame();
+        }
+      } finally {
+        off();
+      }
+      if (ink === null) throw Error("中心像素不可用或详情未恢复 " + z);
+      const hitMatches =
+        viewer.hitTest({
+          clientX: rect.left + rect.width / 2,
+          clientY: rect.top + rect.height / 2,
+        }).placeId === target.id;
+      sweep.push({
+        targetScale: z,
+        actualScale: actual,
+        ink,
+        expected: s.policy !== "never" && shown,
+        hitMatches,
+      });
+    }
+  }
+  const expectedVisible =
+    s.policy !== "never" && scale >= (s.probe === "pitch" ? 1.6 : 1.65);
+  const passed =
+    validFrames > 0 &&
+    fullDetailMs !== null &&
+    (centerNumberMs !== null) === expectedVisible &&
+    sweep.every((r) => r.hitMatches && r.ink >= 3 === r.expected);
   const elapsed = (t: number) =>
     t && end !== undefined ? round(t - end) : null;
   return {
@@ -469,7 +552,7 @@ export async function measure(
       completeMs: round(end! - start),
       firstPaintMs: paint.first ? round(paint.first - start) : null,
     },
-    zoomScale: viewer.getViewportMetrics().scale,
+    zoomScale,
     zoomHit: zoomHit ?? null,
     zoomHitMatches: zoomHit === target.id,
     zoomRecoveryBusy: phases[6].paintCalls.at(-1)! > 0,
@@ -478,7 +561,15 @@ export async function measure(
     hitMatches: hit === target.id,
     firstHitMs,
     labelProbe: s.probe
-      ? { centerNumberMs, fullDetailMs, sampledFrames }
+      ? {
+          centerNumberMs,
+          fullDetailMs,
+          sampledFrames,
+          validFrames,
+          expectedVisible,
+          passed,
+          sweep,
+        }
       : undefined,
     firstTargetEntityPaintMs: elapsed(paint.firstTargetEntity),
     lastObservedPaintMs: elapsed(paint.last),

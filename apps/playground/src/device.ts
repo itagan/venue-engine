@@ -273,6 +273,13 @@ function summary(r: Result) {
     );
   if (t?.labelProbe) {
     const probe = t.labelProbe;
+    lines.push(probe.passed ? "座号核验通过" : "座号或中心命中异常");
+    if (probe.sweep.length)
+      lines.push(
+        probe.sweep
+          .map((v) => v.targetScale + "× " + (v.ink >= 3 ? "显示" : "隐藏"))
+          .join(" → "),
+      );
     const ms = (v: number | null) =>
       v === null ? "未观察到" : round(v) + " ms";
     lines.push(
@@ -296,7 +303,10 @@ function label(r: Result) {
     "第 " + r.trial + " 轮",
     r.error
       ? "未完成"
-      : r.transition?.hitMatches === false || r.leftoverCanvas
+      : r.transition?.hitMatches === false ||
+          r.transition?.zoomHitMatches === false ||
+          r.transition?.labelProbe?.passed === false ||
+          r.leftoverCanvas
         ? "异常"
         : "完成",
   ]
@@ -429,7 +439,12 @@ async function run() {
             );
             row.phases = phases;
             row.transition = transition;
-            if (!transition.hitMatches || !transition.zoomHitMatches) bad++;
+            if (
+              !transition.hitMatches ||
+              !transition.zoomHitMatches ||
+              transition.labelProbe?.passed === false
+            )
+              bad++;
           }
           row.session = s.info();
           if (!manual) {
@@ -444,7 +459,7 @@ async function run() {
           throw e;
         }
       }
-    status(bad ? bad + " 轮命中异常，请查看记录" : "测试完成", bad > 0);
+    status(bad ? bad + " 轮命中或座号异常，请查看记录" : "测试完成", bad > 0);
   } catch (e) {
     status(
       failure || (stopping ? "测试已停止" : String(e)),

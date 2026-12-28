@@ -236,6 +236,7 @@ H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 crea
     push(batch: VisualBatch, full?: boolean): "stale" | "resync" | "applied";
   };
   ```
+- `push` 只对当前作用域的有效批次返回上述三个状态。跨 `scope` 或修订号不是非负安全整数时抛出 `VenueError`（`INVALID_ARGUMENT`），不会投递数据、推进修订或解除断档。切换场次时先过滤过期请求，再用新作用域的全量恢复。即使作用域名称相同，重新打开后仍要核对请求代次。
 - `full` 默认 `false`。`onResync` 在每轮恢复首次出现 `resync` 时同步通知一次。完整快照被接受或调用 `reset` 后，下一轮可以再次通知。回调需要异步补拉，回调内调用 `push` 或 `reset` 会抛出 `CONFLICT`。回调同步抛错时，下次返回 `resync` 的投递可再次通知。
 - **返回值**：`"applied"` | `"stale"` | `"resync"`。
 - **使用示例**：见 [娱乐演出场景完整接入案例](./show)。

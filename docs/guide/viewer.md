@@ -484,3 +484,16 @@ CPU 计时覆盖向渲染器提交命令的工作。行纹理字节是缓存占�
 | `canvas`、`vector` | 浏览器缺少所需绘制能力，或继续复用已有矢量节点 |
 
 从 `/profiles` 可以直接导入 `ProjectedRowRailItem`、`ProjectRowRailOptions`、`ViewerRenderDiagnostics`、`RowCacheSkipReason` 和 `ViewerLodOptions`。诊断默认关闭，使用 `diagnostics: true` 开启。
+
+### 围绕当前视口中心调整到指定倍率
+
+挂载完成并等待定位动画结束后，用绝对倍率计算相对缩放系数。连续调用时保留同一个查看器和当前中心，无需在两次调整之间执行 `fit()`。
+
+```ts
+const targetScale = 1.4;
+const current = viewer.getViewportMetrics().scale;
+viewer.scale(targetScale / current);
+const actualScale = viewer.getViewportMetrics().scale;
+```
+
+`focusSeat` 的 `minScale` 是下限。`viewer.scale(k)` 立即调整相机，受相机上下限约束。以 `actualScale` 核实结果，避免使用四舍五入的 `zoom` 百分比计算。相机变化后座号可能仍在分帧恢复，检查像素时应在渲染后的 `onViewportChange` 回调内读取，并核对中心命中和待绘分块。

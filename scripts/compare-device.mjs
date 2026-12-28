@@ -25,7 +25,9 @@ export function compareDevice(...reports) {
       assert.equal(version, reports[1].version);
     }
     const quick = [],
-      probe = [];
+      probe = [],
+      below = [],
+      above = [];
     for (const row of results) {
       const { config, environment, session, transition: t } = row;
       assert(!row.error && row.leftoverCanvas === 0, "异常或残留画布");
@@ -57,27 +59,75 @@ export function compareDevice(...reports) {
         "重复或缺失轮次时间",
       );
       stamps.add(Date.parse(row.time));
-      if (scale !== 1.65) continue;
+      assert(
+        kind ? [1.64, 1.65, 1.7].includes(scale) : scale === 1.65,
+        "非预期倍率",
+      );
+      if (kind) {
+        const sample = t.labelProbe;
+        assert(
+          sample?.passed === true &&
+            Number.isInteger(sample.validFrames) &&
+            sample.validFrames > 0 &&
+            sample.validFrames <= sample.sampledFrames,
+          "缺少有效中心像素，请使用同版设备页重采",
+        );
+        const { centerNumberMs: center, fullDetailMs: full } = sample;
+        assert(Number.isFinite(full) && full > 0, "详情未恢复");
+        assert(
+          scale === 1.64
+            ? center === null
+            : Number.isFinite(center) && center > 0 && center <= full,
+          "中心座号显隐或时序异常",
+        );
+        if (scale === 1.65) {
+          const sweep = sample.sweep;
+          assert.deepEqual(
+            sweep?.map((v) => v.targetScale),
+            [1.7, 1.65, 1.64],
+            "缺少连续回落",
+          );
+          for (const step of sweep) {
+            assert(
+              step.hitMatches === true &&
+                Math.abs(step.actualScale - step.targetScale) < 1e-6,
+              "回落倍率或中心命中异常",
+            );
+            assert(
+              Number.isInteger(step.ink) &&
+                step.ink >= 0 &&
+                step.ink <= 61 &&
+                step.ink >= 3 === step.targetScale >= 1.65,
+              "回落像素异常",
+            );
+          }
+        }
+      }
       assert(
         t.zoomRecoveryBusy === false && t.recoveryWindowBusy === false,
         "恢复窗口未收敛",
       );
-      (kind ? probe : quick).push(row);
+      if (!kind) quick.push(row);
+      else if (scale === 1.64) below.push(row);
+      else if (scale === 1.7) above.push(row);
+      else probe.push(row);
     }
-    for (const group of [quick, probe])
+    for (const group of [quick, below, probe, above])
       assert.deepEqual(
         group.map((r) => r.trial).sort(),
         [1, 2, 3, 4, 5],
-        "1.65× 需要独立五轮",
+        "快速及三个临界倍率各需要独立五轮",
       );
     return {
       mountHitMs: median(quick.map((r) => r.session.mountHitMs)),
       interactionP95Ms: median(
         quick.map((r) =>
           Math.max(
-            ...["往返拖动", "连续缩放"].map(
-              (name) => r.phases.find((p) => p.name === name)?.p95RawMs,
-            ),
+            ...["往返拖动", "连续缩放"].map((name) => {
+              const value = r.phases.find((p) => p.name === name)?.p95RawMs;
+              assert(Number.isFinite(value) && value > 0, name + " P95 无效");
+              return value;
+            }),
           ),
         ),
       ),
