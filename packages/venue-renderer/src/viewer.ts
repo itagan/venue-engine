@@ -22,7 +22,11 @@ export type {
   SceneTarget,
 } from "@itagan/venue-model/markers";
 import { createViewerLayers, type LayerVisibility } from "./viewer-layers";
-export type { LayerVisibility, WorldLayerOptions } from "./viewer-layers";
+export type {
+  LayerVisibility,
+  WorldLayerOptions,
+  WorldLayerFrame,
+} from "./viewer-layers";
 import { buildViewerTextureBudget, mountViewerCanvas } from "./viewer-mount";
 import type { bindPointers } from "./pointers";
 import { Application, Container, Graphics } from "pixi.js";
@@ -248,7 +252,13 @@ export function createPixiViewer(
     view: () => view,
     floor: () => floor,
     options: options.marquee,
-    query: (f, ax, ay, bx, by) => space.querySeatsInRect(f, ax, ay, bx, by),
+    query: (floorId, ax, ay, bx, by) =>
+      space.querySeatsInRect(floorId, {
+        minX: ax * metersPerUnit,
+        minZ: ay * metersPerUnit,
+        maxX: bx * metersPerUnit,
+        maxZ: by * metersPerUnit,
+      }),
     onSelect: options.onMarqueeSelect,
   });
   const iconCache = createOverlayIconCache(() => {
@@ -338,6 +348,7 @@ export function createPixiViewer(
     },
     initialLayerVisibility,
     redraw,
+    metersPerUnit,
   );
 
   let retryStyle: Set<string> | undefined;
@@ -794,6 +805,24 @@ export function createPixiViewer(
     },
     select: model.select,
     getSeat: model.getSeat,
+    /** Return projected seat IDs inside a closed world-metre rectangle. */
+    querySeatIdsInBounds(
+      bounds: ViewerBounds,
+      opts?: { floorId?: string; pickableOnly?: boolean },
+    ): string[] {
+      if (closed) return [];
+      if (
+        !bounds ||
+        ![bounds.minX, bounds.maxX, bounds.minZ, bounds.maxZ].every(
+          Number.isFinite,
+        )
+      )
+        throw new VenueError("INVALID_ARGUMENT", "座位查询范围无效");
+      const floorId = opts?.floorId ?? floor;
+      if (!floors.has(floorId))
+        throw new VenueError("UNKNOWN_FLOOR", "楼层不存在", { floorId });
+      return space.querySeatsInRect(floorId, bounds, opts?.pickableOnly);
+    },
     /** Local same-row seat spacing in metres, if an adjacent seat exists. */
     getSeatPitchMeters(seatId: string): number | undefined {
       const owner = placeOwner.get(seatId);

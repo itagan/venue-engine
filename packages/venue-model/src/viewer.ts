@@ -552,12 +552,11 @@ export interface SeatQueryFilter {
   predicate?: (seat: Readonly<VenueSeat>) => boolean;
 }
 
-/** Query seats from a VenueDocument using pure, framework-agnostic structural filters. */
-export function querySeats(
+function collectSeats<T>(
   document: Readonly<VenueDocument>,
-  filter?: SeatQueryFilter,
-): VenueSeat[] {
-  if (!filter) return document.seats.slice();
+  filter: SeatQueryFilter,
+  project: (seat: VenueSeat) => T,
+): T[] {
   const entityIdSet = filter.entityIds ? new Set(filter.entityIds) : undefined;
   let entityLayers: Map<string, string | undefined> | undefined;
   let hiddenLayers: Set<string> | undefined;
@@ -573,7 +572,7 @@ export function querySeats(
         .map((layer) => layer.id),
     );
   }
-  const out: VenueSeat[] = [];
+  const out: T[] = [];
   for (const seat of document.seats) {
     if (filter.floorId !== undefined && seat.floorId !== filter.floorId)
       continue;
@@ -599,9 +598,19 @@ export function querySeats(
       if (layerId !== undefined && hiddenLayers!.has(layerId)) continue;
     }
     if (filter.predicate && !filter.predicate(seat)) continue;
-    out.push(seat);
+    out.push(project(seat));
   }
   return out;
+}
+
+/** Query seats from a VenueDocument using pure, framework-agnostic structural filters. */
+export function querySeats(
+  document: Readonly<VenueDocument>,
+  filter?: SeatQueryFilter,
+): VenueSeat[] {
+  return filter
+    ? collectSeats(document, filter, (seat) => seat)
+    : document.seats.slice();
 }
 
 /** Return matching seat IDs for a VenueDocument query filter. */
@@ -609,5 +618,6 @@ export function querySeatIds(
   document: Readonly<VenueDocument>,
   filter?: SeatQueryFilter,
 ): string[] {
-  return querySeats(document, filter).map((seat) => seat.id);
+  const id = (seat: VenueSeat) => seat.id;
+  return filter ? collectSeats(document, filter, id) : document.seats.map(id);
 }

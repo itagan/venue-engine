@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   InstancedMesh,
   BoxGeometry,
+  MeshBasicMaterial,
   CylinderGeometry,
   Raycaster,
   Vector3,
@@ -9,6 +10,7 @@ import {
 import {
   createThreeVenue,
   resolveEntityAssetKey,
+  type ThreeAsset,
 } from "../../packages/venue-three/src/index";
 import { createViewer } from "../../packages/venue-model/src/viewer";
 import type { VenueDocument } from "../../packages/venue-model/src";
@@ -243,6 +245,59 @@ describe("createThreeVenue", () => {
     geomKind.dispose();
     geomExt.dispose();
     geomType.dispose();
+  });
+
+  it("keeps borrowed facility assets stable on lazy floors and releases only owned resources", () => {
+    const document = makeBaseDoc();
+    const original = new BoxGeometry(1, 1, 1);
+    const material = new MeshBasicMaterial();
+    const replacement = new CylinderGeometry(0.5, 0.5, 1);
+    let disposed = 0;
+    original.addEventListener("dispose", () => disposed++);
+    material.addEventListener("dispose", () => disposed++);
+
+    document.seats = [];
+    document.entities[1] = {
+      ...document.entities[1],
+      kind: "x-fixture",
+      extension: { type: "fixture", version: 1, fields: {} },
+      appearance: {
+        color: "#335577",
+        parts: [
+          { x: -1, z: 0, width: 1, depth: 1 },
+          { x: 1, z: 0, width: 1, depth: 1 },
+        ],
+      },
+    };
+    const descriptor: ThreeAsset = { geometry: original, material };
+    const assets = new Map([["", descriptor]]);
+    const viewer = createThreeVenue(document, {
+      lazyFloors: true,
+      initialFloor: "a",
+      assets,
+      assetKey: () => "",
+    });
+    try {
+      expect(viewer.group.children[1].children).toHaveLength(0);
+      descriptor.geometry = replacement;
+      assets.clear();
+      viewer.switchFloor("b");
+
+      const [mesh] = viewer.group.children[1].children;
+      if (!(mesh instanceof InstancedMesh))
+        throw Error("Expected a borrowed asset");
+      expect(mesh.geometry).toBe(original);
+      expect(mesh.material).toBe(material);
+      expect(mesh.count).toBe(1);
+      viewer.dispose();
+      expect(disposed).toBe(0);
+    } finally {
+      viewer.dispose();
+      original.dispose();
+      material.dispose();
+      replacement.dispose();
+    }
+    expect(disposed).toBe(2);
   });
 
   it("handles large multi-floor lazyFloors venues with deferred cross-floor batch patching", () => {

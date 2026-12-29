@@ -21,7 +21,11 @@ import { cacheLimits, resolveRenderResolution } from "./cache-budget";
 export type { RowCacheSkipReason } from "./row-raster";
 export type { CacheBudget } from "./cache-budget";
 import { validateLayers } from "./viewer-layers";
-export type { LayerVisibility, WorldLayerOptions } from "./viewer-layers";
+export type {
+  LayerVisibility,
+  WorldLayerOptions,
+  WorldLayerFrame,
+} from "./viewer-layers";
 import { resolvePitch } from "./seat-pitch";
 import { validateLabelMotion, paintBudget } from "./viewer-motion";
 import { mergeViewerTheme } from "./theme";

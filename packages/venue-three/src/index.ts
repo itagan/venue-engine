@@ -130,6 +130,12 @@ function buildOwned(
     identities = new Map<object, Instance[]>();
   const centers = new Map<string, Position3>();
   const matrix = new Object3D();
+  // Lazy floors must use the same asset descriptors as the initial floor.
+  // Geometry and material objects are borrowed from the caller.
+  const assets = new Map<string, ThreeAsset>();
+  options.assets?.forEach(({ geometry, material }, key) =>
+    assets.set(key, { geometry, material }),
+  );
   const visibleFloors = new Map<string, Group>();
   const builtFloors = new Set<string>();
   const floorBatches = new Map<string, Instance[][]>();
@@ -147,7 +153,7 @@ function buildOwned(
       "|" +
       (item.seatId ? "1" : "0") +
       "|" +
-      (item.asset ?? "") +
+      (item.asset === undefined ? "" : ":" + item.asset) +
       "|" +
       (item.round ? "1" : "0") +
       "|" +
@@ -178,11 +184,10 @@ function buildOwned(
     const angle = (e.rotation * Math.PI) / 180,
       c = Math.cos(angle),
       s = Math.sin(angle);
-    const asset = resolveEntityAssetKey(e, options.assets, options.assetKey);
+    const asset = resolveEntityAssetKey(e, assets, options.assetKey);
     const customGeometry = options.entityGeometry?.(e);
     const customMaterial = options.entityMaterial?.(e);
-    const hasCustomGeo =
-      !!customGeometry || !!(asset && options.assets?.has(asset));
+    const hasCustomGeo = !!customGeometry || asset !== undefined;
     const parts = hasCustomGeo ? undefined : e.appearance?.parts;
     let solid: BufferGeometry | undefined;
     if (e.outline && !parts?.length && !hasCustomGeo) {
@@ -283,9 +288,7 @@ function buildOwned(
     for (const items of queued) {
       const first = items[0];
       const asset =
-        first.asset === undefined
-          ? undefined
-          : options.assets?.get(first.asset);
+        first.asset === undefined ? undefined : assets.get(first.asset);
       const mesh = new InstancedMesh(
         first.customGeometry ??
           asset?.geometry ??

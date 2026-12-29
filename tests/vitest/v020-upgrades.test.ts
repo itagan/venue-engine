@@ -142,6 +142,35 @@ describe("0.20 incremental document sync, entity registry, lazy 3D floors, and t
     expect(() => reg.register("  ", {})).toThrow();
   });
 
+  it("validates entity capabilities before publication and rolls back a rejected update", () => {
+    const kind = "x-fixture";
+    const registry = createEntityRegistry({ [kind]: { version: 1 } });
+    const seen: number[] = [];
+    registry.subscribe(() => seen.push(registry.get(kind)!.version!));
+    for (const invalid of [
+      { validate: false },
+      { draw2D: "drawing" },
+      { defaultPickable: 1 },
+    ]) {
+      expect(() => registry.register(kind, invalid as never)).toThrow(
+        expect.objectContaining({ code: "INVALID_ARGUMENT" }),
+      );
+    }
+    expect(seen).toEqual([]);
+    const stop = registry.subscribe(() => {
+      if (registry.get(kind)?.version === 2)
+        throw Error("incompatible fixture");
+    });
+    expect(() => registry.register(kind, { version: 2 })).toThrow(
+      "incompatible fixture",
+    );
+    expect(seen).toEqual([2, 1]);
+    expect(registry.get(kind)?.version).toBe(1);
+    stop();
+    registry.register(kind, { version: 2 });
+    expect(seen).toEqual([2, 1, 2]);
+  });
+
   it("createThreeVenue supports lazyFloors, deferred patch colors, and entityGeometry/entityMaterial hooks", () => {
     const doc = toVenueDocument(makeMultiFloorPlan());
     const f2Seat = doc.seats.find((s) => s.floorId === "f2")!;

@@ -539,6 +539,16 @@ viewer.patchAppearance({ theme: { rowLabelColor: "#c3d4df" } });
 
 事件表明 CPU 侧当前帧已完成提交。GPU 实际显示、像素读回和尚未加载的异步资源可由宿主单独观察。当前帧若仍处在概览级别，只要该级别的绘制已经完成，也会通知。需要帧数据时，可按原有方式启用诊断并在回调中读取 `getRenderDiagnostics()`。事件在诊断关闭时也可用。
 
+### 查询范围内的座位
+
+开发中的 0.45 支持 `viewer.querySeatIdsInBounds(bounds, options?)`。范围使用现有 `ViewerBounds` 的 `minX`、`minZ`、`maxX`、`maxZ`，单位为世界米制，包含边缘，也允许传入反向角点。默认查询当前楼层与可拾取座位，可用 `floorId` 指定楼层，或使用 `pickableOnly: false` 包含当前投影里不可拾取的座位。隐藏图层不会加入查询。结果为投影遍历顺序的座位 ID，查询和框选共用预筛。未挂载时即可查询，销毁后返回空数组。无效坐标与未知楼层分别报告 `INVALID_ARGUMENT` 和 `UNKNOWN_FLOOR`。
+
+文档的楼层、类别、分组及结构过滤继续使用根入口的 `querySeats(document, filter)` 与 `querySeatIds(document, filter)`。这两个函数可在没有 Viewer 的环境使用。
+
+### 自定义图层的坐标和线宽
+
+开发中的 0.45 为 `registerLayer` 的 `draw(layer, frame)` 提供 `frame.metersPerUnit`、`frame.toDraw(xMeters, zMeters)` 和 `frame.worldStrokeWidth(cssPixels)`。坐标换算结果可以直接交给图层容器。线宽按当前相机倍率换算，画布分辨率由渲染器独立处理。图层仍由宿主决定绘制内容，Viewer 管理图层容器的生命周期。
+
 ### 查询局部座距
 
 开发中的 0.43 可通过 `createSceneViewer` 或 `createPixiViewer` 实例调用 `viewer.getSeatPitchMeters(seatId)`。结果是座位与同一区块、同行相邻列之间较短的水平距离，单位为米。过道、缺列和重复列号会断开相邻关系。孤座、未知 ID 和已销毁的查看器返回 `undefined`。可以在挂载前查询，也可以查询文档中的其他楼层。查看器基于创建时的几何快照，几何更换后查询新实例。

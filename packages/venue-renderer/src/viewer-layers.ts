@@ -14,11 +14,19 @@ const slots = [
 ] as const;
 type Slot = (typeof slots)[number];
 export type LayerVisibility = Partial<Record<Exclude<Slot, "venue">, boolean>>;
+export interface WorldLayerFrame extends MarkerViewport {
+  /** Metres represented by one drawing unit. */
+  readonly metersPerUnit: number;
+  /** Convert world metres to drawing coordinates inside the layer container. */
+  toDraw(xMeters: number, zMeters: number): { x: number; y: number };
+  /** Convert a desired CSS-pixel stroke width to drawing units. */
+  worldStrokeWidth(cssPixels: number): number;
+}
 export interface WorldLayerOptions {
   before?: Slot;
   visible?: boolean;
   /** World coordinates. The host owns external textures, the viewer owns the container. */
-  draw?: (layer: Container, frame: Readonly<MarkerViewport>) => void;
+  draw?: (layer: Container, frame: Readonly<WorldLayerFrame>) => void;
 }
 type Entry = {
   id: string;
@@ -45,6 +53,7 @@ export function createViewerLayers(
   nodes: Record<Slot, Container[]>,
   visibility: LayerVisibility,
   redraw: () => void,
+  metersPerUnit: number,
 ) {
   validateLayers(visibility);
   let parent: Container | undefined;
@@ -55,6 +64,10 @@ export function createViewerLayers(
   }));
   let disposed = false;
   let previous: MarkerViewport | undefined;
+  const toDraw: WorldLayerFrame["toDraw"] = (x, z) => ({
+    x: x / metersPerUnit,
+    y: z / metersPerUnit,
+  });
   function requireActive() {
     if (disposed) throw new VenueError("DISPOSED", "图层已释放");
   }
@@ -139,6 +152,7 @@ export function createViewerLayers(
         previous.width !== frame.width ||
         previous.height !== frame.height;
       previous = frame;
+      let worldStrokeWidth: WorldLayerFrame["worldStrokeWidth"] | undefined;
       for (const entry of stack.slice()) {
         if (
           entry.draw &&
@@ -148,7 +162,13 @@ export function createViewerLayers(
         ) {
           entry.dirty = false;
           try {
-            entry.draw(entry.nodes[0], { ...frame });
+            worldStrokeWidth ??= (px) => px / frame.scale;
+            entry.draw(entry.nodes[0], {
+              ...frame,
+              metersPerUnit,
+              toDraw,
+              worldStrokeWidth,
+            });
           } catch (error) {
             entry.dirty = true;
             previous = undefined;

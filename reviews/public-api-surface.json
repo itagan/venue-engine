@@ -521,6 +521,7 @@
         "ViewerTheme",
         "ViewerViewportMetrics",
         "ViewerViewportState",
+        "WorldLayerFrame",
         "WorldLayerOptions"
       ]
     },
@@ -760,6 +761,7 @@
         "ViewerTheme",
         "ViewerViewportMetrics",
         "ViewerViewportState",
+        "WorldLayerFrame",
         "WorldLayerOptions"
       ]
     },

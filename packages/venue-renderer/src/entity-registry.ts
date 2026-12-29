@@ -66,8 +66,16 @@ export function createEntityRegistry(
     if (!isKnownEntityKind(kind)) {
       throw new VenueError("INVALID_ARGUMENT", "Entity kind must be non-empty");
     }
-    if (!spec || typeof spec !== "object") {
-      throw new VenueError("INVALID_ARGUMENT", "Entity spec must be an object");
+    if (
+      !spec ||
+      typeof spec !== "object" ||
+      Array.isArray(spec) ||
+      (spec.validate !== undefined && typeof spec.validate !== "function") ||
+      (spec.draw2D !== undefined && typeof spec.draw2D !== "function") ||
+      (spec.defaultPickable !== undefined &&
+        typeof spec.defaultPickable !== "boolean")
+    ) {
+      throw new VenueError("INVALID_ARGUMENT", "无效的实体扩展配置");
     }
     if (
       spec.version !== undefined &&

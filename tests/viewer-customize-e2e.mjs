@@ -497,7 +497,17 @@ try {
     let calls = 0;
     const custom = v.registerLayer("aisles", {
       before: "venue",
-      draw: () => calls++,
+      draw: (_, frame) => {
+        calls++;
+        const point = frame.toDraw(-3, 2);
+        if (
+          frame.metersPerUnit !== 0.05 ||
+          point.x !== -60 ||
+          point.y !== 40 ||
+          Math.abs(frame.worldStrokeWidth(3) * frame.scale - 3) > 1e-8
+        )
+          throw Error("incorrect world layer units");
+      },
     });
     const second = v.registerLayer("highlight", { before: "venue" });
     await waitRaf();
@@ -508,6 +518,29 @@ try {
     )
       throw Error("wrong stack");
     const order = v.layerOrder();
+    const bounds = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
+    if (
+      v.querySeatIdsInBounds(bounds).join() !== "s1" ||
+      v.querySeatIdsInBounds(bounds, { floorId: "f2" }).join() !== "other-seat"
+    )
+      throw Error("world-metre bounds query mismatch");
+    for (const [call, code] of [
+      [
+        () => v.querySeatIdsInBounds({ ...bounds, minX: NaN }),
+        "INVALID_ARGUMENT",
+      ],
+      [
+        () => v.querySeatIdsInBounds(bounds, { floorId: "unknown" }),
+        "UNKNOWN_FLOOR",
+      ],
+    ]) {
+      try {
+        call();
+        throw Error("accepted invalid bounds query");
+      } catch (e) {
+        if (e.code !== code) throw e;
+      }
+    }
     v.patchSeatOverlays([["s1", { label: "S" }]]);
     await waitRaf();
     if (!v.projectLabels().some((item) => item.text === "S"))

@@ -16,6 +16,7 @@ import type {
 } from "@itagan/venue-model";
 import type { DrawShape } from "./shape";
 import type { ViewerTheme } from "./theme";
+import type { ViewerBounds } from "./viewer-types";
 
 type EntityRef = {
   floorId: string;
@@ -305,39 +306,44 @@ export function createViewerSpace(
         }
       }
     },
-    /** Query all pickable seat IDs whose center falls inside a world-unit rectangle. */
+    /** Reuse draw chunks to prefilter, then compare authoritative metre coordinates. */
     querySeatsInRect(
       floor: string,
-      minX: number,
-      minY: number,
-      maxX: number,
-      maxY: number,
+      bounds: ViewerBounds,
+      pickableOnly = true,
     ): string[] {
-      const loX = Math.min(minX, maxX);
-      const hiX = Math.max(minX, maxX);
-      const loY = Math.min(minY, maxY);
-      const hiY = Math.max(minY, maxY);
-      const blocks =
-        drawIndices.get(floor)?.queryRect({
-          minX: loX,
-          minY: loY,
-          maxX: hiX,
-          maxY: hiY,
-        }) ??
-        drawFloors.get(floor) ??
-        [];
+      const loX = Math.min(bounds.minX, bounds.maxX);
+      const hiX = Math.max(bounds.minX, bounds.maxX);
+      const loZ = Math.min(bounds.minZ, bounds.maxZ);
+      const hiZ = Math.max(bounds.minZ, bounds.maxZ);
+      const index = drawIndices.get(floor);
+      let blocks = drawFloors.get(floor) ?? [];
+      if (index) {
+        // The draw index has rotated, normalized coordinates. Expand its
+        // prefilter only, so rounding cannot drop a seat on a closed edge.
+        const pad =
+          Math.max(
+            1,
+            Math.abs(loX),
+            Math.abs(hiX),
+            Math.abs(loZ),
+            Math.abs(hiZ),
+          ) * 1e-12;
+        const rect = {
+          minX: (loX - pad) / metersPerUnit,
+          maxX: (hiX + pad) / metersPerUnit,
+          minY: (loZ - pad) / metersPerUnit,
+          maxY: (hiZ + pad) / metersPerUnit,
+        };
+        if (Object.values(rect).every(Number.isFinite))
+          blocks = index.queryRect(rect);
+      }
       const ids: string[] = [];
-      const seen = new Set<string>();
       for (const { b, list } of blocks) {
-        if (b.pickable === false || !list.length) continue;
-        for (const seat of list) {
-          const pt = world(b, seat);
-          if (pt.x >= loX && pt.x <= hiX && pt.y >= loY && pt.y <= hiY) {
-            if (!seen.has(seat.id)) {
-              seen.add(seat.id);
-              ids.push(seat.id);
-            }
-          }
+        if (pickableOnly && b.pickable === false) continue;
+        for (const { id } of list) {
+          const { x, z } = model.getSeat(id)!.position;
+          if (x >= loX && x <= hiX && z >= loZ && z <= hiZ) ids.push(id);
         }
       }
       return ids;
