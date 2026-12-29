@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 空间计算
 
-`@itagan/venue-engine/geometry` · `0.42.0` · [使用指南](/guide/concepts) · [入口速查](/guide/api)
+`@itagan/venue-engine/geometry` · `0.45.0` · [使用指南](/guide/concepts) · [入口速查](/guide/api)
 
 ## 运行时导出
 
