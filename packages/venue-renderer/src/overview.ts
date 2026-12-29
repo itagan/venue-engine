@@ -187,7 +187,11 @@ export function createOverview(
       for (const i of indices) {
         if (background) paintUntil(i);
         const s = seats[i],
-          color = s.tint ?? colors.get(s.band) ?? "#138576",
+          color =
+            s.tint ??
+            (s.disabled ? currentTheme?.seat?.disabled?.color : undefined) ??
+            colors.get(s.band) ??
+            "#138576",
           opacity = s.opacity ?? 1;
         if (alpha !== opacity) ctx.globalAlpha = alpha = opacity;
         if (last !== color) ctx.fillStyle = last = color;
@@ -349,6 +353,7 @@ export function createOverview(
         const opacity = seat.opacity ?? 1,
           color =
             seat.tint ??
+            (seat.disabled ? currentTheme?.seat?.disabled?.color : undefined) ??
             colors.get(seat.band) ??
             currentTheme?.fallbackColor ??
             "#138576";

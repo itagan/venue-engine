@@ -36,6 +36,7 @@ import type {
   ViewerTheme,
 } from "./theme";
 import type { LayerVisibility } from "./viewer-layers";
+import { mergeViewerTheme } from "./theme";
 export type { EntityRenderContext, ViewerRenderHooks };
 
 export function createScene(
@@ -102,6 +103,8 @@ export function createScene(
     showRowLabels,
   );
   const overview = createOverview(Math.sqrt(limits.overviewBytes / 4));
+  let theme = mergeViewerTheme(undefined, options?.theme);
+  let themeVersion = 0;
   let overviewVersion = 0;
   let overviewDirty = true;
   let draftNode: Container | undefined;
@@ -327,6 +330,9 @@ export function createScene(
         plan.value.bands,
         vectorIds,
         `ed|${overviewVersion}`,
+        theme.seat?.disabled
+          ? { seat: { disabled: theme.seat.disabled } }
+          : undefined,
       );
       overview.sprite.visible = true;
       painted.draw(
@@ -338,9 +344,11 @@ export function createScene(
         false,
         sameRing,
         true,
-        options?.theme,
+        theme,
         options?.labels,
         options?.renderHooks,
+        undefined,
+        themeVersion,
       );
     } else {
       if (limits.releaseInactive && overview.pixels) overview.release();
@@ -354,9 +362,11 @@ export function createScene(
         detail,
         sameRing,
         false,
-        options?.theme,
+        theme,
         options?.labels,
         options?.renderHooks,
+        undefined,
+        themeVersion,
       );
     }
     if (
@@ -378,7 +388,7 @@ export function createScene(
           undefined,
           false,
           undefined,
-          options?.theme,
+          theme,
           options?.labels,
           undefined,
           undefined,
@@ -569,6 +579,14 @@ export function createScene(
   }
   return {
     toolkit: toolsPort.api,
+    /** Merge appearance settings without changing the drawing or its history. */
+    setTheme(next: ViewerTheme) {
+      if (closed) return;
+      theme = mergeViewerTheme(theme, next);
+      themeVersion++;
+      overviewDirty = true;
+      redraw();
+    },
     textureBudget: () => cacheUsage(limits, overview, painted),
     trimCaches() {
       if (closed) return;

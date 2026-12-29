@@ -1,4 +1,5 @@
 import { seatInk } from "./seat-ink";
+import { seatStrike } from "./seat-appearance";
 import { isObjectLikeKind } from "@itagan/venue-model/viewer";
 import { BitmapText, Container, Graphics, Text } from "pixi.js";
 import {
@@ -130,10 +131,15 @@ export function paintSeatNumbers(
   const label = labelWriter(group, b, theme?.fontFamily ?? DEFAULT_FONT_FAMILY);
   const fallback =
     b.tint ?? colors.get(b.band) ?? theme?.fallbackColor ?? "#70817c";
+  const disabledColor = theme?.seat?.disabled?.color;
   for (const s of o.list) {
     if (s.suppressNumber || selection.has(s.id) || s.companion || s.accessible)
       continue;
-    const color = s.tint ?? colors.get(s.band) ?? fallback;
+    const color =
+      s.tint ??
+      (s.disabled ? disabledColor : undefined) ??
+      colors.get(s.band) ??
+      fallback;
     label(
       String(s.num),
       s.x,
@@ -177,6 +183,7 @@ export function paintShape(
   const fallbackColor = theme?.fallbackColor ?? "#70817c";
   const selStroke = theme?.selectionStroke ?? "#132c37";
   const selIcon = theme?.selectionIconColor ?? "#ffffff";
+  const disabledStyle = theme?.seat?.disabled;
   const noteFill = theme?.noteFill ?? "#ffeb99";
   const noteStroke = theme?.noteStroke ?? "#5b4f29";
   const group = reuse ?? new Container();
@@ -331,7 +338,8 @@ export function paintShape(
         continue;
     }
     const marked = selection.has(s.id);
-    const seatColor = s.tint ?? colors.get(s.band) ?? color;
+    const disabled = s.disabled ? disabledStyle : undefined;
+    const seatColor = s.tint ?? disabled?.color ?? colors.get(s.band) ?? color;
     const seatAlpha = s.opacity ?? 1;
     const ctx =
       hooks?.drawSeat || hooks?.drawSelection
@@ -350,6 +358,16 @@ export function paintShape(
         color: seatColor,
         alpha: seatAlpha,
       });
+      if (disabled?.strike) {
+        const [x1, y1, x2, y2] = seatStrike(s.x, s.y, s.angle, seatSize);
+        g.moveTo(x1, y1)
+          .lineTo(x2, y2)
+          .stroke({
+            color: seatInk(seatColor),
+            alpha: seatAlpha,
+            width: 1.25,
+          });
+      }
     }
     if (marked) {
       const customSel = ctx && hooks?.drawSelection?.(ctx);
@@ -386,7 +404,7 @@ export function paintShape(
           "number",
         );
     }
-    if (s.note && !customSeat)
+    if (s.note && !customSeat && disabled?.showNote !== false)
       g.circle(s.x + 5, s.y - 5, 2.4)
         .fill(noteFill)
         .stroke({ color: noteStroke, width: 0.7 });

@@ -1,4 +1,5 @@
 import { seatInk } from "./seat-ink";
+import { seatStrike } from "./seat-appearance";
 import { Container, Sprite, Texture } from "pixi.js";
 import {
   shouldFlipLabels,
@@ -129,6 +130,7 @@ export function rowRaster(bytes: number, compact: boolean) {
     const seatRadius = theme?.seat?.radius ?? 3.6;
     const seatShape = theme?.seat?.shape ?? "rounded-rect";
     const fallbackColor = theme?.fallbackColor ?? "#70817c";
+    const disabledStyle = theme?.seat?.disabled;
     const noteFill = theme?.noteFill ?? "#ffeb99";
     const noteStroke = theme?.noteStroke ?? "#5b4f29";
     const companionText = labels?.companion ?? "C";
@@ -137,9 +139,11 @@ export function rowRaster(bytes: number, compact: boolean) {
     ctx.textBaseline = "middle";
     const customDrawn = drawSeatCanvas ? new Set<string>() : undefined;
     for (const s of list) {
+      const disabled = s.disabled ? disabledStyle : undefined;
       const seatAlpha = s.opacity ?? 1;
       const fillColor =
         s.tint ??
+        disabled?.color ??
         palette.get(s.band) ??
         b.tint ??
         palette.get(b.band) ??
@@ -184,6 +188,15 @@ export function rowRaster(bytes: number, compact: boolean) {
           seatRadius,
         );
       ctx.fill();
+      if (disabled?.strike) {
+        const [x1, y1, x2, y2] = seatStrike(s.x, s.y, s.angle, seatSize);
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.strokeStyle = seatInk(fillColor);
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+      }
       ctx.globalAlpha = 1;
       if (s.accessible && !s.companion) {
         ctx.beginPath();
@@ -192,7 +205,7 @@ export function rowRaster(bytes: number, compact: boolean) {
         ctx.lineWidth = 1.5;
         ctx.stroke();
       }
-      if (s.note) {
+      if (s.note && disabled?.showNote !== false) {
         ctx.beginPath();
         ctx.arc(s.x + 5, s.y - 5, 2.4, 0, 2 * Math.PI);
         ctx.fillStyle = noteFill;
@@ -231,6 +244,7 @@ export function rowRaster(bytes: number, compact: boolean) {
           ? "white"
           : seatInk(
               s.tint ??
+                (s.disabled ? disabledStyle?.color : undefined) ??
                 palette.get(s.band) ??
                 b.tint ??
                 palette.get(b.band) ??

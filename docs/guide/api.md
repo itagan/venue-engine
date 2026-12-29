@@ -52,7 +52,7 @@ H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 crea
 
 ### 单席物理禁用和标签
 
-开发中的 0.45 支持在 `Plan` 的区块单席 `Override` 中写入 `disabled?: boolean` 和 `tags?: readonly string[]`。文档投影将它们传递给 `VenueSeat`，直接使用 `viewer.getSeat(id)` 或绘制钩子即可读取。标签区分大小写，保留输入顺序，要求非空白且不重复。可写 `disabled: false` 和 `tags: []` 清除对应设置。旧图省略字段时沿用原有行为。
+自 0.45 起，SDK 支持在 `Plan` 的区块单席 `Override` 中写入 `disabled?: boolean` 和 `tags?: readonly string[]`。文档投影将它们传递给 `VenueSeat`，直接使用 `viewer.getSeat(id)` 或绘制钩子即可读取。标签区分大小写，保留输入顺序，要求非空白且不重复。可写 `disabled: false` 和 `tags: []` 清除对应设置。旧图省略字段时沿用原有行为。
 
 ```ts
 const previous = editor.exportPlan().areas[0].blocks[0].overrides["0-2"];
@@ -64,6 +64,22 @@ editor.execute([{
 ```
 
 `overrides` 命令会替换指定槽位的覆盖记录，需要保留其他字段时从原记录展开。禁用席保留 ID、位置、编号和几何，也可在编辑器中选中检查。查看器按原规则命中，宿主可按场景配置视觉提示及用户选座校验。应用负责解释标签、决定跨场次继承策略，以及验证售卖与预留操作。
+
+### 禁用座位外观
+
+0.46 为编辑器和 Viewer 提供共享的 `theme.seat.disabled`。以下配置可用于创建实例，也可用 `VenueEditor.setTheme`、`createScene` 返回的 `setTheme` 或 Viewer 的主题接口动态更新。
+
+```ts
+const theme = {
+  seat: {
+    disabled: { color: "#aab4be", strike: true, showNote: false },
+  },
+};
+```
+
+- 省略配置时沿用现有着色与备注点，无斜线。详情层支持斜线，远景仅应用禁用色。
+- 显式的席位视觉颜色优先，禁用色覆盖基础样式色。宿主自定义绘制继续拥有自己的席位绘制逻辑。
+- `showNote: false` 仅隐藏禁用席的内置备注圆点。修改主题不改变场馆数据、编辑历史、选中或命中。
 
 ### `createSceneSync` 的写入和恢复
 

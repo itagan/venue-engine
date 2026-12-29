@@ -311,10 +311,7 @@ export function resolveSceneConfig(
       camera: { ...config.camera, ...next.camera },
       gesture: { ...config.gesture, ...next.gesture },
       lod,
-      theme: {
-        ...mergeViewerTheme(config.theme, next.theme),
-        seat: { ...config.theme?.seat, ...next.theme?.seat },
-      },
+      theme: mergeViewerTheme(config.theme, next.theme),
       markers: { ...config.markers, ...next.markers, styles },
     };
   }

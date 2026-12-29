@@ -1024,12 +1024,24 @@ try {
       ctx.drawImage(image, 0, 0);
       const pixels = ctx.getImageData(0, 0, 300, 300).data;
       let red = 0,
-        blue = 0;
+        blue = 0,
+        green = 0,
+        note = 0,
+        pale = 0,
+        strikeInk = 0;
       for (let i = 0; i < pixels.length; i += 4) {
         if (pixels[i] > 180 && pixels[i + 1] < 90 && pixels[i + 2] < 90) red++;
         if (pixels[i] < 90 && pixels[i + 1] < 90 && pixels[i + 2] > 180) blue++;
+        if (pixels[i] < 45 && pixels[i + 1] > 120 && pixels[i + 2] < 115)
+          green++;
+        if (pixels[i] > 200 && pixels[i + 1] < 55 && pixels[i + 2] > 200)
+          note++;
+        if (pixels[i] === 170 && pixels[i + 1] === 204 && pixels[i + 2] === 238)
+          pale++;
+        if (pixels[i] < 95 && pixels[i + 1] < 110 && pixels[i + 2] < 125)
+          strikeInk++;
       }
-      return { red, blue };
+      return { red, blue, green, note, pale, strikeInk };
     }, shot.toString("base64"));
   };
   for (const mode of [
@@ -1307,6 +1319,167 @@ try {
       JSON.stringify({ showRowLabels, ink }),
     );
   }
+
+  // The same seat appearance applies to vector seats and cached runs.
+  for (const raster of [false, true]) {
+    const path = await page.evaluate(async (raster) => {
+      const { doc, createSceneViewer, waitRaf } = window.__custom;
+      const host = document.getElementById("host");
+      const seats = Array.from({ length: 4 }, (_, i) => ({
+        ...doc.seats[0],
+        id: "style-" + i,
+        disabled: i === 1,
+        hasNote: i === 1 || i === 2,
+        rowIndex: 0,
+        columnIndex: i,
+        seatLabel: String(i + 1),
+        rotation: 27,
+        position: { x: (i - 1) * 1.1, y: 0, z: 0 },
+      }));
+      const viewer = createSceneViewer(
+        { ...doc, entities: [doc.entities[0]], seats },
+        {
+          profile: "compact",
+          diagnostics: true,
+          chunkSize: 2,
+          cacheBudget: raster ? {} : { rowBytes: 0 },
+          lod: { showRowLabels: false, seatLabelPolicy: "never" },
+          theme: {
+            background: "#ffffff",
+            noteFill: "#ff00ff",
+            noteStroke: "#ff00ff",
+          },
+        },
+      );
+      window.styleViewer = viewer;
+      await viewer.mount(host);
+      viewer.focusSeat("style-1", { minScale: 2, durationMs: 0 });
+      await waitRaf();
+      return viewer.getRenderDiagnostics();
+    }, raster);
+    assert.ok(path, "detail diagnostics expected");
+    assert.equal(path.rowRasterChunks > 0, raster);
+    const baseline = await countInk();
+    assert.ok(
+      baseline.green > 0 && baseline.note > 0,
+      "unconfigured appearance",
+    );
+    assert.equal(baseline.pale, 0);
+    await page.evaluate(async () => {
+      window.styleViewer.patchAppearance({
+        theme: { seat: { disabled: { color: "#aaccee", showNote: false } } },
+      });
+      await window.__custom.waitRaf();
+    });
+    const hiddenNote = await countInk();
+    assert.ok(
+      hiddenNote.pale > 0 && hiddenNote.green > 0,
+      "only disabled seat changes color",
+    );
+    assert.ok(
+      hiddenNote.note > 0 && hiddenNote.note < baseline.note,
+      "ordinary note remains",
+    );
+    const picked = await page.evaluate(async () => {
+      const v = window.styleViewer;
+      v.patchAppearance({ theme: { seat: { disabled: { strike: true } } } });
+      await window.__custom.waitRaf();
+      const seat = v.getSeat("style-1");
+      return {
+        hit: v.hitTest({ clientX: 150, clientY: 150 }).placeId,
+        disabled: seat.disabled,
+        hasNote: seat.hasNote,
+        tags: seat.tags,
+      };
+    });
+    assert.deepEqual(picked, {
+      hit: "style-1",
+      disabled: true,
+      hasNote: true,
+      tags: ["fixture-only"],
+    });
+    const struck = await countInk();
+    assert.ok(
+      struck.strikeInk > hiddenNote.strikeInk && struck.pale > 0,
+      JSON.stringify({ raster, struck, hiddenNote }),
+    );
+    assert.equal(
+      struck.note,
+      hiddenNote.note,
+      "partial theme patch preserves note visibility",
+    );
+    await page.evaluate(async () => {
+      window.styleViewer.patchSeatStates([["style-1", { color: "#0000ff" }]]);
+      await window.__custom.waitRaf();
+    });
+    const overridden = await countInk();
+    assert.ok(
+      overridden.blue > 0 && overridden.pale === 0,
+      "explicit seat color wins",
+    );
+    await page.evaluate(() => window.styleViewer.destroy());
+  }
+
+  await page.evaluate(
+    async ({ layout, entry }) => {
+      const { block } = await import(layout);
+      const { VenueEditor } = await import(entry);
+      const b = block("rows", "A", 0, 0, "a", {
+        cols: 3,
+        rotation: 30,
+        overrides: {
+          "0-1": { disabled: true, tags: ["crew"], note: "maintenance" },
+          "0-2": { note: "ordinary" },
+        },
+      });
+      const data = {
+        version: 1,
+        id: "p",
+        name: "P",
+        metersPerUnit: 0.03,
+        bands: [{ id: "a", name: "A", color: "#00aa55" }],
+        areas: [{ id: "f", name: "F", elevation: 0, blocks: [b] }],
+      };
+      const editor = new VenueEditor({
+        container: document.getElementById("host"),
+        data,
+        lod: { showRowLabels: false, detailLabelMinScale: 20 },
+        theme: { noteFill: "#ff00ff", noteStroke: "#ff00ff" },
+      });
+      window.testEditor = editor;
+      await editor.ready;
+      await window.__custom.waitRaf();
+    },
+    {
+      layout: "/@fs" + resolve("packages/venue-engine/dist/layout.js"),
+      entry: "/@fs" + resolve("packages/venue-engine/dist/editor.js"),
+    },
+  );
+  const editorBaseline = await countInk();
+  assert.ok(editorBaseline.note > 0 && editorBaseline.green > 0);
+  assert.equal(editorBaseline.pale, 0);
+  const editorSeat = await page.evaluate(async () => {
+    const editor = window.testEditor;
+    editor.setTheme({
+      seat: { disabled: { color: "#aaccee", showNote: false, strike: true } },
+    });
+    await window.__custom.waitRaf();
+    const result = {
+      dirty: editor.dirty,
+      ...editor.exportPlan().areas[0].blocks[0].overrides["0-1"],
+    };
+    return result;
+  });
+  const editorStyled = await countInk();
+  assert.ok(editorStyled.green > 0 && editorStyled.pale > 0);
+  assert.ok(editorStyled.note > 0 && editorStyled.note < editorBaseline.note);
+  assert.deepEqual(editorSeat, {
+    dirty: false,
+    disabled: true,
+    tags: ["crew"],
+    note: "maintenance",
+  });
+  await page.evaluate(() => window.testEditor.destroy());
 
   assert.deepEqual(errors, []);
 

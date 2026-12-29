@@ -46,6 +46,14 @@ export interface ViewerTheme {
     size?: number;
     radius?: number;
     shape?: "rounded-rect" | "circle";
+    /** Optional appearance for physically disabled seats. Explicit visual colors take precedence. */
+    disabled?: {
+      color?: string;
+      /** Draw a diagonal mark in the detail layer. Defaults to false. */
+      strike?: boolean;
+      /** Draw the built-in note dot. Defaults to true. */
+      showNote?: boolean;
+    };
   };
 }
 
@@ -85,7 +93,17 @@ export function mergeViewerTheme(
       : {}),
     ...(mergedFeatures ? { features: mergedFeatures } : {}),
     ...(base?.seat || next.seat
-      ? { seat: { ...base?.seat, ...next.seat } }
+      ? {
+          seat: {
+            ...base?.seat,
+            ...next.seat,
+            ...(base?.seat?.disabled || next.seat?.disabled
+              ? {
+                  disabled: { ...base?.seat?.disabled, ...next.seat?.disabled },
+                }
+              : {}),
+          },
+        }
       : {}),
   };
 }

@@ -189,6 +189,10 @@ export class VenueEditor {
   get toolkit() {
     return this.scene.toolkit;
   }
+  /** Update the editor's appearance without modifying the Plan. */
+  setTheme(theme: ViewerTheme) {
+    this.scene.setTheme(theme);
+  }
   textureBudget() {
     return this.scene.textureBudget();
   }
