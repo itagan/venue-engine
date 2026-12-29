@@ -635,6 +635,7 @@
         "SceneIssue",
         "SceneSessionPolicy",
         "SceneSnapshot",
+        "SceneSync",
         "SceneSyncPatch",
         "SceneSyncSnapshot",
         "SceneSyncTarget",

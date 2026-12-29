@@ -690,6 +690,58 @@ describe("geometry-scoped replay", () => {
     expect(sync.update({}, input)).toBe(false);
     expect(mounts).toBe(1);
   });
+  it("fences writes after partial geometry replacement and replays the previous revision", () => {
+    const document = makeDoc();
+    const previous = { document, draftId: "A", geometryRevision: 0 };
+    const broken = structuredClone(previous);
+    broken.geometryRevision = 1;
+    broken.document.seats[0].id = "replacement";
+    const id = document.seats[0].id;
+    let geometryId = "";
+    const rendered = new Map<string, number>();
+    const target = {
+      replaceGeometry(next: typeof document) {
+        geometryId = next.seats[0].id;
+        rendered.clear();
+        if (geometryId === "replacement") throw Error("after geometry write");
+      },
+      patchMarkers() {},
+      patchSeatStates(
+        changes: Iterable<readonly [string, { flags?: number } | null]>,
+      ) {
+        for (const [id, value] of changes)
+          if (value) rendered.set(id, value.flags!);
+          else rendered.delete(id);
+      },
+    };
+    const sync = createSceneSync(target);
+    const frame = { seatStates: new Map([[id, { flags: 1 }]]) };
+    sync.update(frame, previous);
+    expect(() => sync.update({}, broken)).toThrow("after geometry write");
+    expect(geometryId).toBe("replacement");
+    expect(sync.snapshot().seatStates).toEqual(frame.seatStates);
+    const candidate = { ...target };
+    for (const op of [
+      () => sync.snapshot({ requireConfirmed: true }),
+      () => sync.seatStates.snapshot({ requireConfirmed: true }),
+      () => sync.fork(candidate),
+      () => sync.update(frame),
+      () => sync.patch({}),
+      () => sync.seatStates.patch([[id, { flags: 9 }]]),
+      () => sync.markers.clear(),
+    ])
+      expect(op).toThrow(expect.objectContaining({ code: "CONFLICT" }));
+    expect(rendered.size).toBe(0);
+    expect(sync.update(frame, previous)).toBe(true);
+    expect(geometryId).toBe(id);
+    expect(rendered.get(id)).toBe(1);
+    const forked = sync.fork(candidate);
+    expect(forked.seatStates.patch([["replacement", { flags: 7 }]])).toBe(
+      false,
+    );
+    expect(forked.update(frame, previous)).toBe(false);
+  });
+
   it("drops stale anchors and states on same-count replacement and retry", () => {
     const document = makeDoc();
     const id = document.seats[0].id;

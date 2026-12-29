@@ -177,8 +177,12 @@ export function createVisualChannel<T extends object>(
     get size() {
       return applied.size;
     },
-    snapshot() {
-      return run(() => snapshot(applied));
+    snapshot(options?: { requireConfirmed?: boolean }) {
+      return run(() => {
+        if (options?.requireConfirmed && (replacementFailed || uncertain.size))
+          throw new VenueError("CONFLICT", "视觉状态存在未确认的写入");
+        return snapshot(applied);
+      });
     },
     patch(input: Changes<T>) {
       return run(() => {

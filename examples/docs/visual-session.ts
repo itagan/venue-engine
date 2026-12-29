@@ -125,8 +125,7 @@ export function openVisualSession(scope: string, initial: Mount, load: Load) {
       const previous = active;
       try {
         write(() => {
-          const candidate = createSceneSync(next.target);
-          candidate.update(sync.snapshot());
+          const candidate = sync.fork(next.target);
           active = next;
           sync = candidate;
         });

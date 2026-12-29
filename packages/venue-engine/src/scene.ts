@@ -123,6 +123,7 @@ export {
   createSceneSync,
   type GeometryInput,
   type GeometryChecks,
+  type SceneSync,
   type SceneSyncTarget,
   type SceneSyncSnapshot,
   type SceneSyncPatch,

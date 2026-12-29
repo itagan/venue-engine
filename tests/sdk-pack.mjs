@@ -449,25 +449,22 @@ try {
  const restoredState=incoming.snapshot();
  if(!restoredViewer.projectMarkers().some(m=>m.id==="state")||
    restoredState.seatStates.get(id)?.flags!==2||restoredState.seatOverlays.get(id)?.label!=="A")throw Error("2D visual replay mismatch");
- // 24 more physical round trips. Retain only the latest synchronizer
- // snapshot, including changes to the non-rendering channel in Three.
- let carry=incoming.snapshot();
- incoming.clear();
- if(restoredViewer.projectMarkers().length)throw Error("2D marker remained after clear");
+ // 24 more physical round trips through the SDK handoff, including
+ // changes to the non-rendering channel in Three.
+ let carry=incoming;
  restoredViewer.destroy();
  const frames=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
  const memory:number[]=[];
  for(let turn=2;turn<=25;turn++){
    const model=mountThreeVenue(container,doc);
    try{
-     const sync=createSceneSync(model);
-     sync.update(carry);
+     const sync=carry.fork(model);
      if(sync.seatOverlays!==undefined)throw Error("unexpected overlay adapter");
      model.fit(false);
      await frames();
      if(!model.projectMarkers().some(m=>m.id==="state"))throw Error("lost marker in Three");
      sync.patch({seatStates:[[id,{flags:turn}]],seatOverlays:[[id,turn%2?{label:String(turn)}:null]]});
-     carry=sync.snapshot();
+     carry=sync;
    }finally{
      model.dispose();
      const m=model.renderer.info.memory;
@@ -477,15 +474,19 @@ try {
    const flat=createSceneViewer(snapshot,{profile:"high-density"});
    try{
      await flat.mount(container);
-     const sync=createSceneSync(flat);
-     sync.update(carry);
+     const sync=carry.fork(flat);
      flat.focusSeat(id);
      await frames();
-     carry=sync.snapshot();
+     carry=sync;
+     const frame=sync.snapshot({requireConfirmed:true});
      if(!flat.projectMarkers().some(m=>m.id==="state")||
-        carry.seatStates.get(id)?.flags!==turn||
-        carry.seatOverlays.get(id)?.label!==(turn%2?String(turn):undefined))
+        frame.seatStates.get(id)?.flags!==turn||
+        frame.seatOverlays.get(id)?.label!==(turn%2?String(turn):undefined))
        throw Error("visual roundtrip failed at "+turn);
+     if(turn===25){
+       sync.clear();
+       if(flat.projectMarkers().length)throw Error("2D marker remained after clear");
+     }
    }finally{flat.destroy()}
    if(container.querySelector("canvas"))throw Error("2D canvas retained");
  }

@@ -74,11 +74,22 @@ describe("visual synchronization recovery", () => {
     expect(sync.snapshot().seatStates).toEqual(sample(1).seatStates);
     expect(sync.snapshot().markers).toEqual(sample(2).markers);
     expect(r.seatOverlays).toEqual(sample(1).seatOverlays);
+    expect(() => sync.snapshot({ requireConfirmed: true })).toThrow(
+      expect.objectContaining({ code: "CONFLICT" }),
+    );
+    const candidate = renderer();
+    expect(() => sync.fork(candidate.target)).toThrow(
+      expect.objectContaining({ code: "CONFLICT" }),
+    );
+    expect(candidate.markers.size).toBe(0);
     fail = false;
     expect(sync.update(sample(1))).toBe(true);
     expect(r.seatStates).toEqual(sample(1).seatStates);
     expect(sync.update(sample(1))).toBe(false);
     expect(patchSeatStates).toHaveBeenCalledTimes(3);
+    expect(
+      sync.fork(candidate.target).snapshot({ requireConfirmed: true }),
+    ).toEqual(sample(1));
   });
   it("repairs only failed IDs and a fresh patch, including a failed clear", () => {
     const r = renderer();
@@ -221,24 +232,49 @@ describe("visual synchronization recovery", () => {
     expect(sync.markers.size).toBe(0);
     expect(r.markers.size).toBe(1);
   });
+  it("keeps the source locked during replay and usable after destination failure", () => {
+    const live = renderer();
+    const sync = createSceneSync(live.target);
+    sync.update(sample(1));
+    expect(() => sync.fork(live.target)).toThrow(
+      expect.objectContaining({ code: "INVALID_ARGUMENT" }),
+    );
+    const failed = renderer();
+    expect(() =>
+      sync.fork({
+        ...failed.target,
+        patchSeatStates() {
+          expect(() => sync.patch({ markers: sample(2).markers })).toThrow(
+            expect.objectContaining({ code: "CONFLICT" }),
+          );
+          throw Error("destination failed");
+        },
+      }),
+    ).toThrow("destination failed");
+    expect(failed.markers).toEqual(sample(1).markers);
+    expect(sync.snapshot({ requireConfirmed: true })).toEqual(sample(1));
+    expect(sync.update(sample(2))).toBe(true);
+    const retry = renderer();
+    expect(sync.fork(retry.target).snapshot()).toEqual(sample(2));
+    expect(live.seatStates).toEqual(retry.seatStates);
+  });
+
   it("retains detached 2D icons through a 3D round trip, including partial updates", () => {
     const a = createSceneSync(renderer().target);
-    const b = createSceneSync(renderer(false).target);
     const c = renderer();
     a.update(sample(1));
     const detached = a.snapshot();
     detached.seatOverlays.get("s")!.icon!.offset!.x = 42;
     detached.markers.clear();
     expect(a.snapshot()).toEqual(sample(1));
-    b.update(a.snapshot());
+    const b = a.fork(renderer(false).target);
     expect(b.seatOverlays).toBeUndefined();
     const delta: SceneSyncPatch = {
       seatStates: sample(2).seatStates,
       markers: [["p", null]],
     };
     b.patch(delta);
-    const next = createSceneSync(c.target);
-    next.update(b.snapshot());
+    const next = b.fork(c.target);
     expect(c.seatStates).toEqual(sample(2).seatStates);
     expect(c.seatOverlays).toEqual(sample(1).seatOverlays);
     expect(c.markers.size).toBe(0);

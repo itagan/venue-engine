@@ -43,6 +43,26 @@ export interface SceneSyncPatch {
   seatOverlays?: Iterable<readonly [string, SeatOverlay | null]>;
 }
 
+type Channel<T extends object> = ReturnType<typeof createVisualChannel<T>>;
+
+export interface SceneSync {
+  markers: Channel<VenueMarker>;
+  seatStates: Channel<SeatVisualState>;
+  seatOverlays: Channel<SeatOverlay> | undefined;
+  snapshot(options?: { requireConfirmed?: boolean }): {
+    markers: Map<string, VenueMarker>;
+    seatStates: Map<string, SeatVisualState>;
+    seatOverlays: Map<string, SeatOverlay>;
+  };
+  /** Replay confirmed state to a fresh, empty target of the same geometry. */
+  fork(target: SceneSyncTarget): SceneSync;
+  update(snapshot: SceneSyncSnapshot, input?: GeometryInput): boolean;
+  patch(delta: SceneSyncPatch): boolean;
+  clear(): void;
+  /** Forget confirmation and recovery state after the host resets its target. */
+  reset(): void;
+}
+
 // Preserve all floors. A target may switch floors without a geometry update.
 // Build the large seat index only if a channel actually needs it.
 function geometryIds({ document }: GeometryInput) {
@@ -57,17 +77,34 @@ function geometryIds({ document }: GeometryInput) {
 /** Direct child calls share the scene lock. Reject reentry before any sibling
  * can be changed, including a nested reset or clear during target delivery. */
 function guarded<T extends object>(
-  channel: ReturnType<typeof createVisualChannel<T>>,
+  channel: Channel<T>,
   run: ReturnType<typeof exclusive>,
-): typeof channel {
+  requireGeometry: () => void,
+): Channel<T> {
   return {
     get size() {
       return channel.size;
     },
-    snapshot: () => run(channel.snapshot),
-    update: (input) => run(() => channel.update(input)),
-    patch: (input) => run(() => channel.patch(input)),
-    clear: () => run(channel.clear),
+    snapshot: (options) =>
+      run(() => {
+        if (options?.requireConfirmed) requireGeometry();
+        return channel.snapshot(options);
+      }),
+    update: (input) =>
+      run(() => {
+        requireGeometry();
+        return channel.update(input);
+      }),
+    patch: (input) =>
+      run(() => {
+        requireGeometry();
+        return channel.patch(input);
+      }),
+    clear: () =>
+      run(() => {
+        requireGeometry();
+        channel.clear();
+      }),
     reset: () => run(channel.reset),
   };
 }
@@ -75,10 +112,21 @@ function guarded<T extends object>(
 /** Channels are acknowledged in order. Retry a failed patch with fresh
  * iterables or an authoritative snapshot. A failed setSeatStates replacement requires a full
  * update or clear before applying patches. Omitted channels are untouched. */
-export function createSceneSync(target: SceneSyncTarget) {
-  let geometry: GeometryInput | undefined;
+export function createSceneSync(target: SceneSyncTarget): SceneSync {
+  return bindSceneSync(target);
+}
+
+function bindSceneSync(
+  target: SceneSyncTarget,
+  geometry?: GeometryInput,
+  ids?: ReturnType<typeof geometryIds>,
+): SceneSync {
   const run = exclusive();
-  let ids: ReturnType<typeof geometryIds> | undefined;
+  let geometryUnconfirmed = false;
+  function requireGeometry() {
+    if (geometryUnconfirmed)
+      throw new VenueError("CONFLICT", "几何写入未确认，请重送几何");
+  }
   const markers = createMarkerChannel(
     target,
     (_, { anchor: a }) =>
@@ -100,18 +148,30 @@ export function createSceneSync(target: SceneSyncTarget) {
     },
     (id) => !ids || ids.seat(id),
   );
+  function snapshot(options?: { requireConfirmed?: boolean }) {
+    if (options?.requireConfirmed) requireGeometry();
+    return {
+      markers: markers.snapshot(options),
+      seatStates: seatStates.snapshot(options),
+      seatOverlays: seatOverlays.snapshot(options),
+    };
+  }
   return {
-    markers: guarded(markers, run),
-    seatStates: guarded(seatStates, run),
+    markers: guarded(markers, run, requireGeometry),
+    seatStates: guarded(seatStates, run, requireGeometry),
     seatOverlays: target.patchSeatOverlays
-      ? guarded(seatOverlays, run)
+      ? guarded(seatOverlays, run, requireGeometry)
       : undefined,
-    snapshot() {
-      return run(() => ({
-        markers: markers.snapshot(),
-        seatStates: seatStates.snapshot(),
-        seatOverlays: seatOverlays.snapshot(),
-      }));
+    snapshot: (options) => run(() => snapshot(options)),
+    fork(nextTarget) {
+      return run(() => {
+        if (nextTarget === target)
+          throw new VenueError("INVALID_ARGUMENT", "需要新的视觉同步目标");
+        const confirmed = snapshot({ requireConfirmed: true });
+        const next = bindSceneSync(nextTarget, geometry, ids);
+        next.update(confirmed);
+        return next;
+      });
     },
     /** Supply all desired channels on geometry replacement. Omitted channels start empty. */
     update(snapshot: SceneSyncSnapshot, input?: GeometryInput): boolean {
@@ -120,17 +180,22 @@ export function createSceneSync(target: SceneSyncTarget) {
         if (input) {
           if (!target.replaceGeometry)
             throw new VenueError("INVALID_ARGUMENT", "缺少几何更新目标");
-          const staged = stageGeometry(geometry, input, target);
+          const staged = stageGeometry(
+            geometryUnconfirmed ? undefined : geometry,
+            input,
+            target,
+          );
           if (staged) {
-            const result: unknown = target.replaceGeometry(
-              structuredClone(staged.document),
-            );
+            const document = structuredClone(staged.document);
+            geometryUnconfirmed = true;
+            const result: unknown = target.replaceGeometry(document);
             if (
               result &&
               typeof (result as PromiseLike<unknown>).then === "function"
             )
               throw new VenueError("INVALID_ARGUMENT", "几何替换需要同步完成");
             geometry = staged;
+            geometryUnconfirmed = false;
             ids = geometryIds(staged);
             markers.reset();
             seatStates.reset();
@@ -138,6 +203,7 @@ export function createSceneSync(target: SceneSyncTarget) {
             changed = true;
           }
         }
+        requireGeometry();
         if (snapshot.markers && markers.update(snapshot.markers))
           changed = true;
         if (snapshot.seatStates && seatStates.update(snapshot.seatStates))
@@ -149,6 +215,7 @@ export function createSceneSync(target: SceneSyncTarget) {
     },
     patch(delta: SceneSyncPatch): boolean {
       return run(() => {
+        requireGeometry();
         let changed = false;
         if (delta.markers && markers.patch(delta.markers)) changed = true;
         if (delta.seatStates && seatStates.patch(delta.seatStates))
@@ -160,6 +227,7 @@ export function createSceneSync(target: SceneSyncTarget) {
     },
     clear() {
       run(() => {
+        requireGeometry();
         markers.clear();
         seatStates.clear();
         seatOverlays.clear();
@@ -169,6 +237,7 @@ export function createSceneSync(target: SceneSyncTarget) {
       run(() => {
         geometry = undefined;
         ids = undefined;
+        geometryUnconfirmed = false;
         markers.reset();
         seatStates.reset();
         seatOverlays.reset();
