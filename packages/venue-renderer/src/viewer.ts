@@ -176,6 +176,7 @@ export function createPixiViewer(
     metersPerUnit,
   );
   const { placeOwner, entityIndex, floorSeatCount } = space;
+  let measuredPitch: WeakSet<DrawShape> | undefined;
   const stateStore = createSeatStateStore();
   const app = new Application();
   const layer = new Container();
@@ -790,6 +791,23 @@ export function createPixiViewer(
     },
     select: model.select,
     getSeat: model.getSeat,
+    /** Local same-row seat spacing in metres, if an adjacent seat exists. */
+    getSeatPitchMeters(seatId: string): number | undefined {
+      const owner = placeOwner.get(seatId);
+      if (!owner || !("num" in owner.target)) return;
+      const { target } = owner;
+      if (!pitch) {
+        const { shape } = entityIndex.get(owner.draw.b.id)!;
+        const measured = (measuredPitch ??= new WeakSet());
+        if (!measured.has(shape)) {
+          indexPitch(shape.list, model.getSeat);
+          measured.add(shape);
+        }
+      }
+      return target.numberPitch === undefined
+        ? undefined
+        : target.numberPitch * metersPerUnit;
+    },
     switchFloor: model.switchFloor,
     get selection() {
       return model.selection;
@@ -918,23 +936,19 @@ export function createPixiViewer(
     },
     projectRowRail(opts?: ProjectRowRailOptions): ProjectedRowRailItem[] {
       if (!view) return [];
-      return projectViewerRowRail({
-        anchor: opts?.anchor,
-        screenWidth: app.screen.width,
-        floor: opts?.floorId ?? floor,
-        entityId: opts?.entityId,
-        filter: opts?.filter,
-        formatRowLabel: opts?.formatRowLabel,
-        seatPitchMeters: opts?.seatPitchMeters,
-        minHeight: opts?.minHeight,
-        maxHeight: opts?.maxHeight,
-        scale: view.scale.x,
-        screenHeight: app.screen.height,
-        metersPerUnit,
-        seats: data.seats,
-        placeOwner,
-        toGlobal: (p) => view!.toGlobal(p),
-      });
+      return projectViewerRowRail(
+        {
+          screenWidth: app.screen.width,
+          floor: opts?.floorId ?? floor,
+          scale: view.scale.x,
+          screenHeight: app.screen.height,
+          metersPerUnit,
+          seats: data.seats,
+          placeOwner,
+          toGlobal: (p) => view!.toGlobal(p),
+        },
+        opts,
+      );
     },
     ...focus,
     scale(k: number) {

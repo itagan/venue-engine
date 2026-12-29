@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createSeatStateStore,
   createSeatStateSync,
+  diffSeatStates,
   type SeatOverlay,
   type SeatVisualState,
 } from "@itagan/venue-model/seat-state";
@@ -33,6 +34,54 @@ describe("SeatStateStore", () => {
     const cleared = store.clear();
     expect([...cleared]).toEqual(["s1"]);
     expect(store.version).toBe(3);
+  });
+});
+
+describe("diffSeatStates color-key snapshots", () => {
+  it("only looks up changed IDs and preserves other visual fields", () => {
+    const store = createSeatStateStore({
+      update: { colorKey: "free", flags: 0, alpha: 0, color: "#fff" },
+      remove: { colorKey: "held", flags: 3 },
+      empty: { colorKey: "" },
+      unchanged: { colorKey: "" },
+    });
+    const previous = new Map([
+      ["update", "free"],
+      ["remove", "held"],
+      ["empty", ""],
+      ["unchanged", ""],
+    ]);
+    const next = new Map([
+      ["update", "sold"],
+      ["add", ""],
+      ["unchanged", ""],
+    ]);
+    const reads: string[] = [];
+    const options = {
+      getState(id: string) {
+        reads.push(id);
+        return store.get(id);
+      },
+    };
+    expect(diffSeatStates(previous, previous, options)).toEqual([]);
+    expect(diffSeatStates(previous, new Map(previous), options)).toEqual([]);
+    const delta = diffSeatStates(previous, next, options);
+    expect(reads).toEqual(["update", "add", "remove", "empty"]);
+    expect(store.get("update")?.colorKey).toBe("free");
+    expect([...store.patch(delta)]).toEqual(reads);
+    expect(store.get("update")).toEqual({
+      colorKey: "sold",
+      flags: 0,
+      alpha: 0,
+      color: "#fff",
+    });
+    expect(store.get("remove")).toMatchObject({
+      colorKey: undefined,
+      flags: 3,
+    });
+    expect(store.get("empty")).toBeUndefined();
+    expect(store.get("add")?.colorKey).toBe("");
+    expect(diffSeatStates(previous, next, options)).toEqual([]);
   });
 });
 

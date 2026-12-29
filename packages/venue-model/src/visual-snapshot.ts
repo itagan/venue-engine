@@ -18,7 +18,7 @@ export function exclusive() {
   };
 }
 
-function visitDiff<T extends object>(
+export function visitDiff<T extends object | string>(
   previous: Snapshot<T>,
   next: Snapshot<T>,
   same: Equal<T>,
@@ -30,8 +30,8 @@ function visitDiff<T extends object>(
   let removals = previous.size !== next.size;
   for (const [id, value] of next) {
     const old = previous.get(id);
-    if (!old) removals = true;
-    if (!old || !same(old, value)) emit(id, value);
+    if (old === undefined) removals = true;
+    if (old === undefined || !same(old, value)) emit(id, value);
   }
   if (removals)
     for (const id of previous.keys()) if (!next.has(id)) emit(id, null);

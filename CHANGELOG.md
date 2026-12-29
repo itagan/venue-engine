@@ -2,6 +2,13 @@
 
 本文档记录 `@itagan/venue-engine` 与 `@itagan/venue-three` 各轮迭代的核心变更。历史评审与验证报告保留在 `reviews/` 目录中，原始性能采样见 `reviews/sdk-*-metrics.json`。`*-local.0` 版本均为本地验证版本，未发布至 npm；`0.11.0-alpha.0` 为已发布的首个预发布版本（dist-tag `alpha`）。
 
+## [0.43.0] 开发中
+
+- `diffSeatStates` 支持以颜色键快照生成增量补丁，并只读取实际变更席位的其他视觉状态。
+- `projectRowRail` 支持按 CSS 像素配置纵向避让间距。保留项继续使用原投影锚点。
+- 二维 Viewer 提供按座位查询的同行局部座距，复用已有座号策略的邻席规则。
+- 紧凑模式对尺寸受限的舞台、区域和独立文字标题使用更高的字形纹理分辨率。
+
 ## [0.42.0]
 
 - 支持通过 `lod.showRowLabels` 和 `theme.rowLabelColor` 配置自动排号，覆盖二维查看器与 VenueEditor。外部排号条可按视口左右边缘或自定义横坐标投影。

@@ -41,7 +41,7 @@ export function indexPitch(
       const prev = cols.get(col - 1);
       if (!prev || !seat || get(seat.id)?.aisleBefore) continue;
       const d = Math.hypot(prev.x - seat.x, prev.y - seat.y);
-      if (d > 0) {
+      if (Number.isFinite(d) && d > 0) {
         prev.numberPitch = Math.min(prev.numberPitch ?? Infinity, d);
         seat.numberPitch = Math.min(seat.numberPitch ?? Infinity, d);
       }

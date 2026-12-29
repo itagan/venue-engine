@@ -435,6 +435,7 @@ export function createLayer(
             hooks,
             drawBlockSelection,
             showRowLabels,
+            compact,
           );
         if (!reuse) {
           if (prioritize) layer.addChild(node);

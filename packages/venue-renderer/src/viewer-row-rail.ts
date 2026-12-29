@@ -19,9 +19,12 @@ export interface RowRailProjectionContext extends ProjectRowRailOptions {
 /** Keep grouping in world space. Only the screen anchor follows the visible seats. */
 export function projectViewerRowRail(
   ctx: RowRailProjectionContext,
+  opts: ProjectRowRailOptions = ctx,
 ): ProjectedRowRailItem[] {
-  const { floor, entityId, scale, screenHeight, metersPerUnit, seats } = ctx;
-  const { anchor = "row-center", screenWidth } = ctx;
+  const { floor, scale, screenHeight, screenWidth, metersPerUnit, seats } = ctx;
+  const { anchor = "row-center", entityId, minGapPx, seatPitchMeters } = opts;
+  if (minGapPx !== undefined && (!Number.isFinite(minGapPx) || minGapPx < 0))
+    throw new VenueError("INVALID_ARGUMENT", "无效的排号最小间距");
   const target =
     anchor === "row-center"
       ? undefined
@@ -34,8 +37,7 @@ export function projectViewerRowRail(
     throw new VenueError("INVALID_ARGUMENT", "无效的排号锚点");
   // Seat positions already include entity rotation. The camera only pans
   // and zooms. Avoid a Pixi transform and temporary Point for every seat.
-  const origin =
-    target === undefined ? undefined : ctx.toGlobal({ x: 0, y: 0 });
+  const origin = ctx.toGlobal({ x: 0, y: 0 });
   const pxPerMeter = scale / metersPerUnit;
   const groups = new Map<
     string,
@@ -49,13 +51,15 @@ export function projectViewerRowRail(
       entityIds: Set<string>;
     }
   >();
-  const floorEntityIds = new Set<string>();
+  let firstEntity: string | undefined;
+  let multipleEntities = false;
   for (const s of seats) {
     if (s.floorId !== floor || !ctx.placeOwner.has(s.id)) continue;
-    floorEntityIds.add(s.entityId);
+    firstEntity ??= s.entityId;
+    multipleEntities ||= firstEntity !== s.entityId;
     if (entityId !== undefined && s.entityId !== entityId) continue;
-    if (ctx.filter && !ctx.filter(s)) continue;
-    const rawLabel = ctx.formatRowLabel ? ctx.formatRowLabel(s) : s.rowLabel;
+    if (opts.filter && !opts.filter(s)) continue;
+    const rawLabel = opts.formatRowLabel ? opts.formatRowLabel(s) : s.rowLabel;
     const label = rawLabel?.trim();
     if (!label) continue;
     let g = groups.get(label);
@@ -76,7 +80,7 @@ export function projectViewerRowRail(
     if (s.position.x > g.maxX) g.maxX = s.position.x;
     g.count++;
     g.entityIds.add(s.entityId);
-    if (origin && target !== undefined) {
+    if (target !== undefined) {
       const x = origin.x + s.position.x * pxPerMeter;
       if (
         x < 0 ||
@@ -90,13 +94,13 @@ export function projectViewerRowRail(
   }
   if (!groups.size) return [];
   const pitch =
-    ctx.seatPitchMeters !== undefined &&
-    Number.isFinite(ctx.seatPitchMeters) &&
-    ctx.seatPitchMeters > 0
-      ? ctx.seatPitchMeters
+    seatPitchMeters !== undefined &&
+    Number.isFinite(seatPitchMeters) &&
+    seatPitchMeters > 0
+      ? seatPitchMeters
       : 0.55;
-  const minH = ctx.minHeight ?? 16;
-  const maxH = Math.max(minH, ctx.maxHeight ?? 44);
+  const minH = opts.minHeight ?? 16;
+  const maxH = Math.max(minH, opts.maxHeight ?? 44);
   const height = Math.max(
     minH,
     Math.min(maxH, (pitch / Math.max(1e-6, metersPerUnit)) * scale),
@@ -104,48 +108,35 @@ export function projectViewerRowRail(
   const out: ProjectedRowRailItem[] = [];
   const bandH = Math.max(1, height);
   const yBand = (y: number) => Math.floor(y / bandH);
-  const seatBands =
-    floorEntityIds.size > 1
-      ? new Map<number, { entityId: string; x: number; y: number }[]>()
-      : undefined;
+  const seatBands = multipleEntities
+    ? new Map<number, { entityId: string; x: number; y: number }[]>()
+    : undefined;
   if (seatBands) {
-    const offset = origin ?? ctx.toGlobal({ x: 0, y: 0 });
     for (const s of seats) {
       if (s.floorId !== floor || !ctx.placeOwner.has(s.id)) continue;
       if (entityId !== undefined && s.entityId === entityId) continue;
-      const y = offset.y + s.position.z * pxPerMeter;
+      const y = origin.y + s.position.z * pxPerMeter;
       if (y < -height || y > screenHeight + height) continue;
       const b = yBand(y);
       let row = seatBands.get(b);
       if (!row) seatBands.set(b, (row = []));
       row.push({
         entityId: s.entityId,
-        x: offset.x + s.position.x * pxPerMeter,
+        x: origin.x + s.position.x * pxPerMeter,
         y,
       });
     }
   }
   for (const [rowLabel, g] of groups) {
     const worldCenter = { x: g.sumX / g.count, z: g.sumZ / g.count };
-    const centerUnitY = worldCenter.z / metersPerUnit;
     if (target !== undefined && !g.point) continue;
-    const p =
-      g.point ??
-      ctx.toGlobal({
-        x: worldCenter.x / metersPerUnit,
-        y: centerUnitY,
-      });
+    const p = g.point ?? {
+      x: origin.x + worldCenter.x * pxPerMeter,
+      y: origin.y + worldCenter.z * pxPerMeter,
+    };
     if (p.y < -height || p.y > screenHeight + height) continue;
-    const pMin = ctx.toGlobal({
-      x: g.minX / metersPerUnit,
-      y: centerUnitY,
-    });
-    const pMax = ctx.toGlobal({
-      x: g.maxX / metersPerUnit,
-      y: centerUnitY,
-    });
-    const minScreenX = Math.min(pMin.x, pMax.x);
-    const maxScreenX = Math.max(pMin.x, pMax.x);
+    const minScreenX = origin.x + g.minX * pxPerMeter;
+    const maxScreenX = origin.x + g.maxX * pxPerMeter;
     let clearLeft = Infinity;
     let clearRight = Infinity;
     if (seatBands) {
@@ -193,5 +184,18 @@ export function projectViewerRowRail(
     });
   }
   out.sort((a, b) => a.screenY - b.screenY);
+  if (minGapPx === undefined) return out;
+  let visible = 0;
+  const halfHeight = height / 2;
+  const step = height + minGapPx;
+  let minY = -Infinity;
+  for (const item of out) {
+    const y = item.screenY;
+    if (y <= -halfHeight || y >= screenHeight + halfHeight || y < minY)
+      continue;
+    out[visible++] = item;
+    minY = y + step;
+  }
+  out.length = visible;
   return out;
 }

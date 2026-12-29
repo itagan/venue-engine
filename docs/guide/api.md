@@ -62,6 +62,18 @@ H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 crea
 
 `update` 与 `patch` 返回布尔值，表示是否交付已知变更或执行恢复。初始空 Map 可能调用目标的全量设置方法，即使返回 `false`，所以这个返回值不能用于判断目标是否执行过回调。写入顺序为标记、座位状态、覆盖层。后续通道失败时，前面已经确认的通道保留。
 
+应用已收到变更 ID 时，可直接调用 `sceneSync.patch({ seatStates: changes })`，或将完整视觉状态补丁传给 `viewer.patchSeatStates(changes)`。只有颜色键全量快照时，开发中的 0.43 支持复用 `diffSeatStates`，只为颜色变化的 ID 构造补丁。
+
+```ts
+// previousColors / nextColors 为两个 ReadonlyMap<string, string>。
+const changes = diffSeatStates(previousColors, nextColors, {
+  getState: confirmedSeatStates.get,
+});
+viewer.patchSeatStates(changes);
+```
+
+`getState` 从宿主已确认的完整状态中按 ID 读取，可使用 `createSeatStateStore()` 的 `get`。同步目标成功应用后再更新宿主状态和颜色基线。删除颜色键会清除 `colorKey`，保留 `color`、`alpha` 和 `flags`，没有其他字段时生成 `null` 删除补丁。直接指定的 `color` 仍优先于调色板键，覆盖层仍走独立通道。无变更不会生成补丁或调用 `getState`。不同全量快照仍需遍历比较，输入相同快照引用时直接返回空结果。
+
 已知 ID 的差量失败可以用新差量或全量修复。仅实现 `patchSeatStates` 的目标通过差量接收初始快照，失败后也按已知 ID 修复。只有目标实现了 `setSeatStates` 且全量替换抛错后，该通道要求 `update` 重送权威全量或使用 `clear`，此时继续 `patch` 会抛出 `CONFLICT`。
 
 ### 同一场次的二维三维回放

@@ -1,4 +1,4 @@
-import { createVisualChannel, diffValues } from "./visual-snapshot";
+import { createVisualChannel, diffValues, visitDiff } from "./visual-snapshot";
 export interface SeatVisualState {
   /** 颜色 key（对应 palette 中的 id）或直接 hex 色值 */
   colorKey?: string;
@@ -50,6 +50,13 @@ function cloneState(s: SeatVisualState): Readonly<SeatVisualState> {
   });
 }
 
+/** Convert color-key snapshots to complete seat patches, using the current
+ * visual state for changed IDs only. A removed key clears just colorKey. */
+export function diffSeatStates(
+  prev: ReadonlyMap<string, string>,
+  next: ReadonlyMap<string, string>,
+  options: { getState(id: string): Readonly<SeatVisualState> | undefined },
+): Array<[string, SeatVisualState | null]>;
 /**
  * 计算两份不可变状态 Map 之间的差量变更，直接用于 `viewer.patchSeatStates`。
  * 若两份引用相同，立即返回空数组。
@@ -57,8 +64,39 @@ function cloneState(s: SeatVisualState): Readonly<SeatVisualState> {
 export function diffSeatStates(
   prev: ReadonlyMap<string, SeatVisualState>,
   next: ReadonlyMap<string, SeatVisualState>,
+): Array<[string, SeatVisualState | null]>;
+export function diffSeatStates(
+  prev: ReadonlyMap<string, SeatVisualState> | ReadonlyMap<string, string>,
+  next: ReadonlyMap<string, SeatVisualState> | ReadonlyMap<string, string>,
+  options?: { getState(id: string): Readonly<SeatVisualState> | undefined },
 ): Array<[string, SeatVisualState | null]> {
-  return diffValues(prev, next, sameVisualState);
+  if (!options)
+    return diffValues(
+      prev as ReadonlyMap<string, SeatVisualState>,
+      next as ReadonlyMap<string, SeatVisualState>,
+      sameVisualState,
+    );
+  const changes: Array<[string, SeatVisualState | null]> = [];
+  visitDiff(
+    prev as ReadonlyMap<string, string>,
+    next as ReadonlyMap<string, string>,
+    (a, b) => a === b,
+    (id, key) => {
+      const state = options.getState(id);
+      if (state?.colorKey === (key ?? undefined)) return;
+      const { color, alpha, flags } = state ?? {};
+      changes.push([
+        id,
+        key !== null ||
+        color !== undefined ||
+        alpha !== undefined ||
+        flags !== undefined
+          ? { colorKey: key ?? undefined, color, alpha, flags }
+          : null,
+      ]);
+    },
+  );
+  return changes;
 }
 
 export interface SeatOverlayIcon {

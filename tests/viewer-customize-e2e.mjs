@@ -1068,6 +1068,166 @@ try {
     await page.evaluate(() => window.rowViewer.destroy());
   }
 
+  await page.setViewportSize({ width: 844, height: 390 });
+  const railCheck = await page.evaluate(async () => {
+    const { doc, createSceneViewer } = window.__custom;
+    const host = document.getElementById("host");
+    host.style.width = "844px";
+    host.style.height = "270px";
+    const seats = Array.from({ length: 30 }, (_, i) => {
+      const row = Math.floor(i / 3);
+      return {
+        ...doc.seats[0],
+        id: "rail-" + i,
+        rowLabel: String(row),
+        rowIndex: row,
+        columnIndex: i % 3,
+        aisleBefore: i === 29,
+        position: { x: ((i % 3) - 1) * (row ? 1 : 0.8), y: 0, z: row * 0.65 },
+      };
+    });
+    const readPitch = (viewer) =>
+      ["rail-0", "rail-4", "rail-29", "missing"].map(
+        (id) => viewer.getSeatPitchMeters(id) ?? null,
+      );
+    const pitched = createSceneViewer(
+      { ...doc, seats },
+      { chunkSize: 1, lod: { seatLabelPitch: { showPx: 32 } } },
+    );
+    const eagerPitch = readPitch(pitched);
+    pitched.destroy();
+    const v = createSceneViewer({ ...doc, seats }, { chunkSize: 1 });
+    const beforeMount = readPitch(v);
+    let result;
+    try {
+      await v.mount(host);
+      const options = { anchor: "viewport-left", minHeight: 28, maxHeight: 28 };
+      const all = v.projectRowRail(options);
+      const spaced = v.projectRowRail({ ...options, minGapPx: 4 });
+      result = {
+        all,
+        spaced,
+        beforeMount,
+        eagerPitch,
+        afterMount: readPitch(v),
+      };
+    } finally {
+      v.destroy();
+      host.style.width = "300px";
+      host.style.height = "300px";
+    }
+    return { ...result, afterDestroy: readPitch(v) };
+  });
+  await page.setViewportSize({ width: 300, height: 300 });
+  for (const values of [
+    railCheck.beforeMount,
+    railCheck.eagerPitch,
+    railCheck.afterMount,
+  ]) {
+    assert.ok(Math.abs(values[0] - 0.8) < 1e-8);
+    assert.ok(Math.abs(values[1] - 1) < 1e-8);
+    assert.deepEqual(values.slice(2), [null, null]);
+  }
+  assert.deepEqual(railCheck.afterDestroy, [null, null, null, null]);
+  assert.ok(railCheck.spaced.length > 1, JSON.stringify(railCheck));
+  assert.ok(
+    railCheck.spaced.length < railCheck.all.length,
+    JSON.stringify(railCheck),
+  );
+  for (const [i, item] of railCheck.spaced.entries()) {
+    assert.deepEqual(
+      item,
+      railCheck.all.find((row) => row.rowLabel === item.rowLabel),
+    );
+    if (i) {
+      const prev = railCheck.spaced[i - 1];
+      assert.ok(
+        item.screenY - prev.screenY >= (item.height + prev.height) / 2 + 4,
+      );
+    }
+  }
+
+  const titleDensities = await page.evaluate(async () => {
+    const { doc, createSceneViewer, waitRaf } = window.__custom;
+    const host = document.getElementById("host");
+    const labels = new Map();
+    const fillText = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      if (text.startsWith("Probe")) labels.set(text, this.getTransform().a);
+      return fillText.call(this, text, ...args);
+    };
+    const stage = {
+      ...doc.entities[0],
+      id: "stage-title",
+      kind: "stage",
+      name: "Probe stage",
+      position: { x: 0, y: 0, z: -1.6 },
+    };
+    const longTitle = {
+      ...stage,
+      id: "long-title",
+      name: "Probe " + "wide title ".repeat(8),
+      position: { x: 0, y: 0, z: 1.6 },
+    };
+    const rows = {
+      ...doc.entities[0],
+      appearance: { caption: "Probe section" },
+    };
+    const seat = {
+      ...doc.seats[0],
+      rowLabel: "Probe row",
+      customRowLabel: true,
+    };
+    async function capture(profile) {
+      labels.clear();
+      const v = createSceneViewer(
+        {
+          ...doc,
+          entities: [rows, stage, longTitle],
+          seats: [seat],
+          layers: undefined,
+        },
+        { profile, maxResolution: 1 },
+      );
+      try {
+        await v.mount(host);
+        await waitRaf();
+        const canvas = host.querySelector("canvas");
+        return { labels: Object.fromEntries(labels), width: canvas.width };
+      } finally {
+        v.destroy();
+      }
+    }
+    try {
+      return {
+        compact: await capture("compact"),
+        balanced: await capture("balanced"),
+      };
+    } finally {
+      CanvasRenderingContext2D.prototype.fillText = fillText;
+    }
+  });
+  assert.deepEqual(titleDensities, {
+    compact: {
+      labels: {
+        "Probe stage": 3,
+        "Probe section": 3,
+        "Probe row": 2,
+        ["Probe " + "wide title ".repeat(8)]: 2,
+      },
+      width: 300,
+    },
+    balanced: {
+      labels: {
+        "Probe stage": 2,
+        "Probe section": 2,
+        "Probe row": 2,
+        ["Probe " + "wide title ".repeat(8)]: 2,
+      },
+      width: 300,
+    },
+  });
+
   // The editor accepts ViewerLodOptions too. Exercise the real editor path,
   // not just the read-only viewer with a similar options type.
   for (const showRowLabels of [true, false]) {

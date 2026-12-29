@@ -693,6 +693,46 @@ describe("viewport row anchors", () => {
       projectViewerRowRail({ ...ctx, anchor: { screenX: 45 } })[0],
     ).toMatchObject({ screenX: 50, screenY: 25 });
   });
+  it("optionally keeps anchored row capsules separated in CSS pixels", () => {
+    const rows = [-10, 1, 1, 8, 11, 24, 55].map((z, i) => ({
+      ...seats[0],
+      id: String(i),
+      rowLabel: String(i),
+      position: { x: 20, z, y: 0 },
+    }));
+    const input = {
+      ...ctx,
+      seats: rows as never,
+      placeOwner: new Set(rows.map(({ id }) => id)),
+      minHeight: 8,
+    };
+    const all = projectViewerRowRail(input);
+    expect(all.map(({ rowLabel }) => rowLabel)).toEqual([
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+    ]);
+    expect(projectViewerRowRail({ ...input, minGapPx: 0 })).toEqual([
+      all[0],
+      all[3],
+      all[4],
+    ]);
+    expect(projectViewerRowRail({ ...input, minGapPx: 3 })).toEqual([
+      all[0],
+      all[4],
+    ]);
+    expect(
+      projectViewerRowRail({ ...input, anchor: "viewport-left", minGapPx: 0 }),
+    ).toEqual([all[0], all[3], all[4]]);
+    for (const minGapPx of [-1, NaN, Infinity]) {
+      expect(() => projectViewerRowRail({ ...input, minGapPx })).toThrow(
+        expect.objectContaining({ code: "INVALID_ARGUMENT" }),
+      );
+    }
+  });
   it("tracks pan, excludes filtered and offscreen seats, and rejects invalid CSS coordinates", () => {
     const anchor = "viewport-left" as const;
     const pan = (dx: number) =>
@@ -737,5 +777,5 @@ it("projects a custom rail with a bounded number of camera transforms", () => {
     },
   });
   expect(item).toMatchObject({ screenX: 72, screenY: 24 });
-  expect(calls).toBeLessThan(10);
+  expect(calls).toBe(1);
 });

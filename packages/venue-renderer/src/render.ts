@@ -80,7 +80,10 @@ function labelWriter(
   b: DrawShape["b"],
   fontFamily: string,
   skip = false,
+  sharpTitles = false,
 ) {
+  const flip =
+    shouldFlipLabels(b) && Math.cos((b.rotation * Math.PI) / 180) < 0;
   return function label(
     value: string,
     x: number,
@@ -88,11 +91,11 @@ function labelWriter(
     color: string,
     size = 13,
     limit = Infinity,
-    seatNumber = false,
+    role?: "number" | "title",
   ) {
     if (skip || !value) return;
     // 普通块和分块共用数字字形，避免跨过缩放阈值时逐席生成文字纹理。
-    const digits = seatNumber && /^[0-9]+$/.test(value);
+    const digits = role === "number" && /^[0-9]+$/.test(value);
     const Label = digits ? BitmapText : Text;
     const t = new Label({
       text: value,
@@ -104,11 +107,13 @@ function labelWriter(
       },
       ...(digits ? {} : { resolution: 2 }),
     });
-    if (shouldFlipLabels(b) && Math.cos((b.rotation * Math.PI) / 180) < 0)
-      t.angle = 180;
+    if (flip) t.angle = 180;
     t.anchor.set(0.5);
     t.position.set(x, y);
-    if (t.width > limit) t.scale.set(Math.max(1, limit) / t.width);
+    const width = t.width;
+    if (width > limit) t.scale.set(Math.max(1, limit) / width);
+    if (sharpTitles && role === "title" && width <= 160 && t.height <= 28)
+      t.resolution = 3;
     group.addChild(t);
   };
 }
@@ -136,7 +141,7 @@ export function paintSeatNumbers(
       seatInk(color, theme?.seat?.labelColor),
       8,
       13,
-      true,
+      "number",
     );
   }
   return group;
@@ -162,6 +167,7 @@ export function paintShape(
     cy: number,
   ) => void,
   showRowLabels = true,
+  sharpTitles = false,
 ) {
   const { b, w, h, cy, list } = o;
   const seatSize = theme?.seat?.size ?? 14.8;
@@ -180,7 +186,13 @@ export function paintShape(
   const g = reuse
     ? (group.children[0] as Graphics).clear()
     : group.addChild(new Graphics());
-  const label = labelWriter(group, b, fontFamily, !!reuse || hideLabels);
+  const label = labelWriter(
+    group,
+    b,
+    fontFamily,
+    !!reuse || hideLabels,
+    sharpTitles,
+  );
   const colors = new Map(bands.map((v) => [v.id, v.color]));
   const color = b.tint ?? colors.get(b.band) ?? fallbackColor;
   const x = -b.w / 2,
@@ -200,8 +212,8 @@ export function paintShape(
     if (customEntity) {
       // Host took ownership of drawing this entity.
     } else if (outline) {
-      g.poly(outline.flatMap((p) => [p.x, p.y])).fill(b.color);
-      for (const h of holes ?? []) g.poly(h.flatMap((p) => [p.x, p.y])).cut();
+      g.poly(outline).fill(b.color);
+      for (const h of holes ?? []) g.poly(h).cut();
     } else if (b.objectType && b.objectType !== "platform") {
       const soft = b.objectType === "zone";
       g.roundRect(x, y, b.w, b.h, b.objectType === "panel" ? 0 : 4).fill({
@@ -216,6 +228,7 @@ export function paintShape(
         soft ? b.color : "#ffffff",
         Math.min(14, b.h - 4),
         b.w - 6,
+        "title",
       );
     } else if (b.name) {
       const arc = Math.min(20, b.h / 4);
@@ -228,41 +241,36 @@ export function paintShape(
       g.moveTo(x + 10, -y - arc - 8)
         .quadraticCurveTo(0, -y + arc - 8, -x - 10, -y - arc - 8)
         .stroke({ width: 2, color: "#75d9c8" });
-      label(b.name, 0, -4, "#ffffff", 17, b.w - 12);
+      label(b.name, 0, -4, "#ffffff", 17, b.w - 12, "title");
     } else g.roundRect(x, y, b.w, b.h, 3).fill(b.color);
   } else if (b.kind === "boundary") {
     const pts = polygonPoints(b);
     const holes = polygonHolePoints(b);
-    if (pts) g.poly(pts.flatMap((p) => [p.x, p.y]));
+    if (pts) g.poly(pts);
     else g.rect(x, y, b.w, b.h);
     g.fill({ color, alpha: 0.07 });
-    if (pts && holes?.length)
-      for (const h of holes) g.poly(h.flatMap((p) => [p.x, p.y])).cut();
-    if (pts) g.poly(pts.flatMap((p) => [p.x, p.y])).stroke({ color, width: 2 });
+    if (pts && holes) for (const h of holes) g.poly(h).cut();
+    if (pts) g.poly(pts).stroke({ color, width: 2 });
     else g.stroke({ color, width: 2 });
-    if (pts && holes?.length)
-      for (const h of holes)
-        g.poly(h.flatMap((p) => [p.x, p.y])).stroke({ color, width: 2 });
+    if (pts && holes)
+      for (const h of holes) g.poly(h).stroke({ color, width: 2 });
     label(b.name, 0, y - 10, color, 12, b.w);
   } else if (b.kind === "standing") {
     const isSelected = selection.has(b.id);
     const pts = polygonPoints(b);
     const holes = polygonHolePoints(b);
-    if (pts) g.poly(pts.flatMap((p) => [p.x, p.y]));
+    if (pts) g.poly(pts);
     else g.roundRect(x, y, b.w, b.h, 6);
     g.fill({ color, alpha: (isSelected ? 0.28 : 0.17) * (b.opacity ?? 1) });
-    if (pts && holes?.length)
-      for (const h of holes) g.poly(h.flatMap((p) => [p.x, p.y])).cut();
+    if (pts && holes) for (const h of holes) g.poly(h).cut();
     const strokeStyle = {
       color: isSelected ? selStroke : color,
       alpha: b.opacity ?? 1,
       width: isSelected ? 3 : 2,
     };
-    if (pts) g.poly(pts.flatMap((p) => [p.x, p.y])).stroke(strokeStyle);
+    if (pts) g.poly(pts).stroke(strokeStyle);
     else g.stroke(strokeStyle);
-    if (pts && holes?.length)
-      for (const h of holes)
-        g.poly(h.flatMap((p) => [p.x, p.y])).stroke(strokeStyle);
+    if (pts && holes) for (const h of holes) g.poly(h).stroke(strokeStyle);
     const pos = pts ? caption(pts, b.h) : { x: 0, y: 0, w: b.w };
     label(
       b.capacity === undefined
@@ -275,12 +283,13 @@ export function paintShape(
       theme?.standingLabelColor ?? "#203636",
       14,
       pos.w * 0.76,
+      "title",
     );
   } else if (b.kind === "text") {
     g.roundRect(x, y, b.w, b.h, 4)
       .fill({ color: b.color, alpha: 0.07 })
       .stroke({ color: b.color, width: 1, alpha: 0.45 });
-    label(b.name, 0, 0, b.color, b.fontSize || 14, b.w - 6);
+    label(b.name, 0, 0, b.color, b.fontSize || 14, b.w - 6, "title");
   } else if (b.kind === "table") {
     if (b.parts?.length) {
       for (const p of b.parts)
@@ -374,7 +383,7 @@ export function paintShape(
           seatInk(seatColor, theme?.seat?.labelColor),
           8,
           13,
-          true,
+          "number",
         );
     }
     if (s.note && !customSeat)
@@ -416,7 +425,7 @@ export function paintShape(
     (!o.chunk || o.chunk.last) &&
     (b.section || ((b.rows ?? 0) > 1 && (b.start !== 1 || !b.letters)))
   )
-    label(b.section || b.name, 0, cy + h / 2 + 16, "#496166", 13, w);
+    label(b.section || b.name, 0, cy + h / 2 + 16, "#496166", 13, w, "title");
   if (
     drawBlockSelection &&
     selection.has(b.id) &&

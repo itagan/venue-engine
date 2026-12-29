@@ -133,6 +133,8 @@ export interface ProjectRowRailOptions {
   /** 单排胶囊最小/最大屏幕高度（CSS px），默认 16 / 44 */
   minHeight?: number;
   maxHeight?: number;
+  /** 启用排号避让，并指定相邻胶囊的最小纵向间距（CSS px）。省略时返回全部投影。保留项的锚点不移动。 */
+  minGapPx?: number;
 }
 
 export interface ProjectedRowRailItem {
