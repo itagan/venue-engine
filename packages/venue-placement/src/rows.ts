@@ -39,11 +39,17 @@ export function canSplitGrid(b: Block) {
 function span(b: Block) {
   return (b.cols - 1 + aisleCuts(b).length) * b.gap;
 }
+function copyOverride(meta: Override): Override {
+  return {
+    ...meta,
+    ...(meta.tags !== undefined && { tags: meta.tags.slice() }),
+  };
+}
 function mapOverrides(b: Block, from: number, to: number, shift: number) {
   const mapped: Record<string, Override> = {};
   for (const [key, meta] of Object.entries(b.overrides)) {
     const [r, c] = key.split("-").map(Number);
-    if (c >= from && c < to) mapped[r + "-" + (c + shift)] = { ...meta };
+    if (c >= from && c < to) mapped[r + "-" + (c + shift)] = copyOverride(meta);
   }
   return mapped;
 }
@@ -299,7 +305,7 @@ export function splitRows(b: Block, after: number): Block[] {
             : { aisleBefore: old.aisleBefore }),
         };
         const meta = b.overrides[old.key] ?? {};
-        const next = { ...meta, fit };
+        const next = { ...copyOverride(meta), fit };
         if (meta.offset) {
           const delta = transform(
             { x: sign * meta.offset.x, y: meta.offset.y },
@@ -465,7 +471,7 @@ export function mergeCurved(a: Block, b: Block): Block {
           y: target.y - s.y,
           angle: sign * (angle > 180 ? angle - 360 : angle),
         };
-        const next: Override = { ...meta };
+        const next = copyOverride(meta);
         if (
           Math.hypot(correction.x, correction.y, correction.angle) > 1e-6 ||
           old.aisleBefore !== s.aisleBefore

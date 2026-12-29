@@ -118,6 +118,8 @@ export function projectDocument(
       accessible: s.accessible,
       companion: s.companion,
       note: s.hasNote,
+      ...(s.disabled !== undefined && { disabled: s.disabled }),
+      ...(s.tags !== undefined && { tags: Object.freeze(s.tags.slice()) }),
     });
   }
   for (const shape of entities.values())

@@ -12,6 +12,7 @@ import type {
   VenueSeat,
 } from "./scene";
 import { VenueError } from "./errors";
+import { validSeatAnnotations } from "./seat-annotations";
 import { isCustomParametricGenerator, isValidParametricSpec } from "./viewer";
 
 /** Maximum number of seats allowed for a single parametric entity rebuild. */
@@ -557,6 +558,7 @@ export function rebuildEntityFromParametric(
         : d.rowIndex + ":" + d.columnIndex;
     if (
       !d ||
+      !validSeatAnnotations(d) ||
       ![d.position?.x, d.position?.y, d.position?.z, d.rotation].every(
         Number.isFinite,
       ) ||
@@ -578,6 +580,10 @@ export function rebuildEntityFromParametric(
   const byAnchor = new Map<string, VenueSeat>();
   const byGridNoAnchor = new Map<string, VenueSeat>();
   for (const s of existingSeats) {
+    if (!validSeatAnnotations(s))
+      throw new VenueError("INVALID_ARGUMENT", "已有座位的禁用状态或标签无效", {
+        seatId: s.id,
+      });
     if (
       s.entityId !== entity.id ||
       s.floorId !== entity.floorId ||
@@ -653,6 +659,8 @@ export function rebuildEntityFromParametric(
     if (matched) {
       retained.push(matched.id);
       const keepRowLabel = Boolean(matched.customRowLabel);
+      const disabled = matched.disabled ?? draft.disabled;
+      const tags = matched.tags ?? draft.tags;
       seats.push({
         id: matched.id,
         entityId: entity.id,
@@ -672,6 +680,8 @@ export function rebuildEntityFromParametric(
         aisleBefore: draft.aisleBefore,
         styleId: matched.styleId ?? draft.styleId,
         hasNote: matched.hasNote ?? draft.hasNote,
+        ...(disabled !== undefined && { disabled }),
+        ...(tags !== undefined && { tags: tags.slice() }),
       });
     } else {
       const fallbackId = `${entity.id}:${draft.anchorId ?? `${draft.rowIndex ?? 0}-${draft.columnIndex ?? i}`}`;
@@ -706,6 +716,7 @@ export function rebuildEntityFromParametric(
       added.push(id);
       seats.push({
         ...draft,
+        ...(draft.tags !== undefined && { tags: draft.tags.slice() }),
         id,
         entityId: entity.id,
         floorId: entity.floorId,

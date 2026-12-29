@@ -50,6 +50,21 @@ H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 crea
 | 视觉通道写入与目标切换 | `/scene` 的 `createSceneSync` | 返回同步器，用确认快照重放标记、座位状态和覆盖层。 |
 | 有序 SSE 或 WebSocket 视觉状态 | `/scene` 的 `createVisualFeed` | 返回带作用域和修订的状态流，报告 `applied`、`stale` 或 `resync`。宿主负责把业务事件转换为完整视觉值。 |
 
+### 单席物理禁用和标签
+
+开发中的 0.45 支持在 `Plan` 的区块单席 `Override` 中写入 `disabled?: boolean` 和 `tags?: readonly string[]`。文档投影将它们传递给 `VenueSeat`，直接使用 `viewer.getSeat(id)` 或绘制钩子即可读取。标签区分大小写，保留输入顺序，要求非空白且不重复。可写 `disabled: false` 和 `tags: []` 清除对应设置。旧图省略字段时沿用原有行为。
+
+```ts
+const previous = editor.exportPlan().areas[0].blocks[0].overrides["0-2"];
+editor.execute([{
+  op: "overrides",
+  blockId,
+  changes: { "0-2": { ...previous, disabled: true, tags: ["maintenance"] } },
+}]);
+```
+
+`overrides` 命令会替换指定槽位的覆盖记录，需要保留其他字段时从原记录展开。禁用席保留 ID、位置、编号和几何，也可在编辑器中选中检查。查看器按原规则命中，宿主可按场景配置视觉提示及用户选座校验。应用负责解释标签、决定跨场次继承策略，以及验证售卖与预留操作。
+
 ### `createSceneSync` 的写入和恢复
 
 | 操作 | 输入、返回与异常 |

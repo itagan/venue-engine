@@ -41,7 +41,9 @@ export type SeatChangeField =
   | "styleId"
   | "entityId"
   | "floorId"
-  | "hasNote";
+  | "hasNote"
+  | "disabled"
+  | "tags";
 
 export interface SeatDiffEntry {
   seatId: string;
@@ -317,6 +319,8 @@ export function diffVenueDocuments(
     if (prev.floorId !== next.floorId) attrFields.push("floorId");
     if (Boolean(prev.hasNote) !== Boolean(next.hasNote))
       attrFields.push("hasNote");
+    if (prev.disabled !== next.disabled) attrFields.push("disabled");
+    if (!sameValue(prev.tags, next.tags)) attrFields.push("tags");
 
     const isProtected = protectedSeats.has(next.id);
     if (moveFields.length > 0) {

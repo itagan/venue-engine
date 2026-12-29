@@ -26,6 +26,10 @@ export interface VenueSeat {
   /** Optional stable anchor key used across parametric rebuilds. */
   anchorId?: string;
   hasNote?: boolean;
+  /** Physical seat unavailable for use. Its slot and identity remain present. */
+  disabled?: boolean;
+  /** Ordered, unique nonblank labels defined by the host. */
+  tags?: readonly string[];
 }
 export interface SpatialPolicy {
   /** Default true for physical objects. Independent of rendering or picking. */

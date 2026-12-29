@@ -1,5 +1,6 @@
 import { sameValue, snapshot } from "./plain-data";
 import { VenueError } from "./errors";
+import { validSeatAnnotations } from "./seat-annotations";
 import { sameRing, seatId, rowCount, geometry } from "@itagan/venue-placement";
 import { world, polygonPoints } from "@itagan/venue-geometry";
 import type { Plan } from "./index";
@@ -151,6 +152,8 @@ function projectBlock(
       customRowLabel: !!s.rowLabel,
       columnIndex: s.columnIndex,
       hasNote: !!s.note,
+      ...(s.disabled !== undefined && { disabled: s.disabled }),
+      ...(s.tags !== undefined && { tags: s.tags }),
     });
   }
   inputs.set(entity, snapshot(b));
@@ -509,6 +512,7 @@ function checkStructure(plan: Plan) {
               !v ||
               typeof v !== "object" ||
               Array.isArray(v) ||
+              !validSeatAnnotations(v) ||
               (v.band !== undefined && !bands.has(v.band)) ||
               (v.offset !== undefined &&
                 (!Number.isFinite(v.offset?.x) ||

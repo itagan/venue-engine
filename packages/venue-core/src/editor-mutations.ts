@@ -1,4 +1,5 @@
 import {
+  VenueError,
   inside,
   local,
   polygonPoints,
@@ -9,6 +10,7 @@ import {
   type Seat,
   type Shape,
 } from "@itagan/venue-model";
+import { validSeatAnnotations } from "@itagan/venue-model/seat-annotations";
 
 export function assignBlock(b: Block, id: string): void {
   b.band = id;
@@ -73,6 +75,8 @@ export function patchPickedSeats(
   picks: readonly { b: Block; s: Seat }[],
   change: Override,
 ): void {
+  if (!validSeatAnnotations(change))
+    throw new VenueError("INVALID_ARGUMENT", "座位禁用状态或标签无效");
   const patches = new Map<Block, Record<string, Override>>();
   for (const { s, b } of picks) {
     let patch = patches.get(b);
@@ -80,7 +84,11 @@ export function patchPickedSeats(
       patch = { ...b.overrides };
       patches.set(b, patch);
     }
-    patch[s.key] = { ...patch[s.key], ...change };
+    patch[s.key] = {
+      ...patch[s.key],
+      ...change,
+      ...(change.tags !== undefined && { tags: change.tags.slice() }),
+    };
   }
   patches.forEach((ov, b) => (b.overrides = ov));
 }

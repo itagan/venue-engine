@@ -29,6 +29,10 @@ export type Override = {
   companion?: boolean;
   note?: string;
   rowLabel?: string;
+  /** Physical seat unavailable for use. Its slot and identity remain present. */
+  disabled?: boolean;
+  /** Ordered, unique nonblank labels defined by the host. */
+  tags?: readonly string[];
 };
 export interface Block {
   id: string;
@@ -296,6 +300,8 @@ export function seats(b: Block) {
         num,
         band: meta.band || b.rowBands?.[r] || b.band,
         accessible: meta.accessible,
+        ...(meta.disabled !== undefined && { disabled: meta.disabled }),
+        ...(meta.tags !== undefined && { tags: meta.tags.slice() }),
       });
     }
     offset += n;

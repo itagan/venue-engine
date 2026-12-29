@@ -34,7 +34,7 @@ const doc = {
     { id: "r1", floorId: "f1", kind: "rows", name: "R1", position: { x: 0, y: 0, z: 0 }, rotation: 0, width: 2, depth: 2, height: 0.5 },
   ],
   seats: [
-    { id: "s1", floorId: "f1", entityId: "r1", position: { x: 0, y: 0, z: 0 }, rotation: 0, rowLabel: "1", seatLabel: "1", styleId: "vip", accessible: false, companion: false, aisleBefore: false },
+    { id: "s1", disabled: true, tags: ["fixture-only"], floorId: "f1", entityId: "r1", position: { x: 0, y: 0, z: 0 }, rotation: 0, rowLabel: "1", seatLabel: "1", styleId: "vip", accessible: false, companion: false, aisleBefore: false },
   ],
 };
 doc.floors.push({id:"f2", name:"F2", elevation:4});
@@ -58,6 +58,8 @@ const viewer = createPixiViewer(doc, {
   renderHooks: {
     drawSeat({ seat, graphics }) {
       customSeatCalls++;
+      if (seat.id === "s1" && (!seat.disabled || seat.tags?.[0] !== "fixture-only"))
+        throw Error("missing seat annotations in render hook");
       // Paint custom pure blue square overriding green VIP palette
       graphics.rect(seat.x - 10, seat.y - 10, 20, 20).fill("#0000ff");
       return true;
@@ -69,6 +71,8 @@ viewer.onDoubleClick((h) => dblHits.push(h));
 viewer.onContextMenu((h) => ctxHits.push(h));
 await viewer.mount(document.getElementById("host"));
 viewer.focusSeat("s1", { minScale: 2 });
+if (viewer.getSeat("s1")?.disabled !== true || viewer.getSeat("s1")?.tags?.[0] !== "fixture-only")
+  throw Error("missing projected seat annotations");
 const waitRaf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 await waitRaf();
 window.__custom = {

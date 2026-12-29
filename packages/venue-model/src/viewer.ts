@@ -1,4 +1,5 @@
 const validId = (id: unknown) => typeof id === "string" && !!id.trim();
+import { validSeatAnnotations } from "./seat-annotations";
 import type { Position3, VenueDocument, VenueSeat } from "./scene";
 import {
   isKnownEntityKind,
@@ -395,6 +396,13 @@ function inspectDocument(document: VenueDocument): SceneIssue | undefined {
         "座位身份、坐标或所属对象无效",
         typeof s?.id === "string" ? s.id : undefined,
       );
+    if (!validSeatAnnotations(s))
+      return issue(
+        "seat",
+        "seats[" + index + "]",
+        "座位禁用状态或标签无效",
+        s.id,
+      );
     if (s.anchorId !== undefined) {
       const keys = anchors.get(s.entityId) ?? new Set<string>();
       if (!validId(s.anchorId) || keys.has(s.anchorId))
@@ -460,9 +468,17 @@ export function createViewer(document: VenueDocument) {
   for (const s of document.seats) {
     index.set(
       s.id,
-      Object.isFrozen(s) && Object.isFrozen(s.position)
+      Object.isFrozen(s) &&
+        Object.isFrozen(s.position) &&
+        Object.isFrozen(s.tags)
         ? s
-        : Object.freeze({ ...s, position: Object.freeze({ ...s.position }) }),
+        : Object.freeze({
+            ...s,
+            position: Object.freeze({ ...s.position }),
+            ...(s.tags !== undefined && {
+              tags: Object.freeze(s.tags.slice()),
+            }),
+          }),
     );
   }
   let floorId = floors[0];

@@ -50,6 +50,8 @@ export interface DrawShape {
     tint?: string;
     opacity?: number;
     numberPitch?: number;
+    disabled?: boolean;
+    tags?: readonly string[];
     suppressNumber?: boolean;
     num: number | string;
     autoRow: string;

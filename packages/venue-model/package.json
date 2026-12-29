@@ -9,6 +9,7 @@
     "./markers": "./src/markers.ts",
     "./parametric": "./src/parametric.ts",
     "./viewer": "./src/viewer.ts",
+    "./seat-annotations": "./src/seat-annotations.ts",
     "./seat-state": "./src/seat-state.ts",
     "./scene-sync": "./src/scene-sync.ts"
   },
