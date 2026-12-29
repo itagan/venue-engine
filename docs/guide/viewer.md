@@ -533,6 +533,12 @@ viewer.patchAppearance({ theme: { rowLabelColor: "#c3d4df" } });
 
 开发中的 0.43 支持 `viewer.projectRowRail({ anchor: "viewport-left", minGapPx: 4 })`。传入非负有限值后，按屏幕 Y 从上到下保留与前一个胶囊至少相隔指定距离的排号，跳过完全离屏和重叠的项。单位为 CSS px，`0` 表示只禁止重叠。保留项的锚点、尺寸与世界坐标沿用原投影，同一 Y 坐标按原投影顺序决定先后。省略 `minGapPx` 时继续返回全部投影。左右分栏可分别调用。
 
+### 订阅渲染收敛
+
+开发中的 0.44 支持在 `createSceneViewer` 和 `createPixiViewer` 实例上调用 `viewer.onSettle(listener)`，返回取消订阅的函数。订阅可在挂载前注册。Viewer 成功提交空闲的一帧且没有待执行的重绘时通知一次。动画替换、手势停稳和分帧补绘都沿用 Viewer 的现有调度。订阅本身不触发重绘，销毁时清理订阅。
+
+事件表明 CPU 侧当前帧已完成提交。GPU 实际显示、像素读回和尚未加载的异步资源可由宿主单独观察。当前帧若仍处在概览级别，只要该级别的绘制已经完成，也会通知。需要帧数据时，可按原有方式启用诊断并在回调中读取 `getRenderDiagnostics()`。事件在诊断关闭时也可用。
+
 ### 查询局部座距
 
 开发中的 0.43 可通过 `createSceneViewer` 或 `createPixiViewer` 实例调用 `viewer.getSeatPitchMeters(seatId)`。结果是座位与同一区块、同行相邻列之间较短的水平距离，单位为米。过道、缺列和重复列号会断开相邻关系。孤座、未知 ID 和已销毁的查看器返回 `undefined`。可以在挂载前查询，也可以查询文档中的其他楼层。查看器基于创建时的几何快照，几何更换后查询新实例。

@@ -4,7 +4,8 @@ import { createFrameQueue } from "./frame";
 export function createViewerPipeline(
   compact: boolean,
   port: {
-    paint(): void;
+    /** Return true after submitting a frame with no active motion. */
+    paint(): boolean | undefined;
     afterPaint(): void;
     viewport(): void;
     resetInput(): void;
@@ -22,13 +23,15 @@ export function createViewerPipeline(
   };
   const restored = new Set<() => void>();
   const lost = new Set<() => void>();
+  let settled: Set<() => void> | null | undefined;
   let viewportDirty = false;
   let binding: AbortController | undefined;
   const queue = createFrameQueue(() => {
     const notify = viewportDirty;
     viewportDirty = false;
+    let idle;
     try {
-      port.paint();
+      idle = port.paint();
     } catch (error) {
       viewportDirty ||= notify;
       port.error(error);
@@ -43,6 +46,24 @@ export function createViewerPipeline(
     }
     if (binding && !state.lost) port.afterPaint();
     if (binding && !state.lost && notify) port.viewport();
+    if (
+      idle &&
+      settled?.size &&
+      binding &&
+      !state.lost &&
+      !queue.pending &&
+      !(compact && document.hidden)
+    ) {
+      for (const listener of [...settled]) {
+        if (!binding || state.lost) break;
+        if (!settled.has(listener)) continue;
+        try {
+          listener();
+        } catch (error) {
+          port.error(error);
+        }
+      }
+    }
   });
   function redraw(notify = false) {
     viewportDirty ||= notify;
@@ -95,12 +116,22 @@ export function createViewerPipeline(
     attach,
     lost,
     restored,
+    onSettle(listener: () => void) {
+      if (settled === null) return () => {};
+      const listeners = (settled ??= new Set());
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
     destroy() {
       binding?.abort();
       binding = undefined;
       queue.destroy();
       lost.clear();
       restored.clear();
+      settled?.clear();
+      settled = null;
     },
   };
 }

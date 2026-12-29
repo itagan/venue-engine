@@ -302,7 +302,7 @@ export function createPixiViewer(
       layers.invalidate();
     },
   });
-  const { redraw, state } = pipeline;
+  const { redraw, state, onSettle } = pipeline;
   const events = createViewerEvents(pipeline.lost, pipeline.restored);
 
   let pointers: ReturnType<typeof bindPointers> | undefined;
@@ -509,6 +509,7 @@ export function createPixiViewer(
           drawRoutes: drawViewerRoutes,
           screenOverlay: options.screenOverlay,
         }));
+      return !moving;
     }
   }
 
@@ -763,6 +764,8 @@ export function createPixiViewer(
       return customLayer;
     },
     onViewportChange: events.onViewportChange,
+    /** Reports a successful idle CPU frame with no queued redraw. */
+    onSettle,
     onContextRestored: events.onContextRestored,
     onContextLost: events.onContextLost,
     onRenderError: events.onRenderError,

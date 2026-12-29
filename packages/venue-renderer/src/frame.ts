@@ -7,6 +7,9 @@ export function createFrameQueue(paint: () => void) {
     id = undefined;
   }
   return {
+    get pending() {
+      return id !== undefined;
+    },
     request() {
       if (disposed || id !== undefined) return;
       id = requestAnimationFrame(() => {

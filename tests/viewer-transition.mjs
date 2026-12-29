@@ -323,6 +323,115 @@ try {
       }
     }
   }
+  if (!process.env.VENUE_DIST && !compare && !centerOnly) {
+    const settlements = await page.evaluate(async () => {
+      const { block, toVenueDocument, createSceneViewer } = window.sdk;
+      const frame = () => new Promise(requestAnimationFrame);
+      const host = document.querySelector("main");
+      const results = [];
+      for (const n of [2000, 10000, 60000]) {
+        const blocks = Array.from({ length: n / 500 }, (_, i) =>
+          block("rows", "B" + i, (i % 5) * 560, Math.floor(i / 5) * 520, "a", {
+            id: "b" + i,
+            seatNamespace: "s" + i,
+            rows: 20,
+            cols: 25,
+            gap: 20,
+            step: 22,
+          }),
+        );
+        const doc = toVenueDocument({
+          version: 1,
+          id: "settle",
+          name: "Settle",
+          metersPerUnit: 0.03,
+          bands: [{ id: "a", name: "A", color: "#10b981" }],
+          areas: [{ id: "f", name: "F", elevation: 0, blocks }],
+        });
+        const diagnostics = n !== 10000;
+        const v = createSceneViewer(doc, {
+          profile: "compact",
+          diagnostics,
+          lod: { seatLabelPolicy: "settle", detailLabelMinScale: 1.65 },
+        });
+        const events = [];
+        const cancel = v.onSettle(() =>
+          events.push({
+            time: performance.now(),
+            scale: v.getViewportMetrics().scale,
+            diagnostics: v.getRenderDiagnostics(),
+          }),
+        );
+        async function waitForSignal() {
+          for (let i = 0; i < 180 && !events.length; i++) await frame();
+          if (!events.length) throw Error("missing settle event for " + n);
+        }
+        try {
+          await v.mount(host);
+          await waitForSignal();
+          if (diagnostics && events[0].diagnostics?.detailMode !== "overview")
+            throw Error("overview did not settle for " + n);
+          events.length = 0;
+
+          let superseded = 0;
+          v.focusSeat(doc.seats[500].id, {
+            minScale: 3,
+            durationMs: 240,
+            onComplete: () => superseded++,
+          });
+          await frame();
+          await frame();
+          let tweenCompletedAt;
+          v.focusSeat(doc.seats[600].id, {
+            minScale: 3.2,
+            durationMs: 120,
+            onComplete: () => {
+              tweenCompletedAt = performance.now();
+            },
+          });
+          await waitForSignal();
+          const signal = events[0];
+          for (let i = 0; i < 8; i++) await frame();
+          if (
+            superseded ||
+            tweenCompletedAt === undefined ||
+            signal.time < tweenCompletedAt ||
+            events.length !== 1 ||
+            Math.abs(signal.scale - 3.2) > 1e-8
+          )
+            throw Error(
+              "unexpected settle timing for " +
+                n +
+                ": " +
+                JSON.stringify(events),
+            );
+          if (
+            diagnostics &&
+            (signal.diagnostics?.pendingChunks !== 0 ||
+              signal.diagnostics.seatLabels !== "visible")
+          )
+            throw Error("reported unfinished detail for " + n);
+          if (!diagnostics && signal.diagnostics)
+            throw Error("observer enabled diagnostics");
+          results.push({
+            n,
+            afterTweenMs: signal.time - tweenCompletedAt,
+            events: events.length,
+          });
+          cancel();
+          v.invalidate();
+          await frame();
+          await frame();
+          if (events.length !== 1)
+            throw Error("subscription survived cancellation");
+        } finally {
+          v.destroy();
+        }
+      }
+      return results;
+    });
+    console.log("viewer settle", JSON.stringify(settlements));
+  }
   const sizes = centerOnly
     ? []
     : diagnosticPairs
