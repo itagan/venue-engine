@@ -15,16 +15,25 @@ function median(values) {
 // must still be confirmed from the operator's run log.
 export function compareDevice(...reports) {
   assert([2, 4].includes(reports.length), "需要一对或两对报告");
-  const current = reports[0].version === "0.41.0";
+  const baselineVersion = reports[0].version;
+  const stable = /^0\.([1-9]\d*)\.(0|[1-9]\d*)$/.exec(baselineVersion);
+  assert(stable && +stable[1] >= 40, "需要 0.40 及以上的稳定版对照");
+  const [, minor, patch] = stable;
+  const current = +minor >= 41;
+  if (!current) assert.equal(baselineVersion, "0.40.0");
   const stamps = new Set();
   let context;
   const samples = reports.map(({ schema, version, results }, index) => {
     assert.equal(schema, 1);
-    if (index % 2 === 0) assert.equal(version, current ? "0.41.0" : "0.40.0");
+    if (index % 2 === 0) assert.equal(version, baselineVersion);
     else {
-      assert.match(
-        version,
-        current ? /^0\.42\.0(?:-[\w.-]+)?$/ : /^0\.41\.0(?:-[\w.-]+)?$/,
+      const next = /^0\.([1-9]\d*)\.(0|[1-9]\d*)(?:-[\w.-]+)?$/.exec(version);
+      assert(next, "候选版本无效");
+      assert(
+        current
+          ? +next[1] > +minor || (next[1] === minor && +next[2] > +patch)
+          : next[1] === "41" && next[2] === "0",
+        "候选版本与对照版本不匹配",
       );
       assert.equal(version, reports[1].version);
     }

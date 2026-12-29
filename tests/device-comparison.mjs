@@ -121,3 +121,19 @@ for (const [scale, field, expected] of [
     if (row.config.scale === scale) row.transition.labelProbe[field] *= 1.15;
   assert.deepEqual(compareDevice(base(), candidate).rounds[0].over, [expected]);
 }
+
+// The current report schema is shared by successive SDK lines.
+for (const version of ["0.43.0-rc.1", "0.44.0-rc.1", "0.45.0-rc.1"]) {
+  assert.equal(compareDevice(report("0.42.0"), report(version)).status, "pass");
+}
+assert.equal(compareDevice(report("0.43.0"), report("0.43.1")).status, "pass");
+assert.throws(() => compareDevice(report("0.44.0"), report("0.43.0")));
+assert.throws(() => compareDevice(report("0.42.0"), report("0.42.0-rc.1")));
+assert.throws(() =>
+  compareDevice(
+    report("0.42.0"),
+    report("0.43.0-rc.1"),
+    report("0.42.0"),
+    report("0.44.0-rc.1"),
+  ),
+);
