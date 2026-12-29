@@ -28,7 +28,9 @@ export function visitDiff<T extends object | string>(
   // Equal sizes alone cannot rule out a delete + insert. When every key
   // was present, a full refresh needs no second scan over the old snapshot.
   let removals = previous.size !== next.size;
-  for (const [id, value] of next) {
+  // Iterate keys to avoid a temporary entry tuple per seat in large snapshots.
+  for (const id of next.keys()) {
+    const value = next.get(id)!;
     const old = previous.get(id);
     if (old === undefined) removals = true;
     if (old === undefined || !same(old, value)) emit(id, value);
