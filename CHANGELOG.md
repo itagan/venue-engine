@@ -2,6 +2,13 @@
 
 本文档记录 `@itagan/venue-engine` 与 `@itagan/venue-three` 各轮迭代的核心变更。历史评审与验证报告保留在 `reviews/` 目录中，原始性能采样见 `reviews/sdk-*-metrics.json`。`*-local.0` 版本均为本地验证版本，未发布至 npm；`0.11.0-alpha.0` 为已发布的首个预发布版本（dist-tag `alpha`）。
 
+## [0.47.0-rc.3]
+
+本地候选版，三个包同步安装。场馆数据格式与 RC.2 一致。
+
+- 二维 Viewer、场景编辑器、VenueEditor 与受控对象编辑器共用 `registerLayer()`、`setLayerVisible()` 和 `layerOrder()`。现有世界层调用保持兼容。
+- `space: "screen"` 支持基于 CSS 像素的背景和前景。固定内容随画布尺寸和楼层更新，平移或缩放时复用已有节点。宿主可按层主动刷新和释放资源。
+
 ## [0.47.0-rc.2]
 
 本地候选版，三个包同步安装。保留 RC.1 的文档格式和稳定 ID，无需迁移场馆数据。
