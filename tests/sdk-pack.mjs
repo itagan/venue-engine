@@ -528,7 +528,29 @@ try {
  renderer.render(scene,camera);
  if(adapter.projectText(camera,128,128)[0]?.text!=="Entry"||adapter.projectMarkers(camera,128,128)[0]?.id!=="here")throw Error("3D projection failed");
  if(renderer.info.render.calls<2)throw Error("3D scene blank");
- adapter.dispose();renderer.dispose();
+ adapter.dispose();
+ // Read real WebGL output for an alpha-only patch and its reset.
+ const chairs=createThreeVenue({...raw,entities:[{...raw.entities[0],kind:"rows",rotation:0}],
+   seats:[{...doc.seats[0],id:"chair",floorId:"f",entityId:"zone",position:origin,rotation:0,disabled:true}]},
+   {theme:{seat:{disabled:{color:"#ff0000"}}}});
+ scene.add(chairs.group);
+ camera.position.set(0,2.5,0.01);camera.lookAt(0,1,0);
+ const gl=renderer.getContext(),pixel=new Uint8Array(4);
+ function sampleChair(){
+   renderer.render(scene,camera);
+   if(renderer.info.render.calls!==1)throw Error("unexpected chair batches");
+   gl.readPixels(64,64,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+   return pixel[0];
+ }
+ const red=sampleChair();
+ chairs.patch([["chair",{alpha:0.5}]]);
+ const half=sampleChair();
+ chairs.patch([["chair",{alpha:0}]]);
+ const clear=sampleChair();
+ chairs.patch([["chair",null]]);
+ if(red!==255||Math.abs(half-128)>2||clear!==0||sampleChair()!==red)
+   throw Error("3D alpha pixels "+[red,half,clear]);
+ chairs.dispose();renderer.dispose();
  const zone=createPixiViewer(raw);
  await zone.mount(container);
  if(zone.pick({clientX:rect.left+320,clientY:rect.top+240})!=="zone")throw Error("standalone document failed");

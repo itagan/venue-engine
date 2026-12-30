@@ -24,7 +24,7 @@
     "packages/venue-three/dist/editor.d.ts": "ab94b98b262bc43734753a3003f7ae2ccf34f8c0d2c725720786fb57fd216c39",
     "packages/venue-three/dist/geometry.d.ts": "1be9b5b921d1d338e2ef2854362352710bc9b53821c68e8e9116da63e28a054c",
     "packages/venue-three/dist/handles.d.ts": "05d66d47081f3f349d3c9ae14fb020958bd77f935457c76426b729b581360fa1",
-    "packages/venue-three/dist/index.d.ts": "86fef6bb26196349bb20442dac8e5416ec3278d11e73afe7892354c47f071dd6",
+    "packages/venue-three/dist/index.d.ts": "7882e0270bd76022de5fc437470211f96f88eb47a8b86d749445da2f19d65cdf",
     "packages/venue-three/dist/mount.d.ts": "ec2070b702f58dcac688485531ae9d71c6a938385d294115b52a7dcf1338f108",
     "packages/venue-three/dist/room-shell.d.ts": "c7aed078df359fd1e404ac8628b6a069b7a362f1deb8237eb29637af6811102b"
   },
