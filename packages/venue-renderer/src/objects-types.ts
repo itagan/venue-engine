@@ -34,6 +34,8 @@ export type ObjectEditorOptions = GeometryChecks & {
   commit: (intent: ObjectIntent) => void;
   /** CPU time through Pixi command submission, not GPU presentation. */
   onProject?: () => void;
+  /** Custom layer drawing errors. */
+  onError?: (error: unknown) => void;
   onRender?: (durationMs: number, dragging: boolean) => void;
   /**
    * Fired after initial mount completes whenever the camera viewport

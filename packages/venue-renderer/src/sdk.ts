@@ -42,6 +42,15 @@ import type {
   ViewerRenderHooks,
   ViewerTheme,
 } from "./theme";
+export type {
+  WorldLayerOptions,
+  WorldLayerFrame,
+  LayerOptions,
+  LayerHandle,
+  RegisterLayer,
+  ScreenLayerFrame,
+  ScreenLayerOptions,
+} from "./viewer-layers";
 import type { LayerVisibility } from "./viewer-layers";
 export type {
   EntityRenderContext,
@@ -81,7 +90,7 @@ export type { Plan, Layout, Tool };
 
 import type { FanSection } from "@itagan/venue-core";
 export type { FanSection };
-// This facade deliberately returns snapshots, never reactive state or Pixi nodes.
+// Document data remains snapshot-based. Only host-owned custom layers expose a container.
 export class VenueEditor {
   private readonly core;
   private readonly scene;
@@ -107,7 +116,7 @@ export class VenueEditor {
     >;
     /** 手势点击容差配置 */
     gesture?: ViewerGestureOptions;
-    /** 图层显隐配置（支持 venue / overlays） */
+    /** 编辑器内置覆盖层显隐配置（overlays） */
     layers?: LayerVisibility;
     /** 自定义默认块名前缀，覆盖 `make()` 的中性英文默认名 */
     defaultBlockNames?: Partial<Record<Kind, string>>;
@@ -138,6 +147,7 @@ export class VenueEditor {
       renderHooks,
       onError: options.onError,
     });
+    this.registerLayer = this.scene.registerLayer;
     this.ready = this.scene.mount(options.container).then(() => {
       if (!this.disposed && !this.scene.ready.value)
         throw new VenueError("CONFLICT", this.scene.tooltip.value);
@@ -199,6 +209,13 @@ export class VenueEditor {
   }
   get toolkit() {
     return this.scene.toolkit;
+  }
+  readonly registerLayer: import("./viewer-layers").RegisterLayer;
+  setLayerVisible(id: string, visible: boolean) {
+    this.scene.setLayerVisible(id, visible);
+  }
+  layerOrder() {
+    return this.scene.layerOrder();
   }
   projectTextLabels(options?: import("./text").TextProjectionOptions) {
     return this.scene.projectTextLabels(options);

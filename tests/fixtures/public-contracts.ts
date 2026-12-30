@@ -52,6 +52,19 @@ for (const surface of [
   createPixiViewer(doc, labels),
   createScene(createEditor(plan), labels),
 ]) {
+  const fixed = surface.registerLayer("fixed", {
+    space: "screen",
+    draw(layer, frame) {
+      layer.x = frame.width - 20;
+    },
+  });
+  surface.registerLayer("plan", {
+    draw(layer, frame) {
+      layer.x = frame.toDraw(1, 0).x;
+    },
+  });
+  surface.setLayerVisible("fixed", false);
+  fixed.dispose();
   const stop = surface.onTextChange(() => {
     const items: readonly ProjectedText[] = surface.projectTextLabels({
       roles: ["section"],

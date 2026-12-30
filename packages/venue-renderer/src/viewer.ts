@@ -30,9 +30,14 @@ export type {
   MarkerViewport,
   SceneTarget,
 } from "@itagan/venue-model/markers";
-import { createViewerLayers, type LayerVisibility } from "./viewer-layers";
+import { createSceneLayers, type LayerVisibility } from "./viewer-layers";
 export type {
   LayerVisibility,
+  LayerOptions,
+  LayerHandle,
+  RegisterLayer,
+  ScreenLayerFrame,
+  ScreenLayerOptions,
   WorldLayerOptions,
   WorldLayerFrame,
 } from "./viewer-layers";
@@ -361,7 +366,7 @@ export function createPixiViewer(
     ...(options.showFeatures === false ? { features: false } : {}),
     ...options.layers,
   };
-  const layers = createViewerLayers(
+  const layers = createSceneLayers(
     {
       underlay: options.screenOverlay?.background
         ? [options.screenOverlay.background]
@@ -376,7 +381,8 @@ export function createPixiViewer(
     },
     initialLayerVisibility,
     redraw,
-    metersPerUnit,
+    () => metersPerUnit,
+    events.emitError,
   );
 
   let retryStyle: Set<string> | undefined;

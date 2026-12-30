@@ -5,7 +5,7 @@ import type { CameraContainer } from "./camera";
 import type { DrawShape, Palette } from "./shape";
 import type { ViewerLabels, ViewerRenderHooks, ViewerTheme } from "./theme";
 import type { createViewerCache } from "./viewer-cache";
-import type { createViewerLayers } from "./viewer-layers";
+import type { createSceneLayers } from "./viewer-layers";
 import type {
   createOverlayTiles,
   drawViewerGrid,
@@ -71,7 +71,7 @@ export interface ViewerFrameContext {
   routeLayer: Graphics;
   overlayLayer: Container;
   overlays: ReturnType<typeof createOverlayTiles>;
-  layers: ReturnType<typeof createViewerLayers>;
+  layers: ReturnType<typeof createSceneLayers>;
   showGrid: boolean;
   routes: ReadonlyMap<string, RouteOverlay[]>;
   routeVersion: number;
@@ -275,16 +275,18 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
       ctx.lodOverlayLabelMinScale,
       (ctx.overlayLabelMode ?? "canvas") === "canvas",
     );
-  const frame: MarkerViewport = {
-    floorId: floor,
-    originX: view.x,
-    originY: view.y,
-    scale,
-    width: app.screen.width,
-    height: app.screen.height,
-  };
-  ctx.layers.draw(frame);
-  ctx.screenOverlay?.draw(frame, app.canvas);
+  ctx.layers.draw(floor, app.screen);
+  ctx.screenOverlay?.draw(
+    {
+      floorId: floor,
+      originX: view.x,
+      originY: view.y,
+      scale,
+      width: app.screen.width,
+      height: app.screen.height,
+    },
+    app.canvas,
+  );
   app.render();
   if (diagnostics) {
     const metrics = diagnostics.detail;

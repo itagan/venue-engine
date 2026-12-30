@@ -32,6 +32,11 @@ export type { CacheBudget } from "./cache-budget";
 import { validateLayers } from "./viewer-layers";
 export type {
   LayerVisibility,
+  LayerOptions,
+  LayerHandle,
+  RegisterLayer,
+  ScreenLayerFrame,
+  ScreenLayerOptions,
   WorldLayerOptions,
   WorldLayerFrame,
 } from "./viewer-layers";

@@ -46,9 +46,13 @@ try {
   await page.goto(server.resolvedUrls.local[0]);
   await page.waitForFunction(() => !!window.sdk);
   for (const count of [2000, 50000, 100000]) {
-    for (const custom of process.env.VENUE_DIST ? [false] : [false, true]) {
+    const modes = process.env.VENUE_DIST
+      ? ["default"]
+      : ["default", "text", "layers"];
+    for (const mode of modes) {
       const sample = await page.evaluate(
-        async ({ count, custom }) => {
+        async ({ count, mode }) => {
+          const custom = mode === "text";
           const { block, toVenueDocument, createSceneViewer } = window.sdk;
           const frame = () => new Promise(requestAnimationFrame);
           const blocks = Array.from({ length: count / 500 }, (_, i) =>
@@ -91,6 +95,24 @@ try {
               },
             }),
           });
+          let world = 0,
+            screen = 0;
+          if (mode === "layers") {
+            v.registerLayer("pattern", {
+              before: "underlay",
+              draw(node, f) {
+                world++;
+                node.x = f.toDraw(1, 1).x;
+              },
+            });
+            v.registerLayer("fixed", {
+              space: "screen",
+              draw(node, f) {
+                screen++;
+                node.y = f.height - 24;
+              },
+            });
+          }
           try {
             await v.mount(document.querySelector("main"));
             await frame();
@@ -111,6 +133,7 @@ try {
               sample().pendingChunks ||
               sample().seatLabels !== "visible"
             );
+            const initialWorld = world;
             const timings = [];
             for (let i = 0; i < 20; i++) {
               v.panBy(i % 2 ? 3 : -3, 0);
@@ -132,9 +155,18 @@ try {
               )
                 throw Error(JSON.stringify({ calls, before, count }));
             }
+            if (
+              mode === "layers" &&
+              (screen !== 1 ||
+                world <= initialWorld ||
+                world - initialWorld > 20)
+            )
+              throw Error(JSON.stringify({ screen, world, initialWorld }));
             return {
               count,
-              custom,
+              mode,
+              screen,
+              worldPan: world - initialWorld,
               mountMs,
               frames,
               p95Cpu: timings.sort((a, b) => a - b)[18],
@@ -146,7 +178,7 @@ try {
             v.destroy();
           }
         },
-        { count, custom },
+        { count, mode },
       );
       console.log(JSON.stringify(sample));
     }

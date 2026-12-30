@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`CacheBudget`、`Cell`、`Editor`、`EditorChangeKind`、`EditorChangeSet`、`EditorChangeSource`、`EditorTool`、`EditorTransaction`、`EntityRegistry`、`EntityRenderContext`、`EntitySpec`、`FanSection`、`LayerVisibility`、`Layout`、`Plan`、`ProjectedText`、`ResolveToolDescriptorsOptions`、`SavePointToken`、`StateFactory`、`TextFormatter`、`TextInput`、`TextInvalidation`、`TextProjectionOptions`、`TextRole`、`TextStyle`、`Tool`、`ToolDescriptor`、`ToolGroup`、`ToolPoint`、`ViewerCameraOptions`、`ViewerGestureOptions`、`ViewerLabels`、`ViewerLodOptions`、`ViewerRenderHooks`、`ViewerTheme`
+`CacheBudget`、`Cell`、`Editor`、`EditorChangeKind`、`EditorChangeSet`、`EditorChangeSource`、`EditorTool`、`EditorTransaction`、`EntityRegistry`、`EntityRenderContext`、`EntitySpec`、`FanSection`、`LayerHandle`、`LayerOptions`、`LayerVisibility`、`Layout`、`Plan`、`ProjectedText`、`RegisterLayer`、`ResolveToolDescriptorsOptions`、`SavePointToken`、`ScreenLayerFrame`、`ScreenLayerOptions`、`StateFactory`、`TextFormatter`、`TextInput`、`TextInvalidation`、`TextProjectionOptions`、`TextRole`、`TextStyle`、`Tool`、`ToolDescriptor`、`ToolGroup`、`ToolPoint`、`ViewerCameraOptions`、`ViewerGestureOptions`、`ViewerLabels`、`ViewerLodOptions`、`ViewerRenderHooks`、`ViewerTheme`、`WorldLayerFrame`、`WorldLayerOptions`
 
 ## 完整声明
 

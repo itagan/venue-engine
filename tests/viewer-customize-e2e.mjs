@@ -5,15 +5,23 @@
 //   - onBeforePick returning false blocks onPick
 //   - onDoubleClick & onContextMenu hit payloads
 //   - getCustomLayer() returns a mounted Pixi Container
+import { checkSceneLayers } from "./scene-layers.mjs";
 import { checkTextLabels } from "./text-labels.mjs";
 import assert from "node:assert/strict";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  symlinkSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "venue-customize-e2e-")));
+symlinkSync(resolve("node_modules"), join(tmp, "node_modules"), "junction");
 const viewerEntry = resolve("packages/venue-engine/dist/viewer.js");
 
 writeFileSync(
@@ -22,7 +30,8 @@ writeFileSync(
 );
 writeFileSync(
   join(tmp, "main.js"),
-  `import { createPixiViewer } from ${JSON.stringify("/@fs" + viewerEntry)};
+  `import {Graphics} from "pixi.js";
+import { createPixiViewer } from ${JSON.stringify("/@fs" + viewerEntry)};
 import {createSceneViewer,resolveSceneConfig} from ${JSON.stringify("/@fs" + resolve("packages/venue-engine/dist/profiles.js"))};
 const doc = {
   schemaVersion: 2,
@@ -77,7 +86,7 @@ if (viewer.getSeat("s1")?.disabled !== true || viewer.getSeat("s1")?.tags?.[0] !
 const waitRaf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 await waitRaf();
 window.__custom = {
-  doc,createPixiViewer,createSceneViewer,resolveSceneConfig,
+  Graphics,doc,createPixiViewer,createSceneViewer,resolveSceneConfig,
   viewer, picked, dblHits, ctxHits,
   getCustomSeatCalls: () => customSeatCalls,
   setBlockPick: (v) => { blockPick = v; },
@@ -1149,6 +1158,7 @@ try {
     return result;
   });
   await checkTextLabels(labelsPage);
+  await checkSceneLayers(labelsPage);
   await labelsPage.close();
   console.log("label sampling", JSON.stringify(densities));
   for (const { budget, bytes, samples, companion } of densities) {

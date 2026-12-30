@@ -35,7 +35,7 @@ import type {
   ViewerRenderHooks,
   ViewerTheme,
 } from "./theme";
-import type { LayerVisibility } from "./viewer-layers";
+import { createSceneLayers, type LayerVisibility } from "./viewer-layers";
 import { mergeViewerTheme } from "./theme";
 export type { EntityRenderContext, ViewerRenderHooks };
 
@@ -88,12 +88,12 @@ export function createScene(
   const { shapes, preview, chosen, plan } = ed;
   const layer = new Container(),
     overlay = new Graphics();
-  const showOverlayLayer = options?.layers?.overlays !== false;
+
   const showRowLabels = options?.lod?.showRowLabels ?? true;
   const lodOverviewMinSeats = options?.lod?.overviewMinSeats ?? 2000;
   const lodOverviewMaxScale = options?.lod?.overviewMaxScale ?? 0.42;
   const lodDetailLabelMinScale = options?.lod?.detailLabelMinScale ?? 1.65;
-  overlay.visible = showOverlayLayer;
+
   const limits = cacheLimits(false, options?.cacheBudget);
   const painted = createLayer(
     layer,
@@ -207,7 +207,7 @@ export function createScene(
     const { hovered, cursor, drag, draft } = input;
     overlay.clear();
     const line = input.measurement.value;
-    measureText.visible = showOverlayLayer && !!line;
+    measureText.visible = !!line;
     if (line) {
       const { from, to, meters } = line,
         px = 1 / view.scale.x;
@@ -419,10 +419,20 @@ export function createScene(
         .fill({ color: "#008876", alpha: 0.1 })
         .stroke({ width: 1.5 / view.scale.x, color: "#076e66" });
     }
+    layers.draw(ed.area.value.id, app.screen);
     app.render();
     text.commit(ed.area.value.id);
   }
-  const queue = editorFrames(draw, cancel);
+  const layers = createSceneLayers(
+    { venue: [overview.sprite, layer], overlays: [overlay, measureText] },
+    options?.layers ?? {},
+    () => {
+      if (ready.value) redraw();
+    },
+    () => plan.value.metersPerUnit,
+    options?.onError,
+  );
+  const queue = editorFrames(draw, cancel, layers.invalidate);
   function redraw() {
     queue.request();
   }
@@ -520,7 +530,7 @@ export function createScene(
       toolsPort.attach(canvas);
       view = new CameraContainer();
       app.stage.addChild(view);
-      view.addChild(overview.sprite, layer, overlay, measureText);
+      layers.attach(view);
       if (options?.camera?.wheel !== false) {
         view.wheel(canvas, {
           trackpadPinch: options?.camera?.trackpadPinch !== false,
@@ -578,6 +588,7 @@ export function createScene(
     cancel();
     closed = true;
     text.dispose();
+    layers.destroy();
     observer?.disconnect();
     toolsPort.destroy();
     queue.destroy();
@@ -596,6 +607,7 @@ export function createScene(
   }
   return {
     ...text.api,
+    ...layers.api,
     toolkit: toolsPort.api,
     /** Merge appearance settings without changing the drawing or its history. */
     setTheme(next: ViewerTheme) {

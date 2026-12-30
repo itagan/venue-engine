@@ -340,7 +340,7 @@ const off = viewer.onPickFeature((featureId, role) => {
 
 ### 世界图层与自定义绘制
 
-2D 查看器按 underlay、grid、venue、routes、custom、overlays 从后往前绘制，屏幕标记始终在世界层上方。venue 包含概览、细节和选中反馈，不能单独隐藏。文档内实体继续按自身图层的 zIndex 排序。grid 配置控制网格生成，layers.grid 控制该层是否展示。
+[世界与屏幕自绘层](./label-design)覆盖 Viewer 和编辑器。2D 查看器的世界层按 underlay、grid、room、features、venue、routes、custom、overlays 从后往前绘制，屏幕标记始终在世界层上方。venue 包含概览、细节和选中反馈，不能单独隐藏。文档内实体继续按自身图层的 zIndex 排序。grid 配置控制网格生成，layers.grid 控制该层是否展示。
 
 ```ts
 const aisles = viewer.registerLayer("aisles", {
@@ -354,7 +354,7 @@ viewer.setLayerVisible("routes", false);
 aisles.invalidate();
 ```
 
-可在挂载前或挂载后注册。同一插入点按注册顺序绘制，默认插在 overlays 前。用 `viewer.layerOrder()` 检查顺序。图层采用绘图单位，米制坐标需除以 metersPerUnit。通过返回的 container 持有 Pixi 子节点，draw 仅在初次绘制、视口变化、重新显示、上下文恢复或调用该图层 invalidate 时触发。业务数据变化后主动调用 invalidate。注销时调用 `aisles.dispose()`，查看器销毁时自动清理子节点，外部纹理由宿主管理。自定义图层不拦截命中。交互标记请使用 setMarkers。
+可在挂载前或挂载后注册。同一插入点按注册顺序绘制，世界层默认插在 overlays 前。用 `viewer.layerOrder()` 检查顺序。世界层采用绘图单位，米制坐标需除以 metersPerUnit。通过返回的 container 持有 Pixi 子节点，draw 仅在初次绘制、视口变化、重新显示、上下文恢复或调用该图层 invalidate 时触发。业务数据变化后主动调用 invalidate。注销时调用 `aisles.dispose()`，查看器销毁时自动清理子节点，外部纹理由宿主管理。自定义图层不拦截命中。交互标记请使用 setMarkers。
 
 场景预设的 layers 和 patchAppearance 支持控制内置辅助层的显隐。隐藏 overlays 会同步隐藏 projectLabels 中的座位覆盖标签，保留逻辑记录。局部视口按世界瓦片查询，静止期间只重绘变动瓦片。隐藏图层不会自动释放所有资源，需要移除底图资源时传入空的图片集合。
 
@@ -548,7 +548,7 @@ viewer.patchAppearance({ theme: { rowLabelColor: "#c3d4df" } });
 
 ### 自定义图层的坐标和线宽
 
-SDK 为 `registerLayer` 的 `draw(layer, frame)` 提供 `frame.metersPerUnit`、`frame.toDraw(xMeters, zMeters)` 和 `frame.worldStrokeWidth(cssPixels)`。坐标换算结果可以直接交给图层容器。线宽按当前相机倍率换算，画布分辨率由渲染器独立处理。图层仍由宿主决定绘制内容，Viewer 管理图层容器的生命周期。
+SDK 为世界层 `registerLayer` 的 `draw(layer, frame)` 提供 `frame.metersPerUnit`、`frame.toDraw(xMeters, zMeters)` 和 `frame.worldStrokeWidth(cssPixels)`。坐标换算结果可以直接交给图层容器。线宽按当前相机倍率换算，画布分辨率由渲染器独立处理。图层仍由宿主决定绘制内容，Viewer 管理图层容器的生命周期。
 
 ### 查询局部座距
 

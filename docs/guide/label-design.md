@@ -1,38 +1,66 @@
 # 二维图层与文字自绘
 
-**0.47.0-rc.2 本地候选 · REQ-013 / REQ-015**。通用绘制接口按坐标系和插入位置选择。仅需调整现有文字时，可复用 SDK 的定位、显隐和缓存。
+**0.47.0-rc.2 本地候选 · REQ-013 / REQ-015 / REQ-016**。通用绘制接口按坐标系和插入位置选择。仅需调整现有文字时，可复用 SDK 的定位、显隐和缓存。
 
 ## 选择绘制层
 
-| 需求 | 使用方式 | 生命周期 |
-| --- | --- | --- |
-| 随场馆平移缩放的背景、图案或水印 | Viewer 的 `registerLayer`，背景放在 `underlay` 前，座椅上方可以放在 `overlays` 前 | SDK 管理容器和视口变动，应用复用子节点，内容改变时调用 `invalidate()`，结束时调用 `dispose()` |
-| 固定在窗口的水印 | 原始 `createPixiViewer` 的 `screenOverlay` 使用 CSS 像素。profiles 已占用该插槽，`createSceneViewer` 和编辑器可以在宿主容器叠加独立 Canvas、SVG 或 DOM | 应用自行处理尺寸、DPR 和释放，装饰层设 `pointer-events: none`。外部叠层不会自动进入 SDK 画布导出 |
-| 改画座椅或实体 | Viewer 的 `renderHooks`，见[自定义绘制](./viewer) | 座椅同时提供矢量和 Canvas 钩子可保留行纹理加速 |
-| 接管已有标识 | 下文的 `external` 和 `projectTextLabels()` | Viewer 和编辑器共用同一套布局规则，应用负责文字节点 |
+`createPixiViewer`、`createSceneViewer`、`createScene`、`VenueEditor` 和 `mountObjectEditor` 共用 `registerLayer()`、`setLayerVisible()` 与 `layerOrder()`。可从对应入口导入 `LayerOptions`、`LayerHandle` 和 `RegisterLayer`。图层只影响本地绘制，不改变场馆数据、编辑历史或拾取结果。
 
-例如，应用可以提供一个已创建的 Pixi 图案节点，挂在场馆底图下方。换成文字、图片或复用的平铺纹理时，接口保持不变。外部纹理由应用释放。
+| 需求 | 注册参数 | 坐标与刷新 |
+| --- | --- | --- |
+| 随场馆移动的图案、路线、背景 | `space: "world"`，可省略。用 `before` 选择世界层插入点 | 节点继承相机变换。相机或米制比例变化时重新调用绘制函数 |
+| 满屏底纹或固定背景 | `space: "screen", position: "background"` | 位于世界层下方，可能被不透明底图覆盖 |
+| 角标、固定水印 | `space: "screen", position: "foreground"`，前景是屏幕层默认位置 | 位于世界层上方，保留系统标记、框选和工具 HUD 的显示顺序。平移和缩放不会单独触发回调 |
+
+### 一个函数接入所有二维画布
+
+下面的十字标记位于场馆坐标 (2 m, 3 m)，线宽保持 2 CSS px。应用提供的文字位于画布右下角。节点只创建一次，字体和文案由应用决定。
 
 ```ts
-import type { Container } from "pixi.js"
-import type { createSceneViewer } from "@itagan/venue-engine/profiles"
+import { Graphics, Text } from "pixi.js"
+import type { RegisterLayer } from "@itagan/venue-engine/viewer"
 
-function mountBackground(view: ReturnType<typeof createSceneViewer>, pattern: Container) {
-  const bg = view.registerLayer("host-pattern", {
-    before: "underlay",
+function addArtwork(view: { registerLayer: RegisterLayer }, caption: string) {
+  const cross = new Graphics()
+  const world = view.registerLayer("guide", {
+    before: "venue",
     draw(layer, frame) {
-      if (pattern.parent !== layer) layer.addChild(pattern)
-      const point = frame.toDraw(0, 0)
-      pattern.position.set(point.x, point.y)
+      if (!cross.parent) layer.addChild(cross)
+      const point = frame.toDraw(2, 3)
+      cross.position.set(point.x, point.y)
+      cross.clear().moveTo(-8, 0).lineTo(8, 0).moveTo(0, -8).lineTo(0, 8)
+        .stroke({ color: 0x008080, width: frame.worldStrokeWidth(2) })
     },
   })
-  return bg
+
+  const stamp = new Text({ text: caption, style: { fontSize: 14, fill: 0x475569 } })
+  stamp.anchor.set(1)
+  stamp.alpha = 0.4
+  const fixed = view.registerLayer("stamp", {
+    space: "screen",
+    draw(layer, frame) {
+      if (!stamp.parent) layer.addChild(stamp)
+      stamp.position.set(frame.width - 16, frame.height - 16)
+    },
+  })
+
+  return {
+    change(value: string) { stamp.text = value; fixed.invalidate() },
+    dispose() { fixed.dispose(); world.dispose() },
+  }
 }
 ```
 
-世界层不会固定在屏幕上。`registerLayer` 目前只在 Viewer 提供。若后续需统一编辑器与 Viewer 的屏幕层，应复用图层排序、失效和释放机制，水印内容、身份信息和展示策略留给应用。
+### 顺序与生命周期
 
-## 设计决定
+- 世界层的插入点依次为 `underlay`、`grid`、`room`、`features`、`venue`、`routes`、`custom`、`overlays`。默认插在 `overlays` 前。编辑器保留未使用的插入点。同一位置按注册顺序叠放，`layerOrder()` 返回从底到顶的逻辑顺序，系统 UI 不在列表内。旧版 Viewer 的 `screenOverlay` 仍可使用。
+- ID 在两个空间内共用，须非空且不能与内置插入点重名。屏幕层使用 `position`，世界层使用 `before`，混用会抛出 `INVALID_ARGUMENT`。图层可在拿到实例后注册，包括挂载前。对象编辑器在异步挂载完成后返回实例。
+- `ScreenLayerFrame` 提供 `floorId`、`width`、`height`，原点为画布左上角，单位为 CSS px，无需乘 DPR。`WorldLayerFrame` 还提供相机原点、缩放、`metersPerUnit` 以及示例中的换算方法。两个空间都会在初次绘制、尺寸变化、换层、恢复上下文、重新显示或主动失效时刷新。
+- `draw` 可省略。可直接操作返回句柄的 `container`，更新后调用 `invalidate()`。同一帧的多次刷新请求会合并。隐藏时暂停回调，重新显示时绘制最新内容。绘制异常通过 Viewer 的 `onRenderError` 或编辑器的 `onError` 上报。避免在绘制函数里无条件请求下一帧。
+- `setLayerVisible(id, false)` 暂时隐藏图层。`dispose()` 移除图层并销毁其子节点，重复调用安全。画布销毁时一并释放剩余图层。外部纹理、网络加载与应用监听器由宿主管理。自绘内容的纹理不计入 SDK 行纹理预算。
+- 需要改画座椅主体时见 [Viewer 绘制钩子](./viewer)。仅需接管已有文字时，下面的布局与投影可复用 SDK 的细节层规则。
+
+## 文字布局
 
 由 SDK 算一次文字位置，内置绘制和宿主投影共用结果。默认自动处理清晰度。应用可以只改一种文字的样式、只替换内容，或只接管这一类文字的绘制。即使接管座号，座椅、选中勾、轮椅、禁用斜线、备注和拾取仍由原有路径处理。
 
@@ -117,6 +145,7 @@ function updateName(view: TextSurface) {
 
 1. `tests/viewer-customize-e2e.mjs` 检查短标签采样、预算回退和关闭自动排号的陪同座。采样倍数只说明绘制密度，最终清晰度还取决于画布分辨率、字体和设备。
 2. `tests/text-labels.mjs` 用相同场景验证分块与矢量投影、镜像、旋转、同名排、切层、选择、主题和编辑撤销。投影裁剪按最大宽度估计，边缘可能包含少量实际字形已出屏的记录。
-3. 构建后运行 `node tests/text-performance.mjs` 检查 2 千、5 万、10 万席。设置 `VENUE_DIST` 指向基线 dist 可采集默认路径。计时覆盖创建至挂载后的首个动画帧，平移 P95 使用 SDK CPU 计时，不含应用自绘或 GPU 完成时间。
+3. `tests/scene-layers.mjs` 在 DPR 2 下对五种画布检查图层顺序、缩放、窗口尺寸变化、像素位置、异常隔离和释放。
+4. 构建后运行 `node tests/text-performance.mjs` 检查 2 千、5 万、10 万席。设置 `VENUE_DIST` 指向基线 dist 可采集默认路径。计时覆盖创建至挂载后的首个动画帧，平移 P95 使用 SDK CPU 计时，不含应用自绘或 GPU 完成时间。
 
 候选包验证仅覆盖 SDK。双应用接入、手机和微信 WebView 的视觉与性能验收需单独安排。
