@@ -1,6 +1,6 @@
 {
   "name": "@itagan/venue-engine",
-  "version": "0.46.0",
+  "version": "0.47.0-rc.1",
   "license": "MIT",
   "private": false,
   "type": "module",

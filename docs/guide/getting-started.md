@@ -1,6 +1,6 @@
 # 安装与最小示例
 
-SDK 发布为 ESM。下例使用 `0.46.0`，推荐 Node.js 22。先按需安装，再运行本页示例。
+当前候选版 `0.47.0-rc.1` 使用下方离线包安装。SDK 发布为 ESM。下例使用 `0.46.0`，推荐 Node.js 22。先按需安装，再运行本页示例。
 
 ## 从 npm 安装
 
@@ -55,13 +55,13 @@ npx --no-install vite examples/docs
 
 ## 离线安装和本地联调
 
-本地联调可直接使用离线包。需要自行构建时，先在 SDK 根执行 `npm run pack:all -- --out ../.sdk-local/0.46.0`。联调本地改动时，按实际版本安装 tgz（下方假设两个仓库位于同一父目录，请将文件名替换为实际生成的版本号，当前为 `0.46.0`）：
+本地联调可直接使用离线包。需要自行构建时，先在 SDK 根执行 `npm run pack:all -- --out ../.sdk-local/0.47.0-rc.1`。联调本地改动时，按实际版本安装 tgz（下方假设两个仓库位于同一父目录，请将文件名替换为实际生成的版本号，当前为 `0.47.0-rc.1`）：
 
 ```bash
 # 只保留项目使用的包与渲染依赖，已使用的 SDK 包一起升级
-npm install ../.sdk-local/0.46.0/itagan-venue-engine-0.46.0.tgz \
-  ../.sdk-local/0.46.0/itagan-venue-seating-0.46.0.tgz \
-  ../.sdk-local/0.46.0/itagan-venue-three-0.46.0.tgz \
+npm install ../.sdk-local/0.47.0-rc.1/itagan-venue-engine-0.47.0-rc.1.tgz \
+  ../.sdk-local/0.47.0-rc.1/itagan-venue-seating-0.47.0-rc.1.tgz \
+  ../.sdk-local/0.47.0-rc.1/itagan-venue-three-0.47.0-rc.1.tgz \
   'pixi.js@>=8.14.0 <9' 'three@^0.186.1'
 ```
 
