@@ -65,6 +65,7 @@ import { groupRoutesByFloor, projectViewerLabels } from "./viewer-labels";
 import { resolvePitch, indexPitch } from "./seat-pitch";
 import { seatLabelMotion, paintBudget } from "./viewer-motion";
 import { renderViewerFrame, type ViewerDiagnosticsState } from "./viewer-draw";
+import { applyPlaceVisual } from "./seat-appearance";
 import type { DrawShape, Palette } from "./shape";
 import {
   mergeViewerTheme,
@@ -189,10 +190,7 @@ export function createPixiViewer(
   marks.eventMode = "none";
   let selected = new Set<string>();
   let contentRevision = 0;
-  let theme: ViewerTheme = {
-    ...options.theme,
-    gridColor: options.theme?.gridColor ?? "#dce5f2",
-  };
+  let theme = mergeViewerTheme(undefined, options.theme);
   let themeVersion = 0;
   const labels = options.labels;
   const renderHooks = options.entityRegistry
@@ -364,8 +362,11 @@ export function createPixiViewer(
       retryStyle = dirty;
       for (const id of dirty) {
         const state = stateStore.get(id);
-        if (state && placeOwner.has(id))
-          styles.set(id, { ...(options.style(id, state) ?? state) });
+        if (state && placeOwner.has(id)) {
+          const styled = options.style(id, state);
+          // Store records are already frozen. Only detach host-owned styles.
+          if (styled && styled !== state) styles.set(id, { ...styled });
+        }
       }
     }
     retryStyle = undefined;
@@ -374,27 +375,11 @@ export function createPixiViewer(
     for (const id of dirty) {
       const owner = placeOwner.get(id);
       if (!owner) continue;
-      const visual = styles ? styles.get(id) : stateStore.get(id);
+      const visual = styles?.get(id) ?? stateStore.get(id);
       const target = owner.target;
-      const band = visual?.colorKey ?? owner.band;
-      const tint =
-        visual?.color ??
-        (band && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(band)
-          ? band
-          : undefined);
-      const opacity = Number.isFinite(visual?.alpha)
-        ? Math.max(0, Math.min(1, visual!.alpha!))
-        : 1;
-      if (
-        target.band === band &&
-        target.tint === tint &&
-        (target.opacity ?? 1) === opacity &&
-        !renderHooks
-      )
+      // Custom hooks can also depend on flags outside the built-in appearance.
+      if (!applyPlaceVisual(target, owner.band, visual) && !renderHooks)
         continue;
-      target.band = band;
-      target.tint = tint;
-      target.opacity = opacity;
       const shape = owner.draw;
       shape.visualRevision = (shape.visualRevision ?? 0) + 1;
       if (owner.floorId === floor && (!visibleSet || visibleSet.has(shape)))
@@ -566,9 +551,9 @@ export function createPixiViewer(
     redraw(true);
   });
   function destroy() {
-    unsubscribe?.();
     if (closed) return;
     closed = true;
+    unsubscribe?.();
     finishGesture();
     view?.off("zoomed", cameraMoved);
     view?.off("moved", cameraMoved);
@@ -585,6 +570,7 @@ export function createPixiViewer(
     pipeline.destroy();
     pointerEvents.destroy();
     pointers?.destroy();
+    pointers = undefined;
     events.clear();
     model.destroy();
     stateStore.clear();
@@ -603,6 +589,7 @@ export function createPixiViewer(
     host = undefined;
     view = undefined;
     layers.destroy();
+    if (!marquee.layer.parent) marquee.layer.destroy();
     if (initialized) app.destroy(true, { children: true });
   }
 
@@ -680,6 +667,12 @@ export function createPixiViewer(
         isClosed: () => closed,
       });
       if (!mounted) return;
+      // A microtask may dispose the viewer between the two async mounts.
+      if (closed) {
+        mounted.camera.destroy();
+        mounted.pointers.destroy();
+        return;
+      }
       view = mounted.view;
       // Observe the wheel after the camera has accepted and applied its delta.
       app.canvas.addEventListener("wheel", gestureMotion, { passive: true });
@@ -690,8 +683,11 @@ export function createPixiViewer(
       backendInfo = mounted.backendInfo;
       activeBackend = mounted.backendInfo.backend;
     } catch (error) {
-      events.emitError(error);
-      destroy();
+      try {
+        events.emitError(error);
+      } finally {
+        destroy();
+      }
       throw error;
     }
   }

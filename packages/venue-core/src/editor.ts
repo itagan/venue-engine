@@ -105,12 +105,24 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     };
   }
   function emit(event: EditorEvent, change?: EditorChangeSet) {
-    listeners.get(event)?.forEach((fn) => {
+    const set = listeners.get(event);
+    if (!set) return;
+    [...set].forEach((fn) => {
+      if (!set.has(fn)) return;
       try {
         fn(change);
       } catch (error) {
-        if (options.onListenerError) options.onListenerError(error);
-        else console.error(error);
+        let diagnostic = error;
+        if (options.onListenerError) {
+          try {
+            options.onListenerError(error);
+            return;
+          } catch (reportError) {
+            diagnostic = { error, reportError };
+          }
+        }
+        // eslint-disable-next-line no-console -- last resort when no host reporter succeeds
+        console.error("[venue-core] " + event, diagnostic);
       }
     });
   }

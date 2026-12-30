@@ -1,7 +1,8 @@
 import type { PointXY } from "./index";
 export function createSeatLookup() {
   const cells = new WeakMap<object, Map<string, number[]>>();
-  function seatAt<T extends PointXY & { angle?: number }>(
+  const cell = (value: number) => Math.floor(value / 32);
+  return function seatAt<T extends PointXY & { angle?: number }>(
     o: { list: T[] },
     q: PointXY,
     half = 9,
@@ -10,58 +11,62 @@ export function createSeatLookup() {
   ) {
     if (!Number.isFinite(half) || half <= 0) return;
     const radius = circle ? half : half * Math.SQRT2;
-    const match = (s: T) => {
+    let best = Infinity,
+      bestDistance = Infinity;
+    const consider = (n: number) => {
+      const s = o.list[n];
       const x = q.x - s.x,
         y = q.y - s.y;
-      if (circle) return x * x + y * y < half * half;
-      if (!s.angle) return Math.abs(x) < half && Math.abs(y) < half;
-      const a = (s.angle * Math.PI) / 180,
-        c = Math.cos(a),
-        t = Math.sin(a);
-      return Math.abs(x * c + y * t) < half && Math.abs(y * c - x * t) < half;
-    };
-    let best = Infinity;
-    let bestDistance = Infinity;
-    const consider = (n: number) => {
-      if (!preferNearest && n >= best) return;
-      const seat = o.list[n];
-      if (!match(seat)) return;
-      const distance = preferNearest
-        ? (q.x - seat.x) ** 2 + (q.y - seat.y) ** 2
-        : 0;
-      if (distance < bestDistance || (distance === bestDistance && n < best)) {
-        best = n;
-        bestDistance = distance;
+      const distance = x * x + y * y;
+      if (
+        preferNearest
+          ? distance > bestDistance || (distance === bestDistance && n >= best)
+          : n >= best
+      )
+        return;
+      if (circle) {
+        if (!(distance < half * half)) return;
+      } else if (!s.angle) {
+        if (!(Math.abs(x) < half && Math.abs(y) < half)) return;
+      } else {
+        const a = (s.angle * Math.PI) / 180;
+        const c = Math.cos(a),
+          t = Math.sin(a);
+        if (!(Math.abs(x * c + y * t) < half && Math.abs(y * c - x * t) < half))
+          return;
       }
+      best = n;
+      bestDistance = distance;
+      // Linear scans visit insertion order. A grid may visit a later seat first.
+      return !preferNearest;
     };
-    // Extremely large custom symbols are cheaper to scan than to enumerate cells.
-    if (o.list.length < 500 || radius > 256) {
-      if (!preferNearest) return o.list.find(match);
-      for (let i = 0; i < o.list.length; i++) consider(i);
+    // A large symbol spans too many cells. At extreme coordinates even
+    // incrementing a cell index can stop advancing due to number precision.
+    if (
+      o.list.length < 500 ||
+      radius > 256 ||
+      Math.max(Math.abs(q.x), Math.abs(q.y)) > Number.MAX_SAFE_INTEGER
+    ) {
+      for (let i = 0; i < o.list.length; i++) {
+        if (consider(i)) break;
+      }
       return o.list[best];
     }
-    let index = cells.get(o);
+    // A projection can replace its immutable seat list without changing owner.
+    let index = cells.get(o.list);
     if (!index) {
       index = new Map();
       for (const [i, s] of o.list.entries()) {
-        const k = Math.floor(s.x / 32) + ":" + Math.floor(s.y / 32);
-        if (!index.has(k)) index.set(k, []);
-        index.get(k)!.push(i);
+        const k = cell(s.x) + ":" + cell(s.y);
+        const bucket = index.get(k);
+        if (bucket) bucket.push(i);
+        else index.set(k, [i]);
       }
-      cells.set(o, index);
+      cells.set(o.list, index);
     }
-    for (
-      let i = Math.floor((q.x - radius) / 32);
-      i <= Math.floor((q.x + radius) / 32);
-      i++
-    )
-      for (
-        let j = Math.floor((q.y - radius) / 32);
-        j <= Math.floor((q.y + radius) / 32);
-        j++
-      )
+    for (let i = cell(q.x - radius); i <= cell(q.x + radius); i++)
+      for (let j = cell(q.y - radius); j <= cell(q.y + radius); j++)
         for (const n of index.get(i + ":" + j) ?? []) consider(n);
     return o.list[best];
-  }
-  return seatAt;
+  };
 }

@@ -1,6 +1,6 @@
 # 完整公共 API 参考手册
 
-本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.45.0`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
+本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.46.0`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
 
 每个入口的完整自动同步导出列表与原始 TypeScript `.d.ts` 声明，请点击下表对应链接。
 
@@ -78,7 +78,7 @@ const theme = {
 ```
 
 - 省略配置时沿用现有着色与备注点，无斜线。详情层支持斜线，远景仅应用禁用色。
-- 显式的席位视觉颜色优先，禁用色覆盖基础样式色。宿主自定义绘制继续拥有自己的席位绘制逻辑。
+- Viewer 依次采用视觉状态的 `color`、可解析的 `colorKey`（调色板键或十六进制色值）、物理禁用色、基础样式色。动态键即使与 `styleId` 相同也生效。清除视觉状态后恢复禁用色。仅变更透明度或标记不会覆盖禁用色。宿主自定义绘制继续拥有自己的席位绘制逻辑。
 - `showNote: false` 仅隐藏禁用席的内置备注圆点。修改主题不改变场馆数据、编辑历史、选中或命中。
 
 ### `createSceneSync` 的写入和恢复
@@ -420,7 +420,7 @@ viewer.patchSeatStates(changes);
 ### 12. 根入口、`./geometry`、`./layout`、`./core`、`./editor` 其他常用导出
 
 - **根入口 `.`**：`readPlan`、`toVenueDocument`、`syncVenueDocumentFromPlan`、`validateVenueDocument`、`VenueError`、`isVenueError`、`createVenueErrorFormatter`、`formatVenueError`、`DEFAULT_VENUE_ERROR_MESSAGES`、`createViewer`、`querySeats`、`querySeatIds`、`diffVenueDocuments`、`rebuildEntityFromParametric`、`MAX_PARAMETRIC_SEATS`、`createSeatStateStore`、`diffSeatStates`、`findStandingOverlaps`、`summarizeVenueEntities`、`identityError`、`seatId`。
-- **`./geometry`**：`clockwiseDegToYawRad`、`yawRadToClockwiseDeg`、`createSpatialIndex`、`viewportCull`、`gridStep`、`entityBounds`、`documentBounds`、`createMinimapProjection`、`local`、`world`、`rulerTicks`、`pointDistance`。
+- **`./geometry`**：`clockwiseDegToYawRad`、`yawRadToClockwiseDeg`、`createSpatialIndex`、`viewportCull`、`gridStep`、`entityBounds`、`documentBounds`、`createMinimapProjection`、`local`、`world`、`rulerTicks`、`pointDistance`。 `rulerTicks` 用于可见区域的屏幕标尺，超过 10,000 个主刻度间隔时按整数倍增大步长。输入无效或刻度索引超出安全整数范围时返回空数组。
 - **`./layout`**：`block`、`seats`、`splitRows`、`mergeGrids`、`mergeCurved`、`placeFan`、`buildStands`。
 - **`./core`**：`createEditor`（含 `beginTransaction` / `lastChange`）、`createInteraction`、`validate`、`numberConflict`、`clone`、`TOOL_DESCRIPTORS`、`resolveToolDescriptors`、`diffPlanChanges`、`reconcilePlanBlocks`（及类型 `EditorChangeKind`、`EditorChangeSource`、`EditorChangeSet`、`EditorTransaction`）。
 - **`./profiles`**：`createSceneViewer`、`resolveSceneConfig`、`createSceneProfiles`、`createEntityRegistry`（及类型 `ScaleProfile`、`EntityRegistry`、`EntitySpec`）。

@@ -1,10 +1,12 @@
 // Size + relative-performance budgets. Run after `npm run build`.
 //   node tests/budgets.mjs          check against reviews/budgets.json
+//   node tests/budgets.mjs --details  show per-entry chunk sizes and remaining bytes
 //   node tests/budgets.mjs --write  refresh baseline (review the diff before committing)
-// Sizes: transitive gzip bytes per entry, +4% over verified 0.40 artifacts. Perf: median ms divided by a CPU
+// Sizes: transitive gzip bytes per entry, geometry at baseline, others +4% over the reviewed baseline. Perf: median ms divided by a CPU
 // calibration loop (machine-independent ratio), 3x tolerance, so it only catches real regressions.
 import assert from "node:assert/strict";
-import { dirname, resolve } from "node:path";
+import ts from "typescript";
+import { basename, dirname, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { readFileSync, writeFileSync } from "node:fs";
 import {
@@ -17,19 +19,37 @@ const pkg = JSON.parse(
   readFileSync("packages/venue-engine/package.json", "utf8"),
 );
 const sizes = {};
-function entryBytes(entry) {
+// Count a shared chunk once per entry, but read and compress it once per run.
+// Include re-exports, side-effect imports and literal dynamic imports.
+const chunks = new Map();
+const breakdown = new Map();
+function entryBytes(id, entry) {
   const seen = new Set();
-  const walk = (f) => {
-    if (seen.has(f)) return;
-    seen.add(f);
-    const code = readFileSync(f, "utf8");
-    for (const m of code.matchAll(
-      /(?:from|import)\s*["']\.\/([^"']+\.js)["']/g,
-    ))
-      walk(resolve(dirname(f), m[1]));
+  const walk = (file) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    let chunk = chunks.get(file);
+    if (!chunk) {
+      const code = readFileSync(file, "utf8");
+      const imports = ts
+        .preProcessFile(code, true, true)
+        .importedFiles.map(({ fileName }) => fileName)
+        .filter((name) => name.startsWith("./") || name.startsWith("../"));
+      chunk = { bytes: gzipSync(code).length, imports };
+      chunks.set(file, chunk);
+    }
+    for (const name of chunk.imports) walk(resolve(dirname(file), name));
   };
   walk(entry);
-  return [...seen].reduce((n, f) => n + gzipSync(readFileSync(f)).length, 0);
+  const parts = [...seen].map((file) => ({
+    file: basename(file),
+    bytes: chunks.get(file).bytes,
+  }));
+  breakdown.set(
+    id,
+    parts.sort((a, b) => b.bytes - a.bytes),
+  );
+  return parts.reduce((total, part) => total + part.bytes, 0);
 }
 for (const dir of ["venue-engine", "venue-three", "venue-seating"]) {
   const meta = JSON.parse(
@@ -37,7 +57,7 @@ for (const dir of ["venue-engine", "venue-three", "venue-seating"]) {
   );
   for (const [key, entry] of Object.entries(meta.exports)) {
     const id = dir === "venue-engine" ? key : meta.name + key.slice(1);
-    sizes[id] = entryBytes(resolve("packages", dir, entry.import));
+    sizes[id] = entryBytes(id, resolve("packages", dir, entry.import));
   }
 }
 const median = (fn, n = 7) => {
@@ -143,8 +163,12 @@ if (process.argv.includes("--write")) {
   }
   const errors = [];
   for (const [k, v] of Object.entries(sizes)) {
-    if (v > base.sizes[k] * 1.04)
-      errors.push(`size ${k}: ${v} > ${base.sizes[k]} +4%`);
+    const ceiling =
+      k === "./geometry" ? base.sizes[k] : Math.floor(base.sizes[k] * 1.04);
+    const remaining = ceiling - v;
+    if (process.argv.includes("--details") || remaining < 0)
+      console.log(k, { gzipBytes: v, remaining, chunks: breakdown.get(k) });
+    if (remaining < 0) errors.push(`size ${k}: ${v} > ${ceiling}`);
   }
   for (const [k, v] of Object.entries(perf))
     if (v > base.perf[k] * 3)

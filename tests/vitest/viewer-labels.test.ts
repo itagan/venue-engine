@@ -176,6 +176,54 @@ describe("projectViewerLabels", () => {
     };
   }
 
+  it.each([1, 7, 120])(
+    "matches stable full ranking across batches for limit %i",
+    (limit) => {
+      const ids = Array.from({ length: 2000 }, (_, i) => String(i));
+      const pinned = ["134", "1500", "5"];
+      let calls = 0;
+      const labels = projectViewerLabels(
+        makeBaseCtx({
+          limit,
+          kinds: ["seat"],
+          priorityIds: pinned,
+          priority: ({ id }: { id: string }) => {
+            calls++;
+            return Number(id) % 19 === 0 ? false : Number(id) % 13;
+          },
+          visibleSeatOverlays: ids.map((id) => [id, { label: id }]),
+          getSeat: (id: string) => makeSeat(id, 50, 50),
+          placeOwner: new Set(ids),
+        }),
+      );
+      const score = (id: string) =>
+        pinned.includes(id) ? Infinity : Number(id) % 13;
+      expect(calls).toBe(ids.length);
+      expect(labels.map((l) => l.id)).toEqual(
+        ids
+          .filter((id) => Number(id) % 19 !== 0)
+          .sort((a, b) => score(b) - score(a))
+          .slice(0, limit),
+      );
+    },
+  );
+
+  it("retains lower-ranked candidates after many collisions", () => {
+    const ids = Array.from({ length: 40 }, (_, i) => String(i));
+    const labels = projectViewerLabels(
+      makeBaseCtx({
+        limit: 2,
+        kinds: ["seat"],
+        priorityIds: ids,
+        avoidOverlap: true,
+        visibleSeatOverlays: ids.map((id) => [id, { label: id }]),
+        getSeat: (id: string) => makeSeat(id, id === "39" ? 250 : 50, 50),
+        placeOwner: new Set(ids),
+      }),
+    );
+    expect(labels.map((l) => l.id)).toEqual(["0", "39"]);
+  });
+
   it.each([
     [0, 0],
     [-3, 0],

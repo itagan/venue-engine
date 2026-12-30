@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { build, createServer } from "vite";
 import { chromium } from "playwright";
+import { Linter } from "eslint";
 
 const cwd = realpathSync(mkdtempSync(join(tmpdir(), "venue-sdk-")));
 let browser, server;
@@ -76,11 +77,24 @@ try {
         ["README.md", "LICENSE", "package.json"].includes(f.path),
     ),
   );
+  // The SDK compacts final ESM in renderChunk. Check the emitted syntax even
+  // when the Node and Chromium versions used by the suite are more recent.
+  const parser = new Linter();
   for (const { path } of pack.files) {
     assert.doesNotMatch(path, /meeting|performance|scenarios/);
     if (/\.(js|ts)$/.test(path)) {
+      const source = readFileSync(
+        resolve("packages/venue-engine", path),
+        "utf8",
+      );
+      if (path.endsWith(".js")) {
+        const errors = parser.verify(source, {
+          languageOptions: { ecmaVersion: 2020, sourceType: "module" },
+        });
+        assert.deepEqual(errors, [], path + " must parse as ES2020 ESM");
+      }
       assert.doesNotMatch(
-        readFileSync(resolve("packages/venue-engine", path), "utf8"),
+        source,
         /@ep\/scenarios|meetingDocument|MeetingScene|stageDistance|bestRun|orphanChecker|SaleGroup|findContiguousSeats|星河剧院/,
       );
     }

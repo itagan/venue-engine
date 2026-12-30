@@ -7,6 +7,7 @@ const CHECKED_ENTRIES = [
   "objects",
   "index",
   "core",
+  "editor",
   "interaction",
   "geometry",
   "layout",
@@ -40,18 +41,24 @@ const BOUNDARY_RULES: {
   reason: string;
 }[] = [
   {
+    entries: CHECKED_ENTRIES.filter((name) => name !== "geometry"),
+    forbid: /\/venue-geometry\/src\/(alignment|minimap|underlay|viewport)\.ts$/,
+    reason: "should not load standalone geometry tools",
+  },
+  {
     entries: ["space"],
     allowOnly: SPACE_ALLOWED_RE,
     reason: "must remain independent",
   },
   {
-    entries: CHECKED_ENTRIES.filter((n) => n !== "core"),
+    entries: CHECKED_ENTRIES.filter((n) => n !== "core" && n !== "editor"),
     forbid: EDITOR_ONLY_RE,
     reason: "should not load editor internals",
   },
   {
     entries: CHECKED_ENTRIES.filter(
-      (n) => n !== "objects" && n !== "viewer" && n !== "profiles",
+      (n) =>
+        n !== "editor" && n !== "objects" && n !== "viewer" && n !== "profiles",
     ),
     forbid: RENDERER_RE,
     reason: "should not load Pixi or renderer modules",
@@ -70,6 +77,10 @@ const BOUNDARY_RULES: {
 
 export default defineConfig({
   build: {
+    // Skip Vite's separate output transform. The renderChunk hook below
+    // targets ES2020 once and keeps Rollup's direct re-exports intact.
+    target: "esnext",
+    minify: false,
     lib: {
       entry: {
         index: "src/index.ts",
@@ -78,7 +89,7 @@ export default defineConfig({
         scene: "src/scene.ts",
         core: "src/core.ts",
         interaction: "../venue-interaction/src/index.ts",
-        geometry: "../venue-geometry/src/index.ts",
+        geometry: "src/geometry.ts",
         layout: "../venue-placement/src/index.ts",
         objects: "../venue-renderer/src/objects.ts",
         editor: "../venue-renderer/src/sdk.ts",
@@ -89,18 +100,34 @@ export default defineConfig({
       fileName: (_format, entry) => entry + ".js",
     },
     rollupOptions: {
+      // Direct ESM consumers should not fetch the entire geometry entry for
+      // a coordinate transform. Group small shared modules to limit requests.
+      output: {
+        onlyExplicitManualChunks: true,
+        manualChunks(path) {
+          const id = path.replaceAll("\\", "/");
+          if (
+            /\/venue-geometry\/src\/(index|ellipse|path|rotation|measure|ruler|fit|grid|hit)\.ts$/.test(
+              id,
+            )
+          )
+            return "geometry-base";
+          if (/\/venue-geometry\/src\/(errors|spatial-index)\.ts$/.test(id))
+            return "spatial-index";
+        },
+      },
       external: ["pixi.js"],
       plugins: [
         {
-          // Compact the emitted ESM before Rollup hashes it. Keep Vite's syntax
-          // target, public exports and legal notices. Consumer DCE is tested in sdk-pack.
+          // Compact before hashing. Rollup already emits ESM, so leave format
+          // unset to avoid rewriting re-exports into import/export pairs.
           name: "compact-sdk-esm",
           renderChunk: {
             order: "post",
             async handler(code, chunk) {
               return transformWithEsbuild(code, chunk.fileName, {
-                format: "esm",
                 minifyWhitespace: true,
+                minifyIdentifiers: true,
                 minifySyntax: true,
                 target: "es2020",
                 treeShaking: false,
@@ -138,7 +165,7 @@ export default defineConfig({
                   for (const rule of rules) {
                     if (rule.allowOnly && !rule.allowOnly.test(normalized))
                       this.error(`${name} ${rule.reason}: ${id}`);
-                    if (rule.forbid && rule.forbid.test(id))
+                    if (rule.forbid && rule.forbid.test(normalized))
                       this.error(`${name} ${rule.reason}: ${id}`);
                   }
                 }

@@ -709,6 +709,22 @@ try {
   assert.ok((await read()).includes("contextMenu/pin/mouse"));
   await page.mouse.click(150, 150, { delay: 250 });
   assert.deepEqual(await read(), ["longPress/pin/mouse"]);
+  // EE-046-001: focusing the anchor resets the camera during the press.
+  // The release must not activate or pick the marker a second time.
+  await page.mouse.click(150, 150);
+  assert.deepEqual(await read(), ["activate/pin/mouse", "pick/pin"]);
+  await page.evaluate(() => {
+    const { v, log } = window.inputs;
+    v.onInteraction("longPress", ({ target }) => {
+      const anchor = target?.kind === "marker" ? target.anchor : target;
+      if (anchor?.kind === "seat") {
+        v.focusSeat(anchor.id);
+        log.push("focused/" + anchor.id);
+      }
+    });
+  });
+  await page.mouse.click(150, 150, { delay: 700 });
+  assert.deepEqual(await read(), ["longPress/pin/mouse", "focused/s1"]);
   // A native press during focus must interrupt the tween. A queued paint
   // from the preceding frame cannot cancel the new long-press timer.
   await page.evaluate(async () => {
@@ -721,7 +737,11 @@ try {
     await window.__custom.waitRaf();
   });
   await page.mouse.click(150, 150, { delay: 250 });
-  assert.deepEqual(await read(), ["interrupted", "longPress/pin/mouse"]);
+  assert.deepEqual(await read(), [
+    "interrupted",
+    "longPress/pin/mouse",
+    "focused/s1",
+  ]);
   await page.mouse.click(150, 150);
   assert.deepEqual(await read(), ["activate/pin/mouse", "pick/pin"]);
   await page.mouse.down();
@@ -770,7 +790,7 @@ try {
   await touch("touchStart", first);
   await page.waitForTimeout(200);
   await touch("touchEnd");
-  assert.deepEqual(await read(), ["longPress/pin/touch"]);
+  assert.deepEqual(await read(), ["longPress/pin/touch", "focused/s1"]);
   await client.detach();
   await page.evaluate(() => window.inputs.v.destroy());
 
@@ -1320,9 +1340,104 @@ try {
     );
   }
 
+  // Compact overview uses a separate spatial replay path from 2,000 seats.
+  // Clearing a live color must match a fresh atlas for both disabled and
+  // ordinary seats with missing palette entries.
+  const replay = await page.evaluate(async () => {
+    const { doc, createSceneViewer, waitRaf } = window.__custom;
+    const seats = Array.from({ length: 2000 }, (_, i) => ({
+      ...doc.seats[0],
+      id: "atlas-" + i,
+      disabled: i % 2 === 0,
+      styleId: "unknown",
+      position: { x: (i % 50) - 25, y: 0, z: Math.floor(i / 50) - 20 },
+      rowIndex: Math.floor(i / 50),
+      columnIndex: i % 50,
+      seatLabel: String(i + 1),
+    }));
+    const viewer = createSceneViewer(
+      {
+        ...doc,
+        entities: [{ ...doc.entities[0], width: 52, depth: 42 }],
+        seats,
+      },
+      {
+        profile: "compact",
+        chunkSize: 16,
+        lod: { overviewMaxScale: 20 },
+        theme: {
+          fallbackColor: "#ed3456",
+          seat: { disabled: { color: "#aaccee" } },
+        },
+      },
+    );
+    const proto = CanvasRenderingContext2D.prototype;
+    const fill = proto.fillRect;
+    let fills = 0;
+    let atlas;
+    proto.fillRect = function (x, y, width, height) {
+      if (width === 14 && height === 14) {
+        atlas = this.canvas;
+        fills++;
+      }
+      return fill.call(this, x, y, width, height);
+    };
+    try {
+      await viewer.mount(document.getElementById("host"));
+      await waitRaf();
+      const pixels = () =>
+        atlas.getContext("2d").getImageData(0, 0, atlas.width, atlas.height)
+          .data;
+      const baseline = pixels();
+      const patch = (state) =>
+        viewer.patchSeatStates([
+          ["atlas-1024", state],
+          ["atlas-1025", state],
+        ]);
+      patch({ colorKey: "vip" });
+      await waitRaf();
+      const changed = pixels().some((v, i) => v !== baseline[i]);
+      fills = 0;
+      patch(null);
+      await waitRaf();
+      const incremental = pixels();
+      const sparse = fills;
+      fills = 0;
+      viewer.setPalette(doc.presentation.palette);
+      await waitRaf();
+      const full = pixels();
+      let delta = 0;
+      // Compare premultiplied RGB and alpha, as in the packed GPU test.
+      // Canvas readback amplifies rounding at translucent clip edges.
+      for (let i = 0; i < full.length; i += 4) {
+        const a = full[i + 3],
+          b = incremental[i + 3];
+        delta = Math.max(delta, Math.abs(a - b));
+        for (let c = i; c < i + 3; c++)
+          delta = Math.max(
+            delta,
+            Math.abs(
+              Math.round((full[c] * a) / 255) -
+                Math.round((incremental[c] * b) / 255),
+            ),
+          );
+      }
+      return { changed, sparse, full: fills, delta };
+    } finally {
+      proto.fillRect = fill;
+      viewer.destroy();
+    }
+  });
+  assert.ok(
+    replay.changed && replay.sparse > 0 && replay.sparse < 2000,
+    JSON.stringify(replay),
+  );
+  assert.equal(replay.full, 2000);
+  assert.ok(replay.delta <= 1, JSON.stringify(replay));
+
   // The same seat appearance applies to vector seats and cached runs.
-  for (const raster of [false, true]) {
-    const path = await page.evaluate(async (raster) => {
+  for (const mode of ["vector", "rowRaster", "overview"]) {
+    const path = await page.evaluate(async (mode) => {
       const { doc, createSceneViewer, waitRaf } = window.__custom;
       const host = document.getElementById("host");
       const seats = Array.from({ length: 4 }, (_, i) => ({
@@ -1342,8 +1457,15 @@ try {
           profile: "compact",
           diagnostics: true,
           chunkSize: 2,
-          cacheBudget: raster ? {} : { rowBytes: 0 },
-          lod: { showRowLabels: false, seatLabelPolicy: "never" },
+          cacheBudget: mode === "rowRaster" ? {} : { rowBytes: 0 },
+          lod: {
+            showRowLabels: false,
+            seatLabelPolicy: "never",
+            ...(mode === "overview" && {
+              overviewMinSeats: 1,
+              overviewMaxScale: 20,
+            }),
+          },
           theme: {
             background: "#ffffff",
             noteFill: "#ff00ff",
@@ -1356,12 +1478,12 @@ try {
       viewer.focusSeat("style-1", { minScale: 2, durationMs: 0 });
       await waitRaf();
       return viewer.getRenderDiagnostics();
-    }, raster);
+    }, mode);
     assert.ok(path, "detail diagnostics expected");
-    assert.equal(path.rowRasterChunks > 0, raster);
+    assert.equal(path.detailMode, mode);
     const baseline = await countInk();
     assert.ok(
-      baseline.green > 0 && baseline.note > 0,
+      baseline.green > 0 && (mode === "overview" || baseline.note > 0),
       "unconfigured appearance",
     );
     assert.equal(baseline.pale, 0);
@@ -1376,10 +1498,11 @@ try {
       hiddenNote.pale > 0 && hiddenNote.green > 0,
       "only disabled seat changes color",
     );
-    assert.ok(
-      hiddenNote.note > 0 && hiddenNote.note < baseline.note,
-      "ordinary note remains",
-    );
+    if (mode !== "overview")
+      assert.ok(
+        hiddenNote.note > 0 && hiddenNote.note < baseline.note,
+        "ordinary note remains",
+      );
     const picked = await page.evaluate(async () => {
       const v = window.styleViewer;
       v.patchAppearance({ theme: { seat: { disabled: { strike: true } } } });
@@ -1399,10 +1522,12 @@ try {
       tags: ["fixture-only"],
     });
     const struck = await countInk();
-    assert.ok(
-      struck.strikeInk > hiddenNote.strikeInk && struck.pale > 0,
-      JSON.stringify({ raster, struck, hiddenNote }),
-    );
+    if (mode === "overview") assert.deepEqual(struck, hiddenNote);
+    else
+      assert.ok(
+        struck.strikeInk > hiddenNote.strikeInk && struck.pale > 0,
+        JSON.stringify({ mode, struck, hiddenNote }),
+      );
     assert.equal(
       struck.note,
       hiddenNote.note,
@@ -1416,6 +1541,38 @@ try {
     assert.ok(
       overridden.blue > 0 && overridden.pale === 0,
       "explicit seat color wins",
+    );
+    // A live key may equal the original styleId. Clearing it must still repaint.
+    await page.evaluate(async () => {
+      window.styleViewer.patchSeatStates([["style-1", { colorKey: "vip" }]]);
+      await window.__custom.waitRaf();
+    });
+    assert.equal(
+      (await countInk()).pale,
+      0,
+      "palette state wins over disabled color",
+    );
+    await page.evaluate(async () => {
+      window.styleViewer.patchSeatStates([["style-1", null]]);
+      await window.__custom.waitRaf();
+    });
+    assert.ok((await countInk()).pale > 0, "clearing restores disabled color");
+    await page.evaluate(async () => {
+      window.styleViewer.patchSeatStates([["style-1", { colorKey: "sold" }]]);
+      await window.__custom.waitRaf();
+    });
+    assert.ok((await countInk()).pale > 0, "unknown key keeps disabled color");
+    await page.evaluate(async () => {
+      window.styleViewer.setPalette([
+        { id: "vip", color: "#00aa55" },
+        { id: "sold", color: "#0000ff" },
+      ]);
+      await window.__custom.waitRaf();
+    });
+    const recolored = await countInk();
+    assert.ok(
+      recolored.blue > 0 && recolored.pale === 0,
+      "palette replacement resolves live key",
     );
     await page.evaluate(() => window.styleViewer.destroy());
   }
@@ -1479,11 +1636,49 @@ try {
     tags: ["crew"],
     note: "maintenance",
   });
-  await page.evaluate(() => window.testEditor.destroy());
+  // With all blocks selected the old atlas must not show behind the vectors.
+  await page.evaluate(
+    async (entry) => {
+      const plan = window.testEditor.exportPlan();
+      window.testEditor.destroy();
+      const { createScene, createEditor } = await import(entry);
+      const core = createEditor(plan);
+      const scene = createScene(core, {
+        lod: { overviewMinSeats: 1, overviewMaxScale: 20 },
+        theme: { seat: { size: 6, disabled: { color: "#aaccee" } } },
+      });
+      await scene.mount(document.getElementById("host"));
+      await window.__custom.waitRaf();
+      window.overviewEditor = { core, scene, id: plan.areas[0].blocks[0].id };
+    },
+    "/@fs" + resolve("packages/venue-engine/dist/editor.js"),
+  );
+  assert.ok((await countInk()).pale > 0, "editor atlas uses disabled color");
+  await page.evaluate(async () => {
+    const { core, scene, id } = window.overviewEditor;
+    core.select([id]);
+    scene.setTheme({ seat: { disabled: { color: "#0000ff" } } });
+    await window.__custom.waitRaf();
+  });
+  const selectedInk = await countInk();
+  assert.ok(
+    selectedInk.blue > 0 && selectedInk.pale === 0,
+    "no stale atlas behind selection",
+  );
+  await page.evaluate(async () => {
+    window.overviewEditor.core.select([]);
+    await window.__custom.waitRaf();
+  });
+  assert.ok((await countInk()).blue > 0, "restored atlas uses patched theme");
+  await page.evaluate(() => {
+    window.overviewEditor.scene.destroy();
+    window.overviewEditor.core.destroy();
+  });
 
   assert.deepEqual(errors, []);
 
   console.log("viewer-customize-e2e tests passed", {
+    replay,
     centerPixel: res.centerPixel,
     customSeatCalls: res.customSeatCalls,
     ariaLabel: res.ariaLabel,

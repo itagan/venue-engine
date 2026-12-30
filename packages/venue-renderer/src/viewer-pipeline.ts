@@ -26,6 +26,18 @@ export function createViewerPipeline(
   let settled: Set<() => void> | null | undefined;
   let viewportDirty = false;
   let binding: AbortController | undefined;
+  function dispatch(listeners: Set<() => void>) {
+    const wasLost = state.lost;
+    for (const fn of [...listeners]) {
+      if (!binding || state.lost !== wasLost) break;
+      if (!listeners.has(fn)) continue;
+      try {
+        fn();
+      } catch (error) {
+        port.error(error);
+      }
+    }
+  }
   const queue = createFrameQueue(() => {
     const notify = viewportDirty;
     viewportDirty = false;
@@ -42,7 +54,7 @@ export function createViewerPipeline(
     if (state.recovering) {
       state.recovering = false;
       state.restores++;
-      restored.forEach((fn) => fn());
+      dispatch(restored);
     }
     if (binding && !state.lost) port.afterPaint();
     if (binding && !state.lost && notify) port.viewport();
@@ -54,15 +66,7 @@ export function createViewerPipeline(
       !queue.pending &&
       !(compact && document.hidden)
     ) {
-      for (const listener of [...settled]) {
-        if (!binding || state.lost) break;
-        if (!settled.has(listener)) continue;
-        try {
-          listener();
-        } catch (error) {
-          port.error(error);
-        }
-      }
+      dispatch(settled);
     }
   });
   function redraw(notify = false) {
@@ -83,7 +87,7 @@ export function createViewerPipeline(
         state.recovering = false;
         queue.cancel();
         port.resetInput();
-        lost.forEach((fn) => fn());
+        dispatch(lost);
       },
       options,
     );

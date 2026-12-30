@@ -10,6 +10,7 @@ import { isObjectLikeKind } from "@itagan/venue-model/viewer";
 import { uploadTiles, type PixelRect } from "./upload";
 import { Sprite, Texture, type Renderer } from "pixi.js";
 import type { DrawShape, Palette } from "./shape";
+import { seatFill } from "./seat-appearance";
 import type { ViewerTheme } from "./theme";
 
 /**
@@ -53,6 +54,16 @@ export function createOverview(
   sprite.visible = false;
   let key: string | undefined;
   let currentTheme: ViewerTheme | undefined;
+  function markerColor(
+    seat: DrawShape["list"][number],
+    colors: Map<string, string>,
+  ) {
+    return (
+      seatFill(seat, colors, currentTheme?.seat?.disabled?.color) ??
+      currentTheme?.fallbackColor ??
+      "#138576"
+    );
+  }
   let cached:
     | { x: number; y: number; k: number; colors: Map<string, string> }
     | undefined;
@@ -79,11 +90,13 @@ export function createOverview(
     if (!compact) return;
     const count = entries.reduce((n, e) => n + e.list.length, 0);
     if (count > 150000 || count < 2000) return;
+    // Linked lists store one-based seat indices, with zero as the sentinel.
+    const Links = count <= 65535 ? Uint16Array : Uint32Array;
     const seats: DrawShape["list"] = [],
       xy = new Float64Array(count * 2),
-      next = new Int32Array(count);
+      next = new Links(count);
     const stride = Math.ceil(image.width / 4) + 8;
-    const heads = new Int32Array(stride * (Math.ceil(image.height / 4) + 8));
+    const heads = new Links(stride * (Math.ceil(image.height / 4) + 8));
     const objects: {
       value: { before: number; shape: DrawShape };
       bounds: { minX: number; minY: number; maxX: number; maxY: number };
@@ -187,11 +200,7 @@ export function createOverview(
       for (const i of indices) {
         if (background) paintUntil(i);
         const s = seats[i],
-          color =
-            s.tint ??
-            (s.disabled ? currentTheme?.seat?.disabled?.color : undefined) ??
-            colors.get(s.band) ??
-            "#138576",
+          color = markerColor(s, colors),
           opacity = s.opacity ?? 1;
         if (alpha !== opacity) ctx.globalAlpha = alpha = opacity;
         if (last !== color) ctx.fillStyle = last = color;
@@ -216,17 +225,23 @@ export function createOverview(
     theme?: ViewerTheme,
   ) {
     currentTheme = theme;
-    const id =
-      versionKey !== undefined
-        ? `${versionKey}|${exclude.size ? [...exclude].sort().join(",") : ""}`
-        : [...exclude].sort().join(",");
-    if (id === key) return;
-    const entries = shapes.filter((s) => !exclude.has(s.b.id));
-    if (!entries.length) {
-      sprite.visible = false;
-      invalidate();
+    // Delimit arbitrary IDs unambiguously, including commas in imported IDs.
+    const id = exclude.size
+      ? JSON.stringify([versionKey, ...[...exclude].sort()])
+      : (versionKey ?? "");
+    if (id === key) {
+      sprite.visible = true;
       return;
     }
+    const entries = exclude.size
+      ? shapes.filter((s) => !exclude.has(s.b.id))
+      : shapes;
+    if (!entries.length) {
+      release();
+      return;
+    }
+    // Drop the old replay arrays and stamps before resizing or allocating.
+    invalidate();
     let x = Infinity,
       y = Infinity,
       r = -Infinity,
@@ -251,7 +266,6 @@ export function createOverview(
     ctx.clearRect(0, 0, image.width, image.height);
     ctx.setTransform(k, 0, 0, k, -x * k, -y * k);
     const colors = new Map(palette.map((p) => [p.id, p.color]));
-    clearStamps();
     replay = rowGrid(entries, x, y, k, colors);
     if (!replay) clearStamps();
     paint(ctx, entries, colors, k, undefined, replay?.xy);
@@ -351,12 +365,7 @@ export function createOverview(
         const p = xy ? undefined : b.rotation || dirty ? world(b, seat) : seat;
         if (dirty && p && !dirty(p)) continue;
         const opacity = seat.opacity ?? 1,
-          color =
-            seat.tint ??
-            (seat.disabled ? currentTheme?.seat?.disabled?.color : undefined) ??
-            colors.get(seat.band) ??
-            currentTheme?.fallbackColor ??
-            "#138576";
+          color = markerColor(seat, colors);
         if (opacity !== lastOpacity) ctx.globalAlpha = lastOpacity = opacity;
         if (color !== lastColor) ctx.fillStyle = lastColor = color;
         if (xy) ctx.fillRect(xy[offset++] - 7, xy[offset++] - 7, 14, 14);
@@ -451,6 +460,7 @@ export function createOverview(
   }
   function release() {
     invalidate();
+    if (!sprite.destroyed) sprite.visible = false;
     if (!sprite.destroyed && sprite.texture !== Texture.EMPTY) {
       const texture = sprite.texture;
       sprite.texture = Texture.EMPTY;

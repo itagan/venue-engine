@@ -120,3 +120,25 @@ it("fences subscription edits, errors and disposal during notification", () => {
   expect(cancelled).not.toHaveBeenCalled();
   expect(afterDestroy).not.toHaveBeenCalled();
 });
+
+it("reports failed context listeners without skipping later listeners or the restored frame", () => {
+  const { pipeline, canvas, port, frame } = setup();
+  const notified = vi.fn(),
+    late = vi.fn();
+  for (const listeners of [pipeline.lost, pipeline.restored]) {
+    listeners.add(() => {
+      listeners.add(late);
+      throw Error("listener");
+    });
+    listeners.add(notified);
+  }
+  canvas.dispatchEvent(new Event("webglcontextlost"));
+  canvas.dispatchEvent(new Event("webglcontextrestored"));
+  frame();
+  expect(late).not.toHaveBeenCalled();
+  expect(port.error).toHaveBeenCalledTimes(2);
+  expect(notified).toHaveBeenCalledTimes(2);
+  expect(port.afterPaint).toHaveBeenCalledOnce();
+  expect(port.viewport).toHaveBeenCalledOnce();
+  pipeline.destroy();
+});

@@ -192,12 +192,7 @@ export function workerSolver(
               return;
             }
             // Ignore stale replies from earlier aborted/timed-out requests.
-            if (
-              data &&
-              typeof data === "object" &&
-              data.requestId !== undefined &&
-              data.requestId !== requestId
-            ) {
+            if (data.requestId !== undefined && data.requestId !== requestId) {
               return;
             }
             resolve(data);
@@ -208,12 +203,21 @@ export function workerSolver(
           worker.postMessage({ input, timeoutMs, requestId } satisfies Job);
         });
         signal?.throwIfAborted();
+        // Only a well-formed application error can leave a pooled worker healthy.
         if ("error" in response) {
+          if (
+            "result" in response ||
+            typeof response.error?.message !== "string" ||
+            typeof response.error?.name !== "string"
+          )
+            throw new VenueError("SOLVER_ERROR", "Worker 响应格式无效");
           healthy = true;
           throw Object.assign(new Error(response.error.message), {
             name: response.error.name,
           });
         }
+        if (!response.result || typeof response.result !== "object")
+          throw new VenueError("SOLVER_ERROR", "Worker 响应格式无效");
         validate(input, response.result);
         healthy = true;
         return response.result;
@@ -237,7 +241,8 @@ export function workerSolver(
             executionMs: end - dispatched,
           });
         } catch (error) {
-          console.error(error);
+          // eslint-disable-next-line no-console -- failures in the host timing callback must not replace the solver result
+          console.error("[venue-seating] onTiming", error);
         }
       }
     }

@@ -243,6 +243,20 @@ describe("scale profiles, custom profiles, and pressure defaults", () => {
     expect(fallback).toHaveBeenCalledTimes(1);
   });
 
+  it("merges disabled appearance without retaining mutable inputs", () => {
+    const disabled = { color: "#abcded", strike: true, showNote: false };
+    const config = resolveSceneConfig(
+      "balanced",
+      { theme: { seat: { shape: "circle", disabled } } },
+      { theme: { seat: { disabled: { strike: false } } } },
+    );
+    disabled.color = "#000000";
+    expect(config.theme?.seat).toEqual({
+      shape: "circle",
+      disabled: { color: "#abcded", strike: false, showNote: false },
+    });
+  });
+
   it("deep-merges theme.room and per-role theme.features across config layers", () => {
     const merged = resolveSceneConfig(
       "balanced",

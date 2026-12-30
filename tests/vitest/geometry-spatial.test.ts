@@ -101,3 +101,108 @@ describe("createSeatLookup", () => {
     expect(seatAt(large, { x: 9999, y: 9999 }, 9)).toBeUndefined();
   });
 });
+
+describe("spatial index query equivalence", () => {
+  it.each([0, 12, 32, 33, 500])(
+    "matches a direct scan for %i entries across repeated queries",
+    (count) => {
+      const items = Array.from({ length: count }, (_, i) => {
+        const x = ((i * 89) % 301) - 150,
+          y = ((i * 47) % 257) - 128;
+        const size = i % 19 === 0 ? 180 : 5;
+        return {
+          bounds: { minX: x, maxX: x + size, minY: y, maxY: y + size },
+          value: i,
+        };
+      });
+      const index = createSpatialIndex(items, 4);
+      for (let i = 0; i < 100; i++) {
+        const x = ((i * 73) % 400) - 200,
+          y = ((i * 29) % 400) - 200;
+        const expected = (size: number) =>
+          items
+            .filter(
+              ({ bounds: b }) =>
+                b.maxX >= x &&
+                b.minX <= x + size &&
+                b.maxY >= y &&
+                b.minY <= y + size,
+            )
+            .map((item) => item.value);
+        expect(index.queryPoint(x, y)).toEqual(expected(0));
+        const size = i % 2 ? 24 : 400;
+        expect(
+          index.queryRect({ minX: x, maxX: x + size, minY: y, maxY: y + size }),
+        ).toEqual(expected(size));
+      }
+    },
+  );
+
+  it.each([1e20, Number.MAX_VALUE])(
+    "bounds cell traversal near %s",
+    (extent) => {
+      const index = createSpatialIndex(
+        Array.from({ length: 40 }, (_, i) => {
+          const x = i % 2 ? extent : -extent;
+          return { bounds: { minX: x, maxX: x, minY: 0, maxY: 1 }, value: i };
+        }),
+        1,
+      );
+      expect(index.queryPoint(extent, 1)).toEqual(
+        Array.from({ length: 20 }, (_, i) => 2 * i + 1),
+      );
+      expect(index.queryPoint(0, 1)).toEqual([]);
+      expect(
+        index.queryRect({ minX: -extent, maxX: extent, minY: 1, maxY: 1 }),
+      ).toHaveLength(40);
+      expect(() => index.queryPoint(NaN, 0)).toThrow(VenueError);
+      expect(() =>
+        index.queryRect({ minX: 1, maxX: 0, minY: 0, maxY: 1 }),
+      ).toThrow(VenueError);
+    },
+  );
+
+  it("preserves first-match and nearest-seat behavior outside the safe cell range", () => {
+    const seats = {
+      list: Array.from({ length: 500 }, (_, i) => ({ x: 1e20, y: i })),
+    };
+    const at = createSeatLookup();
+    expect(at(seats, { x: 1e20, y: 2 })).toBe(seats.list[0]);
+    expect(at(seats, { x: 1e20, y: 2 }, 9, false, true)).toBe(seats.list[2]);
+  });
+});
+
+it("reindexes a replacement list and resolves cross-cell ties by input order", () => {
+  const at = createSeatLookup();
+  const seats = {
+    list: Array.from({ length: 500 }, (_, i) => ({
+      x: i === 0 ? 33 : i === 1 ? 31 : 200 + i,
+      y: 0,
+    })),
+  };
+  const q = { x: 32, y: 0 };
+  expect(at(seats, q)).toBe(seats.list[0]);
+  expect(at(seats, q, 9, true, true)).toBe(seats.list[0]);
+  seats.list = seats.list.map(({ x, y }) => ({ x: x + 10000, y }));
+  expect(at(seats, q)).toBeUndefined();
+  expect(at(seats, { x: 10031, y: 0 }, 9, false, true)).toBe(seats.list[1]);
+});
+
+it("keeps the inclusive end bucket and clips unbounded grid walks", () => {
+  const entries = Array.from({ length: 129 }, (_, i) => ({
+    bounds: { minX: i, minY: i, maxX: i, maxY: i },
+    value: i,
+  }));
+  const index = createSpatialIndex(entries, 1);
+  expect(index.queryPoint(128, 128)).toEqual([128]);
+  expect(
+    index.queryRect({
+      minX: 127,
+      minY: 127,
+      maxX: Number.MAX_VALUE,
+      maxY: Number.MAX_VALUE,
+    }),
+  ).toEqual([127, 128]);
+  expect(index.queryPoint(-Number.MAX_VALUE, 0)).toEqual([]);
+  expect(index.queryPoint(0, Number.MAX_VALUE)).toEqual([]);
+});

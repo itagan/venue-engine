@@ -275,3 +275,27 @@ it("isolates a native map patch from later writes and hostile delivery targets",
   expect(() => store.patch(broken)).toThrow("broken");
   expect(store.get("a")?.flags).toBe(1);
 });
+
+it("replaces large snapshots with equal counts, including prototype-like IDs", () => {
+  const store = createSeatStateStore();
+  const states = new Map(
+    Array.from({ length: 50000 }, (_, i) => [String(i), { flags: i }] as const),
+  );
+  expect(store.set(states).size).toBe(50000);
+  const first = store.get("0");
+  expect(store.set(Object.fromEntries(states)).size).toBe(0);
+  states.delete("1");
+  states.set("__proto__", { flags: 1 });
+  expect([...store.set(Object.fromEntries(states))]).toEqual([
+    "__proto__",
+    "1",
+  ]);
+  expect(store.get("0")).toBe(first);
+  expect(store.get("__proto__")?.flags).toBe(1);
+  states.delete("2");
+  states.set("constructor", { flags: 2 });
+  expect([...store.set(states)]).toEqual(["constructor", "2"]);
+  expect(store.clear().size).toBe(50000);
+  expect(store.clear().size).toBe(0);
+  expect(store.version).toBe(4);
+});

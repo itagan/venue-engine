@@ -35,6 +35,7 @@ export function createViewerCache(
   let lastDrawKey = "";
   let visibleCache:
     { key: string; blocks: DrawShape[]; members?: Set<DrawShape> } | undefined;
+  const excluded = new Set<string>();
   let atlasFloor: string | undefined;
   const atlasChanges = new Map<string, { x: number; y: number }>();
   function invalidateAtlas() {
@@ -80,9 +81,14 @@ export function createViewerCache(
         ))
     )
       overview.invalidate();
-    overview.draw(shapes, colors, new Set(), version, theme);
+    overview.draw(shapes, colors, excluded, version, theme);
     atlasFloor = floor;
     atlasChanges.clear();
+  }
+  function releaseOverview() {
+    atlasFloor = undefined;
+    atlasChanges.clear();
+    overview.release();
   }
   function trimCaches(hidden: boolean) {
     if (!layer.visible || hidden) {
@@ -90,8 +96,7 @@ export function createViewerCache(
       visibleCache = undefined;
     }
     if (!overview.sprite.visible || hidden) {
-      invalidateAtlas();
-      overview.release();
+      releaseOverview();
     }
     lastDrawKey = "";
   }
@@ -102,10 +107,7 @@ export function createViewerCache(
     restoringDetail: false,
     limits,
     usage: () => cacheUsage(limits, overview, painted),
-    releaseOverview() {
-      invalidateAtlas();
-      overview.release();
-    },
+    releaseOverview,
     visibleBlocks,
     refreshOverview,
     invalidateAtlas,
@@ -129,8 +131,7 @@ export function createViewerCache(
     },
     reset() {
       this.restoringDetail = false;
-      invalidateAtlas();
-      overview.release();
+      releaseOverview();
       painted.release();
       visibleCache = undefined;
       lastDrawKey = "";

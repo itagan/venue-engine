@@ -89,19 +89,28 @@ export async function mountViewerCanvas(params: ViewerMountParams) {
       tap: params.onTap,
     },
   );
-  const camera = bindViewerCamera(
-    app,
-    view,
-    element,
-    params.cameraOptions,
-    params.getShapes,
-    params.dropVisible,
-    () => params.redraw(true),
-    params.metersPerUnit,
-    params.tween,
-  );
-  params.redraw(true);
-  return { canvas, view, pointers, camera, backendInfo };
+  // Pointer bindings include a window listener. Until mount resolves the
+  // viewer cannot release it if camera setup or the first redraw fails.
+  let camera: ReturnType<typeof bindViewerCamera> | undefined;
+  try {
+    camera = bindViewerCamera(
+      app,
+      view,
+      element,
+      params.cameraOptions,
+      params.getShapes,
+      params.dropVisible,
+      () => params.redraw(true),
+      params.metersPerUnit,
+      params.tween,
+    );
+    params.redraw(true);
+    return { canvas, view, pointers, camera, backendInfo };
+  } catch (error) {
+    camera?.destroy();
+    pointers.destroy();
+    throw error;
+  }
 }
 
 export function buildViewerTextureBudget<

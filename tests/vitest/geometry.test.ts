@@ -4,6 +4,7 @@ import {
   insidePolygon,
   local,
   pointDistance,
+  rulerTicks,
   polygonBounds,
   transform,
   world,
@@ -76,5 +77,42 @@ describe("venue-geometry primitives", () => {
     expect(
       calibrateUnderlayScale({ x: 0, y: 0 }, { x: 10, y: 0 }, -5),
     ).toBeUndefined();
+  });
+});
+
+describe("screen ruler", () => {
+  it("includes exact decimal endpoints and distinguishes minor ticks", () => {
+    const ticks = rulerTicks(-0.1, 0.3, 500);
+    expect(ticks).toHaveLength(21);
+    expect(rulerTicks(-6, -6 + 6.1, 500).at(-1)?.value).toBe(0.1);
+    expect(rulerTicks(-6, -4.4, 80).at(-1)?.value).toBe(-4.4);
+    expect(ticks.filter((t) => t.major).map((t) => t.label)).toEqual([
+      "-0.1",
+      "0",
+      "0.1",
+      "0.2",
+      "0.3",
+    ]);
+    expect(ticks[1]).toEqual({ value: -0.08, label: "", major: false });
+    expect(rulerTicks(0, 0.3, 500, 48, 11).map((t) => t.value)).toEqual([
+      0, 0.1, 0.2, 0.3,
+    ]);
+  });
+
+  it("avoids unsafe increments and bounds work for oversized views", () => {
+    expect(rulerTicks(1e20, 1e20 + 1e6, 100)).toEqual([]);
+    expect(rulerTicks(-Number.MAX_VALUE, Number.MAX_VALUE, 1)).toEqual([]);
+    expect(rulerTicks(0, 10, Number.MIN_VALUE)).toEqual([]);
+    expect(rulerTicks(0, 10, 0)).toEqual([]);
+    expect(rulerTicks(2, 1, 10)).toEqual([]);
+    const ticks = rulerTicks(-1e9, 1e9, 500);
+    expect(ticks.length).toBeGreaterThan(0);
+    expect(ticks.length).toBeLessThanOrEqual(50001);
+    expect(
+      ticks.every(
+        (t, i) =>
+          Number.isFinite(t.value) && (!i || ticks[i - 1].value < t.value),
+      ),
+    ).toBe(true);
   });
 });

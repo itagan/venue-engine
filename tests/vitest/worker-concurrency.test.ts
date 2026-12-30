@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   solveJob,
   workerSolver,
@@ -383,5 +383,62 @@ it("rejects a still-feasible preview after lock or rule revision changes", async
     expect(() => validatePreview({ ...input, revision }, preview)).toThrow(
       "过期",
     );
+  }
+});
+
+it.each([
+  {},
+  { error: null },
+  { error: { name: "Error" } },
+  { result: null },
+  { error: { name: "Error", message: "bad" }, result: okPreview },
+])("retires a worker that sends a malformed envelope %j", async (envelope) => {
+  const workers: FakeWorker[] = [];
+  const solver = workerSolver(
+    () => {
+      const w = createDeferredWorker((worker, requestId) =>
+        worker.onmessage?.({
+          data: {
+            requestId,
+            ...(workers.length === 1 ? envelope : { result: okPreview }),
+          },
+        }),
+      );
+      workers.push(w);
+      return w as unknown as Worker;
+    },
+    () => {},
+    { poolSize: 1, maxConcurrency: 1 },
+  );
+  await expect(solver(request)).rejects.toMatchObject({ code: "SOLVER_ERROR" });
+  expect(workers[0].terminated).toBe(true);
+  expect(solver.inFlight).toBe(0);
+  await expect(solver(request)).resolves.toEqual(okPreview);
+  solver.dispose();
+  expect(workers[1].terminated).toBe(true);
+});
+
+it("keeps a successful result if the timing observer throws", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const error = Error("timing");
+  const solver = workerSolver(
+    () =>
+      createDeferredWorker((w, requestId) =>
+        w.onmessage?.({ data: { requestId, result: okPreview } }),
+      ) as unknown as Worker,
+    () => {},
+    {
+      onTiming() {
+        throw error;
+      },
+    },
+  );
+  try {
+    await expect(solver(request)).resolves.toEqual(okPreview);
+    expect(log).toHaveBeenCalledWith("[venue-seating] onTiming", error);
+    expect(solver.inFlight).toBe(0);
+  } finally {
+    solver.dispose();
+    log.mockRestore();
   }
 });

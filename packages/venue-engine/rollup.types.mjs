@@ -6,7 +6,7 @@ export default Object.entries({
   scene: "src/scene.ts",
   core: "src/core.ts",
   interaction: "../venue-interaction/src/index.ts",
-  geometry: "../venue-geometry/src/index.ts",
+  geometry: "src/geometry.ts",
   layout: "../venue-placement/src/index.ts",
   objects: "../venue-renderer/src/objects.ts",
   editor: "../venue-renderer/src/sdk.ts",

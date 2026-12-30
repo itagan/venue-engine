@@ -68,3 +68,48 @@ it("ignores late results after eviction and bounds ready textures", async () => 
   expect(cache.get("a")).toBeUndefined();
   cache.clear();
 });
+
+it("drops destroyed assets without reading their dimensions or retaining their bytes", async () => {
+  const stale = { width: 4, height: 4, destroyed: false };
+  const small = { width: 2, height: 2 };
+  let calls = 0;
+  const cache = createOverlayIconCache(
+    () => {},
+    async () => (++calls === 1 ? stale : small) as never,
+    { maxBytes: 64 },
+  );
+  cache.get("a");
+  await Promise.resolve();
+  stale.destroyed = true;
+  Object.defineProperty(stale, "width", {
+    get() {
+      throw Error("unloaded");
+    },
+  });
+  expect(cache.get("a")).toBeUndefined();
+  cache.get("b");
+  await Promise.resolve();
+  expect(cache.get("a")).toBe(small);
+  expect(cache.size).toBe(2);
+});
+
+it("releases pending capacity after synchronous failures and ignores loads after clear", async () => {
+  const loaded: string[] = [];
+  const cache = createOverlayIconCache(
+    (url) => loaded.push(url),
+    (url) => {
+      if (url === "bad") throw Error("bad");
+      return Promise.resolve({ width: 1, height: 1 } as never);
+    },
+    { maxEntries: 1 },
+  );
+  cache.get("bad");
+  cache.get("ok");
+  await Promise.resolve();
+  expect(loaded).toEqual(["ok"]);
+  cache.get("late");
+  cache.clear();
+  await Promise.resolve();
+  expect(loaded).toEqual(["ok"]);
+  expect(cache.size).toBe(0);
+});

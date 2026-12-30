@@ -29,16 +29,43 @@ export function createOverlayIconCache(
   )
     throw new RangeError("Invalid icon cache budget");
   let bytes = 0;
-  const sizeOf = (texture: Texture) => texture.width * texture.height * 4;
+  const sizeOf = (texture: Texture) =>
+    !texture.destroyed && texture.width > 0 && texture.height > 0
+      ? texture.width * texture.height * 4
+      : 0;
   function drop(url: string) {
-    const texture = ready.get(url);
-    if (texture) bytes -= sizeOf(texture);
+    const entry = ready.get(url);
+    if (entry) bytes -= entry.bytes;
     ready.delete(url);
   }
-  const ready = new Map<string, Texture>();
+  // Pixi assets can be unloaded externally. Account for the admission size
+  // even when the source dimensions are no longer accessible at eviction.
+  const ready = new Map<string, { texture: Texture; bytes: number }>();
   const pending = new Map<string, symbol>();
   const failed = new Set<string>();
   let cleared = false;
+
+  async function load(url: string, generation: symbol) {
+    let texture: Texture | undefined;
+    try {
+      texture = await loader(url);
+    } catch {
+      // Treat synchronous loader errors like rejected requests.
+    }
+    if (pending.get(url) !== generation) return;
+    pending.delete(url);
+    const size = texture ? sizeOf(texture) : 0;
+    if (!texture || !size || size > maxBytes) {
+      if (failed.size >= maxEntries) failed.delete(failed.keys().next().value!);
+      failed.add(url);
+      return;
+    }
+    while (ready.size && (ready.size >= maxEntries || bytes + size > maxBytes))
+      drop(ready.keys().next().value!);
+    bytes += size;
+    ready.set(url, { texture, bytes: size });
+    onLoaded(url);
+  }
 
   return {
     get size() {
@@ -47,45 +74,17 @@ export function createOverlayIconCache(
     get(url: string): Texture | undefined {
       if (!url || cleared || failed.has(url)) return undefined;
       const hit = ready.get(url);
-      if (hit) {
+      if (hit?.texture.destroyed) drop(url);
+      else if (hit) {
         ready.delete(url);
         ready.set(url, hit);
-        return hit;
+        return hit.texture;
       }
       if (pending.has(url)) return undefined;
       if (pending.size >= maxEntries) return undefined;
       const generation = Symbol();
       pending.set(url, generation);
-      if (failed.size >= maxEntries) failed.delete(failed.keys().next().value!);
-      void loader(url)
-        .then((texture) => {
-          if (pending.get(url) !== generation) return;
-          pending.delete(url);
-          if (
-            cleared ||
-            !texture ||
-            texture.width <= 0 ||
-            texture.height <= 0 ||
-            !Number.isFinite(sizeOf(texture)) ||
-            sizeOf(texture) > maxBytes
-          ) {
-            if (!cleared) failed.add(url);
-            return;
-          }
-          while (
-            ready.size &&
-            (ready.size >= maxEntries || bytes + sizeOf(texture) > maxBytes)
-          )
-            drop(ready.keys().next().value!);
-          bytes += sizeOf(texture);
-          ready.set(url, texture);
-          onLoaded(url);
-        })
-        .catch(() => {
-          if (pending.get(url) !== generation) return;
-          pending.delete(url);
-          if (!cleared) failed.add(url);
-        });
+      void load(url, generation);
       return undefined;
     },
     evict(url: string) {

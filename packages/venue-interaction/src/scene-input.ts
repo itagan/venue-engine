@@ -44,7 +44,9 @@ export function createSceneInput<T extends { kind: string; id: string }>(
     source: string,
     p: { x: number; y: number; target?: T },
   ) => {
-    listeners.get(type)?.forEach((fn) => fn({ ...p, type, source }));
+    const set = listeners.get(type);
+    if (set)
+      for (const fn of [...set]) if (set.has(fn)) fn({ ...p, type, source });
   };
   function attach(canvas: HTMLCanvasElement, port: Port<T>) {
     check();
@@ -71,7 +73,7 @@ export function createSceneInput<T extends { kind: string; id: string }>(
     let frame = 0;
     let timer = 0;
     let down: PointerEvent | undefined;
-    let held = false;
+    let held: number | undefined;
     const point = (e: MouseEvent) => {
       const rect = canvas.getBoundingClientRect();
       return {
@@ -99,19 +101,25 @@ export function createSceneInput<T extends { kind: string; id: string }>(
         emit("focus", "keyboard", { x: 0, y: 0 });
       }
     }
-    function clear() {
+    function resetView() {
+      if (consumed) held = undefined;
       cancel();
       leave();
       blur();
     }
-    reset = clear;
+    function clear() {
+      held = undefined;
+      consumed = undefined;
+      resetView();
+    }
+    // An external picker handles pointerup after capture. Camera changes
+    // (including focusSeat inside longPress) must not re-enable that tap.
+    reset = port.externalTap ? resetView : clear;
     canvas.addEventListener(
       "pointerdown",
       (e) => {
         const multi = !!down;
         clear();
-        held = false;
-        consumed = undefined;
         if (multi || !e.isPrimary || e.button !== 0 || !enabled()) return;
         down = e;
         if (has("longPress"))
@@ -119,7 +127,7 @@ export function createSceneInput<T extends { kind: string; id: string }>(
             if (down !== e || !enabled() || !has("longPress")) return;
             const p = point(e);
             if (!p.target) return;
-            held = true;
+            held = e.pointerId;
             emit("longPress", source(e), p);
           }, delay);
       },
@@ -164,9 +172,9 @@ export function createSceneInput<T extends { kind: string; id: string }>(
       "pointerup",
       (e) => {
         moved(e);
-        const tap = down && !held;
+        const tap = down && held === undefined;
         cancel();
-        if (held) consumed = e;
+        if (held === e.pointerId && !consumed) consumed = e;
         if (!tap || port.externalTap || !enabled()) return;
         const p = point(e);
         if (p.target) {
@@ -176,8 +184,16 @@ export function createSceneInput<T extends { kind: string; id: string }>(
       },
       opts,
     );
-    for (const name of ["lostpointercapture", "pointercancel"] as const)
-      canvas.addEventListener(name, cancel, opts);
+    canvas.addEventListener("lostpointercapture", cancel, opts);
+    canvas.addEventListener(
+      "pointercancel",
+      () => {
+        held = undefined;
+        consumed = undefined;
+        cancel();
+      },
+      opts,
+    );
     canvas.addEventListener(
       "pointerleave",
       (e) => {
@@ -200,7 +216,10 @@ export function createSceneInput<T extends { kind: string; id: string }>(
       "contextmenu",
       (e) => {
         if (!enabled()) return;
-        if (held || (down?.pointerType === "touch" && has("longPress"))) {
+        if (
+          held !== undefined ||
+          (down?.pointerType === "touch" && has("longPress"))
+        ) {
           e.preventDefault();
           return;
         }

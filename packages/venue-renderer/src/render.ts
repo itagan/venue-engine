@@ -1,5 +1,5 @@
 import { seatInk } from "./seat-ink";
-import { seatStrike } from "./seat-appearance";
+import { seatFill, seatStrike } from "./seat-appearance";
 import { isObjectLikeKind } from "@itagan/venue-model/viewer";
 import { BitmapText, Container, Graphics, Text } from "pixi.js";
 import {
@@ -135,11 +135,7 @@ export function paintSeatNumbers(
   for (const s of o.list) {
     if (s.suppressNumber || selection.has(s.id) || s.companion || s.accessible)
       continue;
-    const color =
-      s.tint ??
-      (s.disabled ? disabledColor : undefined) ??
-      colors.get(s.band) ??
-      fallback;
+    const color = seatFill(s, colors, disabledColor) ?? fallback;
     label(
       String(s.num),
       s.x,
@@ -339,7 +335,7 @@ export function paintShape(
     }
     const marked = selection.has(s.id);
     const disabled = s.disabled ? disabledStyle : undefined;
-    const seatColor = s.tint ?? disabled?.color ?? colors.get(s.band) ?? color;
+    const seatColor = seatFill(s, colors, disabled?.color) ?? color;
     const seatAlpha = s.opacity ?? 1;
     const ctx =
       hooks?.drawSeat || hooks?.drawSelection
