@@ -5,7 +5,7 @@
 
 ## 运行时导出
 
-`TOOL_DESCRIPTORS`、`VenueEditor`、`clone`、`createEditor`、`createEntityRegistry`、`createInteraction`、`createScene`、`diffPlanChanges`、`numberConflict`、`readPlan`、`reconcilePlanBlocks`、`resolveToolDescriptors`、`validate`
+`TOOL_DESCRIPTORS`、`VenueEditor`、`clone`、`createEditor`、`createEntityRegistry`、`createInteraction`、`createScene`、`diffPlanChanges`、`drawDashedPolygon`、`numberConflict`、`readPlan`、`reconcilePlanBlocks`、`resolveToolDescriptors`、`validate`
 
 ## 类型导出
 

@@ -1,3 +1,4 @@
+import { drawSpatialFeatures } from "./spatial-layer";
 import { createEditorTools } from "./editor-tools";
 export type { EditorTool, ToolPoint } from "./editor-tools";
 import {
@@ -60,7 +61,7 @@ export function createScene(
     >;
     /** 手势点击容差配置 */
     gesture?: ViewerGestureOptions;
-    /** 图层显隐配置（支持 venue / overlays） */
+    /** 图层显隐配置（支持 features / overlays） */
     layers?: LayerVisibility;
     /** 自定义实体绘制钩子，与 Viewer 共享 `ViewerRenderHooks["drawEntity"]` 签名 */
     renderHooks?: Pick<ViewerRenderHooks, "drawEntity">;
@@ -86,6 +87,9 @@ export function createScene(
     observer: ResizeObserver,
     detail = false;
   const { shapes, preview, chosen, plan } = ed;
+  const features = new Graphics();
+  features.eventMode = "none";
+  let featureKey = "";
   const layer = new Container(),
     overlay = new Graphics();
 
@@ -187,6 +191,7 @@ export function createScene(
   const stop = [
     ed.on("toolChange", toolsPort.api.sync),
     ed.on("change", (change) => {
+      featureKey = "";
       overviewDirty = true;
       if (change?.source !== "preview") {
         input.clearMeasure();
@@ -419,12 +424,29 @@ export function createScene(
         .fill({ color: "#008876", alpha: 0.1 })
         .stroke({ width: 1.5 / view.scale.x, color: "#076e66" });
     }
+    const key = ed.area.value.id + "|" + view.scale.x + "|" + themeVersion;
+    if (key !== featureKey) {
+      drawSpatialFeatures(
+        features,
+        plan.value.features,
+        ed.area.value.id,
+        true,
+        plan.value.metersPerUnit,
+        view.scale.x,
+        theme,
+      );
+      featureKey = key;
+    }
     layers.draw(ed.area.value.id, app.screen);
     app.render();
     text.commit(ed.area.value.id);
   }
   const layers = createSceneLayers(
-    { venue: [overview.sprite, layer], overlays: [overlay, measureText] },
+    {
+      features: [features],
+      venue: [overview.sprite, layer],
+      overlays: [overlay, measureText],
+    },
     options?.layers ?? {},
     () => {
       if (ready.value) redraw();

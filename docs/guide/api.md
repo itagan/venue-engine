@@ -545,3 +545,32 @@ sync.update({ markers, seatStates, seatOverlays }, input);
 传入几何输入后，同步器按最近一次成功替换的文档核对引用。座位状态允许座位和实体 ID，座位覆盖仅接受座位 ID。标记根据锚点检查座位、实体或楼层。已经删除的锚点不会进入回放快照，重定向到无效锚点时会清除旧标记。索引覆盖全部楼层，切换楼层不会丢失其他楼层的有效数据。
 
 `clear()` 清空视觉通道并保留几何基准。`reset()` 同时放弃几何基准和引用检查，待下次传入几何时重新建立。未提供几何时维持原有的视觉同步行为。应用需在宿主侧保留跨场次的权威状态。
+
+## 空间参考区
+
+在 `Plan.features` 保存矩形参考区。每项用唯一 `id` 和 `floorId` 标识，中心位置取所在层 XZ 平面上的米制坐标，宽深以米计，旋转以度计。`toVenueDocument` 投影时复制数据。旧图可以省略此数组。参考区不生成座位，不参与座位拾取。
+
+```ts
+import { createEditor, createFeatureTool } from "@itagan/venue-engine/core";
+import { createScene } from "@itagan/venue-engine/editor";
+
+const ed = createEditor(plan);
+const scene = createScene(ed);
+await scene.mount(host);
+scene.toolkit.register("zone", createFeatureTool(ed, {
+  mode: "draw",
+  create: () => ({
+    id: crypto.randomUUID(),
+    role: "zone",
+    name: "参考区",
+    style: { stroke: "#127986", dashed: true, dashPx: 8, gapPx: 5 },
+  }),
+}));
+scene.toolkit.activate("zone");
+```
+
+按下并拖动创建矩形。宿主可从列表选定目标，将上例工具选项换成 `{ mode: "move", id }` 或 `{ mode: "resize", id }` 并分别注册、激活。缩放固定对角点。一次拖动对应一次撤销，取消操作回滚预览。用 `ed.setFeature(id, value)` 写入除 id 外的完整要素，用 `ed.setFeature(id, null)` 删除。锁定项拒绝修改。工具选择、控件和业务含义由宿主提供。
+
+编辑场景和二维 Viewer 都按内置默认值、主题 `features[role]`、单项 `style` 的顺序逐字段覆盖。`edgeOnly` 只绘制轮廓。线宽、虚线和间隔采用 CSS 像素。可用 `setLayerVisible("features", false)` 隐藏整层。
+
+临时轮廓可以在[世界自绘层](./label-design)中从 `@itagan/venue-engine/viewer` 或 `/editor` 入口导入 `drawDashedPolygon`。调用 `drawDashedPolygon(g, points, frame.worldStrokeWidth(7), frame.worldStrokeWidth(4))` 追加闭合路径，再调用 `g.stroke({ color: 0x127986, width: frame.worldStrokeWidth(1) })`。点和虚线长度都采用局部绘图单位。单边超过 8192 个虚线周期时该边回退为实线。

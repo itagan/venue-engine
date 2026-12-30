@@ -1,3 +1,4 @@
+import { invalidFeature } from "./features";
 const validId = (id: unknown) => typeof id === "string" && !!id.trim();
 import { validSeatAnnotations } from "./seat-annotations";
 import type { Position3, VenueDocument, VenueSeat } from "./scene";
@@ -198,39 +199,17 @@ function inspectDocument(document: VenueDocument): SceneIssue | undefined {
   }
 
   if (document.features !== undefined) {
-    if (!Array.isArray(document.features))
-      return issue("feature", "features", "空间要素无效");
-    const featureIds = new Set<string>();
-    const validRoles = new Set([
-      "boundary",
-      "zone",
-      "obstacle",
-      "corridor",
-      "entrance",
-      "exit",
-    ]);
-    for (const f of document.features) {
-      if (
-        !validId(f?.id) ||
-        featureIds.has(f.id) ||
-        !floorIds.has(f.floorId) ||
-        !validRoles.has(f.role) ||
-        !validPoint(f.position) ||
-        ![f.width, f.depth, f.rotation].every(Number.isFinite) ||
-        f.width <= 0 ||
-        f.depth <= 0 ||
-        (f.height !== undefined && (!Number.isFinite(f.height) || f.height < 0))
-      )
-        return issue(
-          "feature",
-          "features[" + document.features.indexOf(f) + "]",
-          "空间要素无效",
-          typeof f?.id === "string" ? f.id : undefined,
-        );
-      featureIds.add(f.id);
-    }
+    const index = invalidFeature(document.features, floorIds);
+    if (index !== undefined)
+      return issue(
+        "feature",
+        index < 0 ? "features" : "features[" + index + "]",
+        "空间要素无效",
+        typeof document.features?.[index]?.id === "string"
+          ? document.features[index].id
+          : undefined,
+      );
   }
-
   const layerFloors = new Map<string, string | undefined>();
   if (document.layers !== undefined) {
     if (!Array.isArray(document.layers))

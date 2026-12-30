@@ -15,6 +15,7 @@ export {
   type VenueDocument,
   type VenueRoomBounds,
   type VenueSpatialFeature,
+  type SpatialFeatureStyle,
   type VenueEntity,
   type VenueSeat,
   type Position3,

@@ -1,3 +1,4 @@
+export { drawDashedPolygon } from "./dashes";
 export type {
   TextStyle,
   TextRole,
@@ -116,7 +117,7 @@ export class VenueEditor {
     >;
     /** 手势点击容差配置 */
     gesture?: ViewerGestureOptions;
-    /** 编辑器内置覆盖层显隐配置（overlays） */
+    /** 编辑器内置图层显隐配置（features / overlays） */
     layers?: LayerVisibility;
     /** 自定义默认块名前缀，覆盖 `make()` 的中性英文默认名 */
     defaultBlockNames?: Partial<Record<Kind, string>>;
@@ -175,6 +176,13 @@ export class VenueEditor {
   beginTransaction(label?: string) {
     this.scene.cancel();
     return this.core.beginTransaction(label);
+  }
+  setFeature(
+    id: string,
+    value: Omit<import("@itagan/venue-model").VenueSpatialFeature, "id"> | null,
+  ) {
+    this.scene.cancel();
+    this.core.setFeature(id, value);
   }
   exportDocument() {
     return toVenueDocument(this.core.plan.value);

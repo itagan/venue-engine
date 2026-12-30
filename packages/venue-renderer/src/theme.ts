@@ -4,15 +4,8 @@ import type { DrawShape } from "./shape";
 
 export const DEFAULT_FONT_FAMILY = "system-ui, -apple-system, sans-serif";
 
-export interface SpatialFeatureStyle {
-  fill?: string;
-  fillAlpha?: number;
-  stroke?: string;
-  strokeWidth?: number;
-  strokeAlpha?: number;
-  dashed?: boolean;
-}
-
+import type { SpatialFeatureStyle } from "@itagan/venue-model";
+export type { SpatialFeatureStyle };
 export interface ViewerTheme {
   /** 画布背景颜色 */
   background?: string;
@@ -113,7 +106,7 @@ export interface ViewerLodOptions {
   };
   overlayLabelMinScale?: number;
   rasterMaxScale?: number;
-  /** Soft CPU budget per progressive detail pass in ms. Default 4. */
+  /** Soft CPU budget per progressive detail pass in ms. Default 2 for compact settle at 10k+ seats, otherwise 4. */
   chunkPaintBudgetMs?: number;
 }
 

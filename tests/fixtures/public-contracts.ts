@@ -1,6 +1,6 @@
 // Compiled from a clean install with no workspace aliases.
 import { toVenueDocument, type Plan } from "@itagan/venue-engine";
-import { createEditor } from "@itagan/venue-engine/core";
+import { createEditor, createFeatureTool } from "@itagan/venue-engine/core";
 import { createScene } from "@itagan/venue-engine/editor";
 import {
   createPixiViewer,
@@ -29,7 +29,23 @@ import { solveAllocation } from "@itagan/venue-seating";
 import { createThreeVenue } from "@itagan/venue-three";
 declare const plan: Plan;
 const doc = toVenueDocument(plan);
-createScene(createEditor(plan));
+const editor = createEditor(plan);
+const scene = createScene(editor);
+scene.toolkit.register(
+  "move-feature",
+  createFeatureTool(editor, { mode: "move", id: "f" }),
+);
+editor.setFeature("f", {
+  role: "zone",
+  name: "Zone",
+  floorId: "a",
+  position: { x: 1, y: 0, z: 1 },
+  rotation: 0,
+  width: 1,
+  depth: 2,
+  style: { dashPx: 6, gapPx: 3, dashed: true },
+});
+
 const renderSample: ViewerRenderDiagnostics | undefined = createPixiViewer(
   doc,
   {

@@ -54,6 +54,7 @@
         "SeatQueryFilter",
         "SeatStateStore",
         "SeatVisualState",
+        "SpatialFeatureStyle",
         "StandingOverlapIssue",
         "VenueDiffConflict",
         "VenueDocument",
@@ -84,6 +85,7 @@
         "constrainFeature",
         "createEditor",
         "createEditorProjection",
+        "createFeatureTool",
         "createGestures",
         "createInteraction",
         "createPlanProjection",
@@ -160,6 +162,7 @@
         "FanGrip",
         "FanSection",
         "FeatureBox",
+        "FeatureToolOptions",
         "Gesture",
         "GestureBase",
         "GesturePort",
@@ -210,6 +213,7 @@
         "createInteraction",
         "createScene",
         "diffPlanChanges",
+        "drawDashedPolygon",
         "numberConflict",
         "readPlan",
         "reconcilePlanBlocks",
@@ -428,6 +432,7 @@
     "@itagan/venue-engine/objects": {
       "values": [
         "createEntityRegistry",
+        "drawDashedPolygon",
         "mountObjectEditor"
       ],
       "types": [
@@ -472,6 +477,7 @@
         "createSeatOverlaySync",
         "createSeatStateSync",
         "diffMarkers",
+        "drawDashedPolygon",
         "resolveSceneConfig"
       ],
       "types": [
@@ -738,6 +744,7 @@
         "createEntityRegistry",
         "createPixiViewer",
         "createSeatOverlaySync",
+        "drawDashedPolygon",
         "easeOutCubic",
         "interpolateCamera2D"
       ],

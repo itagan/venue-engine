@@ -240,6 +240,8 @@ export type ViewerRenderDiagnostics = Readonly<{
   cpuFrameMs: number;
   cpuDetailMs: number;
   paintedChunks: number;
+  /** Seats in newly painted chunks, counting a paired seat/number pass only once. */
+  paintedSeats: number;
   pendingChunks: number;
   rowRasterChunks: number;
   vectorChunks: number;

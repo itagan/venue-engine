@@ -129,3 +129,4 @@ export type {
   VertexGesture,
 } from "@itagan/venue-core";
 export { createEditorProjection, createPlanProjection } from "./projection";
+export { createFeatureTool, type FeatureToolOptions } from "./feature-tool";

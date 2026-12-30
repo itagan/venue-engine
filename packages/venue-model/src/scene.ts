@@ -128,7 +128,19 @@ export interface VenueRoomBounds {
   height?: number;
   origin?: "center" | "northwest-floor";
 }
+export interface SpatialFeatureStyle {
+  fill?: string;
+  fillAlpha?: number;
+  stroke?: string;
+  strokeWidth?: number;
+  strokeAlpha?: number;
+  dashed?: boolean;
+  dashPx?: number;
+  gapPx?: number;
+}
+
 export interface VenueSpatialFeature {
+  style?: SpatialFeatureStyle;
   id: string;
   floorId: string;
   role: "boundary" | "zone" | "obstacle" | "corridor" | "entrance" | "exit";

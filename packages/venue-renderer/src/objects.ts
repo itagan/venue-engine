@@ -1,3 +1,4 @@
+export { drawDashedPolygon } from "./dashes";
 import { stageGeometry } from "@itagan/venue-model/scene-sync";
 import { createEditorTools } from "./editor-tools";
 export type { EditorTool, ToolPoint } from "./editor-tools";

@@ -1,3 +1,4 @@
+import { checkFeatures } from "./feature-e2e.mjs";
 // Real-browser verification for Phase 1 viewer customization API:
 //   - ViewerTheme (background, seat.shape, selectionStroke) & ViewerLabels (canvasAriaLabel)
 //   - ViewerRenderHooks.drawSeat overriding default seat drawing
@@ -1159,6 +1160,7 @@ try {
   });
   await checkTextLabels(labelsPage);
   await checkSceneLayers(labelsPage);
+  await checkFeatures(labelsPage);
   await labelsPage.close();
   console.log("label sampling", JSON.stringify(densities));
   for (const { budget, bytes, samples, companion } of densities) {

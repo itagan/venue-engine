@@ -103,8 +103,22 @@ export function rowRaster(bytes: number, compact: boolean) {
       if (s.y < minY) minY = s.y;
       if (s.y > maxY) maxY = s.y;
     }
+    // A straight standard seat fits inside 8 units. Leave one anti-aliasing
+    // unit per edge to bound the upload area of straight high-density runs.
+    const padY =
+      compact &&
+      scale === 4 &&
+      allowRowLabels &&
+      list.length >= 12 &&
+      minY === maxY &&
+      !drawSeatCanvas &&
+      !theme?.seat?.size &&
+      !theme?.fontFamily &&
+      !list.some((s) => s.angle || s.companion)
+        ? 9
+        : 11;
     const left = minX - 11,
-      top = minY - 11;
+      top = minY - padY;
     // Only supersample visible legends at detail zoom. Patches reuse the
     // original density even if the remaining cache budget has changed.
     if (hasLegend && !hideLabels && scale === 3 && maxScale >= 4) {
@@ -120,7 +134,7 @@ export function rowRaster(bytes: number, compact: boolean) {
         scale = 4;
     }
     const width = Math.ceil((maxX + 11 - left) * scale),
-      height = Math.ceil((maxY + 11 - top) * scale);
+      height = Math.ceil((maxY + padY - top) * scale);
     if (width * height > 128000 || Math.max(width, height) > 2048)
       return "dimensions";
     const node = reuse ?? new Container();

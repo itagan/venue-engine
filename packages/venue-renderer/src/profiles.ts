@@ -1,3 +1,4 @@
+export { drawDashedPolygon } from "./dashes";
 export type {
   TextStyle,
   TextRole,

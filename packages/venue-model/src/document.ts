@@ -1,3 +1,4 @@
+import { invalidFeature } from "./features";
 import { sameValue, snapshot } from "./plain-data";
 import { VenueError } from "./errors";
 import { validSeatAnnotations } from "./seat-annotations";
@@ -65,6 +66,11 @@ export function identityError(plan: Plan) {
       }
     }
   }
+  if (
+    plan.features !== undefined &&
+    invalidFeature(plan.features, floors) !== undefined
+  )
+    return "空间要素无效";
 }
 
 export * from "./scene";
@@ -183,6 +189,9 @@ export function toVenueDocument(plan: Plan, revision = 0): VenueDocument {
   const styles = checkPlanInputs(plan);
   const scale = plan.metersPerUnit;
   const doc: VenueDocument = {
+    ...(plan.features && {
+      features: snapshot(plan.features) as Plan["features"],
+    }),
     schemaVersion: 1,
     id: plan.id,
     name: plan.name,
@@ -331,6 +340,9 @@ export function syncVenueDocumentFromPlan(
   const result: VenueDocument = {
     ...previous,
     name: plan.name,
+    ...((plan.features || previous.features) && {
+      features: snapshot(plan.features) as Plan["features"],
+    }),
     presentation: {
       ...previous.presentation,
       metersPerUnit: scale,

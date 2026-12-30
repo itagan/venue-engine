@@ -112,7 +112,11 @@ function ownProjection(
     for (const block of changes) {
       const s = segments.get(block.id)!;
       const doc = freeze(
-        toVenueDocument({ ...plan, areas: [{ ...s.area, blocks: [block] }] }),
+        toVenueDocument({
+          ...plan,
+          features: undefined,
+          areas: [{ ...s.area, blocks: [block] }],
+        }),
       );
       const ids = slots(block);
       total += ids.length - s.ids.length;

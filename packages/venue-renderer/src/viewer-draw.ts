@@ -46,6 +46,7 @@ export interface ViewerFrameContext {
   lodOverviewMinSeats: number;
   lodOverviewMaxScale: number;
   moving: boolean;
+  dense: boolean;
   settleNumbers: boolean;
   deferNumbers: boolean;
   holdOverview: boolean;
@@ -103,7 +104,8 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
   } = ctx;
   const start = diagnostics ? performance.now() : 0;
   let cpuDetailMs = 0;
-  let paintedChunks = 0;
+  let paintedChunks = 0,
+    paintedSeats = 0;
   let rowTextureWrites = 0;
   let rowTextureWritePixels = 0;
   const scale = view.scale.x;
@@ -146,6 +148,7 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
             raster: 0,
             vector: 0,
             painted: 0,
+            seatsPainted: 0,
             pending: 0,
             labelsDeferred: false,
             eligible: false,
@@ -172,8 +175,9 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
           pitch: ctx.pitch,
           budgetMs: ctx.chunkPaintBudgetMs,
           fallback: ctx.lodDetailLabelMinScale,
-          incremental: progressive && blocks.length > 6,
+          incremental: progressive && (ctx.compact || blocks.length > 6),
           moving: ctx.moving,
+          dense: ctx.dense,
           settleNumbers: ctx.settleNumbers,
           deferNumbers: ctx.deferNumbers,
           diagnostics: metrics,
@@ -182,6 +186,7 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
       if (diagnostics && metrics) {
         diagnostics.detail = metrics;
         paintedChunks = metrics.painted;
+        paintedSeats = metrics.seatsPainted;
         rowTextureWrites = metrics.rowTextureWrites;
         rowTextureWritePixels = metrics.rowTextureWritePixels;
       }
@@ -320,6 +325,7 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
       cpuFrameMs: performance.now() - start,
       cpuDetailMs,
       paintedChunks,
+      paintedSeats,
       pendingChunks,
       rowRasterChunks,
       vectorChunks,

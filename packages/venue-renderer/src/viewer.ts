@@ -1,3 +1,4 @@
+export { drawDashedPolygon } from "./dashes";
 export type {
   TextStyle,
   TextRole,
@@ -166,6 +167,11 @@ export function createPixiViewer(
   if (!Number.isSafeInteger(warning) || warning < 1)
     throw new VenueError("INVALID_ARGUMENT", "纹理告警阈值无效");
   const overscan = compact ? 96 : 192;
+  // Bound dense runs without fragmenting ordinary straight rows.
+  const dense =
+    compact &&
+    data.seats.length >= 10000 &&
+    options.lod?.seatLabelPolicy === "settle";
   const size = options.chunkSize ?? 256;
   if (!Number.isSafeInteger(size) || size < 1)
     throw new VenueError("INVALID_ARGUMENT", "分块大小无效");
@@ -181,7 +187,9 @@ export function createPixiViewer(
     options.entityRegistry,
     options.lod?.showRowLabels,
   );
-  const chunkPaintBudgetMs = paintBudget(options.lod?.chunkPaintBudgetMs);
+  const chunkPaintBudgetMs = paintBudget(
+    options.lod?.chunkPaintBudgetMs ?? (dense ? 2 : 4),
+  );
   const pitch = resolvePitch(options.lod?.seatLabelPitch);
   if (pitch)
     for (const shapes of floors.values())
@@ -193,6 +201,7 @@ export function createPixiViewer(
     model,
     options,
     metersPerUnit,
+    dense && options.chunkSize === undefined,
   );
   const { placeOwner, entityIndex, floorSeatCount } = space;
   let measuredPitch: WeakSet<DrawShape> | undefined;
@@ -504,6 +513,7 @@ export function createPixiViewer(
           pitch,
           requestFrame: redraw,
           moving,
+          dense,
           settleNumbers: labelMotion.independent,
           deferNumbers:
             options.lod?.seatLabelPolicy === "settle" &&

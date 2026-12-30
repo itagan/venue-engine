@@ -25,6 +25,7 @@ import {
   type Layout,
   type Kind,
   type Plan,
+  type VenueSpatialFeature,
   type Block,
   type PointXY,
   type Override,
@@ -419,6 +420,12 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
         resetSeatIds(b);
         if (b.boundaryId) b.boundaryId = ids.get(b.boundaryId);
       }
+      if (copy && plan.value.features)
+        plan.value.features = plan.value.features.concat(
+          plan.value.features
+            .filter((f) => f.floorId === area.value.id)
+            .map((f) => ({ ...clone(f), id: uid(), floorId: a.id })),
+        );
       plan.value.areas.push(a);
       switchArea(plan.value.areas.length - 1);
     });
@@ -426,6 +433,10 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
   function dropArea() {
     if (plan.value.areas.length > 1)
       edit(() => {
+        if (plan.value.features)
+          plan.value.features = plan.value.features.filter(
+            (f) => f.floorId !== area.value.id,
+          );
         plan.value.areas.splice(index.value, 1);
         switchArea(0);
       });
@@ -696,6 +707,19 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     snapshot,
     commit,
     edit: editHost,
+    setFeature(id: string, value: Omit<VenueSpatialFeature, "id"> | null) {
+      editHost(() => {
+        const list = plan.value.features ?? [];
+        const i = list.findIndex((f) => f.id === id);
+        if (list[i]?.locked) throw new VenueError("CONFLICT", "空间要素已锁定");
+        if (value === null) {
+          if (i >= 0) list.splice(i, 1);
+          return;
+        }
+        list[i < 0 ? list.length : i] = { ...clone(value), id };
+        plan.value.features = list;
+      });
+    },
     execute,
     /** Retain this exact object for deferred execute calls, including across same-ID reopen. */
     get editBase() {

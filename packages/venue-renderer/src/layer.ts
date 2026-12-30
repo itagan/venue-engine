@@ -62,6 +62,7 @@ export interface DetailDiagnostics {
   raster: number;
   vector: number;
   painted: number;
+  seatsPainted: number;
   pending: number;
   labelsDeferred: boolean;
   eligible: boolean;
@@ -109,6 +110,7 @@ export function createLayer(
   let frame = 0;
   let refining = false;
   let wasMoving = false;
+  let hadDetail = false;
   let centered:
     { source: DrawShape[]; center: PointXY; visible: DrawShape[] } | undefined;
   function draw<T extends DrawShape>(
@@ -130,6 +132,7 @@ export function createLayer(
       fallback = 1.65,
       incremental = false,
       moving = false,
+      dense = false,
       settleNumbers = false,
       deferNumbers = false,
       budgetMs = 4,
@@ -139,6 +142,7 @@ export function createLayer(
       fallback?: number;
       incremental?: boolean;
       moving?: boolean;
+      dense?: boolean;
       settleNumbers?: boolean;
       deferNumbers?: boolean;
       diagnostics?: DetailDiagnostics;
@@ -154,6 +158,10 @@ export function createLayer(
       !hooks?.drawSeat &&
       !hooks?.drawSeatCanvas &&
       !hooks?.drawSelection;
+    // A direct zoom across the threshold may have no preceding motion frame.
+    if (dense && splitNumbers && detail && !hadDetail && cache.size)
+      refining = true;
+    hadDetail = detail;
     const start = incremental || refining ? performance.now() : 0;
     const deadline = incremental || refining ? start + budgetMs : Infinity;
     let painted = 0,
@@ -210,10 +218,7 @@ export function createLayer(
 
     // Numbered chunks already have a 40-unit margin for glyphs. At low
     // zoom a full extra quantization cell can cost several rows of uploads.
-    const inset =
-      compact && detail && splitNumbers && unitSize > 32
-        ? Math.min(unitSize - 32, unitSize * 0.75)
-        : 0;
+    const inset = dense && detail && splitNumbers ? unitSize : 0;
     // Precompute the padded rectangle once per draw, not per candidate.
     const left = visible.x + inset - 40 - margin;
     const top = visible.y + inset - 40 - margin;
@@ -258,8 +263,13 @@ export function createLayer(
       }
       queue = centered.visible as T[];
     } else centered = undefined;
-    const exhausted = () =>
-      painted > 0 && (painted >= batch || performance.now() >= deadline);
+    // Count new seat work, not cached nodes. Always allow the first chunk to progress.
+    let seatsPainted = 0;
+    const exhausted = (count: number) =>
+      painted > 0 &&
+      (painted >= batch ||
+        (compact && splitNumbers && prioritize && seatsPainted + count > 80) ||
+        performance.now() >= deadline);
     let first: DrawShape | undefined;
     if (incremental && !cache.size) {
       if (prioritize) first = queue.find(inView);
@@ -378,13 +388,16 @@ export function createLayer(
         !invalid &&
         resize &&
         refining &&
-        ((settling && separate && detail) || exhausted())
+        ((settling && separate && detail) || exhausted(o.list.length))
       ) {
         pending = true;
         pendingChunk = true;
       } else if (!entry || invalid || resize) {
         // A count cap also bounds deferred Pixi uploads, which are outside the CPU timer.
-        if (incremental && ((first && first !== o) || exhausted())) {
+        if (
+          incremental &&
+          ((first && first !== o) || exhausted(o.list.length))
+        ) {
           pending = true;
           if (diagnostics && o.list.length) {
             diagnostics.pending++;
@@ -393,6 +406,7 @@ export function createLayer(
           if (entry) entry.node.visible = false;
           return;
         }
+        seatsPainted += o.list.length;
         painted++;
         repainted = true;
         // If drawSeatCanvas is supplied, unselected chunks stay on the fast rowRaster path
@@ -487,7 +501,7 @@ export function createLayer(
       if (entry.numbers) entry.numbers.visible = detail;
       // Keep cached glyphs during zoom. Cold chunks wait for the settle budget.
       else if (separate && detail && (!deferNumbers || hadNumbers)) {
-        if (!repainted && refining && exhausted()) {
+        if (!repainted && refining && exhausted(o.list.length)) {
           pendingChunk = true;
           pending = true;
         } else {
@@ -495,6 +509,7 @@ export function createLayer(
             paintSeatNumbers(o, selection, paletteMap, theme, entry.format),
           );
           if (!repainted) {
+            seatsPainted += o.list.length;
             painted++;
             repainted = true;
             onPaint?.(b.id, o.list.length);
@@ -538,6 +553,7 @@ export function createLayer(
       centered = undefined;
     }
     refining = moving || (refining && pending);
+    if (diagnostics) diagnostics.seatsPainted = seatsPainted;
     return pending;
   }
   return {
@@ -547,6 +563,7 @@ export function createLayer(
     clear() {
       rendered = [];
       budget.reset();
+      hadDetail = false;
       wasMoving = false;
       refining = false;
       centered = undefined;
@@ -555,6 +572,7 @@ export function createLayer(
     release() {
       rendered = [];
       budget.reset();
+      hadDetail = false;
       wasMoving = false;
       refining = false;
       centered = undefined;

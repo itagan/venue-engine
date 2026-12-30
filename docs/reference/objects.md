@@ -5,7 +5,7 @@
 
 ## 运行时导出
 
-`createEntityRegistry`、`mountObjectEditor`
+`createEntityRegistry`、`drawDashedPolygon`、`mountObjectEditor`
 
 ## 类型导出
 
