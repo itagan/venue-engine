@@ -17,6 +17,8 @@ export function createViewerCache(
   overscan: number,
   onPaint?: Parameters<typeof createLayer>[1],
   budget?: CacheBudget,
+  format?: import("./text").TextFormatter,
+  report?: (error: unknown) => void,
 ) {
   const { drawIndices, drawFloors } = space;
   const limits = cacheLimits(compact, budget);
@@ -26,6 +28,9 @@ export function createViewerCache(
     compact,
     undefined,
     limits.rowBytes,
+    true,
+    format,
+    report,
   );
   const overview = createOverview(
     Math.sqrt(limits.overviewBytes / 4),
@@ -44,17 +49,23 @@ export function createViewerCache(
     overview.invalidate();
   }
   // Quantize like the layer overscan. Keep an extra margin for labels.
-  function visibleBlocks(floor: string, camera: CameraContainer, key: string) {
+  function visibleBlocks(
+    floor: string,
+    camera: CameraContainer,
+    key: string,
+    margin = 0,
+  ) {
     const index = drawIndices.get(floor);
     if (!index) return drawFloors.get(floor)!;
     const scale = camera.scale.x;
     const edge = (px: number) => (Math.floor(px / overscan) * overscan) / scale;
     if (visibleCache?.key === key) return visibleCache.blocks;
+    const pad = 40 + margin;
     const blocks = index.queryRect({
-      minX: edge(-camera.x) - overscan / scale - 40,
-      minY: edge(-camera.y) - overscan / scale - 40,
-      maxX: edge(app.screen.width - camera.x) + (2 * overscan) / scale + 40,
-      maxY: edge(app.screen.height - camera.y) + (2 * overscan) / scale + 40,
+      minX: edge(-camera.x) - overscan / scale - pad,
+      minY: edge(-camera.y) - overscan / scale - pad,
+      maxX: edge(app.screen.width - camera.x) + (2 * overscan) / scale + pad,
+      maxY: edge(app.screen.height - camera.y) + (2 * overscan) / scale + pad,
     });
     visibleCache = { key, blocks };
     return blocks;

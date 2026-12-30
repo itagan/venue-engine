@@ -1,3 +1,5 @@
+import { labelWriter, writeAutoRow, writeSection, hasSection } from "./render";
+import { resetText, type FormatRun } from "./text";
 import { seatInk } from "./seat-ink";
 import { seatFill, seatStrike } from "./seat-appearance";
 import { Container, Sprite, Texture } from "pixi.js";
@@ -47,12 +49,19 @@ export function rowRaster(bytes: number, compact: boolean) {
     maxScale = 4,
     drawSeatCanvas?: ViewerRenderHooks["drawSeatCanvas"],
     allowRowLabels = false,
+    format?: FormatRun,
+    joined = false,
   ): Container | RowCacheSkipReason {
     const { b, list } = shape;
     // Straight runs can share a texture with their fixed row legend. Keep complex
     // layout, custom paint and oversized geometry on the original vector path.
     const showRows = shouldShowRowLabels(b);
+    const styles = theme?.text;
+    const customRow = !!(format || styles?.autoRow);
+    const customCompanion = !!(format || styles?.companion);
+    const customNumber = !!(format || styles?.seatNumber);
     const bakeRows =
+      !customRow &&
       compact &&
       allowRowLabels &&
       showRows &&
@@ -69,11 +78,8 @@ export function rowRaster(bytes: number, compact: boolean) {
     if (typeof CanvasRenderingContext2D.prototype.roundRect !== "function")
       return "canvas";
     if (selection.has(b.id)) return "selection";
-    if (
-      shape.chunk.last &&
-      (b.section || ((b.rows ?? 0) > 1 && (b.start !== 1 || !b.letters)))
-    )
-      return "labels";
+    const section = hasSection(shape);
+    if (section && !format && !styles?.section) return "labels";
     let hasLegend = false;
     let minX = Infinity,
       maxX = -Infinity,
@@ -81,13 +87,17 @@ export function rowRaster(bytes: number, compact: boolean) {
       maxY = -Infinity;
     for (const s of list) {
       if (selection.size && selection.has(s.id)) return "selection";
-      if (s.rowLabel || (!bakeRows && showRows && s.autoRow && !s.skipRowLabel))
+      if (
+        (s.rowLabel && !format && !styles?.rowLabel) ||
+        (!customRow && !bakeRows && showRows && s.autoRow && !s.skipRowLabel)
+      )
         return "labels";
       if (bakeRows && !s.skipRowLabel && s.autoRow) {
         hasLegend = true;
         minX = Math.min(minX, s.x + offset);
         maxX = Math.max(maxX, s.x + offset);
       }
+      if (s.companion && !customCompanion) hasLegend = true;
       if (s.x < minX) minX = s.x;
       if (s.x > maxX) maxX = s.x;
       if (s.y < minY) minY = s.y;
@@ -133,6 +143,13 @@ export function rowRaster(bytes: number, compact: boolean) {
         texture.destroy(true);
         canvas.width = canvas.height = 0;
       });
+    }
+    if (reuse && (format || styles)) {
+      resetText(node);
+      // Retain the base sprite and its backing texture across content patches.
+      if (node.children.length > 1)
+        for (const child of node.removeChildren(1))
+          child.destroy({ children: true });
     }
     const ctx = state.canvas.getContext("2d", {
       willReadFrequently: compact,
@@ -230,6 +247,29 @@ export function rowRaster(bytes: number, compact: boolean) {
     if (!hideLabels) {
       const flip =
         shouldFlipLabels(b) && Math.cos((b.rotation * Math.PI) / 180) < 0;
+      // Styled glyphs are separate from the cached chair canvas. Preserve
+      // the fast path for unmodified roles and for ordinary digit runs.
+      const write =
+        format || styles
+          ? labelWriter(node, b, fontFamily, false, false, theme, format)
+          : undefined;
+      if (write) {
+        if (section) writeSection(write, shape);
+        if (customRow || styles?.rowLabel)
+          for (const s of list) {
+            if (s.rowLabel)
+              write(s.rowLabel, s.x, s.y - 10, "#173b3b", 7, 17, "rowLabel", s);
+            if (
+              customRow &&
+              showRows &&
+              !joined &&
+              b.kind === "rows" &&
+              !s.skipRowLabel &&
+              s.autoRow
+            )
+              writeAutoRow(write, shape, s, theme);
+          }
+      }
       if (bakeRows) {
         ctx.save();
         ctx.font = `500 10px ${fontFamily}`;
@@ -252,13 +292,27 @@ export function rowRaster(bytes: number, compact: boolean) {
           (!s.companion && (!detail || s.suppressNumber || s.accessible))
         )
           continue;
-        ctx.fillStyle = s.companion
+        const ink = s.companion
           ? "white"
           : seatInk(
               seatFill(s, palette, disabledStyle?.color) ?? fallbackColor,
               theme?.seat?.labelColor,
             );
         const value = s.companion ? companionText : String(s.num);
+        if (s.companion ? customCompanion : customNumber) {
+          write!(
+            value,
+            s.x,
+            s.y,
+            ink,
+            s.companion ? 10 : 8,
+            s.companion ? 12 : 13,
+            s.companion ? "companion" : "seatNumber",
+            s,
+          );
+          continue;
+        }
+        ctx.fillStyle = ink;
         if (!flip && !s.companion && value.length <= 2) {
           ctx.fillText(value, s.x, s.y, 13);
           continue;

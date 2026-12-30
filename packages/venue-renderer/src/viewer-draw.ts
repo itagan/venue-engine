@@ -1,3 +1,4 @@
+import { textMargin } from "./text";
 import type { Application, Container, Graphics } from "pixi.js";
 import type { VenueDocument } from "@itagan/venue-model";
 import type { CameraContainer } from "./camera";
@@ -134,7 +135,12 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
       if (!progressive && cache.limits.releaseInactive && cache.overview.pixels)
         cache.releaseOverview();
       layer.visible = true;
-      const blocks = cache.visibleBlocks(floor, view, region);
+      const blocks = cache.visibleBlocks(
+        floor,
+        view,
+        region,
+        textMargin(theme.text),
+      );
       const metrics: DetailDiagnostics | undefined = diagnostics
         ? {
             raster: 0,

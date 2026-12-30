@@ -1,3 +1,12 @@
+export type {
+  TextStyle,
+  TextRole,
+  TextInput,
+  TextFormatter,
+  ProjectedText,
+  TextProjectionOptions,
+  TextInvalidation,
+} from "./text";
 export type { Palette as ViewerPalette } from "./shape";
 import {
   createSceneInput,

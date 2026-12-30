@@ -5,6 +5,7 @@
 //   - onBeforePick returning false blocks onPick
 //   - onDoubleClick & onContextMenu hit payloads
 //   - getCustomLayer() returns a mounted Pixi Container
+import { checkTextLabels } from "./text-labels.mjs";
 import assert from "node:assert/strict";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -1080,71 +1081,83 @@ try {
     const samples = [];
     proto.fillText = function (text, ...args) {
       const { a, b } = this.getTransform();
-      if (["Q", "K", "A8"].includes(text))
+      if (["Q", "K", "A8", "伴"].includes(text))
         samples.push([text, Math.hypot(a, b)]);
       return original.call(this, text, ...args);
     };
     const result = [];
     try {
       for (const profile of ["compact", "high-density"]) {
-        for (const budget of [0, 90000, 12000000]) {
-          samples.length = 0;
-          const seats = Array.from({ length: 4 }, (_, i) => ({
-            ...doc.seats[0],
-            id: "sharp" + i,
-            rowIndex: 0,
-            columnIndex: i,
-            autoRow: "Q",
-            rowLabel: !budget && i === 1 ? "K" : "Q",
-            seatLabel: i === 1 ? "A8" : String(i),
-            position: { x: i - 1, y: 0, z: 0 },
-          }));
-          const v = createSceneViewer(
-            {
-              ...doc,
-              seats,
-              entities: [
-                {
-                  ...doc.entities[0],
-                  width: 4,
-                  height: 1,
-                  rotation: budget ? 0 : 30,
-                },
-              ],
-              underlays: [],
-            },
-            {
+        for (const companion of [false, true])
+          for (const budget of companion
+            ? [0, 12000000]
+            : [0, 90000, 12000000]) {
+            samples.length = 0;
+            const seats = Array.from({ length: 4 }, (_, i) => ({
+              ...doc.seats[0],
+              id: "sharp" + i,
+              rowIndex: 0,
+              columnIndex: i,
+              autoRow: "Q",
+              companion: companion && i === 1,
+              rowLabel: !companion && !budget && i === 1 ? "K" : "Q",
+              seatLabel: i === 1 ? "A8" : String(i),
+              position: { x: i - 1, y: 0, z: 0 },
+            }));
+            const v = createSceneViewer(
+              {
+                ...doc,
+                seats,
+                entities: [
+                  {
+                    ...doc.entities[0],
+                    width: 4,
+                    height: 1,
+                    rotation: budget ? 0 : 30,
+                  },
+                ],
+                underlays: [],
+              },
+              {
+                profile,
+                diagnostics: true,
+                chunkSize: 2,
+                maxResolution: 1,
+                cacheBudget: { rowBytes: budget },
+                labels: { companion: "伴" },
+                lod: { seatLabelPolicy: "settle", showRowLabels: !companion },
+              },
+            );
+            await v.mount(host);
+            v.focusSeat("sharp1", { minScale: 2.5, durationMs: 0 });
+            await waitRaf();
+            await waitRaf();
+            const d = v.getRenderDiagnostics();
+            result.push({
               profile,
-              diagnostics: true,
-              chunkSize: 2,
-              maxResolution: 1,
-              cacheBudget: { rowBytes: budget },
-              lod: { seatLabelPolicy: "settle", showRowLabels: true },
-            },
-          );
-          await v.mount(host);
-          v.focusSeat("sharp1", { minScale: 2.5, durationMs: 0 });
-          await waitRaf();
-          await waitRaf();
-          const d = v.getRenderDiagnostics();
-          result.push({
-            profile,
-            budget,
-            bytes: d.rowTextureBytes,
-            samples: samples.slice(),
-          });
-          v.destroy();
-        }
+              companion,
+              budget,
+              bytes: d.rowTextureBytes,
+              samples: samples.slice(),
+            });
+            v.destroy();
+          }
       }
     } finally {
       proto.fillText = original;
     }
     return result;
   });
+  await checkTextLabels(labelsPage);
   await labelsPage.close();
   console.log("label sampling", JSON.stringify(densities));
-  for (const { budget, bytes, samples } of densities) {
+  for (const { budget, bytes, samples, companion } of densities) {
     assert.ok(bytes <= budget);
+    if (companion) {
+      assert.ok(samples.some(([text, scale]) => text === "伴" && scale === 4));
+      assert.ok(!samples.some(([text]) => text === "Q"));
+      continue;
+    }
     if (!budget)
       for (const label of ["K", "A8"])
         assert.ok(
@@ -1382,7 +1395,7 @@ try {
     balanced: {
       labels: {
         "Probe stage": 2,
-        "Probe section": 2,
+        "Probe section": 3,
         "Probe row": 4,
         ["Probe " + "wide title ".repeat(8)]: 2,
       },

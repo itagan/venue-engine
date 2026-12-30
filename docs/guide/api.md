@@ -2,6 +2,8 @@
 
 本手册覆盖 `@itagan/venue-engine`（当前版本 `0.47.0-rc.1`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
 
+[二维图层与文字自绘](./label-design)介绍背景图层、屏幕叠层、文字样式和按席刷新。
+
 每个入口的完整自动同步导出列表与原始 TypeScript `.d.ts` 声明，请点击下表对应链接。
 
 | 入口路径 | 声明页 | 核心职责 |

@@ -56,6 +56,7 @@ export interface DrawShape {
     num: number | string;
     autoRow: string;
     rowLabel?: string;
+    rowIndex?: number;
     columnIndex: number;
     accessible?: boolean;
     companion?: boolean;

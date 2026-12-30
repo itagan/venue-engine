@@ -1,3 +1,4 @@
+import { mergeText, type TextStyle, type TextRole } from "./text";
 import type { Graphics } from "pixi.js";
 import type { DrawShape } from "./shape";
 
@@ -18,6 +19,7 @@ export interface ViewerTheme {
   /** 自适应坐标网格线颜色 */
   gridColor?: string;
   fontFamily?: string;
+  text?: Partial<Record<TextRole, TextStyle>>;
   fallbackColor?: string;
   selectionStroke?: string;
   selectionIconColor?: string;
@@ -63,6 +65,7 @@ export function mergeViewerTheme(
   next: ViewerTheme | undefined,
 ): ViewerTheme {
   const merged = { ...base, ...next };
+  if (next?.text) merged.text = mergeText(base?.text, next.text);
   if (base?.room || next?.room) merged.room = { ...base?.room, ...next?.room };
   if (base?.features || next?.features) {
     const features: NonNullable<ViewerTheme["features"]> = {};

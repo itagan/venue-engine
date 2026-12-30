@@ -1,3 +1,10 @@
+import {
+  createTextSurface,
+  memoText,
+  textMargin,
+  type FormatRun,
+  type TextFormatter,
+} from "./text";
 import { pitchVisible } from "./seat-pitch";
 import { createDetailBudget } from "./detail-budget";
 import { rowRaster, type RowCacheSkipReason } from "./row-raster";
@@ -10,7 +17,7 @@ import {
   type PointXY,
 } from "@itagan/venue-geometry";
 import { shouldFlipLabels, type DrawShape, type Palette } from "./shape";
-import { paintShape, paintSeatNumbers } from "./render";
+import { paintShape, paintSeatNumbers, hasSection } from "./render";
 import type { ViewerLabels, ViewerRenderHooks, ViewerTheme } from "./theme";
 
 function distanceToChunk(shape: DrawShape, center: PointXY) {
@@ -75,6 +82,8 @@ export function createLayer(
   ) => void,
   rowBytes = (compact ? 16 : 24) * 1024 * 1024,
   showRowLabels = true,
+  formatText?: TextFormatter,
+  report: (error: unknown) => void = () => {},
 ) {
   const overscan = compact ? 96 : 192;
   const raster = rowRaster(rowBytes, compact);
@@ -82,6 +91,8 @@ export function createLayer(
     string | symbol,
     {
       frame: number;
+      format?: FormatRun;
+      textDirty?: boolean;
       shape: DrawShape;
       key: string;
       revision?: number;
@@ -93,6 +104,7 @@ export function createLayer(
     }
   >();
 
+  let rendered: readonly DrawShape[] = [];
   const budget = createDetailBudget();
   let frame = 0;
   let refining = false;
@@ -133,6 +145,9 @@ export function createLayer(
       budgetMs?: number;
     } = {},
   ) {
+    rendered = blocks;
+    const margin = textMargin(theme?.text);
+    const density = Math.ceil(view.scale.x * app.renderer.resolution - 1e-8);
     // Only budget new work. Cached nodes retain document order on every pass.
     const splitNumbers =
       settleNumbers &&
@@ -200,14 +215,14 @@ export function createLayer(
         ? Math.min(unitSize - 32, unitSize * 0.75)
         : 0;
     // Precompute the padded rectangle once per draw, not per candidate.
-    const left = visible.x + inset - 40;
-    const top = visible.y + inset - 40;
-    const right = visible.right - inset + 40;
-    const bottom = visible.bottom - inset + 40;
+    const left = visible.x + inset - 40 - margin;
+    const top = visible.y + inset - 40 - margin;
+    const right = visible.right - inset + 40 + margin;
+    const bottom = visible.bottom - inset + 40 + margin;
     let visibleIndex = 0;
     // On a cold transition prepare the nearest chunks first, without changing z-order.
     const extentOf = (o: DrawShape) =>
-      Math.hypot(o.w, o.h) / 2 + Math.abs(o.cy) + 40;
+      Math.hypot(o.w, o.h) / 2 + Math.abs(o.cy) + 40 + margin;
     function inView(o: DrawShape) {
       const b = o.b;
       const bounds = o.chunk?.bounds;
@@ -286,7 +301,9 @@ export function createLayer(
         (detail ||
           extentOf(o) * view.scale.x >
             Math.max(app.screen.width, app.screen.height))
-          ? visible
+          ? margin
+            ? { x: left, y: top, right, bottom }
+            : visible
           : undefined;
       let marked = "";
       if (selection.has(b.id)) {
@@ -330,9 +347,11 @@ export function createLayer(
               1,
               Math.ceil(view.scale.x * app.renderer.resolution - 1e-8),
             );
-      const key = `${themeVersion}|${joined ? 1 : 0}|${baseDetail ? 1 : 0}|${hideLabels ? 1 : 0}|${flipped ? 1 : 0}|${fanSelected ? 1 : 0}|${marked}|${clipKey}|${paletteKey}|${b.name ?? ""}|${b.color ?? ""}|${b.capacity ?? ""}|${b.band ?? ""}|${b.section ?? ""}|${b.mirrored ? 1 : 0}|${b.fontSize ?? ""}|${b.objectType ?? ""}|${b.tableShape ?? ""}`;
+      const sharp = hasSection(o) && density >= 4;
+      const key = `${theme?.text ? b.rotation : ""}|${sharp ? 1 : 0}|${themeVersion}|${joined ? 1 : 0}|${baseDetail ? 1 : 0}|${hideLabels ? 1 : 0}|${flipped ? 1 : 0}|${fanSelected ? 1 : 0}|${marked}|${clipKey}|${paletteKey}|${b.name ?? ""}|${b.color ?? ""}|${b.capacity ?? ""}|${b.band ?? ""}|${b.section ?? ""}|${b.mirrored ? 1 : 0}|${b.fontSize ?? ""}|${b.objectType ?? ""}|${b.tableShape ?? ""}`;
       const invalid =
         !entry ||
+        entry.textDirty ||
         entry.shape !== o ||
         entry.key !== key ||
         (!separate && entry.pitchRevision !== o.pitchRevision) ||
@@ -379,13 +398,17 @@ export function createLayer(
         // If drawSeatCanvas is supplied, unselected chunks stay on the fast rowRaster path
         // (selected chunks automatically fall through to vector paintShape + drawSelection).
         const useVectorCustom = !!(hooks?.drawSeat && !hooks?.drawSeatCanvas);
+        const format = formatText
+          ? ((entry?.shape === o ? entry.format : undefined) ??
+            memoText(formatText, report))
+          : undefined;
         const reuse =
           !resize &&
           !useVectorCustom &&
           o.chunk &&
           entry?.shape === o &&
           entry.key === key &&
-          (!baseDetail || raster.owns(entry.node))
+          ((!baseDetail && !theme?.text && !format) || raster.owns(entry.node))
             ? entry.node
             : undefined;
         // Number geometry and ink depend on content and selection, not raster density.
@@ -413,6 +436,8 @@ export function createLayer(
                 rasterMaxScale,
                 hooks?.drawSeatCanvas,
                 separate && !joined,
+                format,
+                joined,
               );
         const rasterNode = typeof result === "string" ? undefined : result;
         if (diagnostics && rasterNode) {
@@ -436,6 +461,8 @@ export function createLayer(
             drawBlockSelection,
             showRowLabels,
             compact,
+            format,
+            density,
           );
         if (!reuse) {
           if (prioritize) layer.addChild(node);
@@ -444,6 +471,7 @@ export function createLayer(
         if (numbers) node.addChild(numbers);
         entry = {
           frame,
+          format,
           node,
           numbers,
           resolution,
@@ -464,7 +492,7 @@ export function createLayer(
           pending = true;
         } else {
           entry.numbers = entry.node.addChild(
-            paintSeatNumbers(o, selection, paletteMap, theme),
+            paintSeatNumbers(o, selection, paletteMap, theme, entry.format),
           );
           if (!repainted) {
             painted++;
@@ -514,8 +542,10 @@ export function createLayer(
   }
   return {
     draw,
+    bindText: createTextSurface(layer, cache, () => rendered),
     pixels: raster.pixels,
     clear() {
+      rendered = [];
       budget.reset();
       wasMoving = false;
       refining = false;
@@ -523,6 +553,7 @@ export function createLayer(
       cache.clear();
     },
     release() {
+      rendered = [];
       budget.reset();
       wasMoving = false;
       refining = false;

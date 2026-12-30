@@ -114,6 +114,7 @@ export function projectDocument(
         (s.autoRow !== undefined && s.autoRow !== s.rowLabel))
           ? s.rowLabel
           : undefined,
+      rowIndex: s.rowIndex,
       columnIndex: s.columnIndex ?? 0,
       accessible: s.accessible,
       companion: s.companion,

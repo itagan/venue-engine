@@ -1,3 +1,12 @@
+export type {
+  TextStyle,
+  TextRole,
+  TextInput,
+  TextFormatter,
+  ProjectedText,
+  TextProjectionOptions,
+  TextInvalidation,
+} from "./text";
 import { projectViewerRowRail } from "./viewer-row-rail";
 export type { Palette as ViewerPalette } from "./shape";
 import { resolveRenderResolution } from "./cache-budget";
@@ -279,6 +288,8 @@ export function createPixiViewer(
     overscan,
     options.onPaint,
     options.cacheBudget,
+    options.formatText,
+    (error) => events.emitError(error),
   );
   const { painted, overview } = cache;
 
@@ -323,6 +334,25 @@ export function createPixiViewer(
   let closed = false;
   let initialized = false;
   let floor = model.floorId;
+  const text = painted.bindText(
+    () =>
+      view && !state.lost
+        ? {
+            floor,
+            x: view.x,
+            y: view.y,
+            scale: view.scale.x,
+            width: app.screen.width,
+            height: app.screen.height,
+          }
+        : undefined,
+    () => {
+      contentRevision++;
+      redraw();
+    },
+    events.emitError,
+    (id) => placeOwner.get(id)?.draw,
+  );
   let cameraOptions: ViewerCameraOptions = { ...options.camera };
   let backendInfo: import("./render-adapter").RenderBackendInfo | undefined;
   let activeBackend: import("./render-adapter").RenderBackendType | undefined;
@@ -505,6 +535,7 @@ export function createPixiViewer(
           drawRoutes: drawViewerRoutes,
           screenOverlay: options.screenOverlay,
         }));
+      text.commit(floor);
       return !moving;
     }
   }
@@ -575,6 +606,7 @@ export function createPixiViewer(
     model.destroy();
     stateStore.clear();
     retryStyle = undefined;
+    text.dispose();
     cache.destroy();
     space.clear();
     shapes = [];
@@ -718,6 +750,7 @@ export function createPixiViewer(
 
   const api = {
     ...layers.api,
+    ...text.api,
     hitTest,
     visitTargets(offer: Parameters<typeof space.visitTargets>[6]) {
       if (view && !closed && !state.lost)
@@ -873,6 +906,7 @@ export function createPixiViewer(
     },
     setTheme(next: ViewerTheme) {
       theme = mergeViewerTheme(theme, next);
+      cache.dropVisible();
       themeVersion++;
       contentRevision++;
       if (initialized && next.background) {

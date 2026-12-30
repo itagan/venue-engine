@@ -1,3 +1,12 @@
+export type {
+  TextStyle,
+  TextRole,
+  TextInput,
+  TextFormatter,
+  ProjectedText,
+  TextProjectionOptions,
+  TextInvalidation,
+} from "./text";
 import type { CacheBudget } from "./cache-budget";
 export type { CacheBudget } from "./cache-budget";
 import {
@@ -88,6 +97,7 @@ export class VenueEditor {
     onError?: (error: unknown) => void;
     theme?: ViewerTheme;
     labels?: ViewerLabels;
+    formatText?: import("./text").TextFormatter;
     /** 相机缩放范围与滚轮/捏合/平移开关 */
     camera?: ViewerCameraOptions;
     /** LOD 切换阈值 */
@@ -120,6 +130,7 @@ export class VenueEditor {
       cacheBudget: options.cacheBudget,
       theme: options.theme,
       labels: options.labels,
+      formatText: options.formatText,
       camera: options.camera,
       lod: options.lod,
       gesture: options.gesture,
@@ -188,6 +199,15 @@ export class VenueEditor {
   }
   get toolkit() {
     return this.scene.toolkit;
+  }
+  projectTextLabels(options?: import("./text").TextProjectionOptions) {
+    return this.scene.projectTextLabels(options);
+  }
+  onTextChange(fn: () => void) {
+    return this.scene.onTextChange(fn);
+  }
+  invalidateText(target?: import("./text").TextInvalidation) {
+    this.scene.invalidateText(target);
   }
   /** Update the editor's appearance without modifying the Plan. */
   setTheme(theme: ViewerTheme) {

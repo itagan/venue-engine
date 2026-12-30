@@ -47,6 +47,7 @@ export function createScene(
     maxResolution?: number;
     theme?: ViewerTheme;
     labels?: ViewerLabels;
+    formatText?: import("./text").TextFormatter;
     /** 相机缩放范围与滚轮/捏合/平移开关 */
     camera?: ViewerCameraOptions;
     /** LOD 切换阈值 */
@@ -101,6 +102,23 @@ export function createScene(
     drawBlockSelection,
     limits.rowBytes,
     showRowLabels,
+    options?.formatText,
+    options?.onError,
+  );
+  const text = painted.bindText(
+    () =>
+      view
+        ? {
+            floor: ed.area.value.id,
+            x: view.x,
+            y: view.y,
+            scale: view.scale.x,
+            width: app.screen.width,
+            height: app.screen.height,
+          }
+        : undefined,
+    redraw,
+    options?.onError ?? (() => {}),
   );
   const overview = createOverview(Math.sqrt(limits.overviewBytes / 4));
   let theme = mergeViewerTheme(undefined, options?.theme);
@@ -402,6 +420,7 @@ export function createScene(
         .stroke({ width: 1.5 / view.scale.x, color: "#076e66" });
     }
     app.render();
+    text.commit(ed.area.value.id);
   }
   const queue = editorFrames(draw, cancel);
   function redraw() {
@@ -558,6 +577,7 @@ export function createScene(
     stop.forEach((off) => off());
     cancel();
     closed = true;
+    text.dispose();
     observer?.disconnect();
     toolsPort.destroy();
     queue.destroy();
@@ -575,6 +595,7 @@ export function createScene(
     host = undefined;
   }
   return {
+    ...text.api,
     toolkit: toolsPort.api,
     /** Merge appearance settings without changing the drawing or its history. */
     setTheme(next: ViewerTheme) {

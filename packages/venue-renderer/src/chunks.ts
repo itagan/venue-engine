@@ -5,7 +5,7 @@ import type { DrawShape } from "./shape";
 export function splitDrawShape(shape: DrawShape, size: number) {
   const { b, list } = shape;
   if (list.length <= size) return [shape];
-  const rows = new Set<string>();
+  const rows = new Set<string | number>();
   const chunks: DrawShape[] = [];
   // Bound physical extent as well as count. Keep contiguous runs so overlap order is stable.
   for (let start = 0; start < list.length;) {
@@ -36,8 +36,8 @@ export function splitDrawShape(shape: DrawShape, size: number) {
       seats.push(seat);
       start++;
       include(p.x, p.y);
-      seat.skipRowLabel = rows.has(seat.autoRow);
-      rows.add(seat.autoRow);
+      seat.skipRowLabel = rows.has(seat.rowIndex ?? seat.autoRow);
+      rows.add(seat.rowIndex ?? seat.autoRow);
     }
     const last = start === list.length;
     if (last && b.section) {

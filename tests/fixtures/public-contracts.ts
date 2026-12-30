@@ -10,6 +10,8 @@ import {
   type ProjectedRowRailItem,
   type ViewerRenderDiagnostics as ProfileDiagnostics,
   type ViewerLodOptions,
+  type ProjectedText,
+  type SceneViewerOptions,
   createSceneViewer,
   createEntityRegistry,
 } from "@itagan/venue-engine/profiles";
@@ -37,7 +39,28 @@ const renderSample: ViewerRenderDiagnostics | undefined = createPixiViewer(
 ).getRenderDiagnostics();
 void renderSample?.detailMode;
 const lod: ViewerLodOptions = { seatLabelPitch: { showPx: 26 } };
-const profiled = createSceneViewer(doc, { lod });
+const labels = {
+  theme: {
+    text: { section: { mode: "external" }, seatNumber: { rotation: "seat" } },
+  },
+  formatText: ({ role, defaultText }) =>
+    role === "companion" ? "伴" : defaultText,
+} satisfies SceneViewerOptions;
+const profiled = createSceneViewer(doc, { lod, ...labels });
+for (const surface of [
+  profiled,
+  createPixiViewer(doc, labels),
+  createScene(createEditor(plan), labels),
+]) {
+  const stop = surface.onTextChange(() => {
+    const items: readonly ProjectedText[] = surface.projectTextLabels({
+      roles: ["section"],
+    }).items;
+    void items;
+  });
+  surface.invalidateText({ seatIds: ["s"] });
+  stop();
+}
 const rail: readonly ProjectedRowRailItem[] = profiled.projectRowRail();
 const diag: ProfileDiagnostics | undefined = profiled.getRenderDiagnostics();
 void rail;
