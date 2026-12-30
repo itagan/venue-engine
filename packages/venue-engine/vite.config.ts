@@ -1,3 +1,4 @@
+import { minify } from "terser";
 import { defineConfig, transformWithEsbuild } from "vite";
 
 const CHECKED_ENTRIES = [
@@ -125,7 +126,7 @@ export default defineConfig({
           renderChunk: {
             order: "post",
             async handler(code, chunk) {
-              return transformWithEsbuild(code, chunk.fileName, {
+              const result = await transformWithEsbuild(code, chunk.fileName, {
                 minifyWhitespace: true,
                 minifyIdentifiers: true,
                 minifySyntax: true,
@@ -133,6 +134,14 @@ export default defineConfig({
                 treeShaking: false,
                 legalComments: "inline",
               });
+              // Compress large ESM chunks before hashing. Keep public property names intact.
+              if (result.code.length < 8000) return result;
+              const compact = await minify(result.code, {
+                module: true,
+                ecma: 2020,
+                compress: { passes: 2 },
+              });
+              return compact.code ?? result.code;
             },
           },
         },
