@@ -2,6 +2,14 @@
 
 本文档记录 `@itagan/venue-engine` 与 `@itagan/venue-three` 各轮迭代的核心变更。历史评审与验证报告保留在 `reviews/` 目录中，原始性能采样见 `reviews/sdk-*-metrics.json`。`*-local.0` 版本均为本地验证版本，未发布至 npm；`0.11.0-alpha.0` 为已发布的首个预发布版本（dist-tag `alpha`）。
 
+## [0.47.0-rc.2]
+
+本地候选版，三个包同步安装。保留 RC.1 的文档格式和稳定 ID，无需迁移场馆数据。
+
+- 二维 Viewer 与编辑器共用排号、区名、座号和陪同座文字布局。通过 `theme.text` 调整样式、显隐与旋转，通过 `formatText` 替换文案。
+- 增加 `projectTextLabels()`、`onTextChange()` 和 `invalidateText()`，支持应用接管指定角色的绘制并按席或实体刷新。原有 `projectLabels()` 语义保持不变。
+- 提高短区名和陪同座文字的采样密度。关闭自动排号后，陪同座仍可按行纹理预算升采样。
+
 ## [0.47.0-rc.1]
 
 本地候选版，三个包请同步安装。沿用现有文档版本和席位 ID 规则。
