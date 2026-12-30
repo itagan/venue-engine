@@ -2,6 +2,17 @@
 
 先保留原始场馆图、锁文件、版本号和已引用席位清单。切换 SDK 版本前，请在隔离数据上完整验证“读取 → 投影 → 编辑 → 校验 → 保存 → 查座”。
 
+## 0.45 → 0.46
+
+1. [同时更新所用 SDK 包](./getting-started)。若从本地 RC 切换，移除所有工作区的 `file:` 引用和临时 alias，更新锁文件并检查实际安装版本。
+2. 保留原 Plan 与席位 ID。二维禁用席样式默认不启用。启用 `theme.seat.disabled` 后，先核对动态色清除、斜线与备注圆点，再移除重复的宿主覆盖层。物理禁用不替代库存和权限校验。
+3. 检查长按回调触发 `focusSeat` 的路径。抬手不应重复拾取，下一次单击应有效。参考[输入回归步骤](./state-machines#input)。
+4. 需要回退时一起恢复依赖、锁文件和原绘制逻辑。移除依赖新主题字段或新编辑器方法的调用。无需为这次升级重新编号或转换 Plan。
+
+## 0.41 至 0.45
+
+查看[版本记录](../changelog)核对跨版本变化。若旧应用用旁表保存物理禁用和标签，先按稳定席位 ID 对齐，再决定是否写入 Plan 的单席覆盖。回退旧读取器之前保留含 `disabled` 和 `tags` 的原始数据，防止保存时丢失字段。
+
 ## 0.40 → 0.41
 
 先在 0.40.0 上完成下节列出的导入替换并保留回归记录。0.41.0 自 RC.2 起已移除下节列出的 8 个弃用导出。RC.1 上仍使用旧名的应用需在升级前替换。
@@ -41,7 +52,6 @@ RC.2 中，投影创建及块替换遇到无法结构化克隆的输入会抛出
 | 0.35 | compact 上限变为 4/12/2 MiB，超过预算会截断。需要更大缓存的设备显式评估 quality 档。 |
 | 0.36 | Three 资产由提供方释放。状态钩子应保持纯函数，延迟楼层在补丁时解析颜色。文档更新后重放有效状态。 |
 | 0.37 | maxConcurrency 必须为正整数，maxQueue 必须为有限非负整数。旧无限制配置改为显式上限或省略。排队与执行分别计时。传给 Worker 的输入须可结构化克隆。远程未排原因只接受 no-candidate、capacity、constraint，有候选时禁止报告 no-candidate。 |
-| 0.38–0.39 | 在 SDK 根目录执行 `node reviews/check-hosts.mjs ../.sdk-local/0.39.0`。要求两个同级应用仓库和本机 npm 缓存，使用各自 HEAD 的临时副本。依赖本地 tgz 时保留锁文件引用的旧包。RC.1 会中断正在进行的定位动画以响应原生输入，详见 [视图指南](./viewer)。 |
 
 出现异常时，停止提交并保留故障输入。丢弃当前投影与视图缓存，使用原始 Plan 调用 readPlan。视觉消息出现 resync 后等待完整快照，调用 feed.push(snapshot, true) 恢复。规则或名单变化时取消旧求解并在采纳前校验最新修订。如果需要回退，恢复宿主和依赖锁文件，重新安装原版本并读取保留的输入。已写入的新业务数据须由宿主按业务协议恢复，不能用旧库存覆盖线上订单。
 
@@ -83,9 +93,7 @@ RC.2 中，投影创建及块替换遇到无法结构化克隆的输入会抛出
 
 二维矢量座位的纯数字座号共享位图字形，减少放大跨过细节阈值时的纹理创建。沿用 `lod.detailLabelMinScale`，默认 1.65。含字母的座号、排号和自定义绘制保持原路径。宿主若已隐藏座号，需恢复默认阈值才能显示。三个包同步升级，使用本地包时更新依赖路径及锁文件。
 
-### 安装与迁移
-
-本地联调时，将三个仓库放在同一父目录，在 SDK 根执行 `npm run pack:all -- --out ../.sdk-local/0.30.0`，同步应用依赖路径和锁文件后，再在 EasyEvents 根目录和会务两个 Web 应用目录分别运行 `npm ci`。锁文件绑定本地包完整性，更新产物时要同步刷新锁文件。单独克隆应用时也需要提供该目录。发布到仓库前将本地路径替换成对应的注册表版本并重新验证。
+### 迁移要点
 
 - 工具快捷键在筛选与覆盖后校验，大小写及组合键次序相同的冲突会被拒绝。用 `createSceneProfiles()` 返回的 `define`、`list`、`resolve` 替代全局 `defineSceneProfile` 与 `listSceneProfiles`。将同一实例传给查看器。用 `createVenueErrorFormatter(messages)` 或 `formatVenueError(error, messages)` 替代 `setVenueErrorMessages`。
 - `editor.execute` 接受 pose、rows、area、overrides 命令。覆盖值整体替换，传 null 删除。冲突会抛错，空操作返回 undefined。低频 `edit` 回调只做同步数据变更。跨进程、预览、修订跳号和旧 ID 列表会全量投影。传入的变更必须覆盖全部写入，禁止原地改动前一投影。
@@ -118,53 +126,11 @@ const viewer = createSceneViewer(doc, { profiles, profile: "tenant" });
 | 仅依赖 `colorKey` 更新动态颜色 | 现支持 `color`（优先于 `colorKey`）与 `alpha`（0..1） | 单改 `color` 或 `alpha` 均能触发局部重绘 |
 | 用本地历史管理权威多端业务草稿 | 使用 `mountObjectEditor` 受控意图或 `SceneCommand` 绝对位姿命令，由宿主唯一提交 | 冲突重读、`reviewSceneCommand` 核对、锁定整笔拒绝 |
 
-## 0.2 至 0.8 迭代兼容重点
+## 早期版本迁移
 
-| 版本 | 破坏性 / 行为变化 | 迁移核对清单 |
-|---|---|---|
-| 0.2 | 新增 `/scene`、`/seating`、`@itagan/venue-three`；修正旋转站区重叠检测（此前用未旋转宽深，存在漏报与误报） | 旧场馆重新运行 `findStandingOverlaps`，对新增检出项转人工复核 |
-| 0.3 | 新增 `SceneSession`、`VisualFeed`、Worker 客户端；`Plan` 历史改为 80 步 / 32 MiB UTF-16 差量栈 | 分离 `geometryRevision`、`feed scope` 与 `AllocationRequest.revision` |
-| 0.4 | 详情分块渲染、总览选中态独立图层、自定义多边形工具、`createThreeEditor` | 检查插件 `dispose()` 是否在所有使用者销毁后逆序调用 |
-| 0.5 | WebGL 2 分片上传、直排栅格缓存、结构增改删命令、3D 组件级编辑、`adjacent`/`nonadjacent` | 核对 `neighbors` 是否显式提供；禁用直接删除持有席位的实体 |
-| 0.6 | `renderProfile`（默认 `auto`）、组合森林 `groups`、`createAssemblyIndex`、`createTransformHandles` | 高分屏桌面如需锐利边缘显式设 `"quality"`；检查同层组森林校验 |
-| 0.7 | 紧凑模式总览上限降至 1280 px、`trimCaches`/`textureBudget`、组合持久化、双座拍卖优化 | 确认 `restoreScene` 校验 `format: "venue-scene"` 与 `minimumRevision` |
-| 0.8 | 上下文丢失/恢复回调、`continuous` 扫掠碰撞、`seatRadius`/`seatClearance`、`openSceneCheckpoints`、`adjacentRun`、`diagnoseAllocation`、`reviewSceneCommand` | 处理冷回切预热（`prepareOverview`）、部分排入校验（`complete`）及冲突重核 |
-| 0.9（分支 `feat/sdk-spatial-decouple`） | 落地 `./space`（`SpatialPolicy` 扩展 + `checkSightlines`）、破坏性英文枚举重构（不兼容旧中文枚举）、移除默认业务名、新增 `@itagan/venue-seating` | 按下方 0.9 枚举迁移表替换字段值，由宿主或 `@itagan/venue-seating` 显式提供对象名称 |
-| 0.12（`0.12.0-alpha.0`） | `polygonDraft().finish()` 默认 `kind` 由 `"stage"` 改为 `"object"`（支持 `x-*`）；拆分独立 `./routing` 子入口；`extension.fields` 支持受限递归嵌套 | 依赖旧 `"stage"` 默认值的下游需显式传 `kind: "stage"` |
-| 0.13 | `bindPointers` 将 `tap` 延后至原生 `click`；`createSceneViewer` 在 `performance`/`meeting` 预设下改为先执行 `trimCaches()` 再触发自定义 `onTexturePressure`（可用 `autoTrimOnPressure: false` 关闭）；根入口补齐 `EntityKind` / `Extension*` 类型导出；新增原生 `room` / `features` 分层、`objects` / `editor` 的 `renderHooks.drawEntity`、可选框选 `marquee`、`resolveEntityAssetKey`、`extractRoutingLayout`、`npm run pack:all` | 手工派发 `pointerdown`+`pointerup` 验证选座的测试需补发 `click`；自定义 `onTexturePressure` 如需手动接管裁剪请传 `autoTrimOnPressure: false`；有 `doc.room`/`doc.features` 的宿主可移除 `kind: "boundary"` 伪实体 |
-| 0.14（`0.14.0-alpha.0`） | 新增 `VenueEntity.parametric`（Phase A）、`mountObjectEditor` 只读幽灵层 `setPreviewShapes` / 标记投影 `projectMarkers` / `onViewChange`、`findRoute(..., { layouts })`、`focusSeats` / `focusSelection`、`MarkerOptions.font` | 全部为向后兼容增量能力；`ProjectedMarker` 的 `(x, y)` 为标签中心点坐标 |
-| 0.17（`0.17.0-alpha.1`） | 2D 标签优先级与保留区域 | 可选传入 `priorityIds`、`priority` 和 `reservedAreas`，移除宿主截断后的二次排序。alpha.1 起对象编辑器将可见房间纳入取景与制图吸附，可通过 `showRoom: false` 隐藏原生房间并排除其影响。隐藏 features 图层会同时隐藏其标签 |
-| 0.16（`0.16.0-alpha.1`） | 新增标签避让与覆盖层文本模式，修正 `projectLabels` 上限 | 原来用 0 取首条的调用改传 1。小数向下取整，NaN 和无穷值回退为 120。三个包按同一版本升级 |
-| 0.15（`0.15.0-alpha.0`） | 三包统一升至 `0.15.0-alpha.0` 并解除 `venue-seating` / `venue-three` 私有标记；`mountObjectEditor` 新增 `focusBounds` / `focusEntity` / `scale` / `getViewport` / `setViewport` 与适屏态 `ResizeObserver`；`VenueEntity.parametric` 放开 `x-*` 命名空间并落地 Phase B `rebuildEntityFromParametric` 与 `VenueSeat.anchorId`；`viewer` / `profiles` 新增默认关闭的 `pickableFeatures` / `onPickFeature` | 全部向后兼容；首次通过 OIDC 发布 `venue-seating` / `venue-three` 需先在 npmjs.com 创建包并绑定 Trusted Publisher |
-| 0.20（`0.20.0-alpha.0`） | 排座求解器物理迁入 `@itagan/venue-seating` 并移除 `@itagan/venue-engine/seating`；`ScenePreset`/`preset` 升级为 `ScaleProfile`/`profile` 与 `defineSceneProfile`；`VenueError` 改为 `extends Error` 且默认文案中性英文；移除 `compareSeats` 与旧 `tools`/`names` | 按下方 0.19 → 0.20 迁移表逐项替换导入、配置键与断言 |
-
-## `0.21 → 0.24` 增量演进与 SemVer 契约
-
-### SemVer 兼容矩阵（自 `0.24.0` 起）
-
-| 版本位 | 变更范围 | 兼容性承诺 |
-|---|---|---|
-| `MAJOR`（`x.0.0`） | 移除/重命名公开导出、改变坐标系或校验语义 | 提前至少 **1 个次版本** 在文档标注弃用，附迁移对照表 |
-| `MINOR`（`0.x.0`） | 新增向后兼容子入口/API、可选配置项、性能优化 | 不破坏已有 14 个公开子入口与类型签名（由 `tests/api-surface.mjs` 守卫） |
-| `PATCH`（`0.0.x`） | Bug 修复、内存/帧率微调、文档与类型注释修正 | 完全向后兼容，可直接升级 |
-
-### `0.21 → 0.24` 新增能力对照
-
-| 能力 | 推荐用法 | 说明 |
-|---|---|---|
-| 统一状态增量同步 | `createSceneSync(viewerOrMount)`（`./profiles`） | 将 `markers`、`seatStates` 与可选 `seatOverlays` 收口为统一 `update / clear / reset` |
-| 单一状态同步 | `createSeatStateSync` / `createSeatOverlaySync` / `createMarkerSync` | 可按需单独引入；无 `revision` 的本地计算无需构造 `VisualFeed` |
-| 3D 挂载扩展与聚焦 | `mount.overlayGroup`、`mount.focusBounds(bounds, animate?)`、`computeBoundsFocus` | 业务覆盖层不直接操作 `mount.scene`；`update(doc)` 保留，`dispose()` 自动清理 |
-| Worker 队列治理 | `solver.pending`、`solver.inFlight`、`solver.cancelPending(reason?)` | 快速调参时直接丢弃排队任务且不泄漏执行槽位 |
-| 几何与发版 | `metricBounds`（`./geometry`）、14 个公开子入口 API 快照门禁 | `tests/api-surface.mjs` 锁定公开导出面 |
+升级前先核对[当前安装方式](./getting-started)。历史版本的新增能力与迭代说明见[版本记录](/changelog)。
 
 ## 0.19 → 0.20 破坏性变更迁移清单
-
-> **多包同步升级提示**：`@itagan/venue-seating` 与 `@itagan/venue-three` 的 `peerDependencies` 精确锁定同版本 `@itagan/venue-engine`。若手工改完 `package.json` 再执行裸 `npm install`，npm 可能读取旧锁文件并报 `ERESOLVE`；请在同一条命令中同步指定全部已使用的包版本：
-> ```bash
-> npm install @itagan/venue-engine@0.24.0 @itagan/venue-seating@0.24.0
-> # 如使用三维包，一并追加：@itagan/venue-three@0.24.0
-> ```
 
 | 旧接口 / 写法（0.19 及更早） | 新接口 / 写法（0.20+） | 说明 |
 |---|---|---|

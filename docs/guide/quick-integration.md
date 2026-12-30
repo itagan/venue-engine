@@ -95,6 +95,7 @@ import {
   findGroupAvoidanceConflicts,
 } from "@itagan/venue-seating";
 
+declare const seats: readonly { code: string; entityName: string }[];
 const lookup = createLookup(seats, (s) => [s.code, s.entityName]);
 const matches = lookup.search("01");
 const blocks = countSeatBlocks(scopeSeats);

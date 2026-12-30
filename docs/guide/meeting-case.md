@@ -1,6 +1,6 @@
 # 会议会场及智能排座完整接入案例
 
-本案例演示如何将 `@itagan/venue-engine` 与 `@itagan/venue-three` 接入会议会场编排与智能排座业务（对应临时联调应用 `smart-seating-platform` 的验证模式）：
+本案例演示如何将 `@itagan/venue-engine`、`@itagan/venue-seating` 与 `@itagan/venue-three` 接入会议会场编排与智能排座业务：
 
 - 使用 `mountObjectEditor` 实现宿主持有确认态的二维受控编辑
 - 使用 `diagnoseAllocation` + `solveWithDiagnostics`（或 `createWorkerSolver`）完成带过道断开、同桌、分桌、限额和邻座规则的排座预览
@@ -17,23 +17,16 @@
 2. **二维编辑**：挂载 `mountObjectEditor`，仅在 `document` 几何变化时递增 `geometryRevision`；选择态变化复用同一修订以跳过重投影。
 3. **后台智能排座**：
    - 将当前几何、名单、规则和已锁分配拼成 `request.revision`。
-   - 优先在 Web Worker 中调用 `createWorkerSolver`（详见 [Worker 与异步计算指南](./worker)）。
+   - 在主线程用 `createWorkerSolver` 创建客户端，将求解交给 Worker（详见 [Worker 与异步计算指南](./worker)）。
    - 拿到预览后向用户展示已排名单与未排诊断（`witnesses`），并在正式确认提交前用**最新请求**执行 `validatePreview(latestRequest, preview)`。
 4. **查座与双视图定位**：用 `createLookup` 构建索引，用户选中唯一 `seatId` 后同步调用 `viewer2d.focusSeat(seatId)` 与 `viewer3d.focus(seatId)`。
 5. **三维手柄与冲突核对**：将 `handles.command` 交由草稿会话提交；遇到修订冲突时调用 `reviewSceneCommand` 生成新预览等待用户核对，绝不自动覆盖他人变更。
 
-## 三、`smart-seating-platform` 临时工作树验证范围与限制
+## 三、采纳前检查
 
-在 0.2 至 0.8 七轮本地联调中，会议管理端仅在相邻 `.sdk-local/smart-seating-platform` 临时工作树（`test/sdk-local-02` 分支）中验证：
-
-- **已验证能力**：
-  - 管理端 53 个测试文件、303 项单元测试，常规构建、Sites 构建与 Pixi 构建通过。
-  - 47 席会场六类桌椅查座与同源 `seatId` 校验、三人连座及每桌限两人冲突诊断。
-  - 万人二维编辑样本（1440×900 SwiftShader）拖动帧间隔 P95 约 `16.7 ms`。
-  - 三维工作台通过 `Shift` 跨对象多选、`Alt` 点击座位/桌板、`createTransformHandles` 绕公共中心旋转 10°、撤销和冲突核对。
-- **模拟范围与未上线边界**：
-  - 三维组件级位置、批量绕公共轴旋转和冲突核对仅在**本地模拟草稿服务**中跑通，刷新页面后状态重置。
-  - 正式后端服务仍需扩展上述字段、原子事务、权限校验与幂等回执。
+- 人员名单或座位布局在求解期间发生变化时，废弃旧预览。重新生成候选和请求修订。
+- 允许重名，搜索结果先显示楼层、区域、排号和座号。用户确认后按稳定 ID 定位。
+- 超时、取消和无解分别处理。失败时保留上次已确认的分配，避免把空结果写回服务端。
 
 ## 交叉引用
 

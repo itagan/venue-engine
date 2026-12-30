@@ -7,6 +7,9 @@
 ```ts
 import { createLookup } from "@itagan/venue-seating";
 
+import type { VenueDocument } from "@itagan/venue-engine/scene";
+
+declare const doc: VenueDocument;
 const index = createLookup(doc.seats, (seat) => [
   seat.seatLabel,
   seat.rowLabel,
@@ -78,7 +81,7 @@ const atPoint = spatial.queryPoint(3.5, 4.2);
 - 超大查询矩形自动切换为顺序扫描，防止遍历海量空桶。
 - 查询结果保留原始插入顺序（`order`），保证绘制与命中层序一致。
 
-## 四、结构化座位筛选与文档变更影响报告（`0.18`）
+## 四、结构化座位筛选与文档变更影响报告
 
 根入口 `@itagan/venue-engine` 与 `./scene` 提供两类无界面纯函数，便于在改图、筛选和发布前核对受影响座位：
 
@@ -110,7 +113,7 @@ if (impact.conflicts.length > 0) {
 }
 ```
 
-`diffVenueDocuments`（在 0.20 中完全替代旧 `compareSeats`）区分座位 `added` / `removed` / `moved` / `relabeled` / `propertyChanged` 与实体增删改，并支持位置/旋转容差与受保护对象冲突报告。
+`diffVenueDocuments`（在 0.20 中完全替代旧 `compareSeats`）区分座位 `added` / `removed` / `moved` / `relabelled` / `attributeChanged` 与实体增删改，并支持位置/旋转容差与受保护对象冲突报告。
 
 ## 交叉引用
 

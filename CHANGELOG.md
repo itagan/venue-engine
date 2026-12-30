@@ -200,7 +200,7 @@
 - 移动端扩大命中热区时优先最近席，等距保留原顺序。对象编辑器遵循注册表拾取默认值。自定义档位返回独立配置，首帧席位同步异常可重试。
 - Worker 创建或销毁异常释放并发槽位，排队交接后再次检查取消。公开 createWorkerSolver 类型接受 maxConcurrency 和 maxQueue。
 - 把 Vitest 测试代码纳入 `npm run typecheck`，修复过期的实体、几何、Worker 请求和 Viewer 模拟数据。
-- [双宿主审查和性能实测](reviews/sdk-0.30-review.md) · [0.30.0 迭代计划](docs/plan-0.30-iteration.md)
+- [双宿主审查和性能实测](reviews/sdk-0.30-review.md) · [0.30.0 迭代计划](reviews/archive/plan-0.30-iteration.md)
 
 ## [0.24.0]
 

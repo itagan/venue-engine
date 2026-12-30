@@ -39,19 +39,11 @@ const restored = restoreScene(json, {
 
 ## 三、席位引用差异检查（`diffVenueDocuments`）
 
-在发布新几何修订或执行改排前，传入当前业务仍引用的席位 ID（例如已售门票、已锁定订单、已分配参会者）：
+把已售、锁定或已分配的座位 ID 传给 `protectedSeatIds`。新旧输入都应是 `VenueDocument`。如果保存的是场景快照，取各自的 `.document`。
 
-```ts
-import { diffVenueDocuments } from "@itagan/venue-engine/scene";
+<<< ../../examples/docs/protected-seats.ts
 
-const diff = diffVenueDocuments(previousSnapshot, nextSnapshot, {
-  referencedSeatIds,
-});
-if (diff.seats.orphaned.length > 0) {
-  throw new Error(`以下已引用席位被删除，须先迁移: ${diff.seats.orphaned.join(", ")}`);
-}
-// diff.seats = { added, removed, moved, updated, retained, orphaned }
-```
+示例拦截受保护座位的删除。宿主还应核对返回的其他冲突，例如位置移动和改号，再决定是否允许发布。`seats.removed` 包含所有被删除的座位，只有结合保护清单才能识别受影响的业务引用。
 
 ## 四、并发修订冲突核对（`reviewSceneCommand`）
 

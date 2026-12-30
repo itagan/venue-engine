@@ -27,6 +27,8 @@ const deg = yawRadToClockwiseDeg(yaw); // 90
 
 ## 静态样式与动态状态分离
 
+- `disabled` 是物理属性。库存、权限和订单由宿主独立校验。[查看写入路径](./data-flow)
+
 - `styleId` 只表达静态分类（如价位区、桌型/席位类型）。
 - 运行期的动态状态（已售、锁定、已分配、停用等）通过 `viewer.patchSeatStates` 或 `createSeatStateStore` 增量更新，不改写 `VenueDocument`。
 - 临时文字标签、外圈高亮和角标圆点使用 `viewer.setSeatOverlays` / `patchSeatOverlays` 叠加，清空后停止绘制对应标记。

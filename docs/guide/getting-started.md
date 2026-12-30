@@ -1,17 +1,42 @@
-# 快速入门与安装指南
+# 安装与最小示例
 
-本指南帮助你用最短路径跑通 `@itagan/venue-engine` 的数据生成、二维查看、排座求解与三维协同示例。历史验证基线为 **0.8.0-local.0**，当前 `package.json` 版本号为 **0.46.0**。
+SDK 发布为 ESM。下例使用 `0.46.0`，推荐 Node.js 22。先按需安装，再运行本页示例。
 
-## 环境要求
+## 从 npm 安装
 
-- **Node.js**：推荐 Node 22+（历轮验证均在 Node 22.22.1 下执行）
-- **包格式**：纯 ESM（`"type": "module"`），不支持 `require()`
-- **浏览器**：支持 WebGL 2 的现代桌面/移动浏览器；SSR（Nuxt / Next）项目必须在客户端挂载后动态导入 `./viewer`、`./objects`、`./editor` 和 `@itagan/venue-three`
-- **可选图形依赖**：
-  - 二维渲染：`pixi.js >=8.14.0 <9`（仅 `./viewer`、`./objects`、`./editor` 需要）
-  - 三维渲染：`three ^0.186.1`（仅 `@itagan/venue-three` 需要，TypeScript 建议配套 `@types/three@0.186.0`）
+只做读图、投影和逻辑查询时安装主包即可。
 
-## 方式一：在 SDK 仓库内运行与自检
+```bash
+npm install --save-exact @itagan/venue-engine@0.46.0
+```
+
+使用二维场景和排座时，可在一次安装中对齐依赖。
+
+```bash
+npm install --save-exact @itagan/venue-engine@0.46.0 @itagan/venue-seating@0.46.0 'pixi.js@>=8.14.0 <9'
+```
+
+- `/viewer`、`/profiles`、`/editor`、`/objects` 使用 PixiJS。在 SSR 应用中把画布模块放在客户端挂载阶段动态导入。
+- 使用三维时在同一次安装中加入 `@itagan/venue-three@0.46.0` 与 `'three@^0.186.1'`。TypeScript 项目可安装 `@types/three@0.186.0`。
+- Seating 与 Three 都要求精确匹配 Engine 版本。升级时一次安装所有已用的 SDK 包。用 `npm ls @itagan/venue-engine @itagan/venue-seating @itagan/venue-three` 检查重复版本。
+
+## 第一个示例：生成一排六席并定位首席
+
+以下代码直接引用仓库中的 `examples/docs/venue.ts`。调用 `hall()` 会返回可编辑的 `Plan`、只读投影 `VenueDocument`、首席 `seatId` 和米制坐标。
+
+<<< ../../examples/docs/venue.ts
+
+> 每次重新调用 `block()` 会生成新的内部 ID。真实业务必须持久化源图 `Plan` 或 `VenueDocument`，并在后续会话中从同一份数据读取。
+
+## 验证清单
+
+完成安装后，建议按以下顺序做一次最小冒烟验证：
+
+1. 在 Node 中调用 `hall()`，断言 `doc.seats.length === 6` 且 `doc.coordinates.unit === "m"`。
+2. 若接入二维查看器，挂载到具有明确宽高的 DOM 容器，确认 `textureBudget().draws > 0` 且销毁后无残留 `<canvas>`。
+3. 若接入三维视图，确保先 `handles.dispose()`、再 `editor.dispose()`，避免事件与 GPU 资源残留。
+
+## 在 SDK 仓库内运行与自检
 
 ```bash
 npm ci
@@ -28,23 +53,7 @@ npm run docs:dev
 npx --no-install vite examples/docs
 ```
 
-## 方式二：离线打包并安装到业务项目
-
-在 SDK 仓库根目录生成离线 `.tgz` 包（不会发布至 npm）：
-
-```bash
-npm run build
-npm pack --offline --ignore-scripts -w @itagan/venue-engine
-npm pack --offline --ignore-scripts -w @itagan/venue-seating
-npm pack --offline --ignore-scripts -w @itagan/venue-three
-```
-
-使用 npm 已发布的版本时，建议在同一条命令中同步安装/升级全部已使用的同版本包（避免 `peerDependencies` 精确锁定触发 `ERESOLVE`），以下以 0.41.0 为例：
-
-```bash
-npm install @itagan/venue-engine@0.41.0 @itagan/venue-seating@0.41.0
-# 如需三维渲染一并追加：@itagan/venue-three@0.41.0
-```
+## 离线安装和本地联调
 
 本地联调可直接使用离线包。需要自行构建时，先在 SDK 根执行 `npm run pack:all -- --out ../.sdk-local/0.46.0`。联调本地改动时，按实际版本安装 tgz（下方假设两个仓库位于同一父目录，请将文件名替换为实际生成的版本号，当前为 `0.46.0`）：
 
@@ -73,22 +82,6 @@ export default defineConfig({
 
 以相同版本号反复覆盖安装本地 `.tgz` 后，如果开发服务器仍执行旧模块，请重启 Vite 并携带 `--force` 或清理 `node_modules/.vite` 预打包缓存。
 :::
-
-## 第一个示例：生成一排六席并定位首席
-
-以下代码直接引用仓库中的 `examples/docs/venue.ts`。调用 `hall()` 会返回可编辑的 `Plan`、只读投影 `VenueDocument`、首席 `seatId` 和米制坐标。
-
-<<< ../../examples/docs/venue.ts
-
-> 每次重新调用 `block()` 会生成新的内部 ID。真实业务必须持久化源图 `Plan` 或 `VenueDocument`，并在后续会话中从同一份数据读取。
-
-## 验证清单
-
-完成安装后，建议按以下顺序做一次最小冒烟验证：
-
-1. 在 Node 中调用 `hall()`，断言 `doc.seats.length === 6` 且 `doc.coordinates.unit === "m"`。
-2. 若接入二维查看器，挂载到具有明确宽高的 DOM 容器，确认 `textureBudget().draws > 0` 且销毁后无残留 `<canvas>`。
-3. 若接入三维视图，确保先 `handles.dispose()`、再 `editor.dispose()`，避免事件与 GPU 资源残留。
 
 ## 下一步阅读
 

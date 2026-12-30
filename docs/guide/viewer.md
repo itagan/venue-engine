@@ -1,11 +1,13 @@
 # 二维选座查看器开发指南
 
-二维查看器提供两种互补入口：
+根据宿主需要选择入口。
+
+- **带交互的业务场景**可从 `@itagan/venue-engine/profiles` 导入 `createSceneViewer`，组合预设、标记和手势。参见[接入示例](./quick-integration)与[交互状态机](./state-machines)。
 
 - **无界面查询索引**：`createViewer(doc)`（从 `@itagan/venue-engine` 或 `@itagan/venue-engine/scene` 导入），零渲染依赖，可在 Node.js 中运行。
 - **PixiJS 高性能查看器**：`createPixiViewer(doc, options?)`（从 `@itagan/venue-engine/viewer` 导入），内置均匀网格索引、总览/详情 LOD 分块缓存、WebGL 分片上传、上下文丢失恢复与触控手势。
 
-## 局部座距（0.41 RC.1） {#seat-pitch}
+## 局部座距 {#seat-pitch}
 
 ```ts
 const viewer = createPixiViewer(doc, {
@@ -103,9 +105,9 @@ const labels = viewer.projectLabels({
 });
 ```
 
-`limit` 默认 120。自 0.16.0-alpha.1 起，有限值向下取整，结果小于等于 0 时返回空数组。NaN 和正负无穷使用默认值。避让只对分桶索引设上限，碰撞检测仍使用实测尺寸。默认按座位、要素、实体顺序处理，达到上限后停止。
+`limit` 默认 120。有限值向下取整，结果小于等于 0 时返回空数组。NaN 和正负无穷使用默认值。避让只对分桶索引设上限，碰撞检测仍使用实测尺寸。默认按座位、要素、实体顺序处理，达到上限后停止。
 
-### 优先标签与保留区域（0.17）
+### 优先标签与保留区域
 
 在同一帧传入选中席位、入口和已绘制的标记，避免先截断再排序丢失重要标签。以下示例适用于提供 `projectMarkers()` 的场景查看器。外部 HTML 标签可搭配 `overlayLabelMode: "external"`。
 
@@ -309,7 +311,7 @@ const off = viewer.onPickTarget(hit => {
 
 `viewer.pickTarget(event)` 只查询，不派发，传入 clientX 和 clientY。仅查标记时使用 `viewer.pickMarker(x, y)`，传入相对视口左上角的 CSS 像素，返回标记 ID 或 undefined。命中使用最近投影帧，按标记矩形边界和展示优先级判断。补丁影响当前画面时，需等待下一帧再查询。
 
-### 可选 `doc.features` 只读点选（`0.15`）
+### 可选 `doc.features` 只读点选
 
 默认情况下 `features` 图层不可拾取（零性能开销）。需要点击 `zone` / `obstacle` / `corridor` / `entrance` / `exit` / `boundary` 等空间要素时，可在 `createPixiViewer` / `createSceneViewer` 中开启：
 
@@ -332,7 +334,7 @@ const off = viewer.onPickFeature((featureId, role) => {
 
 ### 统一输入
 
-`createSceneViewer` 挂载时自动绑定画布。用 `viewer.onInteraction(type, listener)` 订阅，每次订阅返回取消函数。事件提供 type、source、画布内 CSS 像素 x/y 与可选 target。hover 每帧最多查询一次，目标变化时通知。离开或失焦时清除提示。contextMenu 仅在订阅时接管菜单。longPress 默认 500 ms，可用 input.longPressMs 修改，触发后抬起不再点选。拖动阈值沿用 gesture。
+`createSceneViewer` 挂载时自动绑定画布。用 `viewer.onInteraction(type, listener)` 订阅，每次订阅返回取消函数。事件提供 type、source、画布内 CSS 像素 x/y 与可选 target。hover 每帧最多查询一次，目标变化时通知。离开或失焦时清除提示。contextMenu 仅在订阅时接管菜单。longPress 默认 500 ms，可用 input.longPressMs 修改，触发后抬起不再点选。拖动阈值沿用 gesture。参见[长按与拾取顺序](./state-machines#input)。
 
 订阅 focus 后画布进入 Tab 顺序，宿主负责画焦点。首个方向键从视口中心开始，之后按方向移动。可用 input.focusable 过滤业务不可选对象。Enter 或空格确认，Escape 清除。视口变化会清除焦点。activate 用于观察输入来源，业务选择统一放在 onPickTarget，避免重复执行。原有 onPick 仍用于指针点座。doubleClick 沿用浏览器顺序，前两次轻点仍分别派发。input.enabled 返回 false 时禁用场景输入，镜头控制独立。
 
@@ -372,7 +374,7 @@ aisles.invalidate();
 
 `textureBudget().limits` 返回生效限额，`overviewBytes`、`rowBytes`、`staticCanvasBytes` 分别报告当前 RGBA8 像素估算。查看器的 `textureWarningBytes` 仍只对概览与行纹理之和告警。这些限额不覆盖主画布、底图、文字、空间索引、驱动副本或整个应用内存。
 
-## 影院与演出选座增强（0.25–0.26）
+## 影院与演出选座增强
 
 针对电影票/演出移动端选座场景，SDK 提供了一套**零 UI 硬编码、全回调配置化**的底层能力组合：
 
@@ -410,7 +412,7 @@ function syncCameraLock() {
 - **`SeatOverlay.icon`**：在 `setSeatOverlays` / `patchSeatOverlays` 中支持 `{ url, size, shape, offset }`（内置跨 WebGL / WebGPU / Canvas 2D 的 `OverlayIconCache` 去重纹理加载），适合渲染演员头像或联名角标；如需复杂 CSS/Lottie 动画，可继续结合 `projectMarkers()` + HTML 叠层。
 - **多后端降级与 3D 边界**：`createSceneSync` / `createSeatOverlaySync` 已同步从 `@itagan/venue-engine/scene` 导出，H5 可按需懒加载 `@itagan/venue-engine/profiles`；3D 包 `@itagan/venue-three` 当前维持 Three.js WebGL 渲染。
 
-### 0.35 概览一致性与恢复
+### 概览一致性与恢复
 
 概览纹理采用适合读回的 Canvas2D 上下文，减少局部裁剪与全量绘制之间的抗锯齿差异。渲染器仍使用所选图形后端。compact 与 high-density 的概览、行、印章上限分别为 4、12、2 MiB，可通过 cacheBudget 继续下调。它们不包含浏览器和驱动的所有分配。低内存时先 trimCaches，切回总览前可调用 prepareOverview。上下文丢失时暂停交互，恢复后核对选中态。无法恢复时由宿主重新挂载并重放完整视觉快照，持续失败时切换列表。
 
@@ -436,7 +438,7 @@ const options = {
 - 原生按下或滚轮会中断定位或适屏动画。应用使用 onCancel 结束自己的动画状态。长按监听器可调用 focusSeat，松开后不会追加一次选座。
 - 5,000 席以上的全景仍建议先选看台再进入分区。停稳后的详情绘制、低端设备和低倍率结束时的大视口仍可能出现慢帧。支持分帧构建，实际帧率取决于设备和内容。
 
-## 0.39.0 详情恢复与座位标记
+## 详情恢复与座位标记
 
 连续调用 `scale()`、`panBy()`、滚轮及手势缩放期间，Viewer 复用已有座位分块的纹理精度，最多额外保留 64 个离开可见范围的分块，仍受行纹理预算约束。最后一次输入约 100 ms 后清理并分帧调整精度。启用 `settle` 时，内置分块的普通座号与底图独立缓存。停稳后优先显示已有数字，下一帧起分批调整底图精度。只改变纹理精度时复用座号，选择、状态和主题变化仍会使相应缓存失效。运动结束后分批释放视口外分块，有座号时每帧最多清理 2 个，无座号时最多 8 个，超过 64 个的部分立即回收。单指拖动、鼠标拖动、`panBy()` 和同一渲染帧内倍率不变的双指平移会保持座号。捏合后转为单指平移时，满足显示条件的已有座号随平移恢复。新进入视口的分块仍需绘制。自定义座位或选中态绘制仍通过原钩子处理。
 
@@ -445,7 +447,7 @@ const options = {
 - `markers.seatPlacement` 默认 `auto`。无显式偏移的座位标记优先放在上方，冲突时在本座中心显示紧凑徽标。空间不足会按优先级隐藏。密集场馆建议使用 `compact` 直接居中。原有上下堆叠用 `stack`。外部 DOM 必须使用投影返回的中心、宽高，避免硬编码偏移量。极低倍率时紧凑徽标可能跨座。pickMarker 仅返回徽标盒命中，业务分发应使用 pickTarget 或 onPickTarget，几何命中其他座位时优先该座位。
 - 普通座号对三位或六位十六进制填色自动选择深浅文字。透明叠加或特殊底图可用 `theme.seat.labelColor` 指定固定颜色。自绘座位自行控制文字。
 
-## 0.40 中心座号恢复
+## 中心座号恢复
 
 停稳且达到显示倍率后，Viewer 用实际座位坐标确定首个分块，避免旋转或弧形排座的重叠包围盒选错。后续从视口中心向外补绘，提交帧时保持场馆文档的原有层顺序。已有底图需要补座号时，停稳首帧优先生成数字。后续帧可在同一批次补齐座号和纹理精度。
 
@@ -469,7 +471,7 @@ const options = {
 CPU 计时覆盖向渲染器提交命令的工作。行纹理字节是缓存占用估算。行纹理源写入量可用于比较连续缩放或状态更新的压力。它不表示实际传输字节或 GPU 上传耗时，也不包含概览、图标与字体纹理。
 
 
-### 详情绘制与缓存排查（0.41 RC.1）
+### 详情绘制与缓存排查
 
 `createSceneViewer` 和 `createPixiViewer` 均可设置 `lod.chunkPaintBudgetMs`。默认 4 ms，传入有限正数。它限制渐进恢复时每帧用于构建详情的 CPU 时间，至少允许一个分块开始绘制。已经开始的绘制不会被打断，GPU 上传和整帧耗时可能更长。首帧仍优先恢复中心区域，后续帧仍受动态分块上限约束。
 
@@ -517,7 +519,6 @@ viewer.patchAppearance({ theme: { rowLabelColor: "#c3d4df" } });
 - `theme.rowLabelColor` 默认为 `#536c70`，对矢量和行纹理都生效。座位数字颜色单独使用 `theme.seat.labelColor`。
 - `projectRowRail()` 默认 `row-center`。另三种锚点在同一排中选择中心位于视口内、横坐标最接近目标的座位。左右边缘为 0 和画布宽度，自定义 `screenX` 是相对画布左侧的 CSS 像素，无需乘 DPR。距离相同取输入顺序靠前的座位。无可见中心的排不返回，非有限自定义坐标抛出 INVALID_ARGUMENT。
 - `screenX` 和 `screenY` 表示选定锚点，按锚点 Y 排序。`worldCenter`、横向范围和席数仍对应过滤后的整排。同名排默认合并，使用 `entityId`、`filter` 或 `formatRowLabel` 自定义分组。平移缩放后应重新投影，宿主仍可将排号条固定在任意 CSS 位置。
-- 0.41 和 0.42 RC.1 回退时移除新配置，外部排号条恢复到默认整排中心。没有文档格式迁移。
 
 ### 排号能力的入口差异
 
@@ -525,36 +526,36 @@ viewer.patchAppearance({ theme: { rowLabelColor: "#c3d4df" } });
 | --- | --- | --- | --- | --- |
 | createSceneViewer | 创建时 lod.showRowLabels | theme.rowLabelColor，可用 patchAppearance 更新 | projectRowRail | destroy |
 | createPixiViewer | 创建时 lod.showRowLabels | theme.rowLabelColor，可用 setTheme 更新 | projectRowRail | destroy |
-| VenueEditor | 从 0.42 RC.3 起创建时生效 | 创建时 theme.rowLabelColor | 无 | destroy |
+| VenueEditor | 创建时 lod.showRowLabels | theme.rowLabelColor，可用 setTheme 更新 | 无 | destroy |
 | mountObjectEditor | 无独立开关 | 创建时 theme.rowLabelColor | 无 | destroy |
 | mountThreeVenue | 不绘制二维排号 | 不适用 | 无 | dispose |
 
 编辑器预览与正式图层使用相同的开关。切换到三维时由宿主隐藏二维排号条，返回二维后按当前视口重新投影。
 
-开发中的 0.43 支持 `viewer.projectRowRail({ anchor: "viewport-left", minGapPx: 4 })`。传入非负有限值后，按屏幕 Y 从上到下保留与前一个胶囊至少相隔指定距离的排号，跳过完全离屏和重叠的项。单位为 CSS px，`0` 表示只禁止重叠。保留项的锚点、尺寸与世界坐标沿用原投影，同一 Y 坐标按原投影顺序决定先后。省略 `minGapPx` 时继续返回全部投影。左右分栏可分别调用。
+调用 `viewer.projectRowRail({ anchor: "viewport-left", minGapPx: 4 })`。传入非负有限值后，按屏幕 Y 从上到下保留与前一个胶囊至少相隔指定距离的排号，跳过完全离屏和重叠的项。单位为 CSS px，`0` 表示只禁止重叠。保留项的锚点、尺寸与世界坐标沿用原投影，同一 Y 坐标按原投影顺序决定先后。省略 `minGapPx` 时继续返回全部投影。左右分栏可分别调用。
 
 ### 订阅渲染收敛
 
-开发中的 0.44 支持在 `createSceneViewer` 和 `createPixiViewer` 实例上调用 `viewer.onSettle(listener)`，返回取消订阅的函数。订阅可在挂载前注册。Viewer 成功提交空闲的一帧且没有待执行的重绘时通知一次。动画替换、手势停稳和分帧补绘都沿用 Viewer 的现有调度。订阅本身不触发重绘，销毁时清理订阅。
+可在 `createSceneViewer` 和 `createPixiViewer` 实例上调用 `viewer.onSettle(listener)`，返回取消订阅的函数。订阅可在挂载前注册。Viewer 成功提交空闲的一帧且没有待执行的重绘时通知一次。动画替换、手势停稳和分帧补绘都沿用 Viewer 的现有调度。订阅本身不触发重绘，销毁时清理订阅。
 
 事件表明 CPU 侧当前帧已完成提交。GPU 实际显示、像素读回和尚未加载的异步资源可由宿主单独观察。当前帧若仍处在概览级别，只要该级别的绘制已经完成，也会通知。需要帧数据时，可按原有方式启用诊断并在回调中读取 `getRenderDiagnostics()`。事件在诊断关闭时也可用。
 
 ### 查询范围内的座位
 
-开发中的 0.45 支持 `viewer.querySeatIdsInBounds(bounds, options?)`。范围使用现有 `ViewerBounds` 的 `minX`、`minZ`、`maxX`、`maxZ`，单位为世界米制，包含边缘，也允许传入反向角点。默认查询当前楼层与可拾取座位，可用 `floorId` 指定楼层，或使用 `pickableOnly: false` 包含当前投影里不可拾取的座位。隐藏图层不会加入查询。结果为投影遍历顺序的座位 ID，查询和框选共用预筛。未挂载时即可查询，销毁后返回空数组。无效坐标与未知楼层分别报告 `INVALID_ARGUMENT` 和 `UNKNOWN_FLOOR`。
+调用 `viewer.querySeatIdsInBounds(bounds, options?)`。范围使用现有 `ViewerBounds` 的 `minX`、`minZ`、`maxX`、`maxZ`，单位为世界米制，包含边缘，也允许传入反向角点。默认查询当前楼层与可拾取座位，可用 `floorId` 指定楼层，或使用 `pickableOnly: false` 包含当前投影里不可拾取的座位。隐藏图层不会加入查询。结果为投影遍历顺序的座位 ID，查询和框选共用预筛。未挂载时即可查询，销毁后返回空数组。无效坐标与未知楼层分别报告 `INVALID_ARGUMENT` 和 `UNKNOWN_FLOOR`。
 
 文档的楼层、类别、分组及结构过滤继续使用根入口的 `querySeats(document, filter)` 与 `querySeatIds(document, filter)`。这两个函数可在没有 Viewer 的环境使用。
 
 ### 自定义图层的坐标和线宽
 
-开发中的 0.45 为 `registerLayer` 的 `draw(layer, frame)` 提供 `frame.metersPerUnit`、`frame.toDraw(xMeters, zMeters)` 和 `frame.worldStrokeWidth(cssPixels)`。坐标换算结果可以直接交给图层容器。线宽按当前相机倍率换算，画布分辨率由渲染器独立处理。图层仍由宿主决定绘制内容，Viewer 管理图层容器的生命周期。
+SDK 为 `registerLayer` 的 `draw(layer, frame)` 提供 `frame.metersPerUnit`、`frame.toDraw(xMeters, zMeters)` 和 `frame.worldStrokeWidth(cssPixels)`。坐标换算结果可以直接交给图层容器。线宽按当前相机倍率换算，画布分辨率由渲染器独立处理。图层仍由宿主决定绘制内容，Viewer 管理图层容器的生命周期。
 
 ### 查询局部座距
 
-开发中的 0.43 可通过 `createSceneViewer` 或 `createPixiViewer` 实例调用 `viewer.getSeatPitchMeters(seatId)`。结果是座位与同一区块、同行相邻列之间较短的水平距离，单位为米。过道、缺列和重复列号会断开相邻关系。孤座、未知 ID 和已销毁的查看器返回 `undefined`。可以在挂载前查询，也可以查询文档中的其他楼层。查看器基于创建时的几何快照，几何更换后查询新实例。
+可通过 `createSceneViewer` 或 `createPixiViewer` 实例调用 `viewer.getSeatPitchMeters(seatId)`。结果是座位与同一区块、同行相邻列之间较短的水平距离，单位为米。过道、缺列和重复列号会断开相邻关系。孤座、未知 ID 和已销毁的查看器返回 `undefined`。可以在挂载前查询，也可以查询文档中的其他楼层。查看器基于创建时的几何快照，几何更换后查询新实例。
 
 该查询与 `lod.seatLabelPitch` 使用同一套规则。未启用座距显隐时，查询按区块延迟计算并缓存。宿主可将它作为点击放大的输入，再结合自己的可读性和交互策略决定倍率。横向座距和纵向排距是独立量，`projectRowRail({ seatPitchMeters })` 仍由宿主按排号条布局传入排距基准。
 
 ### 紧凑模式标题清晰度
 
-开发中的 0.43 将紧凑模式下尺寸不超过 160×28 世界绘制单位的内置舞台、区域和独立文字标题从 2 倍字形纹理提高到 3 倍。超出尺寸的标题继续使用 2 倍纹理。字形纹理在绘制标题时确定，不随拖动和缩放反复切换。画布 `maxResolution`、座号和自动排号的渲染策略沿用各自配置。此调整作用于 Viewer 的详情图层。
+紧凑模式下，尺寸不超过 160×28 世界绘制单位的内置舞台、区域和独立文字标题使用 3 倍字形纹理。超出尺寸的标题继续使用 2 倍纹理。字形纹理在绘制标题时确定，不随拖动和缩放反复切换。画布 `maxResolution`、座号和自动排号的渲染策略沿用各自配置。此调整作用于 Viewer 的详情图层。

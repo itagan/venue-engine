@@ -17,7 +17,7 @@ coordinates: {
 
 ### 2D 与 3D 旋转角换算
 
-Three.js 使用右手坐标系，绕 +Y 轴的偏航角（`yawRad`）以逆时针为正。SDK 在 `@itagan/venue-engine/geometry` 中提供无损换算函数：
+Three.js 使用右手坐标系，绕 +Y 轴的偏航角（`yawRad`）以逆时针为正。SDK 在 `@itagan/venue-engine/geometry` 中提供换算函数：
 
 ```ts
 import { clockwiseDegToYawRad, yawRadToClockwiseDeg } from "@itagan/venue-engine/geometry";
@@ -52,7 +52,7 @@ interface Plan {
 
 ```ts
 interface VenueDocument {
-  schemaVersion: 1;
+  schemaVersion: 1 | 2;
   id: string;
   name: string;
   coordinates: {
@@ -74,13 +74,15 @@ interface VenueDocument {
 }
 ```
 
+以上为字段节选。[当前声明](./reference/root)接受 v1 和 v2。`toVenueDocument(plan)` 输出 v1。需要统一为 v2 时，从 `@itagan/venue-engine/scene` 调用 `migrateVenueDocument(doc)`，它会先校验、再克隆并更新格式版本。原文档保持不变，迁移不会补出缺失的排块参数。
+
 关键实体说明：
 
-- **`VenueEntity`**：固定 `kind` 为 `"rows" | "table" | "standing" | "stage" | "text" | "boundary"`。
-  - `extension?: { type: string; version: number; fields: Record<string, string | number | boolean> }`：自定义多边形对象扩展字段（借用 `kind: "stage"`）。
+- **`VenueEntity`**：内置 `kind` 为 `"object" | "rows" | "table" | "standing" | "stage" | "text" | "boundary"`。
+  - `extension?: { type: string; version: number; fields: Record<string, string | number | boolean> }`：自定义实体使用 `x-` 前缀并携带扩展元数据，如 `x-pillar`。
   - `appearance.parts`：复合桌子的局部子矩形，中心为母桌局部米制坐标，可附带稳定 `id` 与 `height`。
-  - `outline?: Position3[]`：可选世界坐标轮廓（闭合多边形，最多 512 顶点，不支持带孔多边形）。
-- **`VenueSeat`**：每个席位必须携带全局唯一的 `id`、归属 `entityId`、楼层 `floorId`、世界坐标 `position`、顺时针角度 `rotation`、排号 `rowLabel`、座号 `seatLabel` 以及 `accessible` / `companion` / `aisleBefore` 标记。
+  - `outline?: Position3[]`：可选世界坐标轮廓，内孔由 `holes?: Position3[][]` 描述，使用内孔时需要外轮廓。
+- **`VenueSeat`**：每个席位必须携带全局唯一的 `id`、归属 `entityId`、楼层 `floorId`、世界坐标 `position`、顺时针角度 `rotation`、排号 `rowLabel`、座号 `seatLabel` 以及 `accessible` / `companion` / `aisleBefore` 标记。可选 `disabled` 表示物理禁用，`tags` 保留宿主标签。
 - **`VenueSpatialFeature`**：`role` 取值为 `"boundary" | "zone" | "obstacle" | "corridor" | "entrance" | "exit"`。其中 `obstacle` 与 `corridor` 会参与碰撞索引。
 - **`VenueRoomBounds`**：`origin` 支持 `"center"`（默认以原点为中心）与 `"northwest-floor"`（以西北角地面为原点）。
 
@@ -102,26 +104,27 @@ interface SeatOverlay {
 }
 ```
 
-- **覆盖优先级**：`color` > `colorKey`（在 `palette` 中查表）> 座位静态 `styleId`。
-- 传 `null` 给 `patchSeatStates` / `patchSeatOverlays` 可清除该席位补丁并恢复默认样式。
+- **二维内置绘制顺序**为 `color` → 可解析的 `colorKey` → 已配置的物理禁用色 → 静态 `styleId`。自定义绘制由宿主处理。
+- 在 `patchSeatStates` / `patchSeatOverlays` 中传 `[id, null]` 可清除该席位补丁并恢复默认样式。
 
 ## 稳定身份（ID）规则
 
 1. **ID 仅在单文档内唯一**，跨场次/跨文档缓存必须拼接 `documentId` 或 `scope`。
 2. **显示文案不参与身份**：座号、排号、实体名称、Three.js `instanceId` 均可能因改排或重绘变化；所有选择、锁座、分配与查座必须锚定稳定 `seatId` / `entityId` / `partId`。
-3. **拆合排保留旧 ID**：`splitRows` / `mergeGrids` / `mergeCurved` 通过 `seatIds` 映射保留已有座位 ID；删除已被售出或分配的席位前，必须调用 `diffVenueDocuments(before, after, { referencedSeatIds })` 检查 `diff.seats.orphaned`。
+3. **拆合排保留旧 ID**：`splitRows` / `mergeGrids` / `mergeCurved` 通过 `seatIds` 映射保留已有座位 ID；删除已被售出或分配的席位前，必须调用 `diffVenueDocuments(before, after, { protectedSeatIds })` 检查 `diff.conflicts`。
 4. **站区容量契约**：自建 `standing` 实体必须显式提供正整数 `capacity`；`summarizeVenueEntities` 对缺失容量的文档不再静默假定为 100。
 
-## 六个相互独立的版本号
+## 格式版本与运行时修订
 
 | 版本标识 | 位置 | 作用 |
 |---|---|---|
-| SDK 包版本 | `package.json#version` | 代码分发版本（如 `0.8.0-local.0`） |
+| SDK 包版本 | `package.json#version` | 代码分发版本 |
 | `Plan.version` | `Plan` 对象 | 演出编辑源格式版本（当前为 `1`） |
-| `VenueDocument.schemaVersion` | `VenueDocument` 对象 | 共享空间文档格式版本（当前为 `1`） |
+| `VenueDocument.schemaVersion` | `VenueDocument` 对象 | 可读 `1` 和 `2`，显式迁移目标为 `2` |
 | 快照格式版本 | `serializeScene()` 输出的 `version` | 持久化信封格式（`"venue-scene"` v`1`） |
 | 插件工具版本 | `ObjectTool.version` | 自定义对象字段结构版本（正整数） |
-| 业务/几何修订 | `geometryRevision` / `revision` | 文档每次确认修改单调递增的修订号 |
+| 几何修订 | `geometryRevision` | 场景会话成功应用修改时递增 |
+| 视觉流 | `scope` 与 `revision` | 同一作用域内同步视觉批次，详见[数据流与修订](./guide/data-flow) |
 
 ## 相关文档
 

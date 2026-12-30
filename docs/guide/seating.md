@@ -23,6 +23,13 @@ const entity = createRoundTableEntity({ id: "a", floorId: "f", name: "A", diamet
 import { contiguousRun } from "@itagan/venue-seating";
 
 // 输入必须按物理顺序排列；相邻关系由宿主按过道、断列、排号显式定义
+declare const availableSeats: readonly {
+  id: string;
+  index: number;
+  aisleBefore: boolean;
+  scoreCost: number;
+  tier: string;
+}[];
 const pair = contiguousRun(
   availableSeats,
   2,
@@ -92,10 +99,6 @@ SDK 按输入特征自动选择最快且可证明最优的路径，全部结果�
 5. **冲突分支搜索兜底**：以上快速路径不适用或无法证明最优时，按违反的桌组关系缩小候选集并剪枝。
 
 ::: warning 性能边界与最坏情况
-- **合成基准**（Node 22，macOS arm64，见 `reviews/sdk-0.8.md`）：
-  - 10,000 人、1,000 个锁定和桌组限额：`57.8 ms`
-  - 4,000 人（2,000 对）争抢 32 个免费双座组：`133.2 ms`（成本 1,968）
-  - 1,000 个三人连座组（75,000 条候选）争抢 24 席：`53.0 ms`（成本 992）
 - **最坏情况**：单一密集耦合大图、重叠邻接图、环形桌全员约束或无解输入在最坏情况下仍呈**指数增长**，必须设置 `timeoutMs` 和 `AbortSignal` 并放入 Worker 执行。
 - `TimeoutError` **不代表**问题无解；未排原因也不构成全局不可行证明。
 :::

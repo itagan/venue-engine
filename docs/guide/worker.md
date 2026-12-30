@@ -103,7 +103,7 @@ const request = {
 
 求解前由 `expandCandidates()` 展开，展开后总数不得超过 `MAX_EXPANDED_CANDIDATES`。块与显式 `candidates` 重复同一人座组合会报错。
 
-## 0.37 负载与采纳
+## 负载与采纳
 
 默认最多同时运行 2 个 Worker、排队 8 个任务、等待 5000 ms。空闲复用仍默认关闭。旧配置 maxConcurrency 为 0 或 maxQueue 为 Infinity 时，改为正整数并发和非负整数队列长度。maxQueue 为 0 时繁忙即拒绝。队满返回 CONFLICT，释放槽位后可重新提交。queueTimeoutMs 单独控制等待，timeoutMs 从派发起控制执行。两种超时均为 TimeoutError，排队超时不会创建 Worker。入队复制普通数据，避免宿主原地修改改变已提交请求。
 

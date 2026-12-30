@@ -22,9 +22,15 @@ for (const f of [
   if (/尚未创建/.test(text) && existsSync("packages/venue-engine/src/space.ts"))
     stale.push(`${f}: claims space.ts missing`);
 }
-for (const [key, entry] of Object.entries(pkg.exports)) {
+const api = readFileSync("docs/guide/api.md", "utf8");
+const arch = readFileSync("docs/guide/architecture.md", "utf8");
+function checkEntry(name) {
+  if (!api.includes("| `" + name + "` | ["))
+    stale.push(`api.md missing entry link for ${name}`);
+}
+for (const key of Object.keys(pkg.exports)) {
+  checkEntry(pkg.name + key.slice(1));
   if (key === ".") continue;
-  const arch = readFileSync("docs/guide/architecture.md", "utf8");
   if (!arch.includes("`" + key + "`"))
     stale.push(`architecture.md does not mention export ${key}`);
 }
@@ -32,6 +38,7 @@ for (const dir of ["venue-seating", "venue-three"]) {
   const peerPkg = JSON.parse(
     readFileSync(`packages/${dir}/package.json`, "utf8"),
   );
+  checkEntry(peerPkg.name);
   if (peerPkg.version !== v)
     stale.push(`${dir}: version ${peerPkg.version} !== ${v}`);
   if (peerPkg.peerDependencies?.["@itagan/venue-engine"] !== v)

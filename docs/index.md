@@ -1,35 +1,42 @@
 ---
 layout: home
-
 hero:
-  name: "@itagan/venue-engine"
-  text: 通用场馆空间引擎
-  tagline: 0.46.0 · 场馆建模、二维与三维协同编辑、选座及智能排座
+  name: Venue Engine
+  text: 场馆空间 SDK
+  tagline: 0.46.0 · 从场馆建模、选座到三维协同和智能排座
   actions:
     - theme: brand
-      text: 快速入门
+      text: 安装并运行示例
       link: /guide/getting-started
     - theme: alt
-      text: 整体架构
+      text: 理解架构
       link: /guide/architecture
     - theme: alt
-      text: API 手册
+      text: 查 API
       link: /guide/api
-    - theme: alt
-      text: CHANGELOG
-      link: /changelog
-
 features:
-  - title: 框架无关与边界隔离
-    details: 零 Vue / React / UI 框架依赖。主包纯计算入口与独立排座包 @itagan/venue-seating 均可在 Node.js 22 直接运行。
-  - title: 统一空间快照（VenueDocument）
-    details: 采用米制世界坐标（XZ 平面、Y 向上、顺时针角度），提供 2D/3D 无损旋转角换算与单一数据源协同编辑。
-  - title: 十万级席位渲染与 GPU 预算控制
-    details: 支持分块渲染、WebGL 2 分片上传、renderProfile 紧凑档位、预热缓存及 WebGL 上下文丢失恢复。已通过无头 Chrome 模拟压力测试，低端真机待单独验证。
-  - title: 智能排座、查座与 Worker 异步求解
-    details: 提供连座滑窗、同桌/分桌/限额/相邻约束、互斥双座拍卖与多人连座窗口优化、冲突诊断及独占 Worker 客户端。
-  - title: 组合嵌套、碰撞检测与命令历史
-    details: 同楼层组合森林、网格与边缘吸附、房间边界、席位净距、连续扫掠碰撞、IndexedDB 双修订检查点及并发修订核对。
-  - title: 独立三维适配包
-    details: "@itagan/venue-three 基于 Three.js InstancedMesh 提供只读场景、三维编辑器、交互式变换手柄与二维回退策略。"
+  - title: 数据从哪里来
+    details: 选择 Plan 或米制文档，理清编辑、投影和回写的方向。
+    link: /guide/data-flow
+    linkText: 跟踪一次更新
+  - title: 状态如何恢复
+    details: 亲手模拟跳号、补拉和迟到消息，核对每次投递的结果。
+    link: /guide/state-machines
+    linkText: 运行状态流演示
+  - title: 如何升级
+    details: 核对版本、依赖和旧图兼容性，准备回退步骤。
+    link: /guide/migration
+    linkText: 查看迁移说明
+  - title: 场馆设计与三维协同
+    details: 在二维和三维之间共享确认快照，处理预览、撤销与冲突。
+    link: /guide/sync-2d-3d
+    linkText: 接入双视图
+  - title: 演出选座
+    details: 分离物理禁用与场次库存，按稳定座位 ID 更新颜色和选择。
+    link: /guide/show
+    linkText: 查看选座案例
+  - title: 会议排座
+    details: 从候选席和约束生成分配预览，再用最新请求复验。
+    link: /guide/meeting-case
+    linkText: 查看排座案例
 ---

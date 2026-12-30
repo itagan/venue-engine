@@ -11,15 +11,13 @@
 
 ## 2. `createVisualFeed.push()` 返回 `"resync"`
 
-**原因**：收到的增量包 `revision` 与本地期望的 `feed.revision + 1` 不连续（中间发生丢包或断线重连）。
+先检查 `feed.scope` 和 `feed.revision`。首包缺全量、增量跳号或补拉结果低于 `requiredSnapshotRevision` 都可能触发重同步。不要在回调里同步重入 `push`。[逐步演示与恢复规则](./state-machines#feed)
 
-**解决方案**：立即暂停应用增量，向服务端拉取不低于缺口最高版本的**权威全量快照**，然后调用 `feed.push(fullBatch, true)` 重置基线。切勿强行修改 `revision` 跳过检查。
+## 3. 改排后提示受保护座位被删除
 
-## 3. `diffVenueDocuments()` 报告 `seats.orphaned` 非空
+在 `diffVenueDocuments` 的 `conflicts` 中查找 `target === "seat"` 且 `kind === "removed"` 的记录。`id` 对应旧文档中仍有业务引用的座位。
 
-**原因**：新几何修订删除了业务仍引用的席位 ID（例如已售门票、已锁订单、已分配参会者）。
-
-**解决方案**：检查改排操作是否丢失了 `seatIds` 映射。若确实需要下线这些席位，必须在发布新版本前完成退票/改签/重新分配，禁止忽略 `orphaned` 强制上线。
+先检查拆排或合排时是否丢失了 `seatIds` 映射。若确实要下线这些座位，先处理退票、改签或重新分配。参见[发布前的席位引用检查](./persistence)。
 
 ## 4. 排座求解器抛出 `TimeoutError`
 
@@ -59,15 +57,15 @@
 
 **解决方案**：提示用户查看最新场馆状态并重新编辑提交，切勿绕过核对强制覆盖服务端修订。
 
-## 9. `docs:sync` / `docs:build` 报告 `./space` 缺失
+## 9. 安装后找不到子入口或类型声明
 
-**原因**：`./space` 入口已在 `package.json`、`vite.config.ts`、`rollup.types.mjs` 与 `tests/docs-reference.mjs` 中配置，源码为 `src/space.ts` 与 `src/solid.ts`。出现该报错通常是尚未构建 `dist`，或 `src/space.ts` 被误删。
+先用 `npm ls @itagan/venue-engine @itagan/venue-seating @itagan/venue-three` 检查实际安装版本。已安装的扩展包应与主包版本一致。再对照[公开入口](./api)核对导入路径，避免从 `src` 或 `dist` 深层导入。
 
-**解决方案**：确认 `packages/venue-engine/src/space.ts` 存在，先执行 `npm run build`，再运行 `npm run docs:sync && npm run docs:check`。
+在 SDK 仓库维护文档时，运行 `npm run docs:check` 重新构建并核对声明。
 
-## 10. 双应用联调基线说明
+## 10. 长按定位后又触发一次选择
 
-`easy-events` 与 `smart-seating-platform` 均已纳入 `venue-engine` 本地 `.tgz` 联调与回归门禁；若切换本地版本，请确保双应用工作区内全部 `package.json` 指向同一版本包并清除 `node_modules/.vite` 缓存。
+在 `createSceneViewer` 上只保留一条拾取路径。检查宿主是否又注册了 DOM click 或 pointerup 处理器。核对安装版本和锁文件。按[长按回归步骤](./state-machines#input)记录每次事件及指针 ID。
 
 ## 11. `mountThreeVenue` 覆盖层与资源释放
 
@@ -88,9 +86,9 @@
 | `UNKNOWN_ENTITY` | 指定的实体或对象 ID 不存在 |
 | `UNKNOWN_SEAT` | 指定的 `seatId` 不存在 |
 | `ENTITY_LOCKED` / `PART_LOCKED` / `SEAT_LOCKED` | 目标实体、子件、席位或目标写入图层处于锁定状态，整笔命令拒绝 |
-| `REVISION_MISMATCH` | `documentId` 或 `geometryRevision` 不匹配 |
+| `REVISION_MISMATCH` | 场景命令的 `baseRevision` 与当前几何修订不符。命令文档 ID 不匹配时为 `INVALID_ARGUMENT` |
 | `SNAPSHOT_INVALID` | 快照 JSON 格式或版本非法 |
 | `EXTENSION_INVALID` | 扩展键或绘制工具定义重复/非法 |
 | `DISPOSED` | 实例已释放（`dispose()` / `destroy()` 后再次调用） |
 
-> `0.18` 起，关键路径的 `VenueError.context` 携带机器可读的结构化上下文（如 `entityId`、`seatId`、`partId`、`layerId`、`generator`、`limit`、`baseRevision`、`currentRevision`、`floorId`），宿主可直接用于精准提示与监控聚合；配合 `createVenueErrorFormatter` / `formatVenueError` 可按错误码本地化文案。
+> 关键路径的 `VenueError.context` 携带机器可读的结构化上下文（如 `entityId`、`seatId`、`partId`、`layerId`、`generator`、`limit`、`baseRevision`、`currentRevision`、`floorId`），宿主可直接用于精准提示与监控聚合；配合 `createVenueErrorFormatter` / `formatVenueError` 可按错误码本地化文案。

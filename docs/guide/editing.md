@@ -55,14 +55,14 @@ const editor = await mountObjectEditor(host, {
 - 一旦几何、标签或展示比例发生任何变化，必须递增 `geometryRevision`；同文档同修订必须保证几何内容完全一致。
 - 传入新快照会立即中止当前未完成的手势拖动。
 
-### 只读预览层与冲突标记投影（`0.14`）
+### 只读预览层与冲突标记投影
 
 - **`setPreviewShapes(items: readonly ObjectPreviewShape[])`**：在实体层之上、选中手柄层之下绘制只读不可拾取的米制幽灵轮廓（`rect` / `circle` / `polygon`，支持 `floorId` / `fill` / `stroke` / `dash`）；传 `[]` 清空，不修改 `snapshot` 与撤销历史。注意：与当前楼层不匹配的 `shape.floorId` 会被**静默跳过**（不抛错）。
 - **`setMarkers(items)` / `patchMarkers(changes)` / `projectMarkers()` + `options.markers`**：维护独立 ID 空间的标记存储，文档更新时自动清理失效的 `entity` / `seat` 锚点，不进入命令历史。注意：`point.floorId` 必须存在于 `doc.floors` 中，否则抛出 `VenueError("INVALID_ARGUMENT")`。
 - **`onViewChange`**：初始化挂载完成后，仅在 `(floorId, scale, x, y)` 实际变化时触发（平移、缩放、`fit`、切楼层），适合直接调用 `editor.projectMarkers()` 同步外部 DOM 浮标，无需再借用 `onRender`。
 - **`ProjectedMarker` 坐标与字体**：`x` / `y` 为标签盒**中心点**坐标（CSS 像素，DOM 定位需配合 `transform: translate(-50%, -50%)`）；可通过 `options.markers.font` 指定与宿主 CSS 一致的测量字体（默认 `"600 12px system-ui, sans-serif"`）。
 
-### 细粒度视口控制原语（`0.15`）
+### 细粒度视口控制原语
 
 `mountObjectEditor` 返回句柄现提供与 `createPixiViewer` 对称的底层视口原语（导出类型 `ObjectEditorViewportState`、`FocusEntityOptions`、`ViewerBounds`）：
 
@@ -76,15 +76,15 @@ const editor = await mountObjectEditor(host, {
 ## 方案 C：无画布编辑核心（`createEditor`）
 
 ```ts
-import { createEditor, validate, numberConflict } from "@itagan/venue-engine/core";
+import { createEditor, validate } from "@itagan/venue-engine/core";
 
 const core = createEditor(plan);
-const issues = validate(core.snapshot());
+const issues = validate(core.plan.value);
 ```
 
 `createEditor` 不依赖 DOM 或 PixiJS，适合在 Node 单元测试中验证拆排、合排、编号冲突和历史栈恢复。搭配 `./editor` 导出的 `createScene(core)`（含 `moveCenter(x, y)`）可构建自定义外壳与鸟瞰小地图。
 
-### 编辑事务与结构化变更集（`0.19`）
+### 编辑事务与结构化变更集
 
 `createEditor`（`./core`）与 `VenueEditor`（`./editor`）支持显式编辑事务与结构化变更集，适合高频拖动预览、属性滑块联动与局部增量响应：
 
@@ -120,7 +120,7 @@ const committed = tx.commit();
 - `mergeGrids(a, b)` / `mergeCurved(a, b)`：合并直排或弧形排块。
 - `placeFan` / `buildStands`：生成扇形与体育馆看台。
 
-> 改排前务必保留源图，并在投影后调用 `diffVenueDocuments(before, after, { referencedSeatIds })` 检查 `diff.seats.orphaned` 是否存在被售票或分配引用的席位。
+> 改排前务必保留源图，并在投影后调用 `diffVenueDocuments(before, after, { protectedSeatIds })` 检查 `diff.conflicts` 是否存在被售票或分配引用的席位。
 
 ## 交叉引用
 

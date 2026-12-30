@@ -6,6 +6,8 @@
 - **在线 Playground**：https://itagan.github.io/venue-engine/playground/
 - **手机性能测试** 在根目录运行 `npm run device:lan`，同一 Wi-Fi 下打开终端打印的页面。详见[真机测试指南](docs/guide/performance.md#用手机测试当前-sdk)。
 
+[架构与职责](docs/guide/architecture.md) · [数据流与修订](docs/guide/data-flow.md) · [状态机与恢复](docs/guide/state-machines.md) · [升级与回退](docs/guide/migration.md)
+
 ## 目录结构
 
 - `packages/venue-engine`：核心聚合包，构建产出 **12 个 ESM 入口**与对应 `.d.ts` 类型声明：
@@ -62,7 +64,7 @@ npm run pack:all          # 校验三包版本与发布元数据并打包至临�
 
 三包（`@itagan/venue-engine`、`@itagan/venue-seating`、`@itagan/venue-three`）均已设置为 `"private": false` 并统一版本与 `peerDependencies`。
 
-变更版本后运行 `npm install --package-lock-only`、`npm run docs:sync`，核对版本说明与 `reviews/budgets.json`。体积按每个入口及其本地静态依赖逐文件 gzip 求和，不含外部 peer。Three 基线由单文件 4,950 B 更新为五文件 15,953 B，预设包两文件 1,131 B。
+变更版本后运行 `npm install --package-lock-only`、`npm run docs:sync`，核对版本说明与 `reviews/budgets.json`。体积按每个入口及其本地静态依赖逐文件 gzip 求和，不含外部 peer。Geometry 按原始基线执行，其他入口的体积上限为基线的 104%。
 
 执行 `npm run verify:release` 可复现 CI 和发布前检查。它运行静态检查、构建与类型检查、Node 单测、Vitest、严格 peer 联装、体积与性能预算、覆盖率、浏览器验证、文档和三包打包。发布重试测试使用内存模拟仓库，验收命令不会发布。浏览器用例需可用的 Chrome 和 Playwright Chromium。
 
@@ -76,10 +78,11 @@ npm run pack:all          # 校验三包版本与发布元数据并打包至临�
 
 ```bash
 # 1. 同步更新 packages/{venue-engine,venue-seating,venue-three}/package.json 的 version 与 peerDependencies
-#    例如 0.40.0
+#    完成版本提交与验证后合并到 main
 # 2. 提交并打 tag 推送（tag 必须与三包 version 完全一致）
-git tag v0.40.0 main
-git push origin main refs/tags/v0.40.0
+version=$(git show main:packages/venue-engine/package.json | node -p "JSON.parse(require('fs').readFileSync(0)).version")
+git tag "v$version" main
+git push --atomic origin main "refs/tags/v$version"
 ```
 
 - 含 `-alpha.` / `-beta.` / `-rc.` 的版本会自动发布到对应 dist-tag（`alpha` / `beta` / `rc`），无后缀正式版发布到 `latest`。

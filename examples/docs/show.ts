@@ -23,9 +23,13 @@ export async function show(
       { scope, revision: 0, changes: [[unavailable, { color: "#667788" }]] },
       true,
     );
+    const selectable = (id: string) => {
+      const seat = viewer.getSeat(id);
+      return !!seat && !seat.disabled && id !== unavailable;
+    };
     const candidates = doc.seats
       .map(({ id }, i) => ({ id, i }))
-      .filter((s) => s.id !== unavailable);
+      .filter((s) => selectable(s.id));
     const pair = contiguousRun(
       candidates,
       2,
@@ -34,7 +38,7 @@ export async function show(
     );
     viewer.select(pair.map((s) => s.id));
     const off = viewer.onPick((id) => {
-      if (viewer.getSeat(id) && id !== unavailable) viewer.select([id]);
+      if (selectable(id)) viewer.select([id]);
     });
     return {
       viewer,

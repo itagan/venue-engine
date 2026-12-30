@@ -1,6 +1,6 @@
 # 完整公共 API 参考手册
 
-本手册覆盖 `@itagan/venue-engine`（历史验证版本 `0.8.0-local.0`；当前版本 `0.46.0`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
+本手册覆盖 `@itagan/venue-engine`（当前版本 `0.46.0`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
 
 每个入口的完整自动同步导出列表与原始 TypeScript `.d.ts` 声明，请点击下表对应链接。
 
@@ -25,7 +25,7 @@
 
 ## 跨入口选择与迁移
 
-H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 createSceneSync。 `/profiles` 中的同名兼容导出已在 0.41 RC.2 移除。使用动态 import 加载 profiles 下的 createSceneViewer。若将 profiles 同时作为静态入口，打包器可能把渲染依赖带入首屏。
+H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 createSceneSync。使用动态 import 加载 profiles 下的 createSceneViewer。若将 profiles 同时作为静态入口，打包器可能把渲染依赖带入首屏。
 
 按上表的任务选择入口。排位统一从 layout 导入 `seats`，注册表统一从 profiles 导入 `createEntityRegistry`，编辑器写入从 core 导入 `EditorCommand`。三个包的安装示例见仓库 tests/fixtures/public-contracts.ts。
 
@@ -36,7 +36,7 @@ H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 crea
 | geometry 与 space 同时导入 Point | 分别使用 `/geometry` 的 `PointXY`、`/space` 的 `PointXZ` | 前者使用 x/y，后者使用 x/z，调用方明确坐标转换 |
 | core 或 interaction 的 editorCommand | interaction 的 resolveEditorShortcut | 解释键盘输入 |
 
-旧 `bounds` 和 `editorCommand` 在 0.40 标记弃用，0.41 RC.2 已移除。注册表的变更若被订阅方拒绝，会恢复此前的扩展和顺序。注册表通知期间提交嵌套变更会抛出 `CONFLICT`。
+注册表的变更若被订阅方拒绝，会恢复此前的扩展和顺序。注册表通知期间提交嵌套变更会抛出 `CONFLICT`。
 
 发布前在构建后运行 `node tests/api-contracts.mjs`。它核对跨入口引用、双向类型兼容性、泛型声明与去注释后的声明文件摘要。变更后先核对声明页差异，再通过 `--write` 更新清单。摘要变化需要审查，不能直接据此判断破坏性。
 
@@ -52,7 +52,7 @@ H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 crea
 
 ### 单席物理禁用和标签
 
-自 0.45 起，SDK 支持在 `Plan` 的区块单席 `Override` 中写入 `disabled?: boolean` 和 `tags?: readonly string[]`。文档投影将它们传递给 `VenueSeat`，直接使用 `viewer.getSeat(id)` 或绘制钩子即可读取。标签区分大小写，保留输入顺序，要求非空白且不重复。可写 `disabled: false` 和 `tags: []` 清除对应设置。旧图省略字段时沿用原有行为。
+SDK 支持在 `Plan` 的区块单席 `Override` 中写入 `disabled?: boolean` 和 `tags?: readonly string[]`。文档投影将它们传递给 `VenueSeat`，直接使用 `viewer.getSeat(id)` 或绘制钩子即可读取。标签区分大小写，保留输入顺序，要求非空白且不重复。可写 `disabled: false` 和 `tags: []` 清除对应设置。旧图省略字段时沿用原有行为。
 
 ```ts
 const previous = editor.exportPlan().areas[0].blocks[0].overrides["0-2"];
@@ -67,7 +67,7 @@ editor.execute([{
 
 ### 禁用座位外观
 
-0.46 为编辑器和 Viewer 提供共享的 `theme.seat.disabled`。以下配置可用于创建实例，也可用 `VenueEditor.setTheme`、`createScene` 返回的 `setTheme` 或 Viewer 的主题接口动态更新。
+编辑器与 Viewer 共享 `theme.seat.disabled`。以下配置可用于创建实例，也可用 `VenueEditor.setTheme`、`createScene` 返回的 `setTheme` 或 Viewer 的主题接口动态更新。
 
 ```ts
 const theme = {
@@ -83,6 +83,8 @@ const theme = {
 
 ### `createSceneSync` 的写入和恢复
 
+先读[同步路径选择](./data-flow)，或[运行断档补拉示例](./state-machines#feed)。
+
 | 操作 | 输入、返回与异常 |
 |---|---|
 | `update(snapshot)` | 处理传入通道的全量数据。空 Map 清空该通道，缺省通道保持原状。 |
@@ -94,7 +96,7 @@ const theme = {
 
 `update` 与 `patch` 返回布尔值，表示是否交付已知变更或执行恢复。初始空 Map 可能调用目标的全量设置方法，即使返回 `false`，所以这个返回值不能用于判断目标是否执行过回调。写入顺序为标记、座位状态、覆盖层。后续通道失败时，前面已经确认的通道保留。
 
-应用已收到变更 ID 时，可直接调用 `sceneSync.patch({ seatStates: changes })`，或将完整视觉状态补丁传给 `viewer.patchSeatStates(changes)`。只有颜色键全量快照时，开发中的 0.43 支持复用 `diffSeatStates`，只为颜色变化的 ID 构造补丁。
+应用已收到变更 ID 时，可直接调用 `sceneSync.patch({ seatStates: changes })`，或将完整视觉状态补丁传给 `viewer.patchSeatStates(changes)`。只有颜色键全量快照时，可使用 `diffSeatStates`，只为颜色变化的 ID 构造补丁。
 
 ```ts
 // previousColors / nextColors 为两个 ReadonlyMap<string, string>。
@@ -483,7 +485,7 @@ projection.dispose()
 
 通过编辑器的命令、事务或 `edit` 更新 Plan，在变更通知后读取 `document`。投影按需更新，连续编辑可以合并为一次投影。普通对象编辑复用未变的实体和座位引用。结构、楼层、比例、名称、配色和预览等变化走全量路径。桥接器使用编辑器的序列化规则读取响应式数据，无需额外传入 Vue 或 React 适配器。文档递归冻结，直接改写 Plan 不会产生编辑通知。调用 `dispose()` 后解除订阅并保留最后一次成功读取的文档。
 
-## 几何同步（0.41 RC.1） {#geometry-input}
+## 几何同步 {#geometry-input}
 
 `/scene` 的 `createSceneSync(target).update(snapshot, input?)` 返回本次是否产生更新。省略第二个参数时仅同步视觉通道。对象编辑器的 `update` 也接受相同的几何字段。
 
