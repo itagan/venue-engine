@@ -50,6 +50,30 @@ H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 crea
 | 视觉通道写入与目标切换 | `/scene` 的 `createSceneSync` | 返回同步器，用确认快照重放标记、座位状态和覆盖层。 |
 | 有序 SSE 或 WebSocket 视觉状态 | `/scene` 的 `createVisualFeed` | 返回带作用域和修订的状态流，报告 `applied`、`stale` 或 `resync`。宿主负责把业务事件转换为完整视觉值。 |
 
+### 多边形内孔
+
+`stage`、`standing` 和 `boundary` 可在 `polygon` 内声明 `holes`。内外环都以区块中心为原点，横纵坐标分别按宽、高归一化。每个环至少提供三个有限坐标点。请提供完全在外环内、互不相交的简单内环。输入校验检查结构和坐标，不修复拓扑。
+
+```ts
+const ring = (r: number) => [
+  { x: -r, y: -r }, { x: r, y: -r },
+  { x: r, y: r }, { x: -r, y: r },
+]
+const shape = { polygon: ring(0.5), holes: [ring(0.15)] }
+```
+
+将 `shape` 合入区块后，`toVenueDocument` 会应用镜像、旋转和米制换算。`fillBoundary` 为内外边缘保留同样的间距。修改已关联的边界后，使用 `synchronizeFills` 重算。`findStandingOverlaps` 忽略完整落入孔中的座位，接触孔边仍计入重叠。
+
+### 放大排号与座号
+
+短自动排号、单座排号和非纯数字座号使用 4 倍采样。长文本保留原采样，纯数字继续使用共享字形图集。紧凑模式下带排号的行纹理在目标密度为 3 倍时尝试升至 4 倍，受 `lod.rasterMaxScale`、单纹理尺寸和 `cacheBudget.rowBytes` 限制。画布分辨率与排号显隐配置保持不变。
+
+### 三维席位颜色与透明度
+
+`createThreeVenue` 和 `mountThreeVenue` 接受 `theme: { seat: { disabled: { color: "#aab4be" } } }`。显式状态色和可解析的颜色键优先，清空状态后恢复禁用色。省略主题沿用原配色。
+
+`venue.patch([["seat-1", { alpha: 0.35 }]])` 可弱化非目标席。挂载实例使用 `patchSeatStates`。透明度限制在 0 到 1，省略或非有限值按 1 处理。透明席仍可拾取。内置座椅与常规 Three 网格材质按实例混合，首次弱化时为对应批次复制几何并分配透明度属性。批内透明实例不逐席排序，重叠视角可能出现遮挡差异。自定义 ShaderMaterial 由宿主控制。
+
 ### 单席物理禁用和标签
 
 SDK 支持在 `Plan` 的区块单席 `Override` 中写入 `disabled?: boolean` 和 `tags?: readonly string[]`。文档投影将它们传递给 `VenueSeat`，直接使用 `viewer.getSeat(id)` 或绘制钩子即可读取。标签区分大小写，保留输入顺序，要求非空白且不重复。可写 `disabled: false` 和 `tags: []` 清除对应设置。旧图省略字段时沿用原有行为。
