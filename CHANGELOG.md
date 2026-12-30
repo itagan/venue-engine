@@ -2,7 +2,9 @@
 
 本文档记录 `@itagan/venue-engine` 与 `@itagan/venue-three` 各轮迭代的核心变更。历史评审与验证报告保留在 `reviews/` 目录中，原始性能采样见 `reviews/sdk-*-metrics.json`。`*-local.0` 版本均为本地验证版本，未发布至 npm；`0.11.0-alpha.0` 为已发布的首个预发布版本（dist-tag `alpha`）。
 
-## [0.46.0] 开发中
+## [0.46.0]
+
+使用多个 SDK 包的项目请将 Engine、Seating 和 Three 同步升级到 `0.46.0`。使用本地 RC 包的项目请移除临时路径并更新锁文件。禁用席主题只影响绘制，宿主仍需在推荐、加购和锁座时校验物理禁用状态。
 
 - 修复 EE-046-001。长按席位或标记时在回调中调用 `focusSeat`，抬手不再触发额外的激活和拾取。
 
