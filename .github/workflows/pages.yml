@@ -46,3 +46,7 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+        # Remove once deploy-pages ships the artifact client fix in
+        # https://github.com/actions/deploy-pages/pull/433
+        env:
+          NODE_OPTIONS: "--disable-warning=DEP0040"
