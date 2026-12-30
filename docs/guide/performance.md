@@ -105,7 +105,7 @@ bash tests/hour.sh    # 1 小时连续轮换压力测试
 
 ## 用手机测试当前 SDK
 
-在仓库根目录运行 `npm run device:lan`。脚本构建本地 SDK 和 Playground，只在本机一个局域网 IPv4 地址提供静态文件。手机和电脑连同一个可信 Wi-Fi，打开终端打印的 `/device.html` 地址。电脑需保持唤醒。多网卡时可通过 `DEVICE_HOST` 指定本机私网地址，端口默认 5191，可通过 `DEVICE_PORT` 修改。只重启上次的构建用 `npm run device:preview`，结束按 Ctrl+C。静态服务不提供源码、上传或报告存储。GitHub Pages 部署后也可以从 Playground 顶栏进入真机测试。
+在仓库根目录运行 `npm run device:lan`。脚本构建本地 SDK 和 Playground，只在本机一个局域网 IPv4 地址提供静态文件。手机和电脑连同一个可信 Wi-Fi，打开终端打印的 `/device.html` 地址。电脑需保持唤醒。多网卡时可通过 `DEVICE_HOST` 指定本机私网地址，端口默认 5191，可通过 `DEVICE_PORT` 修改。只重启上次的构建用 `npm run device:preview`，结束按 Ctrl+C。静态服务不提供源码、上传或报告存储。GitHub Pages 部署后也可以从 Playground 演示目录进入真机测试。
 
 1. 使用 Android Chrome、iPhone Safari 和微信内置浏览器分别测试。先关闭省电模式，保持屏幕方向、前台、场馆规模与配置一致。记录机型、系统版本及可感知卡顿。
 2. 先跑默认万座四倍率，再选六种规模与四种倍率。先用一轮做冒烟，正式对比使用每组 5 轮。可分别测试平移保留与缩放停稳显示、自动与隐藏，关闭延迟构建作为对照。目标倍率为最小值，报告同时记录实际倍率。每轮重新构建并挂载，浏览器缓存可能跨轮保留。

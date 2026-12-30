@@ -22,5 +22,9 @@ export default defineConfig({
     __DEVICE_ROW__: JSON.stringify(row),
     "import.meta.env.VITE_SDK_VERSION": JSON.stringify(version),
   },
-  build: { rollupOptions: { input: ["index.html", "device.html"] } },
+  build: {
+    rollupOptions: {
+      input: ["index.html", "workbench.html", "lab.html", "device.html"],
+    },
+  },
 });

@@ -34,7 +34,7 @@ const frames = () =>
       ),
   );
 try {
-  await page.goto(server.resolvedUrls.local[0]);
+  await page.goto(new URL("workbench.html", server.resolvedUrls.local[0]).href);
   await ready();
   await snap("playground");
   if (process.argv.includes("--bench")) {

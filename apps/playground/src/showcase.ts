@@ -23,11 +23,18 @@ export function recommendContiguousSeats(
   blockedIds: ReadonlySet<string>,
   count: number,
 ): string[] {
-  const candidates = doc.seats.filter((s) => !blockedIds.has(s.id));
+  const candidates = doc.seats.filter(
+    (s) => !s.disabled && !blockedIds.has(s.id),
+  );
   const run = contiguousRun(
     candidates,
     count,
-    (a, b) => a.entityId === b.entityId && a.rowLabel === b.rowLabel,
+    (a, b) =>
+      a.entityId === b.entityId &&
+      a.rowLabel === b.rowLabel &&
+      a.columnIndex !== undefined &&
+      b.columnIndex === a.columnIndex + 1 &&
+      !b.aisleBefore,
     (s) => Number(s.seatLabel) || 0,
   );
   return run.map((s) => s.id);
@@ -95,7 +102,9 @@ export function buildSampleRoute(
     doc.seats[Math.floor(doc.seats.length * 0.375)];
   if (!target) return [];
   const stage = doc.entities.find((e) => e.kind === "stage");
-  const startX = stage ? stage.position.x - stage.width / 2 - 2 : target.position.x - 6;
+  const startX = stage
+    ? stage.position.x - stage.width / 2 - 2
+    : target.position.x - 6;
   const startZ = stage ? stage.position.z : target.position.z - 6;
   return [
     {

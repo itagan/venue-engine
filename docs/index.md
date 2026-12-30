@@ -12,6 +12,9 @@ hero:
       text: 理解架构
       link: /guide/architecture
     - theme: alt
+      text: 体验功能演示
+      link: /guide/playground
+    - theme: alt
       text: 查 API
       link: /guide/api
 features:

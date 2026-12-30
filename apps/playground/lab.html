@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SDK 状态演示 · Venue Engine</title>
+    <link rel="stylesheet" href="/src/gallery.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <nav class="shell site-nav" aria-label="演示导航">
+        <a class="brand" href="./">← 演示目录</a>
+        <a href="../">开发文档 ↗</a>
+      </nav>
+    </header>
+    <main class="shell">
+      <section id="commands" hidden>
+        <div class="intro">
+          <h1>命令与修订</h1>
+          <p>
+            对舞台执行一次向右 1
+            米的位移，观察预览、提交和历史操作如何影响确认修订。
+          </p>
+        </div>
+        <div class="panel">
+          <dl class="readouts">
+            <div>
+              <dt>确认修订</dt>
+              <dd id="revision">—</dd>
+            </div>
+            <div>
+              <dt>确认 X 坐标（米）</dt>
+              <dd id="position">—</dd>
+            </div>
+            <div>
+              <dt>预览 X 坐标（米）</dt>
+              <dd id="draft">—</dd>
+            </div>
+          </dl>
+          <div class="controls">
+            <button id="preview">预览位移</button>
+            <button id="commit">提交预览</button>
+            <button id="undo">撤销</button>
+            <button id="redo">重做</button>
+            <button id="replay">重发旧命令</button>
+            <button id="reset-command">重置会话</button>
+          </div>
+          <p id="command-status" role="status"></p>
+        </div>
+        <p><a href="../guide/commands">命令与历史文档 ↗</a></p>
+      </section>
+      <section id="feed" hidden>
+        <div class="intro">
+          <h1>视觉同步</h1>
+          <p>
+            发送一组售控批次，查看最后确认修订、补拉门槛和接收端当前状态。所有数据都在本地生成。
+          </p>
+        </div>
+        <div class="panel">
+          <div class="controls">
+            <button id="advance"></button>
+            <button id="reset-feed">重新开始</button>
+          </div>
+          <p id="feed-status" role="status"></p>
+          <div
+            class="table-scroll"
+            tabindex="0"
+            role="region"
+            aria-label="视觉批次记录"
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th>批次</th>
+                  <th>结果</th>
+                  <th>确认修订</th>
+                  <th>补拉门槛</th>
+                  <th>A1 售控</th>
+                </tr>
+              </thead>
+              <tbody id="feed-log"></tbody>
+            </table>
+          </div>
+        </div>
+        <p><a href="../guide/state-machines#feed">视觉流断档与补拉文档 ↗</a></p>
+      </section>
+    </main>
+    <script type="module" src="/src/lab.ts"></script>
+  </body>
+</html>

@@ -1,24 +1,24 @@
-# Playground 与性能测试
+# SDK 功能演示与性能测试
 
-Playground 是一个零业务依赖的独立演示应用，直接消费 `@itagan/venue-engine` 的 `.`、`./layout`、`./viewer` 与 `./editor` 入口。
+[打开在线演示目录](https://itagan.github.io/venue-engine/playground/)。每个模块可直接打开，使用独立的本地示例数据。
 
-## 在线体验
+| 模块 | 可以体验 |
+|---|---|
+| [二维浏览](https://itagan.github.io/venue-engine/playground/workbench.html?demo=viewer) | 定位座位、排号条、座位主题与导引覆盖层 |
+| [布局编辑](https://itagan.github.io/venue-engine/playground/workbench.html?demo=editor) | 绘制座排、撤销重做、净距和布局预检 |
+| [三维场馆](https://itagan.github.io/venue-engine/playground/workbench.html?demo=three) | 环绕观察并模拟售控，切换二维视图检查状态 |
+| [连座与售控](https://itagan.github.io/venue-engine/playground/workbench.html?demo=seating) | 模拟已售和预留后推荐 2 或 3 个连续可用座位 |
+| [命令与修订](https://itagan.github.io/venue-engine/playground/lab.html?demo=commands) | 预览、提交、撤销、重做，以及旧修订冲突 |
+| [视觉同步](https://itagan.github.io/venue-engine/playground/lab.html?demo=feed) | 逐条发送批次，验证断档补拉、过期消息与恢复 |
 
-👉 [打开在线 Playground](https://itagan.github.io/venue-engine/playground/)
-
-支持：
-- **双模式切换**：浏览选座（`createPixiViewer`）与编辑布局（`VenueEditor`），均已接入中文 `labels` 配置与英文 `layout: "fan"` 枚举
-- **悬停实时提示**：浏览模式下通过 `viewer.onHover` 在提示栏实时展示当前悬停席位（区域 · 排 · 座）
-- **4 档场馆规模**：1,000 / 10,000 / 50,000 / 100,000 座
-- **桌面与移动端手势**：鼠标点选/拖移、双指缩放、手势取消防误触
-- **内置性能基准**：一键采样首次显示、平移帧间隔、缩放帧间隔与命中检测耗时，支持导出 JSON
+[渲染性能工作台](https://itagan.github.io/venue-engine/playground/workbench.html)继续提供原有规模档位、采样指标和 JSON 导出。[真机性能测试](https://itagan.github.io/venue-engine/playground/device.html)用于移动设备采样。见[性能和诊断](./performance)。
 
 ## 本地运行与测试
 
-在 `venue-engine` 仓库根目录执行：
+在仓库根目录执行以下命令。
 
 ```bash
-npm run dev:playground    # 启动本地开发服务（默认 http://localhost:5190）
-npm run build:playground  # 类型检查并构建 Playground
-npm run test:playground   # 运行 Playwright 桌面 + 移动端端到端回归
+npm run dev:playground    # 本地演示目录 http://localhost:5190
+npm run build:playground  # 类型检查和构建
+npm run test:playground   # 功能演示、原工作台和真机页回归
 ```

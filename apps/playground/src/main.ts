@@ -35,6 +35,22 @@ const railEl = el("rail");
 const number = (n: number) => n.toLocaleString("en-US");
 
 type ViewMode = "2d" | "edit" | "3d";
+const requestedDemo = new URLSearchParams(location.search).get("demo");
+const demo = ["viewer", "seating", "editor", "three"].find(
+  (name) => name === requestedDemo,
+);
+const initialMode: ViewMode =
+  demo === "editor" ? "edit" : demo === "three" ? "3d" : "2d";
+if (demo) {
+  el("metrics").hidden = true;
+  el("view").hidden = demo === "editor";
+  el("edit").hidden = demo !== "editor";
+  el("view3d").hidden = demo !== "three";
+  el("recommendations").hidden = demo === "viewer";
+  el("decorations").hidden = demo === "seating";
+  document.body.dataset.demo = demo;
+  if (demo === "seating") size.value = "120";
+}
 let mode: ViewMode = "2d";
 let viewer: ReturnType<typeof createPixiViewer> | undefined;
 let editor: VenueEditor | undefined;
@@ -73,6 +89,9 @@ function lock(flag: boolean) {
   }
   size.disabled = flag;
   backendSel.disabled = flag || mode !== "2d";
+  for (const id of ["plus", "minus", "fit"]) {
+    btn(id).disabled = flag || (Boolean(demo) && mode === "3d");
+  }
   btn("run").disabled = flag || mode !== "2d" || !viewer || !doc?.seats.length;
   btn("export").disabled = flag || !report;
   btn("focus").disabled = flag || mode !== "2d" || !doc?.seats.length;
@@ -87,7 +106,9 @@ function buildSeatStates(): Map<string, SeatVisualState> {
   return states;
 }
 
-function buildSeatOverlays(selectedIds: readonly string[]): Map<string, SeatOverlay> {
+function buildSeatOverlays(
+  selectedIds: readonly string[],
+): Map<string, SeatOverlay> {
   const overlays = new Map<string, SeatOverlay>();
   for (const id of selectedIds) {
     overlays.set(id, {
@@ -186,7 +207,8 @@ function metrics() {
 function updateCount() {
   const n = number(editor?.stats.total ?? doc.seats.length) + " 座";
   el("count").textContent = n;
-  el("benchSize").textContent = mode === "2d" ? n : mode === "edit" ? "编辑模式" : "3D 视图";
+  el("benchSize").textContent =
+    mode === "2d" ? n : mode === "edit" ? "编辑模式" : "3D 视图";
 }
 
 function tool(t: Tool) {
@@ -207,10 +229,18 @@ const labels = {
 };
 
 const defaultHint =
-  "拖动平移，滚轮或双指缩放；可用右侧面板体验连座、售控、小地图与 3D 联动。";
+  demo === "seating"
+    ? "先模拟售控，再推荐 2 或 3 座。推荐只会选取同一排内连续的可用座位。"
+    : demo === "viewer"
+      ? "点击选座，拖动平移，滚轮或双指缩放。切换排号条、座位主题和导引覆盖层观察效果。"
+      : "拖动平移，滚轮或双指缩放；可用右侧面板体验连座、售控、小地图与 3D 联动。";
 
 function syncButtonStates() {
-  const railLabels = { off: "排号条: 关", left: "排号条: 左", right: "排号条: 右" };
+  const railLabels = {
+    off: "排号条: 关",
+    left: "排号条: 左",
+    right: "排号条: 右",
+  };
   btn("railMode").textContent = railLabels[railSide];
   btn("railMode").setAttribute("aria-pressed", String(railSide !== "off"));
   btn("circleSeat").setAttribute("aria-pressed", String(circleSeat));
@@ -256,6 +286,7 @@ async function load(nextMode: ViewMode, reset = false) {
     el("mode").textContent =
       mode === "edit" ? "绘制工具" : mode === "3d" ? "3D 协同" : "座位交互";
     el("viewer").hidden = mode !== "2d";
+    el("three-actions").hidden = !demo || mode !== "3d";
     el("editor").hidden = mode !== "edit";
     el("hint").textContent =
       mode === "edit"
@@ -326,8 +357,10 @@ async function load(nextMode: ViewMode, reset = false) {
               : defaultHint;
           return;
         }
-        const name = doc.entities.find((e) => e.id === seat.entityId)?.name ?? "";
-        el("hint").textContent = `悬停：${name} · ${seat.rowLabel}排 ${seat.seatLabel}座`;
+        const name =
+          doc.entities.find((e) => e.id === seat.entityId)?.name ?? "";
+        el("hint").textContent =
+          `悬停：${name} · ${seat.rowLabel}排 ${seat.seatLabel}座`;
       });
 
       await viewer.mount(host);
@@ -418,11 +451,16 @@ const pickContiguous = (count: number) => {
 el("rec2").onclick = () => pickContiguous(2);
 el("rec3").onclick = () => pickContiguous(3);
 
-el("simSold").onclick = () => {
-  if (!doc || !viewer) return;
-  const currentSel = new Set(viewer.selection);
+el("simSold").onclick = el("three-stock").onclick = () => {
+  if (!doc || (!viewer && !viewer3d)) return;
+  const currentSel = new Set(viewer?.selection);
   let added = 0;
-  for (let i = 0; i < doc.seats.length && added < Math.max(8, Math.floor(doc.seats.length * 0.08)); i += 7) {
+  for (
+    let i = 0;
+    i < doc.seats.length &&
+    added < Math.max(8, Math.floor(doc.seats.length * 0.08));
+    i += 7
+  ) {
     const id = doc.seats[i].id;
     if (currentSel.has(id) || soldIds.has(id) || heldIds.has(id)) continue;
     if (added % 3 === 0) heldIds.add(id);
@@ -430,10 +468,12 @@ el("simSold").onclick = () => {
     added++;
   }
   syncSceneState();
-  message(`已增量更新：已售 ${soldIds.size} 席 / 预留 ${heldIds.size} 席（未重建画布）`);
+  message(
+    `已增量更新：已售 ${soldIds.size} 席 / 预留 ${heldIds.size} 席（未重建画布）`,
+  );
 };
 
-el("resetState").onclick = () => {
+el("resetState").onclick = el("three-reset").onclick = () => {
   soldIds.clear();
   heldIds.clear();
   syncSceneState();
@@ -441,7 +481,8 @@ el("resetState").onclick = () => {
 };
 
 el("railMode").onclick = () => {
-  railSide = railSide === "off" ? "left" : railSide === "left" ? "right" : "off";
+  railSide =
+    railSide === "off" ? "left" : railSide === "left" ? "right" : "off";
   syncButtonStates();
   syncOverlaysAndRoutes();
 };
@@ -472,7 +513,11 @@ el("routeMode").onclick = () => {
 el("preflight").onclick = () => {
   if (!editor) return;
   const issues = runEditorPreflight(editor.exportPlan());
-  message(issues.length ? issues.join("；") : "预检通过：无重号、无站区重叠、空间净距合规");
+  message(
+    issues.length
+      ? issues.join("；")
+      : "预检通过：无重号、无站区重叠、空间净距合规",
+  );
 };
 
 document
@@ -557,4 +602,4 @@ el("details").onclick = () =>
 el("close").onclick = () => dialog.close();
 syncButtonStates();
 watchZoom();
-void load("2d");
+void load(initialMode);
