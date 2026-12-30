@@ -74,6 +74,7 @@ export function rowRaster(bytes: number, compact: boolean) {
       (b.section || ((b.rows ?? 0) > 1 && (b.start !== 1 || !b.letters)))
     )
       return "labels";
+    let hasLegend = false;
     let minX = Infinity,
       maxX = -Infinity,
       minY = Infinity,
@@ -83,6 +84,7 @@ export function rowRaster(bytes: number, compact: boolean) {
       if (s.rowLabel || (!bakeRows && showRows && s.autoRow && !s.skipRowLabel))
         return "labels";
       if (bakeRows && !s.skipRowLabel && s.autoRow) {
+        hasLegend = true;
         minX = Math.min(minX, s.x + offset);
         maxX = Math.max(maxX, s.x + offset);
       }
@@ -93,6 +95,20 @@ export function rowRaster(bytes: number, compact: boolean) {
     }
     const left = minX - 11,
       top = minY - 11;
+    // Only supersample visible legends at detail zoom. Patches reuse the
+    // original density even if the remaining cache budget has changed.
+    if (hasLegend && !hideLabels && scale === 3 && maxScale >= 4) {
+      const w = Math.ceil((maxX + 11 - left) * 4),
+        h = Math.ceil((maxY + 11 - top) * 4);
+      if (
+        reuse
+          ? cache.get(reuse)?.canvas.width === w
+          : w * h <= 128000 &&
+            Math.max(w, h) <= 2048 &&
+            (allocated + w * h) * 4 <= bytes
+      )
+        scale = 4;
+    }
     const width = Math.ceil((maxX + 11 - left) * scale),
       height = Math.ceil((maxY + 11 - top) * scale);
     if (width * height > 128000 || Math.max(width, height) > 2048)

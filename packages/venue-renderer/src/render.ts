@@ -94,7 +94,7 @@ function labelWriter(
     color: string,
     size = 13,
     limit = Infinity,
-    role?: "number" | "title",
+    role?: "number" | "title" | "row",
   ) {
     if (skip || !value) return;
     // 普通块和分块共用数字字形，避免跨过缩放阈值时逐席生成文字纹理。
@@ -115,7 +115,16 @@ function labelWriter(
     t.position.set(x, y);
     const width = t.width;
     if (width > limit) t.scale.set(Math.max(1, limit) / width);
-    if (sharpTitles && role === "title" && width <= 160 && t.height <= 28)
+    // Numeric BitmapText already shares Pixi's 100px glyph atlas. Bound
+    // supersampling for free-form labels before fitting them to the seat.
+    if (
+      !digits &&
+      (role === "number" || role === "row") &&
+      width <= 64 &&
+      t.height <= 20
+    )
+      t.resolution = 4;
+    else if (sharpTitles && role === "title" && width <= 160 && t.height <= 28)
       t.resolution = 3;
     group.addChild(t);
   };
@@ -406,7 +415,7 @@ export function paintShape(
       g.circle(s.x + 5, s.y - 5, 2.4)
         .fill(noteFill)
         .stroke({ color: noteStroke, width: 0.7 });
-    if (s.rowLabel) label(s.rowLabel, s.x, s.y - 10, "#173b3b", 7, 17);
+    if (s.rowLabel) label(s.rowLabel, s.x, s.y - 10, "#173b3b", 7, 17, "row");
     if (
       b.kind === "rows" &&
       showRowLabels &&
@@ -428,6 +437,7 @@ export function paintShape(
         theme?.rowLabelColor ?? "#536c70",
         10,
         17,
+        "row",
       );
     }
   }
