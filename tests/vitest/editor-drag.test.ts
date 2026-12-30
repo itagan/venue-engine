@@ -44,6 +44,34 @@ describe("editor-drag helpers", () => {
     expect(pose.h).toBe(80);
   });
 
+  it("preserves the hole position while moving a mirrored outline vertex", () => {
+    const ring = (r: number) =>
+      [
+        [-r, -r],
+        [r, -r],
+        [r, r],
+        [-r, r],
+      ].map(([x, y]) => ({ x, y }));
+    const b = block("standing", "ring", 0, 0, "b", {
+      w: 100,
+      h: 100,
+      mirrored: true,
+      polygon: ring(0.5),
+      holes: [ring(0.1)],
+    });
+    const d: VertexGesture = {
+      ...baseGesture(),
+      mode: "vertex",
+      vertex: 0,
+      poses: [capturePose(b)],
+    };
+    for (const delta of [20, 30]) {
+      expect(applyVertex(d, delta, -delta).stop).toBe(false);
+      const point = b.holes![0][0];
+      expect(b.x - point.x * b.w).toBeCloseTo(10);
+      expect(b.y + point.y * b.h).toBeCloseTo(-10);
+    }
+  });
   it("applyVertex rejects self-intersecting polygon edits", () => {
     const poly = [
       { x: -0.5, y: -0.5 },

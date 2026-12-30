@@ -39,7 +39,7 @@ export function capturePose(b: Block): GesturePose {
     gap: b.gap,
     fanAngle: b.fanAngle,
     layout: b.layout,
-    ...(b.polygon ? { polygon: b.polygon } : {}),
+    ...(b.polygon ? { polygon: b.polygon, holes: b.holes } : {}),
   };
 }
 
@@ -111,7 +111,7 @@ export function applyVertex(
   dx: number,
   dy: number,
 ): { stop: boolean; tooltip: string } {
-  const { b, x, y, w, h, polygon } = d.poses[0];
+  const { b, x, y, w, h, polygon, holes } = d.poses[0];
   const direction = b.mirrored ? -1 : 1;
   const vertices = polygon!.map((v) => ({ x: v.x * w, y: v.y * h }));
   const delta = transform({ x: dx, y: dy }, -b.rotation);
@@ -122,6 +122,13 @@ export function applyVertex(
     return { stop: true, tooltip: "边线不能交叉，保留最近的有效位置" };
   }
   const shift = transform({ x: bounds.x * direction, y: bounds.y }, b.rotation);
+  if (holes)
+    b.holes = holes.map((ring) =>
+      ring.map((p) => ({
+        x: (p.x * w - bounds.x) / bounds.w,
+        y: (p.y * h - bounds.y) / bounds.h,
+      })),
+    );
   Object.assign(b, bounds, { x: x + shift.x, y: y + shift.y });
   return { stop: false, tooltip: "" };
 }

@@ -81,6 +81,7 @@ export function refreshGeometryInputs(
         "seatIds",
         "rowBands",
         "polygon",
+        "holes",
         "path",
       ] as const) {
         const value = block[key];

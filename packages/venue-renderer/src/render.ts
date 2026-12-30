@@ -21,17 +21,19 @@ import {
   type ViewerTheme,
 } from "./theme";
 // Pick a wide interior span so the caption stays inside sloped or concave edges.
-function caption(points: PointXY[], height: number) {
+function caption(points: PointXY[], height: number, holes?: PointXY[][]) {
+  const rings = [points, ...(holes ?? [])];
   let best = { x: 0, y: 0, w: 0 },
     score = 0;
   for (let i = -8; i <= 8; i++) {
     const y = (height * i) / 20;
     const intersections: number[] = [];
-    points.forEach((a, j) => {
-      const b = points[(j + 1) % points.length];
-      if (a.y > y !== b.y > y)
-        intersections.push(a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y));
-    });
+    for (const points of rings)
+      points.forEach((a, j) => {
+        const b = points[(j + 1) % points.length];
+        if (a.y > y !== b.y > y)
+          intersections.push(a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y));
+      });
     intersections.sort((a, b) => a - b);
     for (let j = 1; j < intersections.length; j += 2) {
       const w = intersections[j] - intersections[j - 1];
@@ -274,7 +276,7 @@ export function paintShape(
     if (pts) g.poly(pts).stroke(strokeStyle);
     else g.stroke(strokeStyle);
     if (pts && holes) for (const h of holes) g.poly(h).stroke(strokeStyle);
-    const pos = pts ? caption(pts, b.h) : { x: 0, y: 0, w: b.w };
+    const pos = pts ? caption(pts, b.h, holes) : { x: 0, y: 0, w: b.w };
     label(
       b.capacity === undefined
         ? b.name

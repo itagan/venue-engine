@@ -2,7 +2,11 @@ import { sameValue, snapshot } from "./plain-data";
 import { VenueError } from "./errors";
 import { validSeatAnnotations } from "./seat-annotations";
 import { sameRing, seatId, rowCount, geometry } from "@itagan/venue-placement";
-import { world, polygonPoints } from "@itagan/venue-geometry";
+import {
+  world,
+  polygonPoints,
+  polygonHolePoints,
+} from "@itagan/venue-geometry";
 import type { Plan } from "./index";
 import type { Block } from "@itagan/venue-placement";
 
@@ -123,6 +127,13 @@ function projectBlock(
         b.section ||
         (b.rows > 1 && (b.start !== 1 || !b.letters) ? b.name : undefined),
     },
+    ...(b.holes?.length
+      ? {
+          holes: polygonHolePoints(b)?.map((ring) =>
+            ring.map((p) => position(world(b, p), b.z)),
+          ),
+        }
+      : {}),
     outline: polygonPoints(b)?.map((p) => position(world(b, p), b.z)),
     parametric: parametricOf(b, scale),
   };
@@ -557,6 +568,23 @@ function checkStructure(plan: Plan) {
               where + " " + field + " 无效",
             );
       }
+      if (
+        b.holes !== undefined &&
+        (!Array.isArray(b.holes) ||
+          (b.holes.length &&
+            (!Array.isArray(b.polygon) ||
+              b.polygon.length < 3 ||
+              !["stage", "boundary", "standing"].includes(b.kind) ||
+              b.holes.some(
+                (ring) =>
+                  !Array.isArray(ring) ||
+                  ring.length < 3 ||
+                  ring.some(
+                    (p) => !Number.isFinite(p?.x) || !Number.isFinite(p?.y),
+                  ),
+              ))))
+      )
+        throw new VenueError("INVALID_ARGUMENT", where + " holes 无效");
       for (const field of ["polygon", "path"] as const) {
         const points = b[field];
         if (

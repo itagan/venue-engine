@@ -67,6 +67,7 @@ export type GesturePose = {
   rows: number;
   cols: number;
   polygon?: PointXY[];
+  holes?: PointXY[][];
   curve: number;
   gap: number;
   fanAngle?: number;

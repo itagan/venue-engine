@@ -1,6 +1,7 @@
 import {
   VenueError,
-  inside,
+  insidePolygon,
+  polygonHolePoints,
   local,
   polygonPoints,
   world,
@@ -128,13 +129,14 @@ export function collectBoundarySeats(
   shapes: readonly Shape[],
 ): string[] {
   if (b.kind !== "boundary") return [];
-  const polygon = polygonPoints(b);
+  const polygon = polygonPoints(b),
+    holes = polygonHolePoints(b);
   return shapes.flatMap(({ b: block, list }) =>
     list
       .filter((s) => {
         const p = local(b, world(block, s));
         return polygon
-          ? inside(polygon, p)
+          ? insidePolygon(polygon, p, holes)
           : Math.abs(p.x) <= b.w / 2 && Math.abs(p.y) <= b.h / 2;
       })
       .map((s) => s.id),
