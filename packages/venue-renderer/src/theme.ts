@@ -62,50 +62,25 @@ export function mergeViewerTheme(
   base: ViewerTheme | undefined,
   next: ViewerTheme | undefined,
 ): ViewerTheme {
-  if (!next) return base ? { ...base } : {};
-  let mergedFeatures: ViewerTheme["features"] | undefined;
-  if (base?.features || next.features) {
+  const merged = { ...base, ...next };
+  if (base?.room || next?.room) merged.room = { ...base?.room, ...next?.room };
+  if (base?.features || next?.features) {
     const features: NonNullable<ViewerTheme["features"]> = {};
-    if (base?.features) {
-      for (const [role, style] of Object.entries(base.features)) {
-        if (style) {
-          features[role as keyof NonNullable<ViewerTheme["features"]>] = {
-            ...style,
-          };
-        }
+    for (const layer of [base?.features, next?.features]) {
+      for (const [role, style] of Object.entries(layer ?? {})) {
+        const key = role as keyof typeof features;
+        if (style) features[key] = { ...features[key], ...style };
       }
     }
-    if (next.features) {
-      for (const [role, style] of Object.entries(next.features)) {
-        if (style) {
-          const key = role as keyof NonNullable<ViewerTheme["features"]>;
-          features[key] = { ...features[key], ...style };
-        }
-      }
-    }
-    mergedFeatures = features;
+    merged.features = features;
   }
-  return {
-    ...base,
-    ...next,
-    ...(base?.room || next.room
-      ? { room: { ...base?.room, ...next.room } }
-      : {}),
-    ...(mergedFeatures ? { features: mergedFeatures } : {}),
-    ...(base?.seat || next.seat
-      ? {
-          seat: {
-            ...base?.seat,
-            ...next.seat,
-            ...(base?.seat?.disabled || next.seat?.disabled
-              ? {
-                  disabled: { ...base?.seat?.disabled, ...next.seat?.disabled },
-                }
-              : {}),
-          },
-        }
-      : {}),
-  };
+  if (base?.seat || next?.seat) {
+    const seat = { ...base?.seat, ...next?.seat };
+    if (seat.disabled || base?.seat?.disabled)
+      seat.disabled = { ...base?.seat?.disabled, ...next?.seat?.disabled };
+    merged.seat = seat;
+  }
+  return merged;
 }
 
 export interface ViewerLabels {

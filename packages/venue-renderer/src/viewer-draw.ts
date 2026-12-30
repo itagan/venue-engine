@@ -122,7 +122,17 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
     marks.clear();
     const progressive = cache.restoringDetail && cache.overview.sprite.visible;
     let pending = false;
+    // Free the outgoing layer before allocating its replacement, except
+    // during progressive detail where the atlas is still the backdrop.
+    if (
+      overviewMode &&
+      (ctx.compact || cache.limits.releaseInactive) &&
+      layer.visible
+    )
+      cache.releaseDetail();
     if (!overviewMode) {
+      if (!progressive && cache.limits.releaseInactive && cache.overview.pixels)
+        cache.releaseOverview();
       layer.visible = true;
       const blocks = cache.visibleBlocks(floor, view, region);
       const metrics: DetailDiagnostics | undefined = diagnostics
@@ -181,14 +191,6 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
         ctx.paletteVersion,
         ctx.themeVersion,
       );
-      cache.overview.sprite.visible = true;
-      if (
-        overviewMode &&
-        (ctx.compact || cache.limits.releaseInactive) &&
-        layer.visible
-      ) {
-        cache.releaseDetail();
-      }
       layer.visible = pending;
       for (const id of ctx.selected) {
         const seat = ctx.getSeat(id);

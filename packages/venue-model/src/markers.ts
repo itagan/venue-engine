@@ -386,8 +386,9 @@ export function createSceneInteraction(
   }
   function dispatch(hit?: SceneTarget) {
     if (hit) {
-      if (hit.kind === "marker") pins.forEach((fn) => fn(hit.id));
-      targets.forEach((fn) => fn(hit));
+      if (hit.kind === "marker")
+        for (const fn of [...pins]) if (pins.has(fn)) fn(hit.id);
+      for (const fn of [...targets]) if (targets.has(fn)) fn(hit);
     }
     return hit;
   }

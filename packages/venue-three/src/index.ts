@@ -467,17 +467,24 @@ function buildOwned(
       if (disposed) throw new VenueError("DISPOSED", "场景已释放");
       const dirty = new Set<InstancedMesh>();
       // Run host code before mutating active or lazy floors.
-      const resolved = new Map<string, SeatVisualState | null>();
-      for (const [id, raw] of new Map(changes)) {
-        if (centers.has(id))
-          resolved.set(
-            id,
-            raw === null ? null : { ...(options.style?.(id, raw) ?? raw) },
-          );
+      // Coalesce duplicate IDs and stage host results in the same private map.
+      const resolved = new Map(changes);
+      for (const [id, raw] of resolved) {
+        if (!centers.has(id)) resolved.delete(id);
+        else if (raw !== null)
+          resolved.set(id, { ...(options.style?.(id, raw) ?? raw) });
       }
       for (const [id, state] of resolved) {
+        const previous = pendingColors.get(id);
         if (state === null) pendingColors.delete(id);
         else pendingColors.set(id, state);
+        // Custom styles have already run. Only these fields feed resolveColor.
+        if (
+          previous?.color === state?.color &&
+          previous?.colorKey === state?.colorKey &&
+          (previous !== undefined) === (state !== null)
+        )
+          continue;
         const list = refs.get(id);
         if (!list) continue;
         for (const { mesh, index, item } of list) {

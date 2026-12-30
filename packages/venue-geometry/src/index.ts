@@ -6,10 +6,12 @@ export * from "./spatial-index";
 export * from "./alignment";
 export * from "./minimap";
 export { visibleSvgViewport, type Viewport } from "./fit";
+export { viewportCull } from "./viewport";
+export { gridStep } from "./grid";
 export { pointDistance } from "./measure";
 export { rulerTicks, formatMeter, type RulerTick } from "./ruler";
 export * from "./underlay";
-export { fitViewport, focusViewport, viewportCull, gridStep } from "./fit";
+export { fitViewport, focusViewport } from "./fit";
 export {
   pointerRotation,
   normalizeAngle,
@@ -45,16 +47,20 @@ export function world(b: PointXY & { rotation: number }, p: PointXY) {
 export function local(b: PointXY & { rotation: number }, p: PointXY) {
   return transform({ x: p.x - b.x, y: p.y - b.y }, -b.rotation);
 }
+function scaleRing(
+  b: { w: number; h: number; mirrored?: boolean },
+  ring: PointXY[],
+) {
+  const sx = b.w * (b.mirrored ? -1 : 1);
+  return ring.map(({ x, y }) => ({ x: x * sx, y: y * b.h }));
+}
 export function polygonPoints(b: {
   polygon?: PointXY[];
   mirrored?: boolean;
   w: number;
   h: number;
 }) {
-  return b.polygon?.map(({ x, y }) => ({
-    x: x * b.w * (b.mirrored ? -1 : 1),
-    y: y * b.h,
-  }));
+  return b.polygon && scaleRing(b, b.polygon);
 }
 export function polygonHolePoints(b: {
   holes?: PointXY[][];
@@ -62,10 +68,7 @@ export function polygonHolePoints(b: {
   w: number;
   h: number;
 }) {
-  const sx = b.w * (b.mirrored ? -1 : 1);
-  return b.holes?.map((ring) =>
-    ring.map(({ x, y }) => ({ x: x * sx, y: y * b.h })),
-  );
+  return b.holes?.map((ring) => scaleRing(b, ring));
 }
 export function inside(points: PointXY[], p: PointXY) {
   let result = false;

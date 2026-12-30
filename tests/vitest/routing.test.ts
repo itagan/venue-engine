@@ -533,3 +533,38 @@ describe("findRoute layouts cache", () => {
     );
   });
 });
+
+it("ignores invalid connector coordinates and preserves tie order and segment direction", () => {
+  const doc = makeDoc();
+  doc.features = [];
+  doc.entities = [];
+  doc.seats = [];
+  const a = { floorId: "f1", x: 0, z: 0 },
+    b = { floorId: "f2", x: 10, z: 0 };
+  const base = {
+    id: "first",
+    fromFloorId: "f1",
+    toFloorId: "f2",
+    from: { x: 3, z: 0 },
+    to: { x: 6, z: 0 },
+    cost: 2,
+  };
+  const connectors = [
+    { ...base, id: "invalid", from: { x: NaN, z: 0 } },
+    base,
+    { ...base, id: "second" },
+  ];
+  const result = findRoute(doc, a, b, { connectors });
+  expect(result?.connectorsUsed).toEqual(["first"]);
+  expect(result?.distance).toBe(9);
+  expect(result?.segments[1].points).toEqual([
+    { x: 6, z: 0 },
+    { x: 10, z: 0 },
+  ]);
+  const back = findRoute(doc, b, a, { connectors });
+  expect(back?.distance).toBe(9);
+  expect(back?.segments[1].points).toEqual([
+    { x: 3, z: 0 },
+    { x: 0, z: 0 },
+  ]);
+});

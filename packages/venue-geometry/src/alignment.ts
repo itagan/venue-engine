@@ -57,207 +57,79 @@ export interface SnapPointResult {
   readonly guides: readonly AlignmentGuide[];
 }
 
-const DEFAULT_CELL_SIZE = 8;
-
 const roundMm = (value: number) => Math.round(value * 1000) / 1000;
 
-function appendBucket<T>(
-  map: Map<number, AlignmentItem<T>[]>,
-  key: number,
-  item: AlignmentItem<T>,
-) {
-  const bucket = map.get(key);
-  if (bucket) bucket.push(item);
-  else map.set(key, [item]);
-}
-
-/**
- * Build a headless 2D alignment index that combines `createSpatialIndex`
- * with X/Y axis band buckets for fast drag-snapping and guide lookup.
- */
+/** Build separate axis buckets for drag snapping and a 2D index for selection. */
 export function createAlignmentIndex<T = unknown>(
   items: readonly AlignmentItem<T>[],
-  cellSize = DEFAULT_CELL_SIZE,
+  cellSize = 8,
 ): AlignmentIndex<T> {
-  const safeCell =
-    Number.isFinite(cellSize) && cellSize > 0 ? cellSize : DEFAULT_CELL_SIZE;
-  const xBuckets = new Map<number, AlignmentItem<T>[]>();
-  const yBuckets = new Map<number, AlignmentItem<T>[]>();
-  const spatial = createSpatialIndex(
-    items.map((item) => ({ bounds: item.bounds, value: item.value })),
-    safeCell,
-  );
-  for (const item of items) {
-    const x0 = Math.floor(item.bounds.minX / safeCell);
-    const x1 = Math.floor(item.bounds.maxX / safeCell);
-    const y0 = Math.floor(item.bounds.minY / safeCell);
-    const y1 = Math.floor(item.bounds.maxY / safeCell);
-    for (let bx = x0; bx <= x1; bx++) appendBucket(xBuckets, bx, item);
-    for (let by = y0; by <= y1; by++) appendBucket(yBuckets, by, item);
-  }
-  return {
-    cellSize: safeCell,
-    items,
-    queryAxisWindow(axis, min, max) {
-      const buckets = axis === "x" ? xBuckets : yBuckets;
-      const b0 = Math.floor(min / safeCell);
-      const b1 = Math.floor(max / safeCell);
-      const seen = new Set<string>();
-      const out: AlignmentItem<T>[] = [];
-      for (let b = b0; b <= b1; b++) {
-        const list = buckets.get(b);
-        if (!list) continue;
+  const step = Number.isFinite(cellSize) && cellSize > 0 ? cellSize : 8;
+
+  const { queryRect } = createSpatialIndex(items, step);
+  const cell = (n: number) => Math.floor(n / step);
+  // Reuse the ID table across drag frames. Opaque tokens never retain result
+  // arrays and cannot wrap around, even in long-lived editors.
+  const seen = new Map<string, object>();
+  function axisIndex(start: "minX" | "minY", end: "maxX" | "maxY") {
+    const buckets = new Map<number, AlignmentItem<T>[]>();
+    // Avoid unbounded bucket walks for very wide items and coordinates where
+    // adding one no longer advances the cell number.
+    const bounded = (a: number, b: number) =>
+      Number.isSafeInteger(a) && Number.isSafeInteger(b) && b - a <= 256;
+
+    for (const item of items) {
+      const a = cell(item.bounds[start]),
+        b = cell(item.bounds[end]);
+      if (!bounded(a, b)) {
+        buckets.clear();
+        break;
+      }
+      for (let i = a; i <= b; i++) {
+        const bucket = buckets.get(i);
+        if (bucket) bucket.push(item);
+        else buckets.set(i, [item]);
+      }
+    }
+    return (min: number, max: number) => {
+      if (!(min <= max)) return [];
+      const a = cell(min),
+        b = cell(max);
+      const overlaps = (item: AlignmentItem<T>) =>
+        item.bounds[end] >= min && item.bounds[start] <= max;
+      const token = {};
+      const result: AlignmentItem<T>[] = [];
+      function collect(list: readonly AlignmentItem<T>[]) {
         for (const item of list) {
-          if (seen.has(item.id)) continue;
-          const lo = axis === "x" ? item.bounds.minX : item.bounds.minY;
-          const hi = axis === "x" ? item.bounds.maxX : item.bounds.maxY;
-          if (hi < min || lo > max) continue;
-          seen.add(item.id);
-          out.push(item);
+          if (seen.get(item.id) === token || !overlaps(item)) continue;
+          seen.set(item.id, token);
+          result.push(item);
         }
       }
-      return out;
-    },
-    queryRect(rect) {
-      return spatial.queryRect(rect);
-    },
+      if (buckets.size && bounded(a, b)) {
+        for (let i = a; i <= b; i++) {
+          const bucket = buckets.get(i);
+          if (bucket) collect(bucket);
+        }
+      } else {
+        // Same order as visiting buckets from left to right, stable on ties.
+        const first = (item: AlignmentItem<T>) =>
+          Math.max(a, cell(item.bounds[start]));
+        collect(items.filter(overlaps).sort((l, r) => first(l) - first(r)));
+      }
+      return result;
+    };
+  }
+  const lookup = { x: axisIndex("minX", "maxX"), y: axisIndex("minY", "maxY") };
+  return {
+    cellSize: step,
+    items,
+    queryAxisWindow: (axis, min, max) => lookup[axis](min, max),
+    queryRect,
   };
 }
 
-interface AxisTarget {
-  value: number;
-  kind: AlignmentGuide["kind"];
-  targetId?: string;
-  targetEdge?: "min" | "center" | "max";
-  minSpan: number;
-  maxSpan: number;
-}
-
-function collectAxisTargets<T>(
-  axis: "x" | "y",
-  movingMin: number,
-  movingMax: number,
-  index: AlignmentIndex<T>,
-  windowTolerance: number,
-  bounds?: SpatialBounds,
-  excludeIds?: ReadonlySet<string>,
-): AxisTarget[] {
-  const targets: AxisTarget[] = [];
-  if (bounds) {
-    const center =
-      axis === "x"
-        ? (bounds.minX + bounds.maxX) / 2
-        : (bounds.minY + bounds.maxY) / 2;
-    const minSpan = axis === "x" ? bounds.minY : bounds.minX;
-    const maxSpan = axis === "x" ? bounds.maxY : bounds.maxX;
-    targets.push({
-      value: center,
-      kind: "bounds-center",
-      targetEdge: "center",
-      minSpan,
-      maxSpan,
-    });
-  }
-  const candidates = index.queryAxisWindow(
-    axis,
-    movingMin - windowTolerance,
-    movingMax + windowTolerance,
-  );
-  for (const item of candidates) {
-    if (excludeIds?.has(item.id)) continue;
-    const b = item.bounds;
-    const lo = axis === "x" ? b.minX : b.minY;
-    const hi = axis === "x" ? b.maxX : b.maxY;
-    const orthoMin = axis === "x" ? b.minY : b.minX;
-    const orthoMax = axis === "x" ? b.maxY : b.maxX;
-    targets.push(
-      {
-        value: (lo + hi) / 2,
-        kind: "target-center",
-        targetId: item.id,
-        targetEdge: "center",
-        minSpan: orthoMin,
-        maxSpan: orthoMax,
-      },
-      {
-        value: lo,
-        kind: "target-edge",
-        targetId: item.id,
-        targetEdge: "min",
-        minSpan: orthoMin,
-        maxSpan: orthoMax,
-      },
-      {
-        value: hi,
-        kind: "target-edge",
-        targetId: item.id,
-        targetEdge: "max",
-        minSpan: orthoMin,
-        maxSpan: orthoMax,
-      },
-    );
-  }
-  return targets;
-}
-
-function resolveAxis(
-  axis: "x" | "y",
-  anchors: readonly { value: number; edge: "min" | "center" | "max" }[],
-  movingOrthoMin: number,
-  movingOrthoMax: number,
-  targets: readonly AxisTarget[],
-  rawDelta: number,
-  snapEnabled: boolean,
-  gridStep: number,
-  snapTolerance: number,
-  displayTolerance: number,
-): { delta: number; guide?: AlignmentGuide } {
-  let best:
-    | { diff: number; target: AxisTarget; movingEdge: "min" | "center" | "max" }
-    | undefined;
-  let bestAbs = Infinity;
-  for (const anchor of anchors) {
-    const moved = anchor.value + rawDelta;
-    for (const target of targets) {
-      const diff = target.value - moved;
-      const absDiff = Math.abs(diff);
-      if (absDiff < bestAbs) {
-        bestAbs = absDiff;
-        best = { diff, target, movingEdge: anchor.edge };
-      }
-    }
-  }
-  const threshold = snapEnabled ? snapTolerance : displayTolerance;
-  if (best && bestAbs <= threshold) {
-    const delta = snapEnabled ? roundMm(rawDelta + best.diff) : rawDelta;
-    return {
-      delta,
-      guide: {
-        axis,
-        position: roundMm(best.target.value),
-        from: roundMm(Math.min(best.target.minSpan, movingOrthoMin)),
-        to: roundMm(Math.max(best.target.maxSpan, movingOrthoMax)),
-        kind: best.target.kind,
-        targetId: best.target.targetId,
-        targetEdge: best.target.targetEdge,
-        movingEdge: best.movingEdge,
-      },
-    };
-  }
-  if (snapEnabled && Number.isFinite(gridStep) && gridStep > 0) {
-    const center = anchors.find((a) => a.edge === "center") ?? anchors[0];
-    if (center) {
-      const moved = center.value + rawDelta;
-      const snapped = Math.round(moved / gridStep) * gridStep;
-      return { delta: roundMm(rawDelta + (snapped - moved)) };
-    }
-  }
-  return { delta: rawDelta };
-}
-
-/**
- * Snap a moving bounding box translation against bounds-center and neighbor targets.
- */
+/** Snap a moving bounding box against bounds-center and neighbor targets. */
 export function snapBoxTranslation<T = unknown>(
   moving: SpatialBounds,
   rawDx: number,
@@ -265,72 +137,108 @@ export function snapBoxTranslation<T = unknown>(
   index: AlignmentIndex<T>,
   options: AlignmentSnapOptions = {},
 ): SnapTranslationResult {
-  const snapEnabled = options.snap ?? true;
+  const snap = options.snap ?? true;
   const snapTol = Math.max(0, options.snapTolerance ?? 0.25);
   const displayTol = Math.max(0, options.displayTolerance ?? snapTol);
-  const windowTol = Math.max(snapTol, displayTol);
-  const gridStep = options.gridStep ?? 0;
-
-  const movedXMin = moving.minX + rawDx;
-  const movedXMax = moving.maxX + rawDx;
-  const movedYMin = moving.minY + rawDy;
-  const movedYMax = moving.maxY + rawDy;
-
-  const xTargets = collectAxisTargets(
-    "x",
-    movedXMin,
-    movedXMax,
-    index,
-    windowTol,
-    options.bounds,
-    options.excludeIds,
-  );
-  const yTargets = collectAxisTargets(
-    "y",
-    movedYMin,
-    movedYMax,
-    index,
-    windowTol,
-    options.bounds,
-    options.excludeIds,
-  );
-
-  const rx = resolveAxis(
-    "x",
-    [
-      { value: (moving.minX + moving.maxX) / 2, edge: "center" },
-      { value: moving.minX, edge: "min" },
-      { value: moving.maxX, edge: "max" },
-    ],
-    movedYMin,
-    movedYMax,
-    xTargets,
-    rawDx,
-    snapEnabled,
-    gridStep,
-    snapTol,
-    displayTol,
-  );
-  const ry = resolveAxis(
-    "y",
-    [
-      { value: (moving.minY + moving.maxY) / 2, edge: "center" },
-      { value: moving.minY, edge: "min" },
-      { value: moving.maxY, edge: "max" },
-    ],
-    movedXMin,
-    movedXMax,
-    yTargets,
-    rawDy,
-    snapEnabled,
-    gridStep,
-    snapTol,
-    displayTol,
-  );
+  const windowTolerance = Math.max(snapTol, displayTol);
+  const threshold = snap ? snapTol : displayTol;
+  const grid = options.gridStep ?? 0;
   const guides: AlignmentGuide[] = [];
-  if (rx.guide) guides.push(rx.guide);
-  if (ry.guide) guides.push(ry.guide);
-  return { dx: rx.delta, dy: ry.delta, guides };
+
+  function resolve(
+    axis: "x" | "y",
+    delta: number,
+    crossDelta: number,
+    start: "minX" | "minY",
+    end: "maxX" | "maxY",
+    crossStart: "minX" | "minY",
+    crossEnd: "maxX" | "maxY",
+  ) {
+    const mid = (moving[start] + moving[end]) / 2 + delta;
+    const low = moving[start] + delta,
+      high = moving[end] + delta;
+    const candidates = index.queryAxisWindow(
+      axis,
+      low - windowTolerance,
+      high + windowTolerance,
+    );
+    let best = threshold,
+      bestRank = Infinity;
+    let correction = 0,
+      position = 0;
+    let target: SpatialBounds | undefined;
+    let targetEdge: AlignmentGuide["targetEdge"];
+    let targetId: string | undefined;
+    // Compare all three moving anchors in one visit. For equal distances
+    // prefer center, then min, then max, preserving target insertion order.
+    function consider(
+      b: SpatialBounds,
+      edge: AlignmentGuide["targetEdge"],
+      value: number,
+      id?: string,
+    ) {
+      let diff = value - mid;
+      let rank = 0;
+      if (Math.abs(value - low) < Math.abs(diff)) {
+        diff = value - low;
+        rank = 1;
+      }
+      if (Math.abs(value - high) < Math.abs(diff)) {
+        diff = value - high;
+        rank = 2;
+      }
+      const distance = Math.abs(diff);
+      if (!(distance <= best) || distance === Infinity) return;
+      if (distance === best && rank >= bestRank) return;
+      best = distance;
+      bestRank = rank;
+      target = b;
+      targetEdge = edge;
+      targetId = id;
+      position = value;
+      correction = diff;
+    }
+    const bounds = options.bounds;
+    if (bounds) consider(bounds, "center", (bounds[start] + bounds[end]) / 2);
+    for (const item of candidates) {
+      if (options.excludeIds?.has(item.id)) continue;
+      const b = item.bounds;
+      const lo = axis === "x" ? b.minX : b.minY,
+        hi = axis === "x" ? b.maxX : b.maxY;
+      consider(b, "center", (lo + hi) / 2, item.id);
+      consider(b, "min", lo, item.id);
+      consider(b, "max", hi, item.id);
+    }
+    if (target) {
+      guides.push({
+        axis,
+        position: roundMm(position),
+        from: roundMm(
+          Math.min(target[crossStart], moving[crossStart] + crossDelta),
+        ),
+        to: roundMm(Math.max(target[crossEnd], moving[crossEnd] + crossDelta)),
+        kind:
+          targetId === undefined
+            ? "bounds-center"
+            : targetEdge === "center"
+              ? "target-center"
+              : "target-edge",
+        targetId,
+        targetEdge,
+        movingEdge: bestRank === 0 ? "center" : bestRank === 1 ? "min" : "max",
+      });
+      return snap ? roundMm(delta + correction) : delta;
+    }
+    if (snap && Number.isFinite(grid) && grid > 0)
+      return roundMm(delta + (Math.round(mid / grid) * grid - mid));
+    return delta;
+  }
+
+  return {
+    dx: resolve("x", rawDx, rawDy, "minX", "maxX", "minY", "maxY"),
+    dy: resolve("y", rawDy, rawDx, "minY", "maxY", "minX", "maxX"),
+    guides,
+  };
 }
 
 /**

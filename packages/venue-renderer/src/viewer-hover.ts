@@ -1,3 +1,5 @@
+import { dispatch } from "./viewer-events";
+
 export type ViewerPointerHit = {
   clientX: number;
   clientY: number;
@@ -43,11 +45,11 @@ export function createViewerPointerEvents(
     pendingHover = undefined;
     if (lastHoverId !== undefined) {
       lastHoverId = undefined;
-      hoverListeners.forEach((fn) => fn(undefined));
+      dispatch(hoverListeners, (fn) => fn(undefined));
     }
     if (lastHoverEntityId !== undefined) {
       lastHoverEntityId = undefined;
-      hoverEntityListeners.forEach((fn) => fn(undefined));
+      dispatch(hoverEntityListeners, (fn) => fn(undefined));
     }
   }
 
@@ -59,7 +61,7 @@ export function createViewerPointerEvents(
     const hit = hitTest(e);
     if (hit.placeId !== lastHoverId) {
       lastHoverId = hit.placeId;
-      hoverListeners.forEach((fn) => fn(hit.placeId, e));
+      dispatch(hoverListeners, (fn) => fn(hit.placeId, e));
     }
     if (hit.entityId !== lastHoverEntityId) {
       lastHoverEntityId = hit.entityId;
@@ -67,7 +69,7 @@ export function createViewerPointerEvents(
         hit.entityId && hit.kind
           ? { entityId: hit.entityId, kind: hit.kind }
           : undefined;
-      hoverEntityListeners.forEach((fn) => fn(entity, e));
+      dispatch(hoverEntityListeners, (fn) => fn(entity, e));
     }
   }
 
@@ -86,7 +88,7 @@ export function createViewerPointerEvents(
   function onDblClick(e: MouseEvent) {
     if (isClosed() || !dblClickListeners.size) return;
     const hit = hitTest(e);
-    dblClickListeners.forEach((fn) =>
+    dispatch(dblClickListeners, (fn) =>
       fn({ clientX: e.clientX, clientY: e.clientY, ...hit }),
     );
   }
@@ -95,7 +97,7 @@ export function createViewerPointerEvents(
     if (isClosed() || !contextMenuListeners.size) return;
     e.preventDefault();
     const hit = hitTest(e);
-    contextMenuListeners.forEach((fn) =>
+    dispatch(contextMenuListeners, (fn) =>
       fn({ clientX: e.clientX, clientY: e.clientY, ...hit }),
     );
   }

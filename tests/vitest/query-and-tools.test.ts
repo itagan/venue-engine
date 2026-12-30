@@ -295,3 +295,22 @@ describe("createViewer structured error context (E2)", () => {
     viewer.destroy();
   });
 });
+
+it("bounds viewer event delivery when callbacks move to the end of the set", () => {
+  const viewer = createViewer(makeLayeredDoc());
+  let calls = 0;
+  function move() {
+    off();
+    cancel();
+    if (++calls < 3) off = viewer.onChange(move);
+  }
+  let off = viewer.onChange(move);
+  const cancel = viewer.onChange(() => {
+    throw Error("removed");
+  });
+  viewer.select([]);
+  expect(calls).toBe(1);
+  viewer.select([]);
+  expect(calls).toBe(2);
+  viewer.destroy();
+});

@@ -87,7 +87,11 @@ export function createMarkerIndex() {
       }
       cell.items.delete(id);
       cell.sorted = undefined;
-      if (!cell.items.size) cells.delete(k);
+      if (!cell.items.size) {
+        cells.delete(k);
+        if (!cells.size && item?.floorId !== old.floorId)
+          floors.delete(old.floorId);
+      }
       records.delete(id);
     }
     if (!item) return;

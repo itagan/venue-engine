@@ -1,5 +1,5 @@
 import { seatInk } from "./seat-ink";
-import { seatStrike } from "./seat-appearance";
+import { seatFill, seatStrike } from "./seat-appearance";
 import { Container, Sprite, Texture } from "pixi.js";
 import {
   shouldFlipLabels,
@@ -129,7 +129,8 @@ export function rowRaster(bytes: number, compact: boolean) {
     const seatSize = theme?.seat?.size ?? 14.8;
     const seatRadius = theme?.seat?.radius ?? 3.6;
     const seatShape = theme?.seat?.shape ?? "rounded-rect";
-    const fallbackColor = theme?.fallbackColor ?? "#70817c";
+    const fallbackColor =
+      b.tint ?? palette.get(b.band) ?? theme?.fallbackColor ?? "#70817c";
     const disabledStyle = theme?.seat?.disabled;
     const noteFill = theme?.noteFill ?? "#ffeb99";
     const noteStroke = theme?.noteStroke ?? "#5b4f29";
@@ -142,12 +143,7 @@ export function rowRaster(bytes: number, compact: boolean) {
       const disabled = s.disabled ? disabledStyle : undefined;
       const seatAlpha = s.opacity ?? 1;
       const fillColor =
-        s.tint ??
-        disabled?.color ??
-        palette.get(s.band) ??
-        b.tint ??
-        palette.get(b.band) ??
-        fallbackColor;
+        seatFill(s, palette, disabledStyle?.color) ?? fallbackColor;
       if (
         drawSeatCanvas?.({
           seat: s,
@@ -243,12 +239,7 @@ export function rowRaster(bytes: number, compact: boolean) {
         ctx.fillStyle = s.companion
           ? "white"
           : seatInk(
-              s.tint ??
-                (s.disabled ? disabledStyle?.color : undefined) ??
-                palette.get(s.band) ??
-                b.tint ??
-                palette.get(b.band) ??
-                fallbackColor,
+              seatFill(s, palette, disabledStyle?.color) ?? fallbackColor,
               theme?.seat?.labelColor,
             );
         const value = s.companion ? companionText : String(s.num);

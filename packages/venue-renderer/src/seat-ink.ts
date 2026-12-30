@@ -1,10 +1,12 @@
+export const hexColor = /^#(?:[a-f\d]{3}|[a-f\d]{6})$/i;
+
 // Bounded across palettes, including hosts that stream per-seat colours.
 const inks = new Map<string, string>();
 export function seatInk(fill: string, override?: string) {
   if (override) return override;
   const hit = inks.get(fill);
   if (hit) return hit;
-  if (!/^#(?:[a-f\d]{3}|[a-f\d]{6})$/i.test(fill)) return "white";
+  if (!hexColor.test(fill)) return "white";
   const hex =
     fill.length === 4 ? fill.slice(1).replace(/./g, "$&$&") : fill.slice(1);
   const channel = (i: number) => {

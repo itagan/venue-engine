@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { block, type Plan } from "@itagan/venue-model";
 import {
   createEditor,
@@ -415,4 +415,46 @@ it("invalidates nested edits on each preview, including return to origin", () =>
   expect(ed.geometryRevision).toBe(0);
   expect(() => ed.edit(() => ed.edit(() => {}))).toThrow();
   expect(ed.past.value).toHaveLength(0);
+});
+
+it("isolates a failing listener and its failing diagnostic callback", () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const error = Error("listener"),
+      reportError = Error("reporter");
+    const ed = createEditor(makePlan(), {
+      onListenerError() {
+        throw reportError;
+      },
+    });
+    const next = vi.fn();
+    ed.on("selectionChange", () => {
+      throw error;
+    });
+    ed.on("selectionChange", next);
+    ed.select([]);
+    expect(next).toHaveBeenCalledOnce();
+    expect(log).toHaveBeenCalledWith("[venue-core] selectionChange", {
+      error,
+      reportError,
+    });
+    ed.destroy();
+  } finally {
+    log.mockRestore();
+  }
+});
+
+it("defers resubscribed listeners until the next editor event", () => {
+  const ed = createEditor(makePlan());
+  const listener = vi.fn(() => {
+    off();
+    if (listener.mock.calls.length < 3)
+      off = ed.on("selectionChange", listener);
+  });
+  let off = ed.on("selectionChange", listener);
+  ed.select([]);
+  expect(listener).toHaveBeenCalledOnce();
+  ed.select([]);
+  expect(listener).toHaveBeenCalledTimes(2);
+  ed.destroy();
 });

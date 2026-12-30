@@ -56,6 +56,16 @@ export function createGestures<T extends Contact = Contact>(
     reset();
     if (rollback) port.tools?.cancel();
   }
+  // A failed host tool must not strand the active pointer or its draft.
+  function edit(action: "down" | "move" | "end", e: T) {
+    try {
+      port.tools![action](e);
+    } catch (error) {
+      reset();
+      port.tools!.cancel();
+      throw error;
+    }
+  }
   function begin(e: T) {
     if (e.button > 1 || active.has(e.pointerId) || active.size >= 2)
       return false;
@@ -73,7 +83,7 @@ export function createGestures<T extends Contact = Contact>(
       // Do not change selection or create an object on the first half of a pinch.
       if (port.tools && e.pointerType !== "touch") {
         editing = true;
-        port.tools.down(e);
+        edit("down", e);
       }
     }
     return true;
@@ -103,9 +113,9 @@ export function createGestures<T extends Contact = Contact>(
     if (port.tools && !multi) {
       if (!editing && moved) {
         editing = true;
-        port.tools.down(first);
+        edit("down", first);
       }
-      if (editing) port.tools.move(e);
+      if (editing) edit("move", e);
     } else if ((multi || moved) && port.pan !== false)
       port.camera({
         from: point(wasMoving || multi ? last : first),
@@ -128,8 +138,8 @@ export function createGestures<T extends Contact = Contact>(
     if (wasMulti) return;
     if (port.tools) {
       if (!isEdit && !tap) return;
-      if (!isEdit) port.tools.down(start);
-      port.tools.end(e);
+      if (!isEdit) edit("down", start);
+      edit("end", e);
     } else if (tap && start.button === 0) port.tap?.(e);
   }
   return { begin, move, end, cancel };

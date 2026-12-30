@@ -330,11 +330,8 @@ export function createScene(
         plan.value.bands,
         vectorIds,
         `ed|${overviewVersion}`,
-        theme.seat?.disabled
-          ? { seat: { disabled: theme.seat.disabled } }
-          : undefined,
+        theme,
       );
-      overview.sprite.visible = true;
       painted.draw(
         app,
         view,

@@ -144,6 +144,9 @@ export function projectViewerLabels(
     : undefined;
   const ranked: { label: ProjectedLabel2D; score: number }[] | undefined =
     preferred || ctx.priority || kindOrder ? [] : undefined;
+  const byScore = (a: { score: number }, b: { score: number }) =>
+    b.score - a.score;
+  let cutoff = -Infinity;
   function offer(label: ProjectedLabel2D) {
     // NaN passes viewport comparisons. Reject it before ranking or consuming a slot.
     if (!Number.isFinite(label.x) || !Number.isFinite(label.y)) return false;
@@ -152,10 +155,16 @@ export function projectViewerLabels(
     if (score !== false) {
       const tier = kindOrder?.get(label.kind) ?? 0;
       const custom = Number.isFinite(score) ? score : 0;
-      ranked.push({
-        label,
-        score: preferred?.has(label.id) ? Infinity : tier + custom,
-      });
+      const rank = preferred?.has(label.id) ? Infinity : tier + custom;
+      if (rank <= cutoff) return false;
+      ranked.push({ label, score: rank });
+      // Stable sort retains earlier ties. Collision rejection needs all
+      // alternates, otherwise only the first K can survive each merge.
+      if (!bands && ranked.length === 2 * limit) {
+        ranked.sort(byScore);
+        ranked.length = limit;
+        cutoff = ranked[limit - 1].score;
+      }
     }
     return false;
   }
@@ -219,7 +228,7 @@ export function projectViewerLabels(
     }
   }
   if (ranked) {
-    ranked.sort((a, b) => (a.score === b.score ? 0 : b.score - a.score));
+    ranked.sort(byScore);
     for (const { label } of ranked) if (tryPush(label)) break;
   }
   return out;

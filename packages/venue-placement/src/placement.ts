@@ -73,9 +73,10 @@ export function obstacles(shapes: Shape[], ignore = new Set<string>()) {
   return (p: PointXY) => {
     const x = Math.floor(p.x / 16),
       y = Math.floor(p.y / 16);
-    for (let i = x - 1; i <= x + 1; i++)
-      for (let j = y - 1; j <= y + 1; j++) {
-        const points = cells.get(i + ":" + j);
+    // Advance small offsets, since a large cell coordinate may equal x + 1.
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++) {
+        const points = cells.get(x + i + ":" + (y + j));
         if (points?.some((q) => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 255.99))
           return true;
       }

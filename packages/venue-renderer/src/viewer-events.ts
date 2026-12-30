@@ -2,6 +2,11 @@ import type { VenueSpatialFeature } from "@itagan/venue-model";
 import type { ViewerViewportState } from "./viewer-types";
 export { createSeatOverlaySync } from "@itagan/venue-model/seat-state";
 
+// A callback may unsubscribe and subscribe itself again during delivery.
+export function dispatch<T>(set: Set<T>, invoke: (fn: T) => void) {
+  for (const fn of [...set]) if (set.has(fn)) invoke(fn);
+}
+
 function subscribe<T>(set: Set<T>, fn: T): () => void {
   set.add(fn);
   return () => {
@@ -33,23 +38,33 @@ export function createViewerEvents(
       featureRole?: VenueSpatialFeature["role"];
     }) {
       if (hit.placeId) {
-        picks.forEach((fn) => fn(hit.placeId!));
+        dispatch(picks, (fn) => fn(hit.placeId!));
       }
       if (hit.entityId && hit.kind) {
-        entityPicks.forEach((fn) => fn(hit.entityId!, hit.kind!));
+        dispatch(entityPicks, (fn) => fn(hit.entityId!, hit.kind!));
       }
       if (hit.featureId && hit.featureRole) {
-        featurePicks.forEach((fn) => fn(hit.featureId!, hit.featureRole!));
+        dispatch(featurePicks, (fn) => fn(hit.featureId!, hit.featureRole!));
       }
     },
     get hasViewportListeners() {
       return viewportListeners.size > 0;
     },
     emitViewport(snapshot: ViewerViewportState) {
-      viewportListeners.forEach((fn) => fn(snapshot));
+      dispatch(viewportListeners, (fn) => fn(snapshot));
     },
     emitError(error: unknown) {
-      errorListeners.forEach((fn) => fn(error));
+      dispatch(errorListeners, (fn) => {
+        try {
+          fn(error);
+        } catch (reportError) {
+          // eslint-disable-next-line no-console -- keep reporting to remaining listeners
+          console.error("[venue-renderer] onRenderError", {
+            error,
+            reportError,
+          });
+        }
+      });
     },
     onPick: (fn: (id: string) => void) => subscribe(picks, fn),
     onPickEntity: (fn: (entityId: string, kind: string) => void) =>

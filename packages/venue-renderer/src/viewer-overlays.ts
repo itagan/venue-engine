@@ -1,5 +1,6 @@
 import { Container, Graphics, Sprite, Text } from "pixi.js";
 import { gridStep } from "@itagan/venue-geometry";
+import { copyOverlay, sameOverlay } from "@itagan/venue-model/seat-state";
 import type { VenueSeat } from "@itagan/venue-model";
 import type { CameraContainer } from "./camera";
 import type { OverlayIconCache } from "./icon-cache";
@@ -34,28 +35,6 @@ export function drawMarqueeRect(
     });
 }
 
-export function sameOverlay(a: SeatOverlay | undefined, b: SeatOverlay) {
-  const ai = a?.icon;
-  const bi = b?.icon;
-  const iconSame =
-    ai === bi ||
-    (!!ai &&
-      !!bi &&
-      ai.url === bi.url &&
-      ai.size === bi.size &&
-      ai.shape === bi.shape &&
-      ai.offset?.x === bi.offset?.x &&
-      ai.offset?.y === bi.offset?.y);
-  return (
-    !!a &&
-    a.label === b.label &&
-    a.labelColor === b.labelColor &&
-    a.ringColor === b.ringColor &&
-    a.badgeColor === b.badgeColor &&
-    iconSame
-  );
-}
-
 export function drawViewerGrid(
   gridLayer: Graphics,
   view: CameraContainer | undefined,
@@ -74,25 +53,35 @@ export function drawViewerGrid(
   const worldPerPx = metersPerUnit / scaleX;
   const stepM = gridStep(worldPerPx, 36);
   const stepPx = stepM / metersPerUnit;
-  const minX = Math.floor(-view.x / scaleX / stepPx) * stepPx - stepPx;
-  const minY = Math.floor(-view.y / scaleX / stepPx) * stepPx - stepPx;
-  const maxX =
-    Math.ceil((screenWidth - view.x) / scaleX / stepPx) * stepPx + stepPx;
-  const maxY =
-    Math.ceil((screenHeight - view.y) / scaleX / stepPx) * stepPx + stepPx;
-  const key = `${gridColor}|${stepPx}|${minX}|${minY}|${maxX}|${maxY}`;
+  const left = Math.floor(-view.x / scaleX / stepPx) - 1;
+  const top = Math.floor(-view.y / scaleX / stepPx) - 1;
+  const right = Math.ceil((screenWidth - view.x) / scaleX / stepPx) + 1;
+  const bottom = Math.ceil((screenHeight - view.y) / scaleX / stepPx) + 1;
+  // Skip grids that cannot be represented or would overwhelm a single frame.
+  if (
+    ![left, top, right, bottom].every(Number.isSafeInteger) ||
+    !(stepPx > 0 && Number.isFinite(stepPx)) ||
+    right - left > 10000 ||
+    bottom - top > 10000
+  ) {
+    gridLayer.visible = false;
+    return "";
+  }
+  const strokeW = Math.max(0.75 / scaleX, 0.5);
+  const key = `${gridColor}|${stepPx}|${strokeW}|${left}|${top}|${right}|${bottom}`;
   if (key === prevKey) {
     gridLayer.visible = true;
     return key;
   }
   gridLayer.visible = true;
   gridLayer.clear();
-  const strokeW = Math.max(0.75 / scaleX, 0.5);
-  for (let x = minX; x <= maxX; x += stepPx) {
-    gridLayer.moveTo(x, minY).lineTo(x, maxY);
+  for (let i = left; i <= right; i++) {
+    const x = i * stepPx;
+    gridLayer.moveTo(x, top * stepPx).lineTo(x, bottom * stepPx);
   }
-  for (let y = minY; y <= maxY; y += stepPx) {
-    gridLayer.moveTo(minX, y).lineTo(maxX, y);
+  for (let j = top; j <= bottom; j++) {
+    const y = j * stepPx;
+    gridLayer.moveTo(left * stepPx, y).lineTo(right * stepPx, y);
   }
   gridLayer.stroke({ color: gridColor, width: strokeW, alpha: 0.7 });
   return key;
@@ -238,13 +227,16 @@ export function createOverlayTiles(
       if (!ov) {
         if (!tile?.entries.delete(id)) continue;
         labels.delete(id);
-        if (!tile.entries.size) tiles!.delete(key);
+        if (!tile.entries.size) {
+          tiles!.delete(key);
+          if (!tiles!.size) floors.delete(seat.floorId);
+        }
       } else {
         if (sameOverlay(tile?.entries.get(id), ov)) continue;
         if (!tiles) floors.set(seat.floorId, (tiles = new Map()));
         if (!tile) tiles.set(key, (tile = { x, y, entries: new Map() }));
         const copy = {
-          ...ov,
+          ...copyOverlay(ov),
           order: ov.label ? (labels.get(id)?.order ?? ++sequence) : 0,
         };
         tile.entries.set(id, copy);

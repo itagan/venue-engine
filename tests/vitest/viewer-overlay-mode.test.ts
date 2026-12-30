@@ -116,3 +116,20 @@ describe("createOverlayTiles overlayLabelMode rendering", () => {
     expect(labels[0]?.[1].label).toBe("VIP");
   });
 });
+
+it("detaches icon offsets so patching a reused overlay object invalidates the tile", () => {
+  const tiles = createOverlayTiles(new Container(), 1, () => seat);
+  const overlay = {
+    label: "A",
+    icon: { url: "a.png", offset: { x: 1, y: 2 } },
+  };
+  expect(tiles.patch([["s1", overlay]])).toBe(true);
+  overlay.icon.offset.x = 5;
+  expect(
+    [...tiles.visibleLabels("f1", makeView(), 400, 300)][0][1].icon?.offset?.x,
+  ).toBe(1);
+  expect(tiles.patch([["s1", overlay]])).toBe(true);
+  expect(tiles.patch([["s1", overlay]])).toBe(false);
+  expect(tiles.patch([["s1", null]])).toBe(true);
+  expect([...tiles.visibleLabels("f1", makeView(), 400, 300)]).toEqual([]);
+});

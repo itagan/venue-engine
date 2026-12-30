@@ -1,3 +1,4 @@
+import { VenueError } from "@itagan/venue-model/viewer";
 import { bounds, contains, type Point, type Solid } from "./solid";
 
 const SQRT2 = Math.SQRT2;
@@ -87,16 +88,30 @@ export function buildFloorGrid(
   maxX += pad;
   maxZ += pad;
 
+  const width = maxX - minX,
+    depth = maxZ - minZ;
+  if (!Number.isFinite(width) || !Number.isFinite(depth))
+    throw new VenueError("INVALID_ARGUMENT", "寻路网格范围无效");
+  const count = (span: number, spacing: number) =>
+    Math.max(1, Math.ceil(span / spacing));
+  const fits = (spacing: number) =>
+    count(width, spacing) * count(depth, spacing) <= maxCells;
   let actualStep = step;
-  let cols = Math.max(1, Math.ceil((maxX - minX) / actualStep));
-  let rows = Math.max(1, Math.ceil((maxZ - minZ) / actualStep));
-  if (cols * rows > maxCells) {
-    const factor = Math.sqrt((cols * rows) / maxCells);
-    actualStep = step * factor;
-    cols = Math.max(1, Math.ceil((maxX - minX) / actualStep));
-    rows = Math.max(1, Math.ceil((maxZ - minZ) / actualStep));
+  if (!fits(step)) {
+    // Rounding rows and columns independently can exceed an area estimate,
+    // particularly for long corridors. Keep a feasible upper bound throughout.
+    let low = step,
+      high = Math.max(width, depth);
+    for (let i = 0; i < 52; i++) {
+      const mid = low + (high - low) / 2;
+      if (mid === low || mid === high) break;
+      if (fits(mid)) high = mid;
+      else low = mid;
+    }
+    actualStep = high;
   }
-
+  const cols = count(width, actualStep),
+    rows = count(depth, actualStep);
   const blocked = new Uint8Array(cols * rows);
   const weight = new Float32Array(cols * rows);
   weight.fill(1);

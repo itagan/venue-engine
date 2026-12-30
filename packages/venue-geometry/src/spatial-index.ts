@@ -22,183 +22,118 @@ export interface SpatialIndex<T> {
 
 /**
  * 零依赖轻量二维均匀网格空间索引，用于大规模场馆视口裁剪与命中预筛。
- * 对少量实体（<= 32）自动退化为直接数组扫描，零内存开销。
+ * 对少量实体（<= 32）自动退化为直接数组扫描，不创建网格。
  */
 export function createSpatialIndex<T>(
   entries: ReadonlyArray<{ bounds: SpatialBounds; value: T }>,
   cellSize = 256,
 ): SpatialIndex<T> {
-  function check(x: number, y: number) {
-    if (!Number.isFinite(x) || !Number.isFinite(y))
+  function validate(left: number, top: number, right: number, bottom: number) {
+    if (
+      !Number.isFinite(left) ||
+      !Number.isFinite(top) ||
+      !Number.isFinite(right) ||
+      !Number.isFinite(bottom)
+    )
       throw new VenueError("INVALID_ARGUMENT", "非有限坐标");
-  }
-  function validate(b: SpatialBounds) {
-    check(b.minX, b.minY);
-    check(b.maxX, b.maxY);
-    if (b.minX > b.maxX || b.minY > b.maxY)
+    if (left > right || top > bottom)
       throw new VenueError("INVALID_ARGUMENT", "范围无效");
   }
-  for (const { bounds } of entries) validate(bounds);
-  const items: SpatialItem<T>[] = entries.map((e, order) => ({
-    bounds: e.bounds,
-    value: e.value,
-    order,
-  }));
 
-  if (items.length <= 32 || !Number.isFinite(cellSize) || cellSize <= 0) {
-    return {
-      size: items.length,
-      queryRect(rect) {
-        validate(rect);
-        const out: T[] = [];
-        for (const item of items) {
-          const b = item.bounds;
-          if (
-            b.maxX >= rect.minX &&
-            b.minX <= rect.maxX &&
-            b.maxY >= rect.minY &&
-            b.minY <= rect.maxY
-          ) {
-            out.push(item.value);
-          }
-        }
-        return out;
-      },
-      queryPoint(x, y) {
-        check(x, y);
-        const out: T[] = [];
-        for (const item of items) {
-          const b = item.bounds;
-          if (x >= b.minX && x <= b.maxX && y >= b.minY && y <= b.maxY) {
-            out.push(item.value);
-          }
-        }
-        return out;
-      },
-    };
-  }
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
+  const items = entries.map(({ bounds, value }, order) => {
+    validate(bounds.minX, bounds.minY, bounds.maxX, bounds.maxY);
+    minX = Math.min(minX, bounds.minX);
+    minY = Math.min(minY, bounds.minY);
+    maxX = Math.max(maxX, bounds.maxX);
+    maxY = Math.max(maxY, bounds.maxY);
+    return { bounds, value, order };
+  });
 
-  // Adaptive cell size so huge stadiums don't explode bucket count
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const it of items) {
-    if (it.bounds.minX < minX) minX = it.bounds.minX;
-    if (it.bounds.minY < minY) minY = it.bounds.minY;
-    if (it.bounds.maxX > maxX) maxX = it.bounds.maxX;
-    if (it.bounds.maxY > maxY) maxY = it.bounds.maxY;
-  }
+  // Use local coordinates. Each axis spans at most 128 cells plus the
+  // inclusive end cell, even when the venue is far from the origin.
   const span = Math.max(maxX - minX, maxY - minY, 1);
-  const step = Math.max(
-    cellSize,
-    span / 128,
-    Math.max(Math.abs(minX), Math.abs(minY), Math.abs(maxX), Math.abs(maxY)) *
-      Number.EPSILON,
-  );
-  const KEY_OFFSET = 0x2000000;
-  const KEY_STRIDE = 0x4000000;
-  const key = (cx: number, cy: number): number | string =>
-    cx >= -KEY_OFFSET && cx < KEY_OFFSET && cy >= -KEY_OFFSET && cy < KEY_OFFSET
-      ? (cx + KEY_OFFSET) * KEY_STRIDE + (cy + KEY_OFFSET)
-      : `${cx},${cy}`;
-  const cells = new Map<number | string, SpatialItem<T>[]>();
-  const globals: SpatialItem<T>[] = [];
+  const divisions = 128;
+  const step = Math.max(cellSize, span / divisions);
+  const column = (x: number) => Math.floor((x - minX) / step);
+  const row = (y: number) => Math.floor((y - minY) / step);
+  const size = items.length;
 
-  for (const it of items) {
-    const x0 = Math.floor(it.bounds.minX / step);
-    const x1 = Math.floor(it.bounds.maxX / step);
-    const y0 = Math.floor(it.bounds.minY / step);
-    const y1 = Math.floor(it.bounds.maxY / step);
-    // Guard against degenerate giant items covering thousands of cells
+  function query(left: number, top: number, right: number, bottom: number) {
+    validate(left, top, right, bottom);
+    const matches = ({ bounds: b }: SpatialItem<T>) =>
+      b.maxX >= left && b.minX <= right && b.maxY >= top && b.minY <= bottom;
+    const result: T[] = [];
+    const scan = (candidates: SpatialItem<T>[]) => {
+      for (const item of candidates) if (matches(item)) result.push(item.value);
+      return result;
+    };
+    if (!cells) return scan(items);
+    const x0 = Math.max(0, column(left)),
+      x1 = Math.min(divisions, column(right));
+    const y0 = Math.max(0, row(top)),
+      y1 = Math.min(divisions, row(bottom));
+    if (x0 > x1 || y0 > y1) return [];
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) > size) return scan(items);
+    // A single bucket already has insertion order and contains no duplicates.
+    if (x0 === x1 && y0 === y1 && !globals.length)
+      return scan(cells[x0]?.[y0] ?? []);
+
+    const matched: SpatialItem<T>[] = [];
+    function collect(bucket?: SpatialItem<T>[]) {
+      if (!bucket) return;
+      for (const item of bucket) {
+        if (seen[item.order]) continue;
+        if (matches(item)) {
+          seen[item.order] = 1;
+          matched.push(item);
+        }
+      }
+    }
+    collect(globals);
+    for (let x = x0; x <= x1; x++)
+      for (let y = y0; y <= y1; y++) {
+        collect(cells[x]?.[y]);
+      }
+    matched.sort((a, b) => a.order - b.order);
+    for (const item of matched) {
+      seen[item.order] = 0;
+      result.push(item.value);
+    }
+    return result;
+  }
+
+  const index: SpatialIndex<T> = {
+    size,
+    queryRect: (b) => query(b.minX, b.minY, b.maxX, b.maxY),
+    queryPoint: (x, y) => query(x, y, x, y),
+  };
+  // Allocate columns and buckets only where needed. Both indices are
+  // bounded by divisions, so sparse world coordinates never grow the array.
+  const cells =
+    size > 32 && cellSize > 0 && Number.isFinite(step)
+      ? ([] as SpatialItem<T>[][][])
+      : undefined;
+  if (!cells) return index;
+  const globals: SpatialItem<T>[] = [];
+  const seen = new Uint8Array(size);
+  for (const item of items) {
+    const b = item.bounds;
+    const x0 = column(b.minX),
+      x1 = column(b.maxX);
+    const y0 = row(b.minY),
+      y1 = row(b.maxY);
     if ((x1 - x0 + 1) * (y1 - y0 + 1) > 256) {
-      globals.push(it);
+      globals.push(item);
       continue;
     }
-    for (let cx = x0; cx <= x1; cx++) {
-      for (let cy = y0; cy <= y1; cy++) {
-        const k = key(cx, cy);
-        let bucket = cells.get(k);
-        if (!bucket) {
-          bucket = [];
-          cells.set(k, bucket);
-        }
-        bucket.push(it);
-      }
+    for (let x = x0; x <= x1; x++) {
+      const buckets = (cells[x] ??= []);
+      for (let y = y0; y <= y1; y++) (buckets[y] ??= []).push(item);
     }
   }
-
-  let stamp = 0;
-  const seen = new Int32Array(items.length);
-
-  function collectCandidate(
-    it: SpatialItem<T>,
-    matched: SpatialItem<T>[],
-    test: (b: SpatialBounds) => boolean,
-  ) {
-    if (seen[it.order] === stamp) return;
-    seen[it.order] = stamp;
-    if (test(it.bounds)) matched.push(it);
-  }
-
-  return {
-    size: items.length,
-    queryRect(rect) {
-      validate(rect);
-      stamp++;
-      if (stamp >= 0x7fffffff) {
-        stamp = 1;
-        seen.fill(0);
-      }
-      if (
-        rect.maxX < minX ||
-        rect.maxY < minY ||
-        rect.minX > maxX ||
-        rect.minY > maxY
-      )
-        return [];
-      const x0 = Math.floor(Math.max(rect.minX, minX) / step);
-      const x1 = Math.floor(Math.min(rect.maxX, maxX) / step);
-      const y0 = Math.floor(Math.max(rect.minY, minY) / step);
-      const y1 = Math.floor(Math.min(rect.maxY, maxY) / step);
-      const matched: SpatialItem<T>[] = [];
-      const test = (b: SpatialBounds) =>
-        b.maxX >= rect.minX &&
-        b.minX <= rect.maxX &&
-        b.maxY >= rect.minY &&
-        b.minY <= rect.maxY;
-      if ((x1 - x0 + 1) * (y1 - y0 + 1) > items.length)
-        return items.filter((it) => test(it.bounds)).map((it) => it.value);
-      for (const it of globals) collectCandidate(it, matched, test);
-      for (let cx = x0; cx <= x1; cx++) {
-        for (let cy = y0; cy <= y1; cy++) {
-          const bucket = cells.get(key(cx, cy));
-          if (!bucket) continue;
-          for (const it of bucket) collectCandidate(it, matched, test);
-        }
-      }
-      matched.sort((a, b) => a.order - b.order);
-      return matched.map((m) => m.value);
-    },
-    queryPoint(x, y) {
-      check(x, y);
-      stamp++;
-      if (stamp >= 0x7fffffff) {
-        stamp = 1;
-        seen.fill(0);
-      }
-      const cx = Math.floor(x / step);
-      const cy = Math.floor(y / step);
-      const matched: SpatialItem<T>[] = [];
-      const test = (b: SpatialBounds) =>
-        x >= b.minX && x <= b.maxX && y >= b.minY && y <= b.maxY;
-      for (const it of globals) collectCandidate(it, matched, test);
-      const bucket = cells.get(key(cx, cy));
-      if (bucket) {
-        for (const it of bucket) collectCandidate(it, matched, test);
-      }
-      matched.sort((a, b) => a.order - b.order);
-      return matched.map((m) => m.value);
-    },
-  };
+  return index;
 }

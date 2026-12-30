@@ -442,3 +442,27 @@ it("resolves lazy floor colors once and rolls back a throwing style batch", () =
   expect(calls).toBe(3);
   scene.dispose();
 });
+
+it("coalesces duplicate IDs and skips redundant color buffer uploads after styling", () => {
+  const scene = createThreeVenue(makeBaseDoc(), {
+    style: (_, s) => (s.flags === 3 ? { color: "#00ff00" } : s),
+  });
+  const mesh = scene.group.children[0].children[0] as InstancedMesh;
+  const colors = mesh.instanceColor!;
+  const before = colors.version;
+  scene.patch([
+    ["seata", { color: "#0000ff" }],
+    ["seata", { color: "#ff0000" }],
+  ]);
+  expect(colors.version).toBe(before + 1);
+  expect(Array.from(colors.array).slice(0, 3)).toEqual([1, 0, 0]);
+  scene.patch([["seata", { color: "#ff0000", flags: 1 }]]);
+  expect(colors.version).toBe(before + 1);
+  scene.patch([["seata", { color: "#ff0000", flags: 3 }]]);
+  expect(colors.version).toBe(before + 2);
+  expect(Array.from(colors.array).slice(0, 3)).toEqual([0, 1, 0]);
+  scene.patch([["seata", null]]);
+  scene.patch([["seata", null]]);
+  expect(colors.version).toBe(before + 3);
+  scene.dispose();
+});

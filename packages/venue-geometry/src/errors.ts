@@ -59,8 +59,8 @@ export function formatVenueError(
  * Structured SDK error extending Error while exposing a stable `code` and `context`.
  */
 export class VenueError extends Error {
-  readonly code: VenueErrorCode;
-  readonly context?: Readonly<Record<string, unknown>>;
+  declare readonly code: VenueErrorCode;
+  declare readonly context?: Readonly<Record<string, unknown>>;
 
   constructor(
     code: VenueErrorCode,
@@ -70,7 +70,7 @@ export class VenueError extends Error {
     super(message);
     this.name = "VenueError";
     this.code = code;
-    if (context) this.context = Object.freeze({ ...context });
+    this.context = context ? Object.freeze({ ...context }) : undefined;
   }
 }
 

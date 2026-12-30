@@ -484,7 +484,9 @@ export function createViewer(document: VenueDocument) {
   let floorId = floors[0];
   let selection = new Set<string>();
   const listeners = new Set<() => void>();
-  const emit = () => listeners.forEach((fn) => fn());
+  const emit = () => {
+    for (const fn of [...listeners]) if (listeners.has(fn)) fn();
+  };
   function switchFloor(id: string) {
     if (!floors.includes(id))
       throw new VenueError("UNKNOWN_FLOOR", "楼层不存在", { floorId: id });

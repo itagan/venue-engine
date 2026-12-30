@@ -33,10 +33,11 @@ export interface MinimapProjection {
   toMap(worldX: number, worldZ: number): { x: number; y: number };
 }
 
+const positive = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0);
 /** 计算单个旋转矩形在 XZ 平面上的轴对齐包围盒。 */
 export function entityBounds(item: BoundsInput): BoxBounds {
-  const w = Math.max(0, Number.isFinite(item.width) ? item.width : 0);
-  const d = Math.max(0, Number.isFinite(item.depth) ? item.depth : 0);
+  const w = positive(item.width),
+    d = positive(item.depth);
   const rad = ((item.rotation ?? 0) * Math.PI) / 180;
   const cos = Math.abs(Math.cos(rad));
   const sin = Math.abs(Math.sin(rad));

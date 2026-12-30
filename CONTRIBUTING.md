@@ -23,6 +23,10 @@ npm run verify
 npm run test:viewer-e2e   # 涉及渲染或交互时
 ```
 
+## 入口体积排查
+
+构建后运行 `npm run test:budgets -- --details` 查看每个入口依赖的本地 JS 文件、各文件 gzip 字节数及剩余预算。Geometry 的 gzip 上限直接使用 `reviews/budgets.json` 中的基线，其余入口仍有 4% 余量。共享分块在单个入口内只计算一次，统计包含静态导入、再导出和字面量动态导入，不含外部 peer 依赖。多个入口可能复用同一分块，不能将其体积直接相加。实际应用打包大小还受按需引入、压缩器和目标环境影响。
+
 ## 发布
 
 - 预发布版本（`-alpha`/`-beta`/`-rc`）必须带 `--tag`，不得占用 `latest`。

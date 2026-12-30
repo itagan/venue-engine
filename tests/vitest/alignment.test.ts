@@ -91,3 +91,59 @@ describe("alignment guides and snapping", () => {
     expect(previewOnly.guides.length).toBeGreaterThan(0);
   });
 });
+
+describe("alignment order and extreme ranges", () => {
+  const item = (id: string, minX: number, maxX = minX) => ({
+    id,
+    bounds: { minX, maxX, minY: 1, maxY: 2 },
+    value: id,
+  });
+
+  it("returns overlapping items once in first-bucket order for wide queries", () => {
+    const data = [item("right", 12), item("left", -2, 5), item("left", 4, 6)];
+    const index = createAlignmentIndex(data, 1);
+    expect(index.queryAxisWindow("x", -1e20, 1e20)).toEqual([data[1], data[0]]);
+    expect(index.queryAxisWindow("x", 3, 5)).toEqual([data[1]]);
+    expect(index.queryAxisWindow("x", 5, 3)).toEqual([]);
+  });
+
+  it("handles large spans and cell numbers that cannot be incremented", () => {
+    const data = [
+      item("far", 1e20),
+      item("wide", -1e20, 1e20),
+      item("near", 1),
+    ];
+    const index = createAlignmentIndex(data, 1);
+    expect(index.queryAxisWindow("x", 1, 1)).toEqual(data.slice(1));
+    expect(index.queryAxisWindow("x", 1e20, 1e20)).toEqual(data.slice(0, 2));
+    expect(index.queryRect({ minX: 1, maxX: 1, minY: 2, maxY: 2 })).toEqual([
+      "wide",
+      "near",
+    ]);
+  });
+
+  it("prefers the moving center even when an earlier neighbor matches the moving edge", () => {
+    const index = createAlignmentIndex(
+      [item("first", 1), item("second", 3), item("third", 3)],
+      8,
+    );
+    const result = snapBoxTranslation(
+      { minX: 0, maxX: 4, minY: 5, maxY: 8 },
+      1,
+      2,
+      index,
+    );
+    expect(result.guides).toEqual([
+      {
+        axis: "x",
+        position: 3,
+        from: 1,
+        to: 10,
+        kind: "target-center",
+        targetId: "second",
+        targetEdge: "center",
+        movingEdge: "center",
+      },
+    ]);
+  });
+});

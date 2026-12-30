@@ -24,11 +24,7 @@ export function calibrateUnderlayScale(
   imageSize?: { width: number; height: number },
 ): UnderlayCalibrationResult | undefined {
   if (
-    !Number.isFinite(p1.x) ||
-    !Number.isFinite(p1.y) ||
-    !Number.isFinite(p2.x) ||
-    !Number.isFinite(p2.y) ||
-    !Number.isFinite(knownMeters) ||
+    ![p1.x, p1.y, p2.x, p2.y, knownMeters].every(Number.isFinite) ||
     knownMeters <= 0
   ) {
     return undefined;
@@ -40,19 +36,13 @@ export function calibrateUnderlayScale(
     return undefined;
   }
   const metersPerUnit = knownMeters / pixelDistance;
-  const widthMeters =
-    imageSize && Number.isFinite(imageSize.width) && imageSize.width > 0
-      ? imageSize.width * metersPerUnit
-      : 0;
-  const depthMeters =
-    imageSize && Number.isFinite(imageSize.height) && imageSize.height > 0
-      ? imageSize.height * metersPerUnit
-      : 0;
+  const dimension = (size = 0) =>
+    Number.isFinite(size) && size > 0 ? size * metersPerUnit : 0;
   const angleDegrees = (Math.atan2(dy, dx) * 180) / Math.PI;
   return {
     metersPerUnit,
-    widthMeters,
-    depthMeters,
+    widthMeters: dimension(imageSize?.width),
+    depthMeters: dimension(imageSize?.height),
     angleDegrees,
     pixelDistance,
   };

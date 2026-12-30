@@ -123,7 +123,7 @@ export interface SeatOverlay {
   icon?: SeatOverlayIcon;
 }
 
-function copyOverlay(value: SeatOverlay): SeatOverlay {
+export function copyOverlay(value: SeatOverlay): SeatOverlay {
   const { icon } = value;
   return {
     ...value,
@@ -146,6 +146,17 @@ function sameOverlayIcon(
   );
 }
 
+export function sameOverlay(old: SeatOverlay | undefined, value: SeatOverlay) {
+  return (
+    !!old &&
+    old.label === value.label &&
+    old.labelColor === value.labelColor &&
+    old.ringColor === value.ringColor &&
+    old.badgeColor === value.badgeColor &&
+    sameOverlayIcon(old.icon, value.icon)
+  );
+}
+
 /**
  * Stateful `SeatOverlay` snapshot synchronizer for 2D viewers exposing `patchSeatOverlays`.
  * Skips unchanged entries and emits null patches for removed seat IDs.
@@ -164,12 +175,7 @@ export function createSeatOverlayChannel(
 ) {
   return createVisualChannel<SeatOverlay>(
     copyOverlay,
-    (old, value) =>
-      old.label === value.label &&
-      old.labelColor === value.labelColor &&
-      old.ringColor === value.ringColor &&
-      old.badgeColor === value.badgeColor &&
-      sameOverlayIcon(old.icon, value.icon),
+    sameOverlay,
     (changes) => {
       // Detach nested icons without allocating an intermediate array of pairs.
       const batch = new Map<string, SeatOverlay | null>();
@@ -234,11 +240,12 @@ export function createSeatStateStore(
   let version = 0;
 
   function apply(
-    changes: ReadonlyMap<string, SeatVisualState | null>,
+    changes:
+      ReadonlyMap<string, SeatVisualState | null> | [string, SeatVisualState][],
     full = false,
   ) {
     const dirty = new Set<string>();
-    for (const [id, next] of changes) {
+    function write(next: SeatVisualState | null, id: string) {
       if (next === null) {
         if (map.delete(id)) dirty.add(id);
       } else if (!sameVisualState(map.get(id), next)) {
@@ -246,12 +253,25 @@ export function createSeatStateStore(
         dirty.add(id);
       }
     }
-    if (full)
+    // Avoid allocating an entry tuple for every seat in native Maps.
+    if (
+      changes instanceof Map &&
+      changes[Symbol.iterator] === Map.prototype.entries
+    )
+      Map.prototype.forEach.call(changes, write);
+    else for (const [id, next] of changes) write(next, id);
+
+    // Every incoming key is now present. A larger store is the only case
+    // that needs a removal pass. Records already have unique own keys.
+    const record = Array.isArray(changes);
+    if (full && map.size > (record ? changes.length : changes.size)) {
+      const keep = record ? new Map(changes) : changes;
       for (const id of map.keys())
-        if (!changes.has(id)) {
+        if (!keep.has(id)) {
           map.delete(id);
           dirty.add(id);
         }
+    }
     if (dirty.size) version++;
     return dirty;
   }
@@ -263,10 +283,7 @@ export function createSeatStateStore(
       return map.get(id);
     },
     set(next) {
-      return apply(
-        Symbol.iterator in next ? next : new Map(Object.entries(next)),
-        true,
-      );
+      return apply(Symbol.iterator in next ? next : Object.entries(next), true);
     },
     patch(changes) {
       // Native maps already represent the last write per ID. Materialize
@@ -279,7 +296,12 @@ export function createSeatStateStore(
       );
     },
     clear() {
-      return apply(new Map(), true);
+      const dirty = new Set(map.keys());
+      if (dirty.size) {
+        map.clear();
+        version++;
+      }
+      return dirty;
     },
     entries() {
       return map.entries();

@@ -20,6 +20,7 @@ export function formatMeter(value: number) {
  * Ticks covering the visible world span [start, end]. The step is the smallest
  * of {0.1…100} whose screen spacing (step × pxPerMeter) reaches minTickPx;
  * minor ticks sit at step/5 when they keep at least minorPx screen spacing.
+ * Oversized views coarsen the major step to bound work to 10,000 intervals.
  */
 export function rulerTicks(
   start: number,
@@ -29,30 +30,31 @@ export function rulerTicks(
   minorPx = 9,
 ): RulerTick[] {
   if (
-    !Number.isFinite(pxPerMeter) ||
+    ![start, end, pxPerMeter].every(Number.isFinite) ||
     pxPerMeter <= 0 ||
-    !Number.isFinite(start) ||
-    !Number.isFinite(end) ||
-    !(end > start)
+    end <= start
   )
     return [];
-  const step =
+  const preferred =
     STEPS.find((s) => s * pxPerMeter >= minTickPx) ??
     Math.ceil(minTickPx / pxPerMeter / 100) * 100;
+  const step =
+    preferred * Math.max(1, Math.ceil((end - start) / preferred / 10000));
+  if (!Number.isFinite(step)) return [];
+  const divisions = (step / 5) * pxPerMeter >= minorPx ? 5 : 1;
+  // Integer indices prevent decimal drift and loops that never advance at
+  // large coordinates. A ruler is screen-space only, not a data export.
+  const first = Math.floor(start / step) * divisions;
+  // Keep the original endpoint tolerance for e.g. -6 + 6.1 ≈ 0.1.
+  const limit = end + 1e-9;
+  const last = Math.floor((limit / step) * divisions);
+  if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last)) return [];
   const ticks: RulerTick[] = [];
-  const firstMajor = Math.floor(start / step) * step;
-  for (let v = firstMajor; v <= end + 1e-9; v += step) {
-    const value = Math.round(v * 1000) / 1000;
-    if (value >= start)
-      ticks.push({ value, label: formatMeter(value), major: true });
-    const minor = step / 5;
-    for (let m = value + minor; m < value + step - 1e-9 && m <= end; m += minor)
-      if (m >= start && minor * pxPerMeter >= minorPx)
-        ticks.push({
-          value: Math.round(m * 1000) / 1000,
-          label: "",
-          major: false,
-        });
+  for (let i = first; i <= last; i++) {
+    const value = Math.round((i * step * 1000) / divisions) / 1000;
+    if (!(value >= start && value <= limit)) continue;
+    const major = i % divisions === 0;
+    ticks.push({ value, label: major ? formatMeter(value) : "", major });
   }
   return ticks;
 }

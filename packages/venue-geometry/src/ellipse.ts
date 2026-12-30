@@ -1,10 +1,13 @@
 import type { PointXY } from "./index";
 export type Ellipse = { a: number; b: number; start: number; end: number };
 export function ovalPoint(e: Ellipse, t: number) {
-  const x = e.a * Math.sin(t),
-    y = e.b * Math.cos(t);
-  const angle = Math.atan2(e.b * Math.sin(t), e.a * Math.cos(t));
-  return { x, y, angle };
+  const sin = Math.sin(t),
+    cos = Math.cos(t);
+  return {
+    x: e.a * sin,
+    y: e.b * cos,
+    angle: Math.atan2(e.b * sin, e.a * cos),
+  };
 }
 // Draw parallel offsets along the local normal. Sample arc length, not the
 // parameter angle, to keep spacing constant even around the tight ends.

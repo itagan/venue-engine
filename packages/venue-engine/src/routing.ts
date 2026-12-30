@@ -134,6 +134,20 @@ const layoutObstacleIds = new WeakMap<
   readonly (string | undefined)[]
 >();
 
+function eligibleConnector(
+  c: FloorConnector,
+  floorIds: Set<string>,
+  accessibleOnly?: boolean,
+) {
+  return (
+    (!accessibleOnly || c.accessible) &&
+    c.cost >= 0 &&
+    [c.cost, c.from?.x, c.from?.z, c.to?.x, c.to?.z].every(Number.isFinite) &&
+    floorIds.has(c.fromFloorId) &&
+    floorIds.has(c.toFloorId)
+  );
+}
+
 /**
  * Extract obstacles, corridors, and eligible connectors attached to a floor
  * from a `VenueDocument`. Useful for caching or custom pathfinding pipelines.
@@ -175,10 +189,7 @@ export function extractRoutingLayout(
     }
   }
   const connectors = (options.connectors ?? []).filter((c) => {
-    if (options.accessibleOnly && !c.accessible) return false;
-    if (!Number.isFinite(c.cost) || c.cost < 0) return false;
-    if (!floorIds.has(c.fromFloorId) || !floorIds.has(c.toFloorId))
-      return false;
+    if (!eligibleConnector(c, floorIds, options.accessibleOnly)) return false;
     return (
       c.fromFloorId === floorId ||
       (c.bidirectional !== false && c.toFloorId === floorId)
@@ -336,13 +347,8 @@ export function findRoute(
   }
 
   // Multi-floor graph Dijkstra over start, goal, and eligible connectors
-  const connectors = (options.connectors ?? []).filter(
-    (c) =>
-      (!options.accessibleOnly || c.accessible) &&
-      Number.isFinite(c.cost) &&
-      c.cost >= 0 &&
-      floorIds.has(c.fromFloorId) &&
-      floorIds.has(c.toFloorId),
+  const connectors = (options.connectors ?? []).filter((c) =>
+    eligibleConnector(c, floorIds, options.accessibleOnly),
   );
   if (!connectors.length) return undefined;
 
@@ -388,54 +394,7 @@ export function findRoute(
     }
   }
 
-  // Lazy intra-floor grid cache + memoized A* edges expanded on demand by Dijkstra
   const gridsByFloor = new Map<string, FloorGrid>();
-  const pathCache = new Map<
-    string,
-    { points: Point[]; distance: number } | undefined
-  >();
-  const getIntraFloorEdges = (u: Port): Edge[] => {
-    const floorPorts = portsByFloor.get(u.floorId);
-    if (!floorPorts || floorPorts.length < 2) return [];
-    let grid = gridsByFloor.get(u.floorId);
-    if (!grid) {
-      grid = buildFloorGrid(
-        layoutOf(u.floorId).obstacles,
-        layoutOf(u.floorId).corridors,
-        floorPorts,
-        cellSize,
-        agentRadius,
-        corridorWeight,
-        maxCells,
-      );
-      gridsByFloor.set(u.floorId, grid);
-    }
-    const edges: Edge[] = [];
-    for (const v of floorPorts) {
-      if (v.id === u.id) continue;
-      const a = u.id < v.id ? u : v;
-      const b = u.id < v.id ? v : u;
-      const key = `${a.id}:${b.id}`;
-      let res: { points: Point[]; distance: number } | undefined;
-      if (pathCache.has(key)) {
-        res = pathCache.get(key);
-      } else {
-        res = runAStar(grid, a, b);
-        pathCache.set(key, res);
-      }
-      if (!res) continue;
-      edges.push({
-        to: v.id,
-        cost: res.distance,
-        path:
-          u.id === a.id
-            ? res
-            : { points: [...res.points].reverse(), distance: res.distance },
-      });
-    }
-    return edges;
-  };
-
   // Dijkstra from node 0 to node 1
   const n = ports.length;
   const dist = new Float64Array(n);
@@ -457,14 +416,50 @@ export function findRoute(
     }
     if (u === -1 || u === 1) break;
     visited[u] = 1;
-    const expand = [...adj[u], ...getIntraFloorEdges(ports[u])];
-    for (const edge of expand) {
+    const relax = (edge: Edge) => {
       const nd = best + edge.cost;
       if (nd < dist[edge.to]) {
         dist[edge.to] = nd;
         prevNode[edge.to] = u;
         prevEdge[edge.to] = edge;
       }
+    };
+    for (const edge of adj[u]) relax(edge);
+    const fromPort = ports[u];
+    const floor = fromPort.floorId;
+    const peers = portsByFloor.get(floor)!;
+    let grid = gridsByFloor.get(floor);
+    for (const peer of peers) {
+      // A settled port never improves, so each unordered pair runs A* at most once.
+      const v = peer.id;
+      if (visited[v] || dist[v] <= best) continue;
+      // Edge costs are geometric lengths even when corridors influence A*.
+      // Keep near ties to preserve the existing floating-point tie break.
+      const upper = Math.min(dist[v], dist[1]);
+      if (
+        best + Math.hypot(fromPort.x - peer.x, fromPort.z - peer.z) >
+        upper + 1e-10 * Math.max(1, upper)
+      )
+        continue;
+      if (!grid) {
+        const layout = layoutOf(floor);
+        grid = buildFloorGrid(
+          layout.obstacles,
+          layout.corridors,
+          peers,
+          cellSize,
+          agentRadius,
+          corridorWeight,
+          maxCells,
+        );
+        gridsByFloor.set(floor, grid);
+      }
+      // Keep the original search orientation for equal-cost paths.
+      const path =
+        u < v ? runAStar(grid, fromPort, peer) : runAStar(grid, peer, fromPort);
+      if (!path || best + path.distance >= dist[v]) continue;
+      if (u > v) path.points.reverse();
+      relax({ to: v, cost: path.distance, path });
     }
   }
 
