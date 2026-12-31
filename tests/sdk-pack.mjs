@@ -550,6 +550,10 @@ try {
  chairs.patch([["chair",null]]);
  if(red!==255||Math.abs(half-128)>2||clear!==0||sampleChair()!==red)
    throw Error("3D alpha pixels "+[red,half,clear]);
+ chairs.patch([["chair",{alpha:0.25}]]);
+ if(Math.abs(sampleChair()-64)>2)throw Error("3D alpha reactivation");
+ chairs.patch([["chair",{alpha:1}]]);
+ if(sampleChair()!==red)throw Error("3D opaque restore");
  chairs.dispose();renderer.dispose();
  const zone=createPixiViewer(raw);
  await zone.mount(container);

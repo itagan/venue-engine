@@ -293,18 +293,20 @@ function buildOwned(
     const faded = base.clone();
     owned.add(faded);
     faded.transparent = true;
+    // Clip zero-opacity instances before rasterization. A fragment discard
+    // penalizes every visible chair on software WebGL and can block early Z.
     faded.onBeforeCompile = (shader) => {
       shader.vertexShader =
         "attribute float venueAlpha; varying float vVenueAlpha;\n" +
         shader.vertexShader.replace(
-          "#include <begin_vertex>",
-          "#include <begin_vertex>\nvVenueAlpha = venueAlpha;",
+          "#include <project_vertex>",
+          "#include <project_vertex>\nvVenueAlpha = venueAlpha; if (venueAlpha <= 0.0) gl_Position = vec4(2., 2., 2., 1.);",
         );
       shader.fragmentShader =
         "varying float vVenueAlpha;\n" +
         shader.fragmentShader.replace(
           "#include <color_fragment>",
-          "#include <color_fragment>\nif (vVenueAlpha <= 0.0) discard; diffuseColor.a *= vVenueAlpha;",
+          "#include <color_fragment>\ndiffuseColor.a *= vVenueAlpha;",
         );
     };
     materials.set(base, faded);
@@ -314,6 +316,18 @@ function buildOwned(
     InstancedMesh,
     { attr: InstancedBufferAttribute; base: Material; count: number }
   >();
+  // Bound pending uploads even when multiple patches arrive before rendering.
+  function markRange(attr: InstancedBufferAttribute, index: number) {
+    const n = attr.itemSize,
+      start = index * n;
+    const range = attr.updateRanges[0];
+    if (!range) attr.addUpdateRange(start, n);
+    else {
+      const end = Math.max(range.start + range.count, start + n);
+      range.start = Math.min(start, range.start);
+      range.count = end - range.start;
+    }
+  }
   function setAlpha(mesh: InstancedMesh, index: number, value?: number) {
     const alpha = Number.isFinite(value)
       ? Math.fround(Math.max(0, Math.min(1, value!)))
@@ -343,6 +357,7 @@ function buildOwned(
     const before = attr.getX(index);
     if (before !== alpha) {
       attr.setX(index, alpha);
+      markRange(attr, index);
       attr.needsUpdate = true;
       if (before === 1 && ++state.count === 1)
         mesh.material = fadeMaterial(base);
@@ -558,13 +573,13 @@ function buildOwned(
         // Alpha-only patches do not require a color buffer upload.
         if (
           previous?.color === state?.color &&
-          previous?.colorKey === state?.colorKey &&
-          (previous !== undefined) === (state !== null)
+          previous?.colorKey === state?.colorKey
         )
           continue;
         for (const { mesh, index, item } of list) {
           tmpColor.set(resolveColor(id, item));
           mesh.setColorAt(index, tmpColor);
+          markRange(mesh.instanceColor!, index);
           dirty.add(mesh);
         }
       }
