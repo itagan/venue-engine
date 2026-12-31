@@ -263,6 +263,7 @@ try {
                 0,
                 ...times.slice(1).map((t, i) => t - times[i]),
               ).toFixed(1),
+              actualScale: viewer.getViewportMetrics().scale,
               finalLabels: viewer.getRenderDiagnostics()?.seatLabels,
             });
           } finally {
@@ -342,6 +343,14 @@ try {
             "warm recovery rewrote cached row textures",
           );
         }
+        assert.ok(
+          Math.abs(row.actualScale - row.scale) < 1e-6,
+          "unexpected focus scale " + JSON.stringify(row),
+        );
+        assert.equal(
+          row.finalLabels,
+          row.actualScale + 1e-8 < 1.65 ? "hidden" : "visible",
+        );
         if (row.scale < 1.65)
           assert.equal(row.centerFrame, null, "premature seat number");
         else {
@@ -551,6 +560,7 @@ try {
               const d = events[0].diagnostics;
               if (
                 events.length !== 1 ||
+                Math.abs(events[0].scale - target) > 1e-6 ||
                 d.pendingChunks ||
                 d.seatLabels !== (target < 1.65 ? "hidden" : "visible")
               )

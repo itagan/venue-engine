@@ -80,12 +80,16 @@ export function rowRaster(bytes: number, compact: boolean) {
     if (selection.has(b.id)) return "selection";
     const section = hasSection(shape);
     if (section && !format && !styles?.section) return "labels";
-    let hasLegend = false;
+    let hasLegend = false,
+      padded = false,
+      complex = false;
     let minX = Infinity,
       maxX = -Infinity,
       minY = Infinity,
       maxY = -Infinity;
     for (const s of list) {
+      if (s.note) padded = true;
+      if (s.angle || s.companion) complex = true;
       if (selection.size && selection.has(s.id)) return "selection";
       if (
         (s.rowLabel && !format && !styles?.rowLabel) ||
@@ -94,6 +98,7 @@ export function rowRaster(bytes: number, compact: boolean) {
         return "labels";
       if (bakeRows && !s.skipRowLabel && s.autoRow) {
         hasLegend = true;
+        if (!/^[A-Z0-9]+$/.test(s.autoRow)) padded = true;
         minX = Math.min(minX, s.x + offset);
         maxX = Math.max(maxX, s.x + offset);
       }
@@ -103,8 +108,8 @@ export function rowRaster(bytes: number, compact: boolean) {
       if (s.y < minY) minY = s.y;
       if (s.y > maxY) maxY = s.y;
     }
-    // A straight standard seat fits inside 8 units. Leave one anti-aliasing
-    // unit per edge to bound the upload area of straight high-density runs.
+    // A 14.8-unit default chair leaves >2 physical pixels of padding at
+    // 4x. Keep extra clearance for notes, long runs and non-ASCII legends.
     const padY =
       compact &&
       scale === 4 &&
@@ -114,8 +119,10 @@ export function rowRaster(bytes: number, compact: boolean) {
       !drawSeatCanvas &&
       !theme?.seat?.size &&
       !theme?.fontFamily &&
-      !list.some((s) => s.angle || s.companion)
-        ? 9
+      !complex
+        ? padded || Math.ceil((maxX - minX + 22) * 4) * 72 > 128000
+          ? 9
+          : 8
         : 11;
     const left = minX - 11,
       top = minY - padY;
