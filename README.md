@@ -1,88 +1,126 @@
-# venue-engine
+# Venue Engine SDK
 
-独立维护的场馆空间模型、几何、布局、交互与 PixiJS / Three.js 渲染引擎仓库（当前版本 **`0.48.0`**）。包含 3 个对外发布包：`@itagan/venue-engine`、`@itagan/venue-seating` 与 `@itagan/venue-three`。历史评审记录见 `reviews/` 目录。
+用同一份场馆数据生成座位、编辑布局、查询位置，并在二维画布或三维场景中展示。SDK 提供带 TypeScript 声明的 ESM 包。只做几何计算、排座或查座时，可以直接在 Node.js 中运行，无需加载 PixiJS、Three.js 或 UI 框架。
 
-- **文档站点**：https://itagan.github.io/venue-engine/
-- **在线 Playground**：https://itagan.github.io/venue-engine/playground/
-- **手机性能测试** 在根目录运行 `npm run device:lan`，同一 Wi-Fi 下打开终端打印的页面。详见[真机测试指南](docs/guide/performance.md#用手机测试当前-sdk)。
+**当前版本 0.48.0** · [在线文档](https://itagan.github.io/venue-engine/) · [Playground](https://itagan.github.io/venue-engine/playground/) · [API 参考](docs/guide/api.md) · [更新记录](CHANGELOG.md) · [升级与回退](docs/guide/migration.md)
 
-[架构与职责](docs/guide/architecture.md) · [数据流与修订](docs/guide/data-flow.md) · [状态机与恢复](docs/guide/state-machines.md) · [升级与回退](docs/guide/migration.md)
+## 选择安装方式
 
-## 目录结构
+推荐使用 Node.js 22。按需要安装下列组合。排座包和三维包都要求主包版本完全匹配，升级时请一次更新项目用到的所有 SDK 包。
 
-- `packages/venue-engine`：核心聚合包，构建产出 **12 个 ESM 入口**与对应 `.d.ts` 类型声明：
-  - `.`：纯数据模型、`toVenueDocument` / `syncVenueDocumentFromPlan` / `readPlan`、`rebuildEntityFromParametric`、校验、`VenueError` 与无界面 Viewer（无 DOM、无 PixiJS）
-  - `./scene`：共享空间契约、不可变快照、位姿命令、状态流、参数化重算（含 `x-*` 命名空间）与插件生命周期
-  - `./space`：独立空间体素、净距（`separation` / `checkClearance`）与视线遮挡检查（无 DOM、无 PixiJS）
-  - `./routing`：单楼层/跨楼层室内避障寻路（`findRoute` / `extractRoutingLayout`）
-  - `./core`：无界面编辑、显式事务与校验
-  - `./geometry`：纯数学计算、旋转换算、视口裁剪与空间索引
-  - `./layout`：座位生成、排块拆分/合并、看台与边界填充
-  - `./interaction`：手势状态机、框选、对齐与吸附参考线
-  - `./viewer`：基于 PixiJS 的只读查看器（支持可选 `pickableFeatures` 只读要素拾取与 `focusSeats` / `focusSelection`）
-  - `./profiles`：`createSceneViewer` 通用规模档位（`auto` / `compact` / `balanced` / `high-density`、`createSceneProfiles().define`）、声明式实体注册表（`createEntityRegistry`）与统一输入封装
-  - `./objects`：无状态受控对象编辑器（含细粒度视口控制原语、只读预览层与标记投影，推荐新业务与多端协作使用）
-  - `./editor`：有状态离线编辑器（支持 `tools` 元数据筛选与 `entityRegistry` 组合渲染）
-- `packages/venue-seating`：独立排座求解、连座滑窗、查座、Worker/远程求解与预设工厂包（与主包同版本发布）。
-- `packages/venue-three`：独立 Three.js 3D 适配器与编辑器包（与主包同版本发布）。
-- `packages/venue-geometry`、`venue-placement`、`venue-interaction`、`venue-model`、`venue-core`、`venue-renderer`：内部 workspace 模块，不单独发布。
-- `tests/`：Node 单测、Vitest 用例、浏览器 WebGL E2E、体积/性能预算与 `npm pack` 离线安装验证。
-- `docs/`：VitePress 文档站点源码（含自动生成的 `docs/reference/`）。
+| 目标 | 安装命令 |
+| --- | --- |
+| 建模、查询、几何计算与寻路 | `npm i -E @itagan/venue-engine@0.48.0` |
+| 二维查看与编辑 | `npm i -E @itagan/venue-engine@0.48.0 'pixi.js@>=8.14.0 <9'` |
+| 排座求解、连座与查座 | `npm i -E @itagan/venue-engine@0.48.0 @itagan/venue-seating@0.48.0` |
+| 三维查看与编辑 | `npm i -E @itagan/venue-engine@0.48.0 @itagan/venue-three@0.48.0 'three@^0.186.1'` |
 
-## 本地开发与验证
+## 从一排六席开始
+
+只安装主包即可运行。将以下代码保存为 `hall.mjs`，执行 `node hall.mjs`，可以看到座位数、首席 ID 和以米为单位的位置。
+
+```js
+import { createViewer, toVenueDocument } from "@itagan/venue-engine";
+import { block } from "@itagan/venue-engine/layout";
+
+const rows = block("rows", "A", 10, 20, "main", { rows: 1, cols: 6 });
+const plan = {
+  version: 1,
+  id: "demo",
+  name: "示例厅",
+  metersPerUnit: 0.03,
+  bands: [{ id: "main", name: "标准席", color: "#21877e" }],
+  areas: [{ id: "floor", name: "首层", elevation: 0, blocks: [rows] }],
+};
+
+export const doc = toVenueDocument(plan);
+const query = createViewer(doc);
+try {
+  const seatId = doc.seats[0].id;
+  console.log(doc.seats.length, seatId, query.focusSeat(seatId));
+} finally {
+  query.destroy();
+}
+```
+
+`Plan` 保存可继续编辑的布局参数，`toVenueDocument` 将它投影为米制的 `VenueDocument`。每次调用 `block()` 都会生成新的内部 ID。已有业务引用座位时，请[持久化源图并保留稳定 ID](docs/guide/persistence.md)，避免每次打开页面都重新生成座位。
+
+### 在浏览器中显示同一份数据
+
+安装上表的二维组合，在 Vite 等支持 ESM 的项目中使用。页面中放置 `<div id="venue" style="height: 360px"></div>`，将下面的入口文件与 `hall.mjs` 放在同一目录。
+
+```js
+import { doc } from "./hall.mjs";
+import { createSceneViewer } from "@itagan/venue-engine/profiles";
+
+const viewer = createSceneViewer(doc, { profile: "auto" });
+await viewer.mount(document.getElementById("venue"));
+viewer.fit({ padding: 16 });
+```
+
+组件卸载或页面切换时调用 `viewer.destroy()` 释放画布与渲染资源。使用服务端渲染时，在客户端挂载阶段动态导入画布模块。参见 [Vue 和 React 接入](docs/guide/frameworks.md)及[二维查看器指南](docs/guide/viewer.md)。
+
+## 按任务选择入口
+
+主包提供 12 个公开入口。下表的子路径均接在 `@itagan/venue-engine` 后面，例如 `@itagan/venue-engine/layout`。
+
+| 任务 | 入口 | 用法 |
+| --- | --- | --- |
+| 读图、投影与查询 | 根入口 | 用 `toVenueDocument` 转换布局，用 `createViewer` 在无画布环境查询座位 |
+| 维护场景与修订 | `/scene` | [不可变快照、位姿命令、状态流和插件生命周期](docs/guide/scene.md) |
+| 生成与计算布局 | `/layout`、`/geometry` | 生成排块、看台和边界填充，计算旋转、裁剪和空间索引 |
+| 编辑数据与处理输入 | `/core`、`/interaction` | 无界面编辑事务、校验、框选、对齐与吸附 |
+| 空间分析与导航 | `/space`、`/routing` | [检查净距、视线遮挡和跨楼层避障路径](docs/guide/space.md) |
+| 二维查看 | `/profiles`、`/viewer` | 用 `createSceneViewer` 选择规模档位，或用 `createPixiViewer` 直接配置渲染 |
+| 宿主管理编辑状态 | `/objects` | [受控对象编辑、预览、标记投影和视口控制](docs/guide/editing.md) |
+| SDK 管理编辑状态 | `/editor` | [使用 VenueEditor 管理工具、选区与编辑历史](docs/guide/editing.md) |
+
+二维的四个入口 `/profiles`、`/viewer`、`/objects` 和 `/editor` 使用 PixiJS。排座与三维分别从独立包导入，详见[排座与约束](docs/guide/seating.md)、[Worker 与远程求解](docs/guide/worker.md)、[Three.js 接入](docs/guide/three.md)和[二维与三维状态同步](docs/guide/sync-2d-3d.md)。
+
+SDK 维护几何、稳定 ID 和场景修订。库存、价格、订单、人员分配结果的确认和并发保存由宿主处理。参见[架构与职责](docs/guide/architecture.md)、[数据流与修订](docs/guide/data-flow.md)和[状态恢复](docs/guide/state-machines.md)。
+
+## 从 0.47 升级到 0.48
+
+旧图无需批量迁移。升级前保留原始场馆数据和依赖锁文件，重点检查以下场景。
+
+- **排号与文字**　数字排号可复用座号字形图集，短排号、区名和陪同标记会按显示密度调整采样。需要自定义内容、外部投影或世界与屏幕坐标自绘时，参见[文字与图层设计](docs/guide/label-design.md)。
+- **多边形参考区**　从 `/core` 导入 `featurePolygon`，用世界坐标系中的米制 `{ x, z }` 点列定义轮廓。二维编辑支持移动、缩放与顶点拖动。启用保存前验证 `outline`、`style`、`showLabel` 和 `locked` 能完整往返。旧版二维渲染器只显示外接矩形，Three 可加载文档，暂不绘制该轮廓。
+- **座距与大场馆**　根入口新增 `getSeatPitchStats`，没有有效相邻列时返回 `undefined`。Viewer 复用排号分组索引，compact 模式优化了部分小型矢量分块的绘制。建议在目标设备上复测缩放停稳、长帧和纹理占用，详见[性能与真机测试](docs/guide/performance.md)。
+
+## 仓库开发
+
+三个发布包位于 [packages](packages/)。内部 workspace 仅用于构建，应用应使用公开入口。[模块划分](docs/guide/modules.md)说明依赖方向，[贡献指南](CONTRIBUTING.md)列出分支、提交及性能对照流程。
 
 ```bash
 npm ci
 npm ci --prefix examples/docs
-npm run verify      # 构建 SDK + tsc 类型检查 + 单元测试 + npm pack 离线安装与浏览器验证
+npx playwright install chromium
+npm run verify
 ```
 
-单独运行：
+浏览器检查还需要本机安装 Chrome。常用命令如下。
+
+| 命令 | 用途 |
+| --- | --- |
+| `npm run build`、`npm run typecheck` | 构建三个包，检查源码和测试类型 |
+| `npm run test:unit`、`npm run test:vitest` | 运行 Node 与 Vitest 测试 |
+| `npm run test:pack`、`npm run test:viewer-e2e` | 验证离线安装、导出与浏览器交互 |
+| `npm run test:budgets -- --details` | 查看各入口的体积、依赖和预算余量 |
+| `npm run device:lan` | 在同一局域网的手机上打开性能测试页 |
+| `npm run docs:sync`、`npm run docs:check` | 更新 API 参考，构建文档并验证示例 |
+| `npm run lint`、`npm run format:check` | 检查代码规范与格式 |
+| `npm run pack:all` | 核对三包元数据并生成本地 tgz |
+
+## 发布
+
+1. 同步三包版本与主包 peer 约束，执行 `npm install --package-lock-only` 和 `npm run docs:sync`，更新版本说明并核对[体积预算](reviews/budgets.json)。
+2. 运行 `npm run verify:release` 完成静态检查、构建、测试、覆盖率、严格 peer 联装、体积性能预算、浏览器、文档和打包验证。该命令不会上传 npm。
+3. 合并到 `main` 后，推送与三包版本一致的标签以触发[发布工作流](.github/workflows/publish.yml)。工作流也支持手动触发。
 
 ```bash
-npm run build             # 构建 @itagan/venue-engine、@itagan/venue-three、@itagan/venue-seating
-npm run typecheck         # 构建 + tsc 严格类型检查 + project references 校验
-npm run test:unit         # 并行运行纯 Node 单元测试
-npm run test:vitest       # 运行 Vitest 单元测试
-npm run test:pack         # 打包并在临时目录离线安装验证 exports、TS、三包元数据与 Chrome 挂载
-npm run test:budgets      # 检查各入口 gzip 体积与性能预算
-npm run test:viewer-e2e   # 运行浏览器 WebGL E2E（viewer / customize / objects preview）
-npm run lint              # ESLint 检查
-npm run format:check      # Prettier 格式检查
-npm run docs:sync         # 重建并同步自动 API 参考文档
-npm run docs:check        # VitePress 构建与文档示例浏览器验证
-npm run pack:all          # 校验三包版本与发布元数据并打包至临时目录
-```
-
-## 依赖约定
-
-- 独立 3D 包需宿主提供 Three 和同版本核心包。
-- 主包唯一的外部可选运行期依赖：`pixi.js >=8.14.0 <9`（`optional peerDependencies`），同时兼容 `easy-events`（`^8.22.0`）与 `smart-seating-platform`（`^8.14.0`）。
-- 构建时会校验边界：禁止引入业务应用代码或 UI 框架（Vue / React / Element Plus / Vant）；纯入口禁止引入 `pixi.js` 与渲染器。
-
-## 发布到 npm
-
-三包（`@itagan/venue-engine`、`@itagan/venue-seating`、`@itagan/venue-three`）均已设置为 `"private": false` 并统一版本与 `peerDependencies`。
-
-变更版本后运行 `npm install --package-lock-only`、`npm run docs:sync`，核对版本说明与 `reviews/budgets.json`。体积按每个入口及其本地静态依赖逐文件 gzip 求和，不含外部 peer。Geometry 按原始基线执行，其他入口的体积上限为基线的 104%。
-
-执行 `npm run verify:release` 可复现 CI 和发布前检查。它运行静态检查、构建与类型检查、Node 单测、Vitest、严格 peer 联装、体积与性能预算、覆盖率、浏览器验证、文档和三包打包。发布重试测试使用内存模拟仓库，验收命令不会发布。浏览器用例需可用的 Chrome 和 Playwright Chromium。
-
-## 自动发包（GitHub Actions）
-
-推送与三包版本相符的 `v*` 标签或手动触发 [发布工作流](.github/workflows/publish.yml) 后，先执行上述验收。发布脚本只对明确返回 E404 的版本执行发布，依次处理主包、预设包和 Three 包。已存在的版本必须与本地 tgz 的完整性和对应 dist-tag 一致，发布后再复核三包。查询失败或元数据不符会中止，排查后可重跑同一标签。不要用旧标签覆盖新渠道。
-
-> **首次发布提示（npm Trusted Publishing / OIDC）**：新包（如尚未在 npmjs.com 存在的 `@itagan/venue-seating` / `@itagan/venue-three`）首次创建时，需先由具备发布权限的账号本机手动发布一次并在 npmjs.com 绑定 Trusted Publisher（仓库 `itagan/venue-engine`、workflow `publish.yml`），或在 GitHub Secrets 中配置带 `@itagan` 作用域发布权限的 `NPM_TOKEN`。
-
-发版流程：
-
-```bash
-# 1. 同步更新 packages/{venue-engine,venue-seating,venue-three}/package.json 的 version 与 peerDependencies
-#    完成版本提交与验证后合并到 main
-# 2. 提交并打 tag 推送（tag 必须与三包 version 完全一致）
 version=$(git show main:packages/venue-engine/package.json | node -p "JSON.parse(require('fs').readFileSync(0)).version")
 git tag "v$version" main
 git push --atomic origin main "refs/tags/v$version"
 ```
 
-- 含 `-alpha.` / `-beta.` / `-rc.` 的版本会自动发布到对应 dist-tag（`alpha` / `beta` / `rc`），无后缀正式版发布到 `latest`。
+正式版使用 `latest`，预发布版分别使用 `alpha`、`beta` 或 `rc`。[发布脚本](scripts/publish.mjs)先核对已有版本的完整性和渠道，仅对明确返回 E404 的缺失版本执行发布。遇到仓库同步延迟时，先核实三包状态，再重跑同一版本的工作流。不要用旧标签覆盖新渠道。
