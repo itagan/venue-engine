@@ -407,14 +407,14 @@ export function createPixiViewer(
     if (!dirty.size) return;
     let styles: Map<string, SeatVisualState> | undefined;
     if (options.style) {
-      styles = new Map();
       retryStyle = dirty;
       for (const id of dirty) {
         const state = stateStore.get(id);
         if (state && placeOwner.has(id)) {
           const styled = options.style(id, state);
           // Store records are already frozen. Only detach host-owned styles.
-          if (styled && styled !== state) styles.set(id, { ...styled });
+          if (styled && styled !== state)
+            (styles ??= new Map()).set(id, { ...styled });
         }
       }
     }

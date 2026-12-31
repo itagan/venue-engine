@@ -174,6 +174,11 @@ try {
       { color: "#00ff00" },
     ]);
     burst.push(["s_center", { color: "#0000ff" }]);
+    // Multiple API calls in the same task must still use one draw.
+    for (let i = 0; i < 100; i++)
+      viewer.patchSeatStates([
+        ["s_center", { color: i % 2 ? "#ff0000" : "#00ffff" }],
+      ]);
     viewer.patchSeatStates(burst);
     await waitRaf();
     const drawsAfterBurst = viewer.textureBudget().draws;

@@ -241,7 +241,8 @@ export function createSeatStateStore(
 
   function apply(
     changes:
-      ReadonlyMap<string, SeatVisualState | null> | [string, SeatVisualState][],
+      | ReadonlyMap<string, SeatVisualState | null>
+      | (readonly [string, SeatVisualState | null])[],
     full = false,
   ) {
     const dirty = new Set<string>();
@@ -259,7 +260,10 @@ export function createSeatStateStore(
       changes[Symbol.iterator] === Map.prototype.entries
     )
       Map.prototype.forEach.call(changes, write);
-    else for (const [id, next] of changes) write(next, id);
+    else if (Array.isArray(changes) && changes.length === 1) {
+      const pair = changes[0];
+      write(pair[1], pair[0]);
+    } else for (const [id, next] of changes) write(next, id);
 
     // Every incoming key is now present. A larger store is the only case
     // that needs a removal pass. Records already have unique own keys.
@@ -286,6 +290,13 @@ export function createSeatStateStore(
       return apply(Symbol.iterator in next ? next : Object.entries(next), true);
     },
     patch(changes) {
+      // A single native array entry has no duplicate IDs to coalesce.
+      if (
+        Array.isArray(changes) &&
+        changes.length === 1 &&
+        changes[Symbol.iterator] === Array.prototype.values
+      )
+        return apply(changes);
       // Native maps already represent the last write per ID. Materialize
       // custom iterables before mutating the store, including proxy iterators.
       return apply(

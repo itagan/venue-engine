@@ -177,7 +177,9 @@ export function createViewerCache(
       shape: DrawShape,
       target: DrawShape["b"] | DrawShape["list"][number],
     ) {
-      if (atlasFloor === floor) {
+      // Geometry is immutable for a viewer. Retain one patch position per
+      // seat even when a burst reaches the atlas invalidation threshold.
+      if (atlasFloor === floor && !atlasChanges.has(id)) {
         if (
           target === shape.b ||
           atlasChanges.size >= (overview.sprite.visible ? 256 : 2048)
