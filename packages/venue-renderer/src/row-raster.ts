@@ -176,7 +176,8 @@ export function rowRaster(bytes: number, compact: boolean) {
       willReadFrequently: compact,
     })!;
     ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
-    ctx.clearRect(left, top, width / scale, height / scale);
+    // A new canvas is transparent. Only patches need to erase previous ink.
+    if (reuse) ctx.clearRect(left, top, width / scale, height / scale);
     const palette =
       paletteMap ?? new Map(bands.map((band) => [band.id, band.color]));
     const fontFamily = theme?.fontFamily ?? DEFAULT_FONT_FAMILY;
@@ -189,7 +190,7 @@ export function rowRaster(bytes: number, compact: boolean) {
     const noteFill = theme?.noteFill ?? "#ffeb99";
     const noteStroke = theme?.noteStroke ?? "#5b4f29";
     const companionText = labels?.companion ?? "C";
-    ctx.font = `500 8px ${fontFamily}`;
+    if (detail || drawSeatCanvas) ctx.font = `500 8px ${fontFamily}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const customDrawn = drawSeatCanvas ? new Set<string>() : undefined;
@@ -291,7 +292,7 @@ export function rowRaster(bytes: number, compact: boolean) {
               writeAutoRow(write, shape, s, theme);
           }
       }
-      if (bakeRows) {
+      if (bakeRows && hasLegend) {
         ctx.save();
         ctx.font = `500 10px ${fontFamily}`;
         ctx.fillStyle = theme?.rowLabelColor ?? "#536c70";
@@ -307,49 +308,51 @@ export function rowRaster(bytes: number, compact: boolean) {
         }
         ctx.restore();
       }
-      for (const s of list) {
-        if (
-          customDrawn?.has(s.id) ||
-          (!s.companion && (!detail || s.suppressNumber || s.accessible))
-        )
-          continue;
-        const ink = s.companion
-          ? "white"
-          : seatInk(
-              seatFill(s, palette, disabledStyle?.color) ?? fallbackColor,
-              theme?.seat?.labelColor,
+      // Settled digits live in a separate layer. Only companions need base text.
+      if (detail || complex)
+        for (const s of list) {
+          if (
+            customDrawn?.has(s.id) ||
+            (!s.companion && (!detail || s.suppressNumber || s.accessible))
+          )
+            continue;
+          const ink = s.companion
+            ? "white"
+            : seatInk(
+                seatFill(s, palette, disabledStyle?.color) ?? fallbackColor,
+                theme?.seat?.labelColor,
+              );
+          const value = s.companion ? companionText : String(s.num);
+          if (s.companion ? customCompanion : customNumber) {
+            write!(
+              value,
+              s.x,
+              s.y,
+              ink,
+              s.companion ? 10 : 8,
+              s.companion ? 12 : 13,
+              s.companion ? "companion" : "seatNumber",
+              s,
             );
-        const value = s.companion ? companionText : String(s.num);
-        if (s.companion ? customCompanion : customNumber) {
-          write!(
-            value,
-            s.x,
-            s.y,
-            ink,
-            s.companion ? 10 : 8,
-            s.companion ? 12 : 13,
-            s.companion ? "companion" : "seatNumber",
-            s,
+            continue;
+          }
+          ctx.fillStyle = ink;
+          if (!flip && !s.companion && value.length <= 2) {
+            ctx.fillText(value, s.x, s.y, 13);
+            continue;
+          }
+          ctx.save();
+          ctx.translate(s.x, s.y);
+          if (flip) ctx.rotate(Math.PI);
+          if (s.companion) ctx.font = `500 10px ${fontFamily}`;
+          const ratio = Math.min(
+            1,
+            (s.companion ? 12 : 13) / ctx.measureText(value).width,
           );
-          continue;
+          ctx.scale(ratio, ratio);
+          ctx.fillText(value, 0, 0);
+          ctx.restore();
         }
-        ctx.fillStyle = ink;
-        if (!flip && !s.companion && value.length <= 2) {
-          ctx.fillText(value, s.x, s.y, 13);
-          continue;
-        }
-        ctx.save();
-        ctx.translate(s.x, s.y);
-        if (flip) ctx.rotate(Math.PI);
-        if (s.companion) ctx.font = `500 10px ${fontFamily}`;
-        const ratio = Math.min(
-          1,
-          (s.companion ? 12 : 13) / ctx.measureText(value).width,
-        );
-        ctx.scale(ratio, ratio);
-        ctx.fillText(value, 0, 0);
-        ctx.restore();
-      }
     }
     if (reuse) state.sprite.texture.source.update();
     return node;
