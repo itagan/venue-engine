@@ -28,3 +28,6 @@ jobs:
 
       - name: Check release
         run: npm run verify:release
+
+      - name: Check official website
+        run: npm run test:website

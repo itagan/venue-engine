@@ -13,7 +13,6 @@ for (const f of [
   "docs/guide/architecture.md",
   "docs/guide/api.md",
   "docs/guide/getting-started.md",
-  "docs/index.md",
   "docs/guide/troubleshooting.md",
 ]) {
   const text = readFileSync(f, "utf8");
@@ -22,6 +21,17 @@ for (const f of [
   if (/尚未创建/.test(text) && existsSync("packages/venue-engine/src/space.ts"))
     stale.push(`${f}: claims space.ts missing`);
 }
+// Home renders the current version directly from the package manifest.
+for (const f of ["docs/index.md", "docs/en/index.md"]) {
+  if (!readFileSync(f, "utf8").includes("layout: home"))
+    stale.push(`${f}: expected the shared homepage layout`);
+}
+const home = readFileSync("docs/.vitepress/theme/HomeLanding.vue", "utf8");
+if (
+  !home.includes('from "../../../packages/venue-engine/package.json"') ||
+  !home.includes("sdk.version")
+)
+  stale.push("HomeLanding.vue: missing dynamic SDK version");
 const api = readFileSync("docs/guide/api.md", "utf8");
 const arch = readFileSync("docs/guide/architecture.md", "utf8");
 function checkEntry(name) {

@@ -2,7 +2,7 @@
 
 用同一份场馆数据生成座位、编辑布局、查询位置，并在二维画布或三维场景中展示。SDK 提供带 TypeScript 声明的 ESM 包。只做几何计算、排座或查座时，可以直接在 Node.js 中运行，无需加载 PixiJS、Three.js 或 UI 框架。
 
-**当前版本 0.48.0** · [在线文档](https://itagan.github.io/venue-engine/) · [Playground](https://itagan.github.io/venue-engine/playground/) · [API 参考](docs/guide/api.md) · [更新记录](CHANGELOG.md) · [升级与回退](docs/guide/migration.md)
+**当前版本 0.48.0** · [官网 / 在线文档](https://itagan.github.io/venue-engine/) · [English](https://itagan.github.io/venue-engine/en/) · [Playground](https://itagan.github.io/venue-engine/playground/) · [API 参考](docs/guide/api.md) · [更新记录](CHANGELOG.md) · [升级与回退](docs/guide/migration.md)
 
 ## 选择安装方式
 

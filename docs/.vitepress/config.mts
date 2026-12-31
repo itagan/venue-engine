@@ -5,11 +5,28 @@ export default defineConfig({
   base: "/venue-engine/",
   outDir: "../_site",
   lang: "zh-CN",
-  title: "@itagan/venue-engine",
+  title: "Venue Engine",
   description: `通用场馆空间引擎开发文档 · ${sdk.version}`,
   cleanUrls: true,
-  head: [["link", { rel: "icon", href: "data:," }]],
+  head: [["link", { rel: "icon", type: "image/svg+xml", href: "/venue-engine/venue-mark.svg" }]],
+  locales: {
+    root: { label: "简体中文", lang: "zh-CN" },
+    en: {
+      label: "English",
+      lang: "en-US",
+      link: "/en/",
+      themeConfig: {
+        nav: [
+          { text: "Get started (中文)", link: "/guide/getting-started" },
+          { text: "API (中文)", link: "/guide/api" },
+          { text: "Playground", link: "https://itagan.github.io/venue-engine/playground/", target: "_self" },
+          { text: "Changelog", link: "/changelog" },
+        ],
+      },
+    },
+  },
   themeConfig: {
+    logo: "/venue-mark.svg",
     sidebarMenuLabel: "目录",
     returnToTopLabel: "返回顶部",
     darkModeSwitchLabel: "深色模式",
@@ -17,9 +34,15 @@ export default defineConfig({
       { text: "快速入门", link: "/guide/getting-started" },
       { text: "架构", link: "/guide/architecture" },
       { text: "API 参考", link: "/guide/api" },
-      { text: "场景案例", link: "/guide/show" },
-      { text: "版本记录", link: "/changelog" },
-      { text: "迁移说明", link: "/guide/migration" },
+      { text: "案例与性能", items: [
+        { text: "演出选座", link: "/guide/show" },
+        { text: "会议编排", link: "/guide/meeting-case" },
+        { text: "性能与诊断", link: "/guide/performance" },
+      ] },
+      { text: "版本记录", items: [
+        { text: "更新记录", link: "/changelog" },
+        { text: "迁移说明", link: "/guide/migration" },
+      ] },
       {
         text: "Playground ↗",
         link: "https://itagan.github.io/venue-engine/playground/",

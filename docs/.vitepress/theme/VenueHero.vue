@@ -1,0 +1,134 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import type { createPixiViewer } from "@itagan/venue-engine/viewer";
+import type { VenueDocument } from "@itagan/venue-engine";
+import { withBase } from "vitepress";
+
+const props = defineProps<{ en: boolean }>();
+const t = (zh: string, en: string) => props.en ? en : zh;
+const host = ref<HTMLElement>();
+const state = ref<"loading" | "ready" | "error">("loading");
+const backend = ref("");
+const count = ref(0);
+const selection = ref<string[]>([]);
+const seatName = ref("");
+const note = ref("");
+let viewer: ReturnType<typeof createPixiViewer> | undefined;
+let doc: VenueDocument | undefined;
+let stopped = false;
+const blocked = new Set<string>();
+const picked = computed(() => selection.value.length);
+const playable = computed(() => state.value === "ready");
+const liveText = computed(() => state.value === "ready" ? backend.value || "2D" : state.value === "error" ? t("未加载", "Unavailable") : t("加载中", "Loading"));
+
+function refresh() {
+  if (!viewer) return;
+  selection.value = [...viewer.selection];
+  const s = viewer.getSeat(selection.value.at(-1) ?? "");
+  const entity = doc?.entities.find(e => e.id === s?.entityId);
+  seatName.value = s ? [entity?.name, s.rowLabel, s.seatLabel].filter(Boolean).join(" · ") : "";
+}
+function toggle(id: string) {
+  if (!viewer || !playable.value) return;
+  if (blocked.has(id)) {
+    note.value = t("该座位为模拟已售，可尝试其他席位。", "This seat is marked as sold. Try another seat.");
+    return;
+  }
+  note.value = "";
+  const next = new Set(viewer.selection);
+  if (!next.delete(id)) next.add(id);
+  viewer.select([...next]);
+  refresh();
+}
+function selectExample() {
+  if (!viewer || !doc || !playable.value) return;
+  const s = doc.seats.find(s => !blocked.has(s.id) && !s.disabled && !viewer!.selection.includes(s.id));
+  if (!s) return;
+  toggle(s.id);
+  viewer.focusSeat(s.id, { durationMs: 260, minScale: 1.8 });
+}
+function clear() {
+  if (!viewer) return;
+  viewer.select([]);
+  note.value = "";
+  refresh();
+}
+function fit() { viewer?.fit({ durationMs: 220 }); }
+function zoom(scale: number) { viewer?.scale(scale); }
+
+onMounted(async () => {
+  let pending: ReturnType<typeof createPixiViewer> | undefined;
+  try {
+    const [{ createPixiViewer }, { toVenueDocument }, { fixture }] = await Promise.all([
+      import("@itagan/venue-engine/viewer"),
+      import("@itagan/venue-engine"),
+      import("../../../apps/playground/src/fixtures"),
+    ]);
+    if (stopped || !host.value) return;
+    const plan = fixture(1000);
+    plan.name = "Venue Engine live demo";
+    const stage = plan.areas[0].blocks[0];
+    stage.name = "STAGE";
+    plan.bands = plan.bands.map((b, i) => ({ ...b, color: ["#dc9860", "#4b9e88", "#6694cd", "#8e83c2"][i] ?? b.color }));
+    doc = toVenueDocument(plan);
+    count.value = doc.seats.length;
+    const v = createPixiViewer(doc, {
+      theme: { background: "#e9f0ec", gridColor: "#d9e5df", selectionStroke: "#103c40", seat: { shape: "circle" } },
+      renderBackend: "auto",
+      grid: true,
+      minHitRadiusPx: 9,
+      labels: { canvasAriaLabel: "Interactive seating demo" },
+      onRenderBackendChange(info) { backend.value = info.backend.toUpperCase(); },
+    });
+    viewer = v;
+    pending = v;
+    v.onPick(toggle);
+    await v.mount(host.value);
+    if (stopped) { v.destroy(); return; }
+    doc.seats.forEach((s, i) => { if (i % 17 === 0) blocked.add(s.id); });
+    v.setSeatStates(new Map([...blocked].map(id => [id, { color: "#a2b0ad", alpha: 0.5 }])));
+    v.fit();
+    state.value = "ready";
+  } catch {
+    pending?.destroy();
+    viewer = undefined;
+    if (!stopped) state.value = "error";
+  }
+});
+onBeforeUnmount(() => {
+  stopped = true;
+  if (state.value !== "loading") viewer?.destroy();
+  viewer = undefined;
+});
+</script>
+
+<template>
+  <div class="ve-live">
+    <div class="ve-live-head">
+      <div class="ve-window-title"><span class="ve-live-dot" :class="{ ready: playable }"></span>{{ t("交互式会场", "Interactive venue") }}</div>
+      <div class="ve-live-meta"><span>{{ count ? count.toLocaleString() : "1,000" }} {{ t("示例席位", "demo seats") }}</span><span>{{ liveText }}</span></div>
+    </div>
+    <div class="ve-map">
+      <div ref="host" class="ve-map-host" aria-label="Interactive venue SDK canvas"></div>
+      <div v-if="state !== 'ready'" class="ve-map-placeholder">
+        <svg width="112" height="70" viewBox="0 0 112 70" aria-hidden="true"><path d="M12 10h88M18 23h76M24 36h64M29 49h54M36 62h40" stroke="#72938a" stroke-width="5" stroke-dasharray="3 6" stroke-linecap="round" fill="none"/></svg>
+        <span>{{ state === 'loading' ? t("正在初始化真实 SDK 画布", "Initializing the SDK canvas") : t("画布暂不可用，请打开完整演示", "Canvas unavailable. Try the full demo.") }}</span>
+        <a v-if="state === 'error'" :href="withBase('/playground/workbench.html?demo=viewer')" target="_self">{{ t("打开完整演示", "Open full demo") }}</a>
+      </div>
+      <div class="ve-map-controls" aria-label="Map controls">
+        <button type="button" :disabled="!playable" :aria-label="t('放大', 'Zoom in')" @click="zoom(1.25)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button type="button" :disabled="!playable" :aria-label="t('缩小', 'Zoom out')" @click="zoom(.8)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <button type="button" :disabled="!playable" :aria-label="t('查看全场', 'Fit venue')" @click="fit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H5v4m10-4h4v4M5 15v4h4m10-4v4h-4"/></svg></button>
+      </div>
+    </div>
+    <div class="ve-live-context">
+      <div class="ve-live-legend"><span><i class="available"></i>{{ t("可选", "Available") }}</span><span><i class="sold"></i>{{ t("模拟已售", "Mock sold") }}</span><span><i class="chosen"></i>{{ t("已选", "Selected") }}</span></div>
+      <div aria-live="polite" class="ve-picked">{{ t("已选", "Selected") }} <strong>{{ picked }}</strong></div>
+    </div>
+    <div class="ve-live-action">
+      <span class="ve-selection-caption" aria-live="polite">{{ note || seatName || t("拖动、缩放，或点击座位", "Pan, zoom, or click a seat") }}</span>
+      <button type="button" class="ve-demo-button" :disabled="!playable" @click="selectExample">{{ t("选择示例席位", "Select a seat") }}</button>
+      <button type="button" class="ve-clear-button" :disabled="!playable || !picked" @click="clear">{{ t("清空", "Clear") }}</button>
+    </div>
+  </div>
+</template>
