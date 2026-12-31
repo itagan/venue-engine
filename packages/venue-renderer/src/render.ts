@@ -298,6 +298,10 @@ export function paintShape(
   const g = reuse
     ? (group.children[0] as Graphics).clear()
     : group.addChild(new Graphics());
+  // Small compact fallback runs can share the sprite batch. Avoid compiling
+  // a separate Graphics program mid-transition for a section caption.
+  if (sharpTitles && o.chunk && list.length <= 16 && !hooks && !selection.size)
+    g.context.batchMode = "batch";
   const label = labelWriter(
     group,
     b,

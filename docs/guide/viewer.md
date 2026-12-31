@@ -471,6 +471,8 @@ const options = {
 CPU 计时覆盖向渲染器提交命令的工作。行纹理字节是缓存占用估算。行纹理源写入量可用于比较连续缩放或状态更新的压力。它不表示实际传输字节或 GPU 上传耗时，也不包含概览、图标与字体纹理。
 
 
+用相邻 `requestAnimationFrame` 时间戳计算帧间隔，分别记录中位数、P95、P99 和超过 50 ms 的次数。回调读到的快照可能来自上一帧。动画结束后分别记录首次观测到 `seatLabels === "visible"`、`pendingChunks === 0` 和 `onSettle`，轮询可能晚于事件。中心座号是否已绘出应另用截图或绘制时同步读回核对，避免读回阻塞计时。
+
 ### 详情绘制与缓存排查
 
 `createSceneViewer` 和 `createPixiViewer` 均可设置 `lod.chunkPaintBudgetMs`。通常默认 4 ms。文档达到 10000 席、使用 compact 和显式 `seatLabelPolicy: "settle"` 时默认 2 ms，直排默认每段至多 13 席。显式传入的正数预算和 `chunkSize` 分别优先。它限制渐进恢复时每帧用于构建详情的 CPU 时间，至少允许一个分块开始绘制。已经开始的绘制不会被打断，GPU 上传和整帧耗时可能更长。首帧仍优先恢复中心区域，后续帧仍受动态分块上限约束。

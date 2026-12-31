@@ -11,6 +11,7 @@ vi.mock("pixi.js", () => {
     }
   }
   class MockGraphics extends MockContainer {
+    context = { batchMode: "auto" };
     fillCalls: unknown[] = [];
     strokeCalls: unknown[] = [];
     rectCalls: unknown[] = [];
@@ -235,4 +236,46 @@ describe("caption clearance", () => {
     expect(show().children).toHaveLength(2);
     expect(show(false).children).toHaveLength(1);
   });
+});
+
+it("batches only small unselected compact runs without hooks", () => {
+  const o = makeCustomShape("rows");
+  o.chunk = { last: true } as NonNullable<DrawShape["chunk"]>;
+  o.b.section = "A";
+  const draw = (
+    size: number,
+    compact = true,
+    selected = false,
+    hooks?: Parameters<typeof paintShape>[10],
+  ) => {
+    o.list = Array.from(
+      { length: size },
+      (_, i) =>
+        ({ id: String(i), x: i * 20, y: 0 }) as DrawShape["list"][number],
+    );
+    return paintShape(
+      o,
+      [],
+      new Set(selected ? ["0"] : []),
+      false,
+      false,
+      undefined,
+      false,
+      undefined,
+      undefined,
+      undefined,
+      hooks,
+      undefined,
+      true,
+      compact,
+    ).children[0];
+  };
+  expect(draw(16)).toMatchObject({ context: { batchMode: "batch" } });
+  for (const g of [
+    draw(17),
+    draw(13, false),
+    draw(13, true, true),
+    draw(13, true, false, {}),
+  ])
+    expect(g).toMatchObject({ context: { batchMode: "auto" } });
 });
