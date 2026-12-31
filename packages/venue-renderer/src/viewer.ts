@@ -8,7 +8,7 @@ export type {
   TextProjectionOptions,
   TextInvalidation,
 } from "./text";
-import { projectViewerRowRail } from "./viewer-row-rail";
+import { projectViewerRowRail, type RowRailCache } from "./viewer-row-rail";
 export type { Palette as ViewerPalette } from "./shape";
 import { resolveRenderResolution } from "./cache-budget";
 export type { RowCacheSkipReason } from "./row-raster";
@@ -214,6 +214,7 @@ export function createPixiViewer(
     dense && options.chunkSize === undefined,
   );
   const { placeOwner, entityIndex, floorSeatCount } = space;
+  let rail: RowRailCache | undefined;
   let measuredPitch: WeakSet<DrawShape> | undefined;
   const stateStore = createSeatStateStore();
   const app = new Application();
@@ -631,6 +632,7 @@ export function createPixiViewer(
     events.clear();
     model.destroy();
     stateStore.clear();
+    rail = undefined;
     retryStyle = undefined;
     text.dispose();
     cache.destroy();
@@ -1026,6 +1028,7 @@ export function createPixiViewer(
       if (!view) return [];
       return projectViewerRowRail(
         {
+          cache: (rail ??= {}),
           screenWidth: app.screen.width,
           floor: opts?.floorId ?? floor,
           scale: view.scale.x,

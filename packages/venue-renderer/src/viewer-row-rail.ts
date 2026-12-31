@@ -5,58 +5,48 @@ import type {
   ProjectRowRailOptions,
 } from "./viewer-types";
 
-export interface RowRailProjectionContext extends ProjectRowRailOptions {
-  screenWidth: number;
-  floor: string;
-  scale: number;
-  screenHeight: number;
-  metersPerUnit: number;
-  seats: readonly VenueSeat[];
-  placeOwner: ReadonlySet<string> | ReadonlyMap<string, unknown>;
-  toGlobal: (p: { x: number; y: number }) => { x: number; y: number };
+interface Group {
+  point?: { x: number; y: number };
+  sumX: number;
+  sumZ: number;
+  minX: number;
+  maxX: number;
+  count: number;
+  entityIds: Set<string>;
 }
 
-/** Keep grouping in world space. Only the screen anchor follows the visible seats. */
-export function projectViewerRowRail(
+// A viewer owns a fixed document. Keep one floor/entity selection, never
+// camera coordinates or callback-derived labels across separate requests.
+export interface RowRailCache {
+  current?: ReturnType<typeof groupRows>;
+}
+function groupRows(
   ctx: RowRailProjectionContext,
-  opts: ProjectRowRailOptions = ctx,
-): ProjectedRowRailItem[] {
-  const { floor, scale, screenHeight, screenWidth, metersPerUnit, seats } = ctx;
-  const { anchor = "row-center", entityId, minGapPx, seatPitchMeters } = opts;
-  if (minGapPx !== undefined && (!Number.isFinite(minGapPx) || minGapPx < 0))
-    throw new VenueError("INVALID_ARGUMENT", "无效的排号最小间距");
-  const target =
-    anchor === "row-center"
-      ? undefined
-      : anchor === "viewport-left"
-        ? 0
-        : anchor === "viewport-right"
-          ? screenWidth
-          : anchor?.screenX;
-  if (anchor !== "row-center" && !Number.isFinite(target))
-    throw new VenueError("INVALID_ARGUMENT", "无效的排号锚点");
-  // Seat positions already include entity rotation. The camera only pans
-  // and zooms. Avoid a Pixi transform and temporary Point for every seat.
-  const origin = ctx.toGlobal({ x: 0, y: 0 });
-  const pxPerMeter = scale / metersPerUnit;
-  const groups = new Map<
-    string,
-    {
-      point?: { x: number; y: number };
-      sumX: number;
-      sumZ: number;
-      minX: number;
-      maxX: number;
-      count: number;
-      entityIds: Set<string>;
-    }
-  >();
+  opts: ProjectRowRailOptions,
+  anchor: (s: VenueSeat, g: Group) => void,
+) {
+  const { floor } = ctx;
+  const { entityId } = opts;
+  const groups = new Map<string, Group>();
+
   let firstEntity: string | undefined;
   let multipleEntities = false;
-  for (const s of seats) {
+  // Compact ranges preserve input order, including equal-distance anchors.
+  const ranges: { min: number; max: number; start: number; end: number }[] = [];
+  let range: (typeof ranges)[number] | undefined;
+  for (let i = 0; i < ctx.seats.length; i++) {
+    const s = ctx.seats[i];
     if (s.floorId !== floor || !ctx.placeOwner.has(s.id)) continue;
     firstEntity ??= s.entityId;
     multipleEntities ||= firstEntity !== s.entityId;
+    if (!range || range.end !== i || i - range.start === 64) {
+      range = { min: Infinity, max: -Infinity, start: i, end: i };
+      ranges.push(range);
+    }
+    range.end++;
+    range.min = Math.min(range.min, s.position.z);
+    range.max = Math.max(range.max, s.position.z);
+    // Other entities still participate in horizontal clearance.
     if (entityId !== undefined && s.entityId !== entityId) continue;
     if (opts.filter && !opts.filter(s)) continue;
     const rawLabel = opts.formatRowLabel ? opts.formatRowLabel(s) : s.rowLabel;
@@ -80,18 +70,66 @@ export function projectViewerRowRail(
     if (s.position.x > g.maxX) g.maxX = s.position.x;
     g.count++;
     g.entityIds.add(s.entityId);
-    if (target !== undefined) {
-      const x = origin.x + s.position.x * pxPerMeter;
-      if (
-        x < 0 ||
-        x > screenWidth ||
-        (g.point && Math.abs(x - target) >= Math.abs(g.point.x - target))
-      )
-        continue;
-      const y = origin.y + s.position.z * pxPerMeter;
-      if (y >= 0 && y <= screenHeight) g.point = { x, y };
-    }
+
+    anchor(s, g);
   }
+  return { floor, entityId, groups, multipleEntities, ranges };
+}
+
+export interface RowRailProjectionContext extends ProjectRowRailOptions {
+  cache?: RowRailCache;
+  screenWidth: number;
+  floor: string;
+  scale: number;
+  screenHeight: number;
+  metersPerUnit: number;
+  seats: readonly VenueSeat[];
+  placeOwner: ReadonlySet<string> | ReadonlyMap<string, unknown>;
+  toGlobal: (p: { x: number; y: number }) => { x: number; y: number };
+}
+
+/** Keep grouping in world space. Only the screen anchor follows the visible seats. */
+export function projectViewerRowRail(
+  ctx: RowRailProjectionContext,
+  opts: ProjectRowRailOptions = ctx,
+): ProjectedRowRailItem[] {
+  const { floor, scale, screenHeight, screenWidth, metersPerUnit } = ctx;
+  const { anchor = "row-center", entityId, minGapPx, seatPitchMeters } = opts;
+  if (minGapPx !== undefined && (!Number.isFinite(minGapPx) || minGapPx < 0))
+    throw new VenueError("INVALID_ARGUMENT", "无效的排号最小间距");
+  const target =
+    anchor === "row-center"
+      ? undefined
+      : anchor === "viewport-left"
+        ? 0
+        : anchor === "viewport-right"
+          ? screenWidth
+          : anchor?.screenX;
+  if (anchor !== "row-center" && !Number.isFinite(target))
+    throw new VenueError("INVALID_ARGUMENT", "无效的排号锚点");
+  // Seat positions already include entity rotation. The camera only pans
+  // and zooms. Avoid a Pixi transform and temporary Point for every seat.
+  const origin = ctx.toGlobal({ x: 0, y: 0 });
+  const pxPerMeter = scale / metersPerUnit;
+  function anchorSeat(s: VenueSeat, g: Group) {
+    if (target === undefined) return;
+    const x = origin.x + s.position.x * pxPerMeter;
+    if (
+      x < 0 ||
+      x > screenWidth ||
+      (g.point && Math.abs(x - target) >= Math.abs(g.point.x - target))
+    )
+      return;
+    const y = origin.y + s.position.z * pxPerMeter;
+    if (y >= 0 && y <= screenHeight) g.point = { x, y };
+  }
+  const cache = !opts.filter && !opts.formatRowLabel ? ctx.cache : undefined;
+  const prior = cache?.current;
+  const hit = prior && prior.floor === floor && prior.entityId === entityId;
+  const data = hit ? prior : groupRows(ctx, opts, anchorSeat);
+  if (cache) cache.current = data;
+  const { groups, multipleEntities, ranges } = data;
+  if (hit) for (const group of groups.values()) group.point = undefined;
   if (!groups.size) return [];
   const pitch =
     seatPitchMeters !== undefined &&
@@ -111,22 +149,36 @@ export function projectViewerRowRail(
   const seatBands = multipleEntities
     ? new Map<number, { entityId: string; x: number; y: number }[]>()
     : undefined;
-  if (seatBands) {
-    for (const s of seats) {
-      if (s.floorId !== floor || !ctx.placeOwner.has(s.id)) continue;
-      if (entityId !== undefined && s.entityId === entityId) continue;
-      const y = origin.y + s.position.z * pxPerMeter;
-      if (y < -height || y > screenHeight + height) continue;
-      const b = yBand(y);
-      let row = seatBands.get(b);
-      if (!row) seatBands.set(b, (row = []));
-      row.push({
-        entityId: s.entityId,
-        x: origin.x + s.position.x * pxPerMeter,
-        y,
-      });
+  if (seatBands || (hit && target !== undefined))
+    for (const range of ranges) {
+      if (
+        origin.y + range.min * pxPerMeter > screenHeight + height ||
+        origin.y + range.max * pxPerMeter < -height
+      )
+        continue;
+      for (let i = range.start; i < range.end; i++) {
+        const s = ctx.seats[i];
+        const y = origin.y + s.position.z * pxPerMeter;
+        if (y < -height || y > screenHeight + height) continue;
+        if (
+          hit &&
+          target !== undefined &&
+          (entityId === undefined || s.entityId === entityId)
+        ) {
+          const g = groups.get(s.rowLabel?.trim());
+          if (g) anchorSeat(s, g);
+        }
+        if (!seatBands) continue;
+        const b = yBand(y);
+        let row = seatBands.get(b);
+        if (!row) seatBands.set(b, (row = []));
+        row.push({
+          entityId: s.entityId,
+          x: origin.x + s.position.x * pxPerMeter,
+          y,
+        });
+      }
     }
-  }
   for (const [rowLabel, g] of groups) {
     const worldCenter = { x: g.sumX / g.count, z: g.sumZ / g.count };
     if (target !== undefined && !g.point) continue;

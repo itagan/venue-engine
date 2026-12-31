@@ -1,5 +1,10 @@
 // Compiled from a clean install with no workspace aliases.
-import { toVenueDocument, type Plan } from "@itagan/venue-engine";
+import {
+  getSeatPitchStats,
+  type SeatPitchStats,
+  toVenueDocument,
+  type Plan,
+} from "@itagan/venue-engine";
 import { createEditor, createFeatureTool } from "@itagan/venue-engine/core";
 import { createScene } from "@itagan/venue-engine/editor";
 import {
@@ -29,6 +34,10 @@ import { solveAllocation } from "@itagan/venue-seating";
 import { createThreeVenue } from "@itagan/venue-three";
 declare const plan: Plan;
 const doc = toVenueDocument(plan);
+const spacing: SeatPitchStats | undefined = getSeatPitchStats(doc, {
+  floorId: "f",
+});
+void spacing;
 const editor = createEditor(plan);
 const scene = createScene(editor);
 scene.toolkit.register(

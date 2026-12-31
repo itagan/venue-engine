@@ -534,6 +534,8 @@ viewer.patchAppearance({ theme: { rowLabelColor: "#c3d4df" } });
 
 编辑器预览与正式图层使用相同的开关。切换到三维时由宿主隐藏二维排号条，返回二维后按当前视口重新投影。
 
+默认排号首次查询时按楼层与可选实体建立索引，只保留最近一次选择。平移和缩放时重新计算屏幕锚点和相邻实体净空。传入 `filter` 或 `formatRowLabel` 时每次重新分组，以读取回调中的最新状态。
+
 调用 `viewer.projectRowRail({ anchor: "viewport-left", minGapPx: 4 })`。传入非负有限值后，按屏幕 Y 从上到下保留与前一个胶囊至少相隔指定距离的排号，跳过完全离屏和重叠的项。单位为 CSS px，`0` 表示只禁止重叠。保留项的锚点、尺寸与世界坐标沿用原投影，同一 Y 坐标按原投影顺序决定先后。省略 `minGapPx` 时继续返回全部投影。左右分栏可分别调用。
 
 ### 订阅渲染收敛
@@ -557,6 +559,8 @@ SDK 为世界层 `registerLayer` 的 `draw(layer, frame)` 提供 `frame.metersPe
 可通过 `createSceneViewer` 或 `createPixiViewer` 实例调用 `viewer.getSeatPitchMeters(seatId)`。结果是座位与同一区块、同行相邻列之间较短的水平距离，单位为米。过道、缺列和重复列号会断开相邻关系。孤座、未知 ID 和已销毁的查看器返回 `undefined`。可以在挂载前查询，也可以查询文档中的其他楼层。查看器基于创建时的几何快照，几何更换后查询新实例。
 
 该查询与 `lod.seatLabelPitch` 使用同一套规则。未启用座距显隐时，查询按区块延迟计算并缓存。宿主可将它作为点击放大的输入，再结合自己的可读性和交互策略决定倍率。横向座距和纵向排距是独立量，`projectRowRail({ seatPitchMeters })` 仍由宿主按排号条布局传入排距基准。
+
+如需整场统计，可从 `@itagan/venue-engine` 导入纯函数 `getSeatPitchStats(document, { floorId, entityId })`。两个过滤条件均可省略。结果为 `{ min, median, sampleCount }`，距离单位为米，无样本时返回 `undefined`。按实体和排（依次取 `rowIndex`、`autoRow`、`rowLabel`）统计相邻列座位中心在 XZ 平面上的距离，排除重复列、缺列、过道及无效距离。按样本加权，建议文档更新时计算一次，避免逐帧排序。
 
 ### 紧凑模式标题清晰度
 
