@@ -17,7 +17,7 @@ import {
   type PointXY,
 } from "@itagan/venue-geometry";
 import { shouldFlipLabels, type DrawShape, type Palette } from "./shape";
-import { paintShape, paintSeatNumbers, hasSection } from "./render";
+import { paintShape, paintSeatNumbers, refineLabels } from "./render";
 import type { ViewerLabels, ViewerRenderHooks, ViewerTheme } from "./theme";
 
 function distanceToChunk(shape: DrawShape, center: PointXY) {
@@ -99,6 +99,7 @@ export function createLayer(
       revision?: number;
       node: Container;
       resolution: number;
+      labelDensity: number;
       numbers?: Container;
       pitchRevision?: number;
       skip?: RowCacheSkipReason;
@@ -151,7 +152,16 @@ export function createLayer(
   ) {
     rendered = blocks;
     const margin = textMargin(theme?.text);
-    const density = Math.ceil(view.scale.x * app.renderer.resolution - 1e-8);
+    const pixels = Math.ceil(view.scale.x * app.renderer.resolution - 1e-8);
+    // Cache short labels at discrete densities. Retain their textures while zooming.
+    const tier =
+      pixels <= 4
+        ? Math.max(3, pixels)
+        : pixels <= 6
+          ? 6
+          : pixels <= 8
+            ? 8
+            : 12;
     // Only budget new work. Cached nodes retain document order on every pass.
     const splitNumbers =
       settleNumbers &&
@@ -352,12 +362,9 @@ export function createLayer(
         ? 0
         : moving && entry?.shape === o
           ? entry.resolution
-          : Math.max(
-              1,
-              Math.ceil(view.scale.x * app.renderer.resolution - 1e-8),
-            );
-      const sharp = hasSection(o) && density >= 4;
-      const key = `${theme?.text ? b.rotation : ""}|${sharp ? 1 : 0}|${themeVersion}|${joined ? 1 : 0}|${baseDetail ? 1 : 0}|${hideLabels ? 1 : 0}|${flipped ? 1 : 0}|${fanSelected ? 1 : 0}|${marked}|${clipKey}|${paletteKey}|${b.name ?? ""}|${b.color ?? ""}|${b.capacity ?? ""}|${b.band ?? ""}|${b.section ?? ""}|${b.mirrored ? 1 : 0}|${b.fontSize ?? ""}|${b.objectType ?? ""}|${b.tableShape ?? ""}`;
+          : Math.max(1, pixels);
+      const density = moving && entry?.shape === o ? entry.labelDensity : tier;
+      const key = `${theme?.text ? b.rotation : ""}|${themeVersion}|${joined ? 1 : 0}|${baseDetail ? 1 : 0}|${hideLabels ? 1 : 0}|${flipped ? 1 : 0}|${fanSelected ? 1 : 0}|${marked}|${clipKey}|${paletteKey}|${b.name ?? ""}|${b.color ?? ""}|${b.capacity ?? ""}|${b.band ?? ""}|${b.section ?? ""}|${b.mirrored ? 1 : 0}|${b.fontSize ?? ""}|${b.objectType ?? ""}|${b.tableShape ?? ""}`;
       const invalid =
         !entry ||
         entry.textDirty ||
@@ -451,6 +458,7 @@ export function createLayer(
                 separate && !joined,
                 format,
                 joined,
+                density,
               );
         const rasterNode = typeof result === "string" ? undefined : result;
         if (diagnostics && rasterNode) {
@@ -484,6 +492,7 @@ export function createLayer(
         if (numbers) node.addChild(numbers);
         entry = {
           frame,
+          labelDensity: density,
           format,
           node,
           numbers,
@@ -496,6 +505,10 @@ export function createLayer(
         };
         cache.set(cacheId, entry);
         onPaint?.(b.id, o.list.length);
+      }
+      if (entry.labelDensity !== density) {
+        refineLabels(entry.node, density);
+        entry.labelDensity = density;
       }
       if (entry.numbers) entry.numbers.visible = detail;
       // Keep cached glyphs during zoom. Cold chunks wait for the settle budget.

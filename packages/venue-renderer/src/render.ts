@@ -103,6 +103,19 @@ export function seatPath(
     points.push(x + a * c - b * s, y + a * s + b * c);
   return g.poly(points);
 }
+// Track just the short labels that can benefit. The group owns the glyphs,
+// so destruction and content changes do not leave a secondary texture cache.
+const scalable = new WeakMap<Container, { min: number; max: number }>();
+export function refineLabels(group: Container, density: number) {
+  for (const child of group.children) {
+    const cap = scalable.get(child);
+    if (!cap) continue;
+    const t = child as Text;
+    const next = Math.max(cap.min, Math.min(cap.max, density));
+    if (t.resolution !== next) t.resolution = next;
+  }
+}
+
 export function labelWriter(
   group: Container,
   b: DrawShape["b"],
@@ -125,7 +138,9 @@ export function labelWriter(
     (item) => recordText(group, item),
     (value, x, y, color, size, limit, role, weight, angle) => {
       // 普通块和分块共用数字字形，避免跨过缩放阈值时逐席生成文字纹理。
-      const digits = role === "seatNumber" && /^[0-9]+$/.test(value);
+      const digits =
+        (role === "seatNumber" || role === "autoRow" || role === "rowLabel") &&
+        /^[0-9]+$/.test(value);
       const Label = digits ? BitmapText : Text;
       const t = new Label({
         text: value,
@@ -141,6 +156,8 @@ export function labelWriter(
       t.anchor.set(0.5);
       t.position.set(x, y);
       const width = t.width;
+      // Check unscaled height so fitting cannot admit very large custom fonts.
+      const height = digits ? 0 : t.height;
       if (width > limit) {
         const fit = Math.max(1, limit) / width;
         // Width fitting can shrink even a tall strip below the fallback size.
@@ -162,11 +179,16 @@ export function labelWriter(
         role &&
         role !== "title" &&
         width <= (role === "section" ? 160 : 64) &&
-        t.height <= (role === "section" ? 28 : 20)
-      )
-        t.resolution =
-          role === "section" ? Math.max(3, Math.min(4, density)) : 4;
-      else if (
+        height <= (role === "section" ? 28 : 20)
+      ) {
+        if (role === "seatNumber") t.resolution = 4;
+        else {
+          const min = role === "section" ? 3 : 4,
+            max = width > 80 ? 6 : 12;
+          scalable.set(t, { min, max });
+          t.resolution = Math.max(min, Math.min(max, density));
+        }
+      } else if (
         sharpTitles &&
         role === "title" &&
         width <= 160 &&

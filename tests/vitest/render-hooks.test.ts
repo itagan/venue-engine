@@ -279,3 +279,28 @@ it("batches only small unselected compact runs without hooks", () => {
   ])
     expect(g).toMatchObject({ context: { batchMode: "auto" } });
 });
+
+it("uses the digit atlas for numeric row labels and keeps non-digits as text", () => {
+  const shape = makeCustomShape("rows");
+  shape.list = [
+    {
+      id: "1",
+      key: "1",
+      angle: 0,
+      autoRow: "6",
+      rowLabel: "7",
+      columnIndex: 0,
+      x: 0,
+      y: 0,
+      num: "1",
+      band: "default",
+    },
+  ];
+  shape.b.section = "左区";
+  const group = paintShape(shape, [], new Set(), false);
+  expect(group.children.slice(1).map((c) => c.constructor)).toEqual([
+    BitmapText,
+    BitmapText,
+    Text,
+  ]);
+});

@@ -1091,7 +1091,7 @@ try {
     const samples = [];
     proto.fillText = function (text, ...args) {
       const { a, b } = this.getTransform();
-      if (["Q", "K", "A8", "H5-001", "伴"].includes(text))
+      if (["Q", "K", "A8", "H5-001", "伴", "左区"].includes(text))
         samples.push([text, Math.hypot(a, b)]);
       return original.call(this, text, ...args);
     };
@@ -1124,6 +1124,7 @@ try {
                     width: 4,
                     height: 1,
                     rotation: budget ? 0 : 30,
+                    section: budget ? undefined : "左区",
                   },
                 ],
                 underlays: [],
@@ -1143,6 +1144,21 @@ try {
             await waitRaf();
             await waitRaf();
             const d = v.getRenderDiagnostics();
+            if (!budget && !companion) {
+              v.focusSeat("sharp1", { minScale: 8, durationMs: 0 });
+              await waitRaf();
+              await waitRaf();
+              for (const value of ["K", "左区"])
+                if (!samples.some(([t, n]) => t === value && n === 8))
+                  throw Error(
+                    "missing high density " +
+                      JSON.stringify({
+                        profile,
+                        samples,
+                        scale: v.getViewportMetrics().scale,
+                      }),
+                  );
+            }
             result.push({
               profile,
               companion,
