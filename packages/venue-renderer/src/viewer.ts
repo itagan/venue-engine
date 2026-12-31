@@ -166,7 +166,11 @@ export function createPixiViewer(
   resolveRenderResolution(options.maxResolution, compact, 1);
   if (!Number.isSafeInteger(warning) || warning < 1)
     throw new VenueError("INVALID_ARGUMENT", "纹理告警阈值无效");
-  const overscan = compact ? 96 : 192;
+  const overscan = compact
+    ? options.lod?.seatLabelPolicy === "settle"
+      ? 48
+      : 96
+    : 192;
   // Bound dense runs without fragmenting ordinary straight rows.
   const dense =
     compact &&

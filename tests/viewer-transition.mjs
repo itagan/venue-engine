@@ -163,12 +163,18 @@ try {
               done,
               centerFrame,
               peakDetail = 0,
+              motionCpu = 0,
               peakCpu = 0,
               peakRows = 0,
               peakPending = 0,
               maxWrites = 0,
               maxSeats = 0;
             viewer.onViewportChange(() => {
+              if (ended === undefined && threshold)
+                motionCpu = Math.max(
+                  motionCpu,
+                  viewer.getRenderDiagnostics()?.cpuFrameMs ?? 0,
+                );
               if (ended === undefined || done !== undefined) return;
               const diag = viewer.getRenderDiagnostics();
               if (!diag) throw Error("Missing render diagnostics");
@@ -246,6 +252,7 @@ try {
               writes,
               rasterFrames,
               peakDetail: +peakDetail.toFixed(2),
+              motionCpu: +motionCpu.toFixed(2),
               peakCpu: +peakCpu.toFixed(2),
               peakRows,
               peakPending,
@@ -525,6 +532,31 @@ try {
             afterTweenMs: signal.time - tweenCompletedAt,
             events: events.length,
           });
+          if (n === 60000) {
+            // Reverse a zoom before it settles, then settle on either side of
+            // the threshold. A concurrent state patch must not strand a batch.
+            for (const target of [1.64, 1.65, 1.64, 1.75]) {
+              events.length = 0;
+              v.scale(
+                (target < 1.65 ? 1.7 : 1.6) / v.getViewportMetrics().scale,
+              );
+              v.patchSeatStates([
+                [
+                  doc.seats[600].id,
+                  { color: target < 1.65 ? "#008080" : "#336699" },
+                ],
+              ]);
+              v.scale(target / v.getViewportMetrics().scale);
+              await waitForSignal();
+              const d = events[0].diagnostics;
+              if (
+                events.length !== 1 ||
+                d.pendingChunks ||
+                d.seatLabels !== (target < 1.65 ? "hidden" : "visible")
+              )
+                throw Error("threshold reversal " + JSON.stringify(events));
+            }
+          }
           cancel();
           v.invalidate();
           await frame();

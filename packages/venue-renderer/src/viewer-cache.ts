@@ -1,3 +1,5 @@
+import { BitmapText } from "pixi.js";
+import { DEFAULT_FONT_FAMILY } from "./theme";
 import type { Application, Container } from "pixi.js";
 import { world } from "@itagan/venue-geometry";
 import { createLayer } from "./layer";
@@ -31,12 +33,14 @@ export function createViewerCache(
     true,
     format,
     report,
+    overscan,
   );
   const overview = createOverview(
     Math.sqrt(limits.overviewBytes / 4),
     compact,
     limits.stampBytes / 4,
   );
+  let warmed = false;
   let lastDrawKey = "";
   let visibleCache:
     { key: string; blocks: DrawShape[]; members?: Set<DrawShape> } | undefined;
@@ -116,6 +120,26 @@ export function createViewerCache(
     overview,
     painted,
     restoringDetail: false,
+    prepareDigits(theme: ViewerTheme) {
+      if (warmed || format || theme.text?.seatNumber || theme.fontFamily)
+        return;
+      warmed = true;
+      // Populate the shared numeric atlas while the overview is still visible.
+      // No scene node or additional ticker survives this measurement.
+      const probe = new BitmapText({
+        text: "0123456789",
+        style: {
+          fontFamily: DEFAULT_FONT_FAMILY,
+          fontSize: 8,
+          fontWeight: "500",
+        },
+      });
+      try {
+        probe.getLocalBounds();
+      } finally {
+        probe.destroy();
+      }
+    },
     limits,
     usage: () => cacheUsage(limits, overview, painted),
     releaseOverview,

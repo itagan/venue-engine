@@ -475,6 +475,8 @@ CPU 计时覆盖向渲染器提交命令的工作。行纹理字节是缓存占�
 
 `createSceneViewer` 和 `createPixiViewer` 均可设置 `lod.chunkPaintBudgetMs`。通常默认 4 ms。文档达到 10000 席、使用 compact 和显式 `seatLabelPolicy: "settle"` 时默认 2 ms，直排默认每段至多 13 席。显式传入的正数预算和 `chunkSize` 分别优先。它限制渐进恢复时每帧用于构建详情的 CPU 时间，至少允许一个分块开始绘制。已经开始的绘制不会被打断，GPU 上传和整帧耗时可能更长。首帧仍优先恢复中心区域，后续帧仍受动态分块上限约束。
 
+compact + settle 将视口边缘的分块查询步长缩至 48 CSS 像素，仍为文字保留外边距。由概览动画进入详情时，默认数字样式可在动画期间准备共享字形，减少首次显示时的集中开销。自定义字体、文字格式化及自绘座位不执行这一步。评估时同时采样运动与恢复阶段的 `cpuFrameMs`，并检查连续横移时的纹理写入。
+
 先看 `detailMode`。如果处于详情模式而 `rowTextureBytes` 为零，按 `rowCacheSkippedReasons` 的计数定位原因。未出现的键视为零，单个分块只记录一个原因。
 
 | 原因 | 含义 |

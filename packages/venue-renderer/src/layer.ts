@@ -85,8 +85,8 @@ export function createLayer(
   showRowLabels = true,
   formatText?: TextFormatter,
   report: (error: unknown) => void = () => {},
+  overscan = compact ? 96 : 192,
 ) {
-  const overscan = compact ? 96 : 192;
   const raster = rowRaster(rowBytes, compact);
   const cache = new Map<
     string | symbol,
@@ -218,7 +218,7 @@ export function createLayer(
 
     // Numbered chunks already have a 40-unit margin for glyphs. At low
     // zoom a full extra quantization cell can cost several rows of uploads.
-    const inset = dense && detail && splitNumbers ? unitSize : 0;
+    const inset = compact && detail && splitNumbers ? unitSize : 0;
     // Precompute the padded rectangle once per draw, not per candidate.
     const left = visible.x + inset - 40 - margin;
     const top = visible.y + inset - 40 - margin;

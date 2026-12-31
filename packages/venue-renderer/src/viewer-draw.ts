@@ -118,6 +118,14 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
     (!!ctx.pitch || scale + 1e-8 >= ctx.lodDetailLabelMinScale);
   const drawKey = `${ctx.paletteVersion}|${ctx.contentRevision}|${overviewMode}|${detail}|${ctx.moving}|${ctx.deferNumbers}|${region}`;
   // Immediate focus/fit retains synchronous detail for callers applying a patch next frame.
+  if (
+    ctx.holdOverview &&
+    ctx.compact &&
+    ctx.deferNumbers &&
+    !ctx.renderHooks &&
+    scale >= ctx.lodDetailLabelMinScale * 0.65
+  )
+    cache.prepareDigits(theme);
   if (overviewMode) cache.restoringDetail = ctx.holdOverview;
   if (drawKey !== cache.lastDrawKey) {
     const detailStart = diagnostics ? performance.now() : 0;
