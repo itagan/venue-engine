@@ -1055,6 +1055,7 @@ try {
       ctx.drawImage(image, 0, 0);
       const pixels = ctx.getImageData(0, 0, 300, 300).data;
       let red = 0,
+        redTint = 0,
         blue = 0,
         green = 0,
         note = 0,
@@ -1062,6 +1063,7 @@ try {
         strikeInk = 0;
       for (let i = 0; i < pixels.length; i += 4) {
         if (pixels[i] > 180 && pixels[i + 1] < 90 && pixels[i + 2] < 90) red++;
+        if (pixels[i] - Math.max(pixels[i + 1], pixels[i + 2]) > 48) redTint++;
         if (pixels[i] < 90 && pixels[i + 1] < 90 && pixels[i + 2] > 180) blue++;
         if (pixels[i] < 45 && pixels[i + 1] > 120 && pixels[i + 2] < 115)
           green++;
@@ -1072,7 +1074,7 @@ try {
         if (pixels[i] < 95 && pixels[i + 1] < 110 && pixels[i + 2] < 125)
           strikeInk++;
       }
-      return { red, blue, green, note, pale, strikeInk };
+      return { red, redTint, blue, green, note, pale, strikeInk };
     }, shot.toString("base64"));
   };
   // Capture the real canvas sampling density, including the budget fallback.
@@ -1512,12 +1514,18 @@ try {
     );
     const ink = await countInk();
     assert.ok(ink.blue > 0, "editor seats must remain visible");
+    // At fit scale a bitmap digit can have only antialiased edges. Check
+    // red coverage there and require saturated red at twice the scale.
+    await page.evaluate(async () => {
+      window.testEditor.scale(2);
+      await window.__custom.waitRaf();
+    });
+    const zoomed = await countInk();
     await page.evaluate(() => window.testEditor.destroy());
-    assert.equal(
-      ink.red > 0,
-      showRowLabels,
-      JSON.stringify({ showRowLabels, ink }),
-    );
+    const detail = JSON.stringify({ showRowLabels, ink, zoomed });
+    assert.equal(ink.redTint > 0, showRowLabels, detail);
+    assert.ok(zoomed.blue > 0, detail);
+    assert.equal(zoomed.red > 0, showRowLabels, detail);
   }
 
   // Compact overview uses a separate spatial replay path from 2,000 seats.
