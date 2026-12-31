@@ -141,7 +141,20 @@ export function labelWriter(
       t.anchor.set(0.5);
       t.position.set(x, y);
       const width = t.width;
-      if (width > limit) t.scale.set(Math.max(1, limit) / width);
+      if (width > limit) {
+        const fit = Math.max(1, limit) / width;
+        // Width fitting can shrink even a tall strip below the fallback size.
+        if (
+          role === "title" &&
+          b.kind === "standing" &&
+          b.holes?.length &&
+          size * fit < 8
+        ) {
+          t.destroy();
+          return;
+        }
+        t.scale.set(fit);
+      }
       // Numeric BitmapText already shares Pixi's 100px glyph atlas. Bound
       // supersampling for free-form labels before fitting them to the seat.
       if (

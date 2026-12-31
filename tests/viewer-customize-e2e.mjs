@@ -1372,12 +1372,43 @@ try {
       kind: "table",
       position: { x: 0, y: 0, z: 0 },
     };
+    // Same 110 x 64 block as the narrow standing-area regression, in metres.
+    const ring = (r) =>
+      [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ].map(([x, z]) => ({ x: x * 5.5 * r, y: 0, z: z * 3.2 * r }));
+    const narrow = {
+      ...table,
+      kind: "standing",
+      id: "narrow",
+      capacity: 1,
+      width: 5.5,
+      depth: 3.2,
+      name: "Probe 极窄带孔站区测试",
+      outline: ring(0.5),
+      holes: [ring(0.26)],
+    };
     async function capture(profile, showTableLabels) {
       labels.clear();
       const v = createSceneViewer(
         {
           ...doc,
-          entities: [rows, stage, longTitle, table],
+          entities: [
+            rows,
+            stage,
+            longTitle,
+            table,
+            narrow,
+            {
+              ...narrow,
+              id: "solid",
+              holes: undefined,
+              name: "Probe 无孔站区测试文字",
+            },
+          ],
           seats: [seat],
           layers: undefined,
         },
@@ -1387,6 +1418,10 @@ try {
         await v.mount(host);
         await waitRaf();
         const canvas = host.querySelector("canvas");
+        // Only the holed block should omit the fitted text. The solid
+        // control retains legacy fitting regardless of platform font metrics.
+        if (!labels.delete("Probe 无孔站区测试文字 · 1"))
+          throw new Error("solid standing title missing");
         return { labels: Object.fromEntries(labels), width: canvas.width };
       } finally {
         v.destroy();
