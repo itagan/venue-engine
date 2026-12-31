@@ -52,7 +52,7 @@ export interface ViewerFrameContext {
   holdOverview: boolean;
   requestFrame(): void;
   hideNumbers: boolean;
-  pitch?: { show: number; hide: number };
+  pitch?: (shape: DrawShape, scale: number, fallback: number) => boolean;
   lodDetailLabelMinScale: number;
   lodOverlayLabelMinScale: number;
   lodRasterMaxScale: number;

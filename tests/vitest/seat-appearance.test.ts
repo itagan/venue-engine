@@ -1,8 +1,8 @@
+import { applyPlaceVisual } from "../../packages/venue-renderer/src/viewer-visual";
 import { describe, expect, it } from "vitest";
 import {
   seatFill,
   seatStrike,
-  applyPlaceVisual,
 } from "../../packages/venue-renderer/src/seat-appearance";
 
 describe("disabled seat appearance", () => {

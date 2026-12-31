@@ -5,7 +5,7 @@ import {
   type FormatRun,
   type TextFormatter,
 } from "./text";
-import { pitchVisible } from "./seat-pitch";
+
 import { createDetailBudget } from "./detail-budget";
 import { rowRaster, type RowCacheSkipReason } from "./row-raster";
 import type { Application, Container, Graphics } from "pixi.js";
@@ -138,7 +138,7 @@ export function createLayer(
       budgetMs = 4,
       diagnostics,
     }: {
-      pitch?: { show: number; hide: number };
+      pitch?: (shape: DrawShape, scale: number, fallback: number) => boolean;
       fallback?: number;
       incremental?: boolean;
       moving?: boolean;
@@ -302,8 +302,7 @@ export function createLayer(
       }
 
       const detail =
-        allowNumbers &&
-        (!pitch || pitchVisible(o, view.scale.x, pitch, fallback));
+        allowNumbers && (!pitch || pitch(o, view.scale.x, fallback));
       if (diagnostics && detail && o.list.length) diagnostics.eligible = true;
       const clip =
         !o.chunk &&

@@ -77,10 +77,10 @@ import { createViewerPointerEvents } from "./viewer-hover";
 import { createViewerEvents } from "./viewer-events";
 export { createSeatOverlaySync } from "./viewer-events";
 import { groupRoutesByFloor, projectViewerLabels } from "./viewer-labels";
-import { resolvePitch, indexPitch } from "./seat-pitch";
+import { resolvePitch, indexPitch, pitchVisible } from "./seat-pitch";
 import { seatLabelMotion, paintBudget } from "./viewer-motion";
 import { renderViewerFrame, type ViewerDiagnosticsState } from "./viewer-draw";
-import { applyPlaceVisual } from "./seat-appearance";
+import { applyPlaceVisual } from "./viewer-visual";
 import type { DrawShape, Palette } from "./shape";
 import {
   mergeViewerTheme,
@@ -194,7 +194,13 @@ export function createPixiViewer(
   const chunkPaintBudgetMs = paintBudget(
     options.lod?.chunkPaintBudgetMs ?? (dense ? 2 : 4),
   );
-  const pitch = resolvePitch(options.lod?.seatLabelPitch);
+  // Only Viewer projects local seat pitch. Keep its indexing and hysteresis
+  // out of the shared layer consumed by both editor entry points.
+  const thresholds = resolvePitch(options.lod?.seatLabelPitch);
+  const pitch =
+    thresholds &&
+    ((shape: DrawShape, scale: number, fallback: number) =>
+      pitchVisible(shape, scale, thresholds, fallback));
   if (pitch)
     for (const shapes of floors.values())
       for (const shape of shapes) indexPitch(shape.list, model.getSeat);
