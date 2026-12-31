@@ -1,0 +1,204 @@
+// Run against built SDK workspaces. No application dependencies or pixel readbacks
+// in the timing loop. tests/viewer-transition.mjs independently checks actual ink.
+import assert from "node:assert/strict";
+import { resolve } from "node:path";
+import { buildSync } from "esbuild";
+import { chromium } from "playwright";
+
+const root = resolve(process.env.VENUE_PROJECT ?? ".");
+const rounds = Number(process.env.ROUNDS ?? 3);
+const sizes = (process.env.SIZES ?? "500,2000,10000,60000,100000")
+  .split(",")
+  .map(Number);
+const software = process.env.SWIFT === "1";
+const script = buildSync({
+  stdin: {
+    resolveDir: root,
+    contents: `
+ import {block} from "@itagan/venue-engine/layout";
+ import {toVenueDocument} from "@itagan/venue-engine";
+ import {createSceneViewer} from "@itagan/venue-engine/profiles";
+ window.sdk={block,toVenueDocument,createSceneViewer};`,
+  },
+  bundle: true,
+  write: false,
+  logLevel: "error",
+}).outputFiles[0].text;
+const browser = await chromium.launch({
+  channel: "chrome",
+  args: software
+    ? [
+        "--use-gl=angle",
+        "--use-angle=swiftshader",
+        "--enable-unsafe-swiftshader",
+      ]
+    : [],
+});
+try {
+  for (const n of sizes)
+    for (let trial = 0; trial < rounds; trial++) {
+      const page = await browser.newPage({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+        hasTouch: true,
+        isMobile: true,
+      });
+      await page.setContent(
+        '<style>body{margin:0}</style><main style="width:390px;height:620px"></main>',
+      );
+      await page.addScriptTag({ content: script });
+      const result = await page.evaluate(async (n) => {
+        const { block, toVenueDocument, createSceneViewer } = window.sdk;
+        const cols = Math.ceil(Math.sqrt(n / 500));
+        const blocks = Array.from({ length: Math.ceil(n / 500) }, (_, i) =>
+          block(
+            "rows",
+            "B" + i,
+            (i % cols) * 580 + 300,
+            Math.floor(i / cols) * 520 + 260,
+            "a",
+            {
+              id: "b" + i,
+              rows: 20,
+              cols: 25,
+              step: 22,
+              gap: 20,
+              seatNamespace: "ns" + i,
+            },
+          ),
+        );
+        const doc = toVenueDocument({
+          version: 1,
+          id: "bench",
+          name: "Benchmark",
+          metersPerUnit: 0.05,
+          bands: [{ id: "a", name: "A", color: "#3b82f6" }],
+          areas: [{ id: "f1", name: "F1", elevation: 0, blocks }],
+        });
+        const viewer = createSceneViewer(doc, {
+          profile: "compact",
+          maxResolution: 2,
+          diagnostics: true,
+          lod: {
+            seatLabelPolicy: "settle",
+            deferDetailDuringTransition: true,
+            detailLabelMinScale: 1.65,
+          },
+        });
+        const frame = () =>
+          new Promise((resolve) => requestAnimationFrame(resolve));
+        try {
+          await viewer.mount(document.querySelector("main"));
+          viewer.fit({ padding: 12 });
+          await new Promise((resolve) => setTimeout(resolve, 150));
+          const gl = document.querySelector("canvas").getContext("webgl2");
+          const ext = gl?.getExtension("WEBGL_debug_renderer_info");
+          const renderer = ext
+            ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)
+            : "unknown";
+          let last = await frame(),
+            end,
+            settle,
+            visible,
+            complete;
+          const frames = [];
+          const stop = viewer.onSettle(() => {
+            if (
+              end !== undefined &&
+              !viewer.getRenderDiagnostics().pendingChunks
+            )
+              settle ??= performance.now() - end;
+          });
+          viewer.focusSeat(doc.seats[Math.floor(doc.seats.length / 2)].id, {
+            minScale: 1.75,
+            durationMs: 260,
+            onComplete: () => {
+              end = performance.now();
+            },
+          });
+          for (let i = 0; i < 180; i++) {
+            const t = await frame();
+            const d = viewer.getRenderDiagnostics();
+            if (
+              !Number.isFinite(d.cpuFrameMs) ||
+              !Number.isFinite(d.cpuDetailMs)
+            )
+              throw new Error("Missing CPU diagnostics");
+            frames.push([
+              end === undefined ? "animation" : "recovery",
+              t - last,
+              d.cpuFrameMs,
+              d.cpuDetailMs,
+              d.paintedSeats,
+              d.pendingChunks,
+              d.rowTextureBytes,
+              d.seatLabels,
+              d.detailMode,
+              d.rowTextureWrites,
+            ]);
+            last = t;
+            if (end !== undefined && d.seatLabels === "visible") {
+              visible ??= performance.now() - end;
+              if (!d.pendingChunks) complete ??= performance.now() - end;
+              if (
+                complete !== undefined &&
+                settle !== undefined &&
+                performance.now() - end > settle + 100
+              )
+                break;
+            }
+          }
+          stop();
+          const scale = viewer.getViewportMetrics().scale;
+          const rail = [];
+          const options = {
+            anchor: "viewport-left",
+            floorId: viewer.floorId,
+            seatPitchMeters: 1,
+            minHeight: 14,
+            maxHeight: 48,
+            minGapPx: 2,
+          };
+          for (const mode of ["fixed", "pan"])
+            for (let i = 0; i < 12; i++) {
+              if (mode === "pan") {
+                viewer.panBy(i < 6 ? 4 : -4, 2);
+                await frame();
+              }
+              const start = performance.now(),
+                items = viewer.projectRowRail(options);
+              rail.push([mode, performance.now() - start, items.length]);
+            }
+          const distribution = frames.map((f) => f[1]).sort((a, b) => a - b);
+          const percentile = (q) =>
+            distribution[Math.ceil(q * distribution.length) - 1];
+          return {
+            renderer,
+            scale,
+            settle,
+            visible,
+            complete,
+            p95: percentile(0.95),
+            p99: percentile(0.99),
+            long: distribution.filter((t) => t > 50).length,
+            frames,
+            rail,
+          };
+        } finally {
+          viewer.destroy();
+        }
+      }, n);
+      await page.close();
+      assert.ok(
+        Number.isFinite(result.complete) &&
+          Number.isFinite(result.settle) &&
+          result.scale >= 1.65,
+      );
+      assert.ok(result.frames.every((f) => f[6] <= 12 * 1024 * 1024));
+      console.log(
+        JSON.stringify({ n, trial, chrome: browser.version(), ...result }),
+      );
+    }
+} finally {
+  await browser.close();
+}
