@@ -53,10 +53,19 @@ it("preserves legacy plans and detaches document features across projection path
   expect(toVenueDocument(p)).not.toHaveProperty("features");
   const editor = createEditor(p),
     projection = createEditorProjection(editor);
+  const original = projection.document;
   const f = zone();
   editor.setFeature(f.id, f);
   const saved = projection.document;
   expect(saved.features).toEqual([f]);
+  expect(saved.seats).toBe(original.seats);
+  expect(saved.entities).toBe(original.entities);
+  expect(Object.isFrozen(saved.features![0].style)).toBe(true);
+  editor.undo();
+  expect(projection.document).not.toHaveProperty("features");
+  expect(projection.document.seats).toBe(original.seats);
+  editor.redo();
+  expect(projection.document.seats).toBe(original.seats);
   f.position.x = 23;
   expect(saved.features![0].position.x).toBe(0);
   editor.edit(() => {
@@ -64,6 +73,8 @@ it("preserves legacy plans and detaches document features across projection path
     editor.area.value.blocks[0].x += 1;
   });
   expect(projection.document.features![0].position.x).toBe(3);
+  expect(projection.document.seats).not.toBe(original.seats);
+  expect(projection.document).toEqual(toVenueDocument(editor.plan.value));
   const first = toVenueDocument(editor.plan.value, editor.geometryRevision);
   editor.edit(() => {
     editor.area.value.blocks[0].x += 2;
@@ -201,4 +212,31 @@ it("merges feature styles over role defaults with CSS pixel dashes at any zoom",
       ),
     ).toThrow();
   }
+});
+
+it("retains seat geometry only for feature-only previews and handles rollback", () => {
+  const ed = createEditor(plan());
+  const view = createEditorProjection(ed);
+  const base = view.document;
+  const tool = createFeatureTool(ed, {
+    mode: "draw",
+    create: () => ({ id: "z", role: "zone", name: "Z" }),
+  });
+  tool.start({ x: 0, z: 0 });
+  for (const x of [1, 2, 3]) {
+    tool.move({ x, z: 2 });
+    expect(view.document.seats).toBe(base.seats);
+    expect(view.document.features![0].width).toBe(x);
+  }
+  tool.cancel();
+  expect(view.document).toEqual(base);
+  expect(view.document.seats).toBe(base.seats);
+  ed.setFeature("z", zone());
+  ed.edit(() => {
+    ed.area.value.blocks[0].x += 40;
+  });
+  expect(view.document).toEqual(toVenueDocument(ed.exportPlan()));
+  expect(view.document.seats).not.toBe(base.seats);
+  view.dispose();
+  ed.destroy();
 });

@@ -1,6 +1,7 @@
 import { clone, type Editor, type EditorChangeSet } from "@itagan/venue-core";
 import {
   VenueError,
+  sameValue,
   toVenueDocument,
   seatId,
   rowCount,
@@ -70,7 +71,13 @@ function build(plan: Plan) {
  * current document. Recreate for imports, structural changes or lost provenance.
  * Documents are recursively frozen. Clone before mutating. */
 export function createPlanProjection(input: Plan) {
-  return ownProjection(snapshot(input), snapshot);
+  const owned = ownProjection(snapshot(input), snapshot);
+  return {
+    get document() {
+      return owned.document;
+    },
+    replace: owned.replace,
+  };
 }
 
 function ownProjection(
@@ -166,6 +173,29 @@ function ownProjection(
       return state.doc;
     },
     replace,
+    // A preview may include reverted edits. Verify against the last projected
+    // Plan, not the transaction label or just the most recent change set.
+    refreshFeatures(next: Plan) {
+      if (
+        (!next.features && !plan.features) ||
+        !sameValue(
+          { ...plan, features: undefined },
+          { ...next, features: undefined },
+        )
+      )
+        return false;
+      // Use the regular validator and snapshot with only floor metadata.
+      const { features } = toVenueDocument({
+        ...next,
+        areas: next.areas.map((a) => ({ ...a, blocks: [] })),
+      });
+      const doc = { ...state.doc };
+      if (features) doc.features = freeze(features);
+      else delete doc.features;
+      plan.features = next.features;
+      state.doc = Object.freeze(doc);
+      return true;
+    },
   };
 }
 
@@ -179,9 +209,11 @@ export function createEditorProjection(
 ) {
   function rebuild() {
     // Export uses the editor's serialization contract, including reactive hosts.
-    return ownProjection(editor.exportPlan(), clone);
+    const plan = editor.exportPlan();
+    if (projection.refreshFeatures(plan)) return projection;
+    return ownProjection(plan, clone);
   }
-  let projection = rebuild();
+  let projection = ownProjection(editor.exportPlan(), clone);
   let observed = editor.lastChange;
   let applied = observed;
   let preview = observed?.source === "preview";

@@ -126,6 +126,17 @@ export async function checkFeatures(page) {
   );
   await wait();
   assert.deepEqual(await pixels(), { red: 0, blue: 0 });
+  // Edits while hidden must appear on the next reveal, including deletion.
+  await page.evaluate(() => window.fixture.ed.setFeature("other", null));
+  await wait();
+  await page.evaluate(() =>
+    window.fixture.view.setLayerVisible("features", true),
+  );
+  await wait();
+  assert.deepEqual(await pixels(), { red: colors.red, blue: 0 });
+  await page.evaluate(() => window.fixture.ed.undo());
+  await wait();
+  assert.deepEqual(await pixels(), colors);
   await page.evaluate(async () => {
     const { ed, view, toVenueDocument } = window.fixture;
     view.destroy();

@@ -89,6 +89,7 @@ export function createScene(
   const { shapes, preview, chosen, plan } = ed;
   const features = new Graphics();
   features.eventMode = "none";
+  features.visible = false;
   let featureKey = "";
   const layer = new Container(),
     overlay = new Graphics();
@@ -424,18 +425,23 @@ export function createScene(
         .fill({ color: "#008876", alpha: 0.1 })
         .stroke({ width: 1.5 / view.scale.x, color: "#076e66" });
     }
-    const key = ed.area.value.id + "|" + view.scale.x + "|" + themeVersion;
-    if (key !== featureKey) {
-      drawSpatialFeatures(
-        features,
-        plan.value.features,
-        ed.area.value.id,
-        true,
-        plan.value.metersPerUnit,
-        view.scale.x,
-        theme,
-      );
-      featureKey = key;
+    if (
+      features.renderable &&
+      (features.visible || plan.value.features?.length)
+    ) {
+      const key = ed.area.value.id + "|" + view.scale.x + "|" + themeVersion;
+      if (key !== featureKey) {
+        drawSpatialFeatures(
+          features,
+          plan.value.features,
+          ed.area.value.id,
+          true,
+          plan.value.metersPerUnit,
+          view.scale.x,
+          theme,
+        );
+        featureKey = key;
+      }
     }
     layers.draw(ed.area.value.id, app.screen);
     app.render();
