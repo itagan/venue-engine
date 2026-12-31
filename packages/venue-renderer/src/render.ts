@@ -27,7 +27,7 @@ import {
 function caption(points: PointXY[], height: number, holes?: PointXY[][]) {
   const rings = [points, ...(holes ?? [])];
   for (const pad of holes?.length ? [11, 7] : [0]) {
-    let best = { x: 0, y: 0, w: 0, size: pad === 7 ? 8 : 14 },
+    const best = { x: 0, y: 0, w: 0, size: pad === 7 ? 8 : 14 },
       score = 0;
     for (let i = -8; i <= 8; i++) {
       const y = (height * i) / 20;
