@@ -54,7 +54,7 @@ H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 crea
 
 ### 多边形内孔
 
-`stage`、`standing` 和 `boundary` 可在 `polygon` 内声明 `holes`。内外环都以区块中心为原点，横纵坐标分别按宽、高归一化。每个环至少提供三个有限坐标点。请提供完全在外环内、互不相交的简单内环。输入校验检查结构和坐标，不修复拓扑。
+`stage`、`standing` 和 `boundary` 可在 `polygon` 内声明 `holes`。内外环都以区块中心为原点，横纵坐标分别按宽、高归一化。每个环至少提供三个有限坐标点。请提供完全在外环内、互不相交的简单内环。输入校验检查结构和坐标，不修复拓扑。举例来说，宽 200、高 100 的区块中，归一化点 (0.25, -0.25) 对应旋转前的局部偏移 (50, -25)。带孔站区在放置标题时会检查整条文字带，空间不足时缩小字号，仍无法容纳时隐藏标题。
 
 ```ts
 const ring = (r: number) => [
@@ -569,7 +569,7 @@ scene.toolkit.register("zone", createFeatureTool(ed, {
 scene.toolkit.activate("zone");
 ```
 
-按下并拖动创建矩形。宿主可从列表选定目标，将上例工具选项换成 `{ mode: "move", id }` 或 `{ mode: "resize", id }` 并分别注册、激活。缩放固定对角点。一次拖动对应一次撤销，取消操作回滚预览。用 `ed.setFeature(id, value)` 写入除 id 外的完整要素，用 `ed.setFeature(id, null)` 删除。锁定项拒绝修改。工具选择、控件和业务含义由宿主提供。
+按下并拖动创建矩形。宿主可从列表选定目标，将上例工具选项换成 `{ mode: "move", id }` 或 `{ mode: "resize", id }` 并分别注册、激活。缩放固定对角点。一次拖动对应一次撤销，取消操作回滚预览。用 `ed.setFeature(id, value)` 写入除 id 外的完整要素，用 `ed.setFeature(id, null)` 删除。锁定项只允许单独解锁。以当前完整要素 f 调用 `ed.setFeature(f.id, { ...f, locked: false })`，其余字段需保持原值。解锁可撤销，移动、改样式或删除请在解锁后另行执行。工具选择、控件和业务含义由宿主提供。
 
 编辑场景和二维 Viewer 都按内置默认值、主题 `features[role]`、单项 `style` 的顺序逐字段覆盖。`edgeOnly` 只绘制轮廓。线宽、虚线和间隔采用 CSS 像素。可用 `setLayerVisible("features", false)` 隐藏整层。
 

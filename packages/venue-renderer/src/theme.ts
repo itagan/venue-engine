@@ -20,6 +20,8 @@ export interface ViewerTheme {
   tableStroke?: string;
   /** Automatic row labels only. Defaults to #536c70. */
   rowLabelColor?: string;
+  /** Hide the built-in table name when another layer supplies it. */
+  showTableLabels?: boolean;
   tableLabelColor?: string;
   standingLabelColor?: string;
   noteFill?: string;

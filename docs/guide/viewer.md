@@ -565,3 +565,9 @@ SDK 为世界层 `registerLayer` 的 `draw(layer, frame)` 提供 `frame.metersPe
 ### 座号恢复诊断
 
 compact 内置独立座号在中心优先恢复时按每批约 80 席控制新增工作量。已有缓存不计入，首块即使超过预算也会完整处理。自定义绘制或显式大块可能增加峰值。开启 `diagnostics` 后，结合 `paintedSeats`、`paintedChunks`、`pendingChunks`、`rowTextureWrites`、`cpuFrameMs` 和 `rowTextureBytes` 判断瓶颈。更小的块可能从矢量回退转为使用行缓存，降低重复绘制的 CPU 峰值，同时可能增加纹理占用或恢复帧数。纹理字节数只估算 SDK 缓存，最终帧时和 GPU 内存需在目标设备测量。
+
+## 自绘桌名与文字清晰度
+
+宿主通过世界坐标图层绘制桌名时，可设置 `theme: { showTableLabels: false }` 关闭内置桌名。默认保留桌名，桌形和座号独立显示。紧凑模式的短桌名沿用标题精度策略。长文本仍受可用宽度和纹理预算限制。
+
+紧凑模式下符合缓存条件的标准直排会减少上下透明留白。复杂排标和备注保留原有留白。数字预热时机保持不变。需要调整排标距离时使用 `theme.text.rowLabel.offset`。

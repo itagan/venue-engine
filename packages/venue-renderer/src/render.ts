@@ -21,31 +21,55 @@ import {
   type ViewerRenderHooks,
   type ViewerTheme,
 } from "./theme";
-// Pick a wide interior span so the caption stays inside sloped or concave edges.
+// Sweep horizontal strips in block-local units. Each edge blocks its entire
+// projection across the caption height, even when a small hole lies above
+// or below the center line. A zero-height strip keeps legacy point anchors.
 function caption(points: PointXY[], height: number, holes?: PointXY[][]) {
   const rings = [points, ...(holes ?? [])];
-  let best = { x: 0, y: 0, w: 0 },
-    score = 0;
-  for (let i = -8; i <= 8; i++) {
-    const y = (height * i) / 20;
-    const intersections: number[] = [];
-    for (const points of rings)
-      points.forEach((a, j) => {
-        const b = points[(j + 1) % points.length];
-        if (a.y > y !== b.y > y)
-          intersections.push(a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y));
-      });
-    intersections.sort((a, b) => a - b);
-    for (let j = 1; j < intersections.length; j += 2) {
-      const w = intersections[j] - intersections[j - 1];
-      const rating = w * (1 - Math.abs(i) * 0.08);
-      if (rating > score) {
-        score = rating;
-        best = { x: intersections[j] - w / 2, y, w };
+  for (const pad of holes?.length ? [11, 7] : [0]) {
+    let best = { x: 0, y: 0, w: 0, size: pad === 7 ? 8 : 14 },
+      score = 0;
+    for (let i = -8; i <= 8; i++) {
+      const y = (height * i) / 20;
+      const edges: [number, number, boolean][] = [];
+      for (const ring of rings)
+        ring.forEach((a, j) => {
+          const b = ring[(j + 1) % ring.length];
+          const crosses = a.y > y !== b.y > y;
+          if (
+            !crosses &&
+            (!pad ||
+              Math.min(a.y, b.y) > y + pad ||
+              Math.max(a.y, b.y) < y - pad)
+          )
+            return;
+          const at = (v: number) =>
+            a.x +
+            (b.x - a.x) * Math.max(0, Math.min(1, (v - a.y) / (b.y - a.y)));
+          const x1 = a.y === b.y ? a.x : at(y - pad),
+            x2 = a.y === b.y ? b.x : at(y + pad);
+          edges.push([Math.min(x1, x2), Math.max(x1, x2), crosses]);
+        });
+      edges.sort((a, b) => a[0] - b[0]);
+      let inside = false,
+        right = -Infinity;
+      for (const [start, end, crosses] of edges) {
+        if (inside && start > right) {
+          const w = start - right;
+          const rating = w * (1 - Math.abs(i) * 0.08);
+          if (rating > score) {
+            score = rating;
+            best.x = right + w / 2;
+            best.y = y;
+            best.w = w;
+          }
+        }
+        if (crosses) inside = !inside;
+        right = Math.max(right, end);
       }
     }
+    if (!pad || best.w >= 14) return best;
   }
-  return best;
 }
 export function seatPath(
   g: Graphics,
@@ -349,20 +373,23 @@ export function paintShape(
     if (pts) g.poly(pts).stroke(strokeStyle);
     else g.stroke(strokeStyle);
     if (pts && holes) for (const h of holes) g.poly(h).stroke(strokeStyle);
-    const pos = pts ? caption(pts, b.h, holes) : { x: 0, y: 0, w: b.w };
-    label(
-      b.capacity === undefined
-        ? b.name
-        : labels?.standingCapacity
-          ? labels.standingCapacity(b.name, b.capacity)
-          : b.name + " · " + b.capacity,
-      pos.x,
-      pos.y,
-      theme?.standingLabelColor ?? "#203636",
-      14,
-      pos.w * 0.76,
-      "title",
-    );
+    const pos = pts
+      ? caption(pts, b.h, holes)
+      : { x: 0, y: 0, w: b.w, size: 14 };
+    if (pos)
+      label(
+        b.capacity === undefined
+          ? b.name
+          : labels?.standingCapacity
+            ? labels.standingCapacity(b.name, b.capacity)
+            : b.name + " · " + b.capacity,
+        pos.x,
+        pos.y,
+        theme?.standingLabelColor ?? "#203636",
+        pos.size,
+        pos.w * 0.76,
+        "title",
+      );
   } else if (b.kind === "text") {
     g.roundRect(x, y, b.w, b.h, 4)
       .fill({ color: b.color, alpha: 0.07 })
@@ -387,14 +414,16 @@ export function paintShape(
     const occupied =
       b.parts?.length &&
       list.some((s) => Math.abs(s.y) < 14 && Math.abs(s.x) < b.w / 2);
-    label(
-      b.name,
-      0,
-      occupied ? y - 10 : 0,
-      theme?.tableLabelColor ?? "#284944",
-      12,
-      b.w - 6,
-    );
+    if (theme?.showTableLabels !== false)
+      label(
+        b.name,
+        0,
+        occupied ? y - 10 : 0,
+        theme?.tableLabelColor ?? "#284944",
+        12,
+        b.w - 6,
+        "title",
+      );
   }
   if (!list.length && b.kind === "rows") {
     g.rect(-11, -11, 22, 22).stroke({ width: 1, color: "#95aca8" });

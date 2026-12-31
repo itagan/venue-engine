@@ -1091,7 +1091,7 @@ try {
     const samples = [];
     proto.fillText = function (text, ...args) {
       const { a, b } = this.getTransform();
-      if (["Q", "K", "A8", "伴"].includes(text))
+      if (["Q", "K", "A8", "H5-001", "伴"].includes(text))
         samples.push([text, Math.hypot(a, b)]);
       return original.call(this, text, ...args);
     };
@@ -1111,7 +1111,7 @@ try {
               autoRow: "Q",
               companion: companion && i === 1,
               rowLabel: !companion && !budget && i === 1 ? "K" : "Q",
-              seatLabel: i === 1 ? "A8" : String(i),
+              seatLabel: i === 1 ? "A8" : i === 2 ? "H5-001" : String(i),
               position: { x: i - 1, y: 0, z: 0 },
             }));
             const v = createSceneViewer(
@@ -1171,7 +1171,7 @@ try {
       continue;
     }
     if (!budget)
-      for (const label of ["K", "A8"])
+      for (const label of ["K", "A8", "H5-001"])
         assert.ok(
           samples.some(([text, scale]) => text === label && scale === 4),
         );
@@ -1365,16 +1365,23 @@ try {
       rowLabel: "Probe row",
       customRowLabel: true,
     };
-    async function capture(profile) {
+    const table = {
+      ...stage,
+      id: "table-probe",
+      name: "Probe table",
+      kind: "table",
+      position: { x: 0, y: 0, z: 0 },
+    };
+    async function capture(profile, showTableLabels) {
       labels.clear();
       const v = createSceneViewer(
         {
           ...doc,
-          entities: [rows, stage, longTitle],
+          entities: [rows, stage, longTitle, table],
           seats: [seat],
           layers: undefined,
         },
-        { profile, maxResolution: 1 },
+        { profile, maxResolution: 1, theme: { showTableLabels } },
       );
       try {
         await v.mount(host);
@@ -1387,6 +1394,7 @@ try {
     }
     try {
       return {
+        hidden: (await capture("compact", false)).labels["Probe table"] ?? null,
         compact: await capture("compact"),
         balanced: await capture("balanced"),
       };
@@ -1395,9 +1403,11 @@ try {
     }
   });
   assert.deepEqual(titleDensities, {
+    hidden: null,
     compact: {
       labels: {
         "Probe stage": 3,
+        "Probe table": 3,
         "Probe section": 3,
         "Probe row": 4,
         ["Probe " + "wide title ".repeat(8)]: 2,
@@ -1407,6 +1417,7 @@ try {
     balanced: {
       labels: {
         "Probe stage": 2,
+        "Probe table": 2,
         "Probe section": 3,
         "Probe row": 4,
         ["Probe " + "wide title ".repeat(8)]: 2,

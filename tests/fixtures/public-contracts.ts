@@ -49,6 +49,7 @@ editor.setFeature("f", {
 const renderSample: ViewerRenderDiagnostics | undefined = createPixiViewer(
   doc,
   {
+    theme: { showTableLabels: false },
     diagnostics: true,
     lod: { seatLabelPitch: { showPx: 20, hidePx: 16 } },
   },

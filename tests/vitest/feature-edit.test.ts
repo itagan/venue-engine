@@ -126,6 +126,24 @@ it("rejects duplicates, dangling floors and unsafe styles in Plan and Viewer", (
   expect(ed.plan.value.features).toBeUndefined();
   ed.setFeature("z", { ...zone(), locked: true });
   expect(() => ed.setFeature("z", null)).toThrow();
+  const unlocked = { ...zone(), locked: false };
+  for (const extra of [
+    { width: 10 },
+    { floorId: "g" },
+    { style: { dashed: true } },
+    { rotation: 30 },
+  ]) {
+    expect(() => ed.setFeature("z", { ...unlocked, ...extra })).toThrow(
+      /已锁定/,
+    );
+  }
+  ed.setFeature("z", unlocked);
+  expect(ed.plan.value.features![0].locked).toBe(false);
+  ed.undo();
+  expect(ed.plan.value.features![0].locked).toBe(true);
+  ed.redo();
+  ed.setFeature("z", null);
+  expect(ed.plan.value.features).toEqual([]);
 });
 it("draws, moves and resizes with one undo per gesture, including rotated axes and cancellation", () => {
   const ed = createEditor(plan());

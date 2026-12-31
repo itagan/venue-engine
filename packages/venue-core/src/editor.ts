@@ -22,6 +22,7 @@ import {
   capacity,
   VenueError,
   checkPlanInputs,
+  sameValue,
   type Layout,
   type Kind,
   type Plan,
@@ -711,12 +712,20 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
       editHost(() => {
         const list = plan.value.features ?? [];
         const i = list.findIndex((f) => f.id === id);
-        if (list[i]?.locked) throw new VenueError("CONFLICT", "空间要素已锁定");
-        if (value === null) {
+        const next = value === null ? null : { ...clone(value), id };
+        // Unlock is an isolated history operation. Reject a simultaneous
+        // change of geometry, style, ownership or any other saved field.
+        if (
+          list[i]?.locked &&
+          (next?.locked !== false ||
+            !sameValue({ ...list[i], locked: false }, next))
+        )
+          throw new VenueError("CONFLICT", "空间要素已锁定");
+        if (next === null) {
           if (i >= 0) list.splice(i, 1);
           return;
         }
-        list[i < 0 ? list.length : i] = { ...clone(value), id };
+        list[i < 0 ? list.length : i] = next;
         plan.value.features = list;
       });
     },
