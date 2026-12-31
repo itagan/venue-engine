@@ -140,6 +140,10 @@ export interface SpatialFeatureStyle {
 }
 
 export interface VenueSpatialFeature {
+  /** Simple unclosed polygon in world metres, already rotated like VenueEntity.outline. */
+  outline?: Position3[];
+  /** Include the name in projected feature labels (default true). */
+  showLabel?: boolean;
   style?: SpatialFeatureStyle;
   id: string;
   floorId: string;

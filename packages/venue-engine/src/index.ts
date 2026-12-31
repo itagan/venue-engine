@@ -67,3 +67,4 @@ export {
   validateVenueDocument,
   type SeatQueryFilter,
 } from "@itagan/venue-model/viewer";
+export { getSeatPitchStats, type SeatPitchStats } from "./seat-pitch";

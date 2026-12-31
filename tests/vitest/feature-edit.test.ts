@@ -1,3 +1,4 @@
+import { extractRoutingLayout } from "../../packages/venue-engine/src/routing";
 import { expect, it } from "vitest";
 import {
   block,
@@ -12,7 +13,9 @@ import {
   createEditorProjection,
   createPlanProjection,
   createFeatureTool,
+  featurePolygon,
 } from "../../packages/venue-engine/src/core";
+import { hitSpatialFeature } from "../../packages/venue-renderer/src/viewer-space";
 import { drawSpatialFeatures } from "../../packages/venue-renderer/src/spatial-layer";
 import { drawDashedPolygon } from "../../packages/venue-renderer/src/dashes";
 import type { Graphics } from "pixi.js";
@@ -257,4 +260,120 @@ it("retains seat geometry only for feature-only previews and handles rollback", 
   expect(view.document.seats).not.toBe(base.seats);
   view.dispose();
   ed.destroy();
+});
+
+const path = [
+  { x: 0, z: 0 },
+  { x: 4, z: 0 },
+  { x: 4, z: 1 },
+  { x: 1, z: 1 },
+  { x: 1, z: 3 },
+  { x: 0, z: 3 },
+];
+it("uses world vertices for concave fill, edge-only picking and serialization", () => {
+  const poly = featurePolygon(path, 0, 90)!;
+  expect(poly.width).toBeCloseTo(3);
+  expect(poly.depth).toBeCloseTo(4);
+  const f = {
+    ...zone(),
+    ...poly,
+    style: { fillAlpha: 0, dashed: true },
+    showLabel: false,
+  };
+  const doc = toVenueDocument({ ...plan(), features: [f] });
+  expect(JSON.parse(JSON.stringify(doc.features))).toEqual([f]);
+  expect(doc.features![0].outline).not.toBe(f.outline);
+  const hit = (x: number, y: number) =>
+    hitSpatialFeature([f], "f", { x, y }, 0.5)?.featureId;
+  expect(hit(1, 4)).toBe("z");
+  expect(hit(5, 4)).toBeUndefined();
+  expect(hit(2, 3)).toBe("z");
+  const edge = { ...f, edgeOnly: true };
+  expect(hitSpatialFeature([edge], "f", { x: 0.5, y: 2 }, 1)).toBeUndefined();
+  expect(hitSpatialFeature([edge], "f", { x: 1, y: 2 }, 1)?.featureId).toBe(
+    "z",
+  );
+  expect(hitSpatialFeature([edge], "g", { x: 1, y: 2 }, 1)).toBeUndefined();
+});
+it("rejects invalid rings on both plan and standalone document paths", () => {
+  for (const points of [
+    [],
+    path.slice(0, 2),
+    [path[0], path[2], path[1], path[5]],
+    [...path, path[0]],
+    [...path, { x: NaN, z: 2 }],
+  ]) {
+    expect(featurePolygon(points)).toBeUndefined();
+    const features = [
+      { ...zone(), outline: points.map((p) => ({ ...p, y: 0 })) },
+    ];
+    expect(() => toVenueDocument({ ...plan(), features })).toThrow();
+    expect(
+      validateVenueDocument({ ...toVenueDocument(plan()), features }),
+    ).toContain("空间要素");
+  }
+});
+it("drags only a picked vertex, rolls back a crossing, and honors locks", () => {
+  const ed = createEditor(plan());
+  ed.setFeature("z", { ...zone(), ...featurePolygon(path)! });
+  const tool = createFeatureTool(ed, { mode: "vertex", id: "z" });
+  const read = () => ed.plan.value.features![0];
+  const before = read();
+  expect(tool.handles()).toEqual(before.outline);
+  tool.start({ x: 0, z: 0 });
+  tool.move({ x: -1, z: 0 });
+  expect(read().width).toBe(5);
+  tool.end({ x: 5, z: 2 });
+  expect(read()).toEqual(before);
+  tool.start({ x: 2, z: 2 });
+  tool.end({ x: 10, z: 10 });
+  expect(read()).toEqual(before);
+  tool.start(path[0]);
+  tool.end({ x: -1, z: 0 });
+  expect(read().outline![0].x).toBe(-1);
+  expect(read().outline!.slice(1)).toEqual(before.outline!.slice(1));
+  ed.undo();
+  expect(read()).toEqual(before);
+  ed.redo();
+  expect(read().position.x).toBe(1.5);
+  ed.setFeature("z", { ...read(), locked: true });
+  expect(tool.handles()).toBeUndefined();
+  tool.start({ x: -1, z: 0 });
+  tool.end({ x: -5, z: 0 });
+  expect(read().width).toBe(5);
+  ed.destroy();
+});
+it("moves and resizes rotated outlines without shifting the opposite corner", () => {
+  const ed = createEditor(plan());
+  ed.setFeature("z", { ...zone(), ...featurePolygon(path, 2, 90)! });
+  const read = () => ed.plan.value.features![0];
+  const move = createFeatureTool(ed, { mode: "move", id: "z" });
+  move.start(path[0]);
+  move.end({ x: 1, z: 1 });
+  expect(read().outline![0]).toEqual({ x: 1, y: 2, z: 1 });
+  const resize = createFeatureTool(ed, { mode: "resize", id: "z" });
+  resize.start({ x: 5, z: 4 });
+  resize.end({ x: 9, z: 7 });
+  expect(read().width).toBeCloseTo(6);
+  expect(read().depth).toBeCloseTo(8);
+  expect(read().outline![0].x).toBeCloseTo(1);
+  expect(read().outline![0].z).toBeCloseTo(1);
+  expect(read().outline![1].x).toBeCloseTo(9);
+  ed.undo();
+  expect(read().outline![1].x).toBe(5);
+  ed.destroy();
+});
+
+it("retains concave outlines for routing obstacles and corridors", () => {
+  const feature = { ...zone(), ...featurePolygon(path)! };
+  const doc = toVenueDocument({
+    ...plan(),
+    features: [
+      { ...feature, role: "obstacle" },
+      { ...feature, id: "c", role: "corridor" },
+    ],
+  });
+  const layout = extractRoutingLayout(doc, "f");
+  expect(layout.obstacles.some((s) => s.polygon.length === 6)).toBe(true);
+  expect(layout.corridors[0].polygon).toEqual(feature.outline);
 });

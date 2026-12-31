@@ -418,6 +418,16 @@ describe("projectViewerLabels", () => {
     ).toBe("s2");
   });
 
+  it("can hide a feature name without changing the feature", () => {
+    const ctx = makeBaseCtx();
+    const features = ctx.features.map((f) => ({ ...f, showLabel: false }));
+    expect(
+      projectViewerLabels({ ...ctx, features }).some(
+        (l) => l.kind === "feature",
+      ),
+    ).toBe(false);
+  });
+
   it("keeps overlapping labels by default for 0.15 backward compatibility", () => {
     const labels = projectViewerLabels(makeBaseCtx());
     expect(labels.map((l) => l.id)).toEqual(["s1", "s2", "s3", "feat1", "e1"]);

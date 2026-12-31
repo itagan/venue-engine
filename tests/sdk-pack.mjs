@@ -554,6 +554,20 @@ try {
  if(Math.abs(sampleChair()-64)>2)throw Error("3D alpha reactivation");
  chairs.patch([["chair",{alpha:1}]]);
  if(sampleChair()!==red)throw Error("3D opaque restore");
+ // Three must recreate the per-instance attribute from current CPU state.
+ const loss=gl.getExtension("WEBGL_lose_context")!;
+ const contextEvent=(name:string)=>new Promise<void>((resolve,reject)=>{
+   const timeout=setTimeout(()=>reject(Error("Three "+name+" timeout")),10000);
+   renderer.domElement.addEventListener(name,()=>{clearTimeout(timeout);resolve()},{once:true});
+ });
+ const lostThree=contextEvent("webglcontextlost");
+ loss.loseContext();await lostThree;await frames();
+ chairs.patch([["chair",{alpha:0.5}]]);
+ const restoredThree=contextEvent("webglcontextrestored");
+ loss.restoreContext();await restoredThree;
+ if(Math.abs(sampleChair()-half)>2)throw Error("3D lost alpha after context recovery");
+ chairs.patch([["chair",null]]);
+ if(sampleChair()!==red)throw Error("3D reset after context recovery");
  chairs.dispose();renderer.dispose();
  const zone=createPixiViewer(raw);
  await zone.mount(container);

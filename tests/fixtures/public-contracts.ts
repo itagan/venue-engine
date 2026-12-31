@@ -1,6 +1,15 @@
 // Compiled from a clean install with no workspace aliases.
-import { toVenueDocument, type Plan } from "@itagan/venue-engine";
-import { createEditor, createFeatureTool } from "@itagan/venue-engine/core";
+import {
+  getSeatPitchStats,
+  type SeatPitchStats,
+  toVenueDocument,
+  type Plan,
+} from "@itagan/venue-engine";
+import {
+  createEditor,
+  featurePolygon,
+  createFeatureTool,
+} from "@itagan/venue-engine/core";
 import { createScene } from "@itagan/venue-engine/editor";
 import {
   createPixiViewer,
@@ -29,6 +38,10 @@ import { solveAllocation } from "@itagan/venue-seating";
 import { createThreeVenue } from "@itagan/venue-three";
 declare const plan: Plan;
 const doc = toVenueDocument(plan);
+const spacing: SeatPitchStats | undefined = getSeatPitchStats(doc, {
+  floorId: "f",
+});
+void spacing;
 const editor = createEditor(plan);
 const scene = createScene(editor);
 scene.toolkit.register(
@@ -45,6 +58,25 @@ editor.setFeature("f", {
   depth: 2,
   style: { dashPx: 6, gapPx: 3, dashed: true },
 });
+
+const polygon = featurePolygon([
+  { x: 0, z: 0 },
+  { x: 1, z: 0 },
+  { x: 0, z: 1 },
+]);
+if (polygon)
+  editor.setFeature("poly", {
+    ...polygon,
+    role: "zone",
+    floorId: "a",
+    name: "P",
+    showLabel: false,
+    style: { fillAlpha: 0 },
+  });
+scene.toolkit.register(
+  "vertex",
+  createFeatureTool(editor, { mode: "vertex", id: "poly" }),
+);
 
 const renderSample: ViewerRenderDiagnostics | undefined = createPixiViewer(
   doc,

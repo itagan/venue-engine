@@ -51,6 +51,7 @@ export function rowRaster(bytes: number, compact: boolean) {
     allowRowLabels = false,
     format?: FormatRun,
     joined = false,
+    density = 4,
   ): Container | RowCacheSkipReason {
     const { b, list } = shape;
     // Straight runs can share a texture with their fixed row legend. Keep complex
@@ -273,7 +274,16 @@ export function rowRaster(bytes: number, compact: boolean) {
       // the fast path for unmodified roles and for ordinary digit runs.
       const write =
         format || styles
-          ? labelWriter(node, b, fontFamily, false, false, theme, format)
+          ? labelWriter(
+              node,
+              b,
+              fontFamily,
+              false,
+              false,
+              theme,
+              format,
+              density,
+            )
           : undefined;
       if (write) {
         if (section) writeSection(write, shape);

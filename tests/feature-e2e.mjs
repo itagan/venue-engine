@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 export async function checkFeatures(page) {
   await page.evaluate(
     async (root) => {
-      const { createEditor, createFeatureTool } = await import(
+      const { createEditor, createFeatureTool, featurePolygon } = await import(
         root + "/core.js"
       );
       const { createScene } = await import(root + "/editor.js");
@@ -49,7 +49,7 @@ export async function checkFeatures(page) {
         toolkit.activate(mode);
       };
       start("draw");
-      window.fixture = { ed, view, start, toVenueDocument };
+      window.fixture = { ed, view, start, toVenueDocument, featurePolygon };
     },
     "/@fs" + resolve("packages/venue-engine/dist"),
   );
@@ -137,6 +137,30 @@ export async function checkFeatures(page) {
   await page.evaluate(() => window.fixture.ed.undo());
   await wait();
   assert.deepEqual(await pixels(), colors);
+  await page.evaluate(() => {
+    const { ed, featurePolygon, start } = window.fixture;
+    const f = ed.plan.value.features[0],
+      { x, z } = f.position;
+    ed.setFeature("z", {
+      ...f,
+      ...featurePolygon([
+        { x: x - f.width / 2, z: z - f.depth / 2 },
+        { x: x + f.width / 2, z: z - f.depth / 2 },
+        { x: x - f.width / 2, z: z + f.depth / 2 },
+      ]),
+    });
+    start("vertex");
+  });
+  await wait();
+  const triangle = await read();
+  const triPixels = await pixels();
+  assert.ok(triPixels.red > 100 && triPixels.red < colors.red * 0.7);
+  await drag(42, 52, 30, 40);
+  const edited = await read();
+  assert.ok(edited.outline[0].x < triangle.outline[0].x);
+  assert.deepEqual(edited.outline.slice(1), triangle.outline.slice(1));
+  await page.evaluate(() => window.fixture.ed.undo());
+  assert.deepEqual(await read(), triangle);
   await page.evaluate(async () => {
     const { ed, view, toVenueDocument } = window.fixture;
     view.destroy();
@@ -146,6 +170,7 @@ export async function checkFeatures(page) {
   });
   await wait();
   const viewer = await pixels();
+  assert.ok(viewer.red < colors.red * 0.7);
   assert.ok(viewer.red > 100 && viewer.blue > 100, JSON.stringify(viewer));
   await page.evaluate(() => {
     window.fixture.viewer.destroy();

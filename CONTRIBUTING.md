@@ -36,3 +36,12 @@ npm run test:viewer-e2e   # 涉及渲染或交互时
 ## 推送
 
 - 合并到 `main` 后再推送；未经确认不使用 `--force`。
+
+## SDK 独立性能复测
+
+先构建当前版本与对照版本，以下脚本在 SDK 根目录运行。浏览器脚本使用本机 Chrome，输出逐行 JSON。测试期间避免并行构建或其他 GPU 任务。
+
+- `node tests/entry-consumption.mjs getSeatPitchStats` 单独打包各入口的代表性符号，核对外部依赖和 gzip。对照旧版时省略新增符号。
+- `node tests/render-benchmark.mjs` 采样 500 至 10 万席，设置 `VENUE_PROJECT` 可改测其他工作树。用 `SIZES=60000,100000`、`ROUNDS=3` 选择样本，`LANDSCAPE=1` 改测横屏，`SWIFT=1` 切换软件渲染。以实际 renderer 为准。
+- `frames` 依次记录阶段、rAF 间隔、CPU 帧与详情毫秒、重绘席数、待绘块、行纹理字节、座号状态、详情模式、行纹理写入次数和像素、矢量块数。`TRACE_GL=1` 另附 WebGL 调用次数与提交耗时，会干扰计时。排号固定和平移各 12 次，首调单列，各剔除前两次后统计。用 `CENTER_ONLY=1 CENTER_GRID=1 CENTER_THRESHOLD=1 CENTER_SEATS=100000 node tests/viewer-transition.mjs` 独立核对像素。
+- `VENUE_PROJECT=../baseline node tests/three-benchmark.mjs` 交替对比两个工作树的 2000 席场景。每次更新 500 席，依次记录操作、同步耗时、到 onRender 的毫秒数、几何体、纹理和程序数量。可加 `SWIFT=1`，比较时保持 Three 版本及设备一致。

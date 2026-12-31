@@ -1,5 +1,5 @@
 {
-  "version": "0.47.0",
+  "version": "0.48.0",
   "entryCount": 14,
   "entries": {
     "@itagan/venue-engine": {
@@ -15,6 +15,7 @@
         "diffVenueDocuments",
         "findStandingOverlaps",
         "formatVenueError",
+        "getSeatPitchStats",
         "identityError",
         "isCustomParametricGenerator",
         "isVenueError",
@@ -51,6 +52,7 @@
         "RebuildParametricResult",
         "SeatChangeField",
         "SeatDiffEntry",
+        "SeatPitchStats",
         "SeatQueryFilter",
         "SeatStateStore",
         "SeatVisualState",
@@ -99,6 +101,7 @@
         "fanMetrics",
         "fanTips",
         "featureAt",
+        "featurePolygon",
         "fillBoundary",
         "fitFanArc",
         "geometry",

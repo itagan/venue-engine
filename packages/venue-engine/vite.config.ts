@@ -107,6 +107,13 @@ export default defineConfig({
         onlyExplicitManualChunks: true,
         manualChunks(path) {
           const id = path.replaceAll("\\", "/");
+          // Group small, framework-independent model fields shared by the editors.
+          if (
+            /\/venue-model\/src\/(kinds|features|seat-annotations|plain-data)\.ts$/.test(
+              id,
+            )
+          )
+            return "fields";
           if (
             /\/venue-geometry\/src\/(index|ellipse|path|rotation|measure|ruler|fit|grid|hit)\.ts$/.test(
               id,

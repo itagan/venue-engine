@@ -1,3 +1,4 @@
+import { polygonBounds } from "@itagan/venue-geometry";
 import type { VenueSpatialFeature, SpatialFeatureStyle } from "./scene";
 const roles = new Set([
   "boundary",
@@ -45,6 +46,18 @@ export function invalidFeature(
       f.depth <= 0 ||
       (f.height !== undefined &&
         (!Number.isFinite(f.height) || f.height < 0)) ||
+      (f.showLabel !== undefined && typeof f.showLabel !== "boolean") ||
+      (f.outline !== undefined &&
+        (!Array.isArray(f.outline) ||
+          !Array.from(f.outline).every(
+            (v) => v && [v.x, v.y, v.z].every(Number.isFinite) && v.y === p.y,
+          ) ||
+          !polygonBounds(
+            f.outline.map((v) => ({
+              x: (v.x - p.x) * 1000,
+              y: (v.z - p.z) * 1000,
+            })),
+          ))) ||
       (f.style !== undefined && !validStyle(f.style))
     )
       return i;

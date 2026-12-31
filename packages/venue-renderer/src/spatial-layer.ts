@@ -140,6 +140,11 @@ export function featureCornersPx(
   f: VenueSpatialFeature,
   metersPerUnit: number,
 ): { x: number; y: number }[] {
+  if (f.outline)
+    return f.outline.map((p) => ({
+      x: p.x / metersPerUnit,
+      y: p.z / metersPerUnit,
+    }));
   const cx = f.position.x / metersPerUnit;
   const cy = f.position.z / metersPerUnit;
   const hw = f.width / metersPerUnit / 2;

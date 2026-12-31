@@ -42,7 +42,7 @@ export function shapeWorldBounds(shape: DrawShape) {
 }
 
 /**
- * Lightweight reverse-draw-order OBB hit test for `doc.features` on a floor.
+ * Reverse-draw-order polygon or OBB hit test for `doc.features` on a floor.
  * World-unit point `p` is converted to meters via `metersPerUnit`.
  */
 export function hitSpatialFeature(
@@ -62,6 +62,27 @@ export function hitSpatialFeature(
   for (let i = features.length - 1; i >= 0; i--) {
     const f = features[i];
     if (f.floorId !== floor) continue;
+    if (f.outline) {
+      let inside = false,
+        edge = false;
+      const margin = f.edgeOnly
+        ? Math.max(0.25, Math.min(f.width, f.depth) * 0.05)
+        : 1e-9;
+      let a = f.outline[f.outline.length - 1];
+      for (const b of f.outline) {
+        const x = mx - a.x,
+          z = mz - a.z,
+          u = b.x - a.x,
+          v = b.z - a.z;
+        if (a.z > mz !== b.z > mz && x < (u * z) / v) inside = !inside;
+        const t = Math.max(0, Math.min(1, (x * u + z * v) / (u * u + v * v)));
+        if (Math.hypot(x - t * u, z - t * v) < margin) edge = true;
+        a = b;
+      }
+      if (edge || (!f.edgeOnly && inside))
+        return { featureId: f.id, featureRole: f.role };
+      continue;
+    }
     const dx = mx - f.position.x;
     const dz = mz - f.position.z;
     const rad = -(f.rotation * Math.PI) / 180;

@@ -11,6 +11,7 @@ vi.mock("pixi.js", () => {
     }
   }
   class MockGraphics extends MockContainer {
+    context = { batchMode: "auto" };
     fillCalls: unknown[] = [];
     strokeCalls: unknown[] = [];
     rectCalls: unknown[] = [];
@@ -235,4 +236,71 @@ describe("caption clearance", () => {
     expect(show().children).toHaveLength(2);
     expect(show(false).children).toHaveLength(1);
   });
+});
+
+it("batches only small unselected compact runs without hooks", () => {
+  const o = makeCustomShape("rows");
+  o.chunk = { last: true } as NonNullable<DrawShape["chunk"]>;
+  o.b.section = "A";
+  const draw = (
+    size: number,
+    compact = true,
+    selected = false,
+    hooks?: Parameters<typeof paintShape>[10],
+  ) => {
+    o.list = Array.from(
+      { length: size },
+      (_, i) =>
+        ({ id: String(i), x: i * 20, y: 0 }) as DrawShape["list"][number],
+    );
+    return paintShape(
+      o,
+      [],
+      new Set(selected ? ["0"] : []),
+      false,
+      false,
+      undefined,
+      false,
+      undefined,
+      undefined,
+      undefined,
+      hooks,
+      undefined,
+      true,
+      compact,
+    ).children[0];
+  };
+  expect(draw(16)).toMatchObject({ context: { batchMode: "batch" } });
+  for (const g of [
+    draw(17),
+    draw(13, false),
+    draw(13, true, true),
+    draw(13, true, false, {}),
+  ])
+    expect(g).toMatchObject({ context: { batchMode: "auto" } });
+});
+
+it("uses the digit atlas for numeric row labels and keeps non-digits as text", () => {
+  const shape = makeCustomShape("rows");
+  shape.list = [
+    {
+      id: "1",
+      key: "1",
+      angle: 0,
+      autoRow: "6",
+      rowLabel: "7",
+      columnIndex: 0,
+      x: 0,
+      y: 0,
+      num: "1",
+      band: "default",
+    },
+  ];
+  shape.b.section = "左区";
+  const group = paintShape(shape, [], new Set(), false);
+  expect(group.children.slice(1).map((c) => c.constructor)).toEqual([
+    BitmapText,
+    BitmapText,
+    Text,
+  ]);
 });
