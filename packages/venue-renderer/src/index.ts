@@ -172,10 +172,11 @@ export function createScene(
   } = input;
   const toolsPort = createEditorTools({
     native: () => ed.tool.value,
+    redraw,
     project(e) {
       const p = position(e),
         m = plan.value.metersPerUnit;
-      return { x: p.x * m, y: p.y * m };
+      return { x: p.x * m, y: p.y * m, metersPerPixel: m / view.scale.x };
     },
     cancel() {
       cancel();
@@ -442,6 +443,14 @@ export function createScene(
         );
         featureKey = key;
       }
+    }
+    if (features.renderable) {
+      const m = plan.value.metersPerUnit;
+      for (const p of toolsPort.handles() ?? [])
+        overlay
+          .circle(p.x / m, p.z / m, 5 / view.scale.x)
+          .fill("#ffffff")
+          .stroke({ width: 1.5 / view.scale.x, color: "#08776d" });
     }
     layers.draw(ed.area.value.id, app.screen);
     app.render();

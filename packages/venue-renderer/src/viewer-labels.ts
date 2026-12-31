@@ -186,7 +186,7 @@ export function projectViewerLabels(
   if (allowFeature && out.length < limit) {
     for (const f of ctx.features ?? []) {
       if (out.length >= limit) break;
-      if (f.floorId !== floor || !f.name) continue;
+      if (f.floorId !== floor || !f.name || f.showLabel === false) continue;
       const isZone = f.role === "zone";
       const fz = isZone ? f.position.z - f.depth / 2 : f.position.z;
       const p = ctx.toGlobal({

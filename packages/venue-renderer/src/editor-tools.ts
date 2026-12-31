@@ -5,6 +5,7 @@ import { VenueError } from "@itagan/venue-model/viewer";
 export interface ToolPoint {
   x: number;
   z: number;
+  metersPerPixel?: number;
   pointerId: number;
   pointerType: string;
   shiftKey: boolean;
@@ -13,6 +14,8 @@ export interface ToolPoint {
   metaKey: boolean;
 }
 export interface EditorTool {
+  /** Optional world-space control points for the plan editor overlay. */
+  handles?(): readonly { x: number; z: number }[] | undefined;
   enter?(): void;
   start?(point: ToolPoint): void;
   move?(point: ToolPoint): void;
@@ -24,7 +27,8 @@ export interface EditorTool {
 
 export function createEditorTools(host: {
   native(): string;
-  project(e: PointerEvent): { x: number; y: number };
+  project(e: PointerEvent): { x: number; y: number; metersPerPixel?: number };
+  redraw?(): void;
   cancel(): void;
   enabled?(): boolean;
 }) {
@@ -57,14 +61,16 @@ export function createEditorTools(host: {
     if (old !== id) {
       if (old) tools.get(old)?.leave?.();
       if (id) tools.get(id)?.enter?.();
+      host.redraw?.();
     }
   }
   function point(e: PointerEvent): ToolPoint {
-    const { x, y } = host.project(e);
+    const { x, y, metersPerPixel } = host.project(e);
     const { pointerId, pointerType, shiftKey, altKey, ctrlKey, metaKey } = e;
     return {
       x,
       z: y,
+      metersPerPixel,
       pointerId,
       pointerType,
       shiftKey,
@@ -74,6 +80,7 @@ export function createEditorTools(host: {
     };
   }
   return {
+    handles: () => (selected ? tools.get(selected)?.handles?.() : undefined),
     api: {
       get current() {
         return current();

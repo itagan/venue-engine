@@ -1,7 +1,38 @@
 import type { Editor, EditorTransaction } from "@itagan/venue-core";
 import type { VenueSpatialFeature } from "@itagan/venue-model";
 
+import { local, world, polygonBounds } from "@itagan/venue-geometry";
+
 type Point = { x: number; z: number };
+/** Derive oriented bounds without rotating the world outline twice. */
+export function featurePolygon(
+  points: readonly Point[],
+  elevation = 0,
+  rotation = 0,
+) {
+  if (points.length < 3 || ![elevation, rotation].every(Number.isFinite))
+    return;
+  const origin = { x: points[0].x, y: points[0].z, rotation };
+  // polygonBounds uses drawing units. Millimetres retain sub-metre details.
+  const corners = [];
+  const outline = [];
+  for (const { x, z } of points) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+    const q = local(origin, { x, y: z });
+    corners.push({ x: q.x * 1000, y: q.y * 1000 });
+    outline.push({ x, y: elevation, z });
+  }
+  const bounds = polygonBounds(corners);
+  if (!bounds) return;
+  const center = world(origin, { x: bounds.x / 1000, y: bounds.y / 1000 });
+  return {
+    outline,
+    position: { x: center.x, y: elevation, z: center.y },
+    width: bounds.w / 1000,
+    depth: bounds.h / 1000,
+    rotation,
+  };
+}
 export type FeatureToolOptions =
   | {
       mode: "draw";
@@ -10,12 +41,19 @@ export type FeatureToolOptions =
         "id" | "name" | "role" | "style" | "edgeOnly" | "height"
       >;
     }
-  | { mode: "move" | "resize"; id: string };
+  | { mode: "move" | "resize"; id: string }
+  | {
+      mode: "vertex";
+      id: string;
+      /** Default pick radius is 10 CSS pixels in createScene. */
+      radiusMeters?: number;
+    };
 
 /** Optional adapter for createScene().toolkit. Input points and extents use metres.
  * Resize follows the dragged corner in local axes, fixing its opposite corner. */
 export function createFeatureTool(editor: Editor, options: FeatureToolOptions) {
   let tx: EditorTransaction | undefined;
+  let vertex = -1;
   let start: Point, initial: VenueSpatialFeature, index: number;
   const current = () => editor.plan.value.features ?? [];
   function cancel() {
@@ -23,7 +61,7 @@ export function createFeatureTool(editor: Editor, options: FeatureToolOptions) {
     tx = undefined;
     old?.cancel();
   }
-  function move(p: Point) {
+  function preview(p: Point) {
     if (!tx?.active) return;
     if (initial.floorId !== editor.area.value.id) {
       cancel();
@@ -34,7 +72,20 @@ export function createFeatureTool(editor: Editor, options: FeatureToolOptions) {
     const { position } = initial;
     let { width, depth } = initial;
     let { x, z } = position;
-    if (options.mode === "draw") {
+    let outline = initial.outline;
+    if (options.mode === "vertex" && outline) {
+      if (!dx && !dz) return false;
+      const next = featurePolygon(
+        outline.map((v, i) =>
+          i === vertex ? { x: v.x + dx, z: v.z + dz } : v,
+        ),
+        position.y,
+        initial.rotation,
+      );
+      if (!next) return false;
+      ({ width, depth, outline } = next);
+      ({ x, z } = next.position);
+    } else if (options.mode === "draw") {
       width = Math.abs(dx);
       depth = Math.abs(dz);
       x += dx / 2;
@@ -43,6 +94,7 @@ export function createFeatureTool(editor: Editor, options: FeatureToolOptions) {
     } else if (options.mode === "move") {
       x += dx;
       z += dz;
+      outline = outline?.map((v) => ({ ...v, x: v.x + dx, z: v.z + dz }));
     } else {
       const a = (initial.rotation * Math.PI) / 180,
         c = Math.cos(a),
@@ -55,11 +107,29 @@ export function createFeatureTool(editor: Editor, options: FeatureToolOptions) {
       depth += dv;
       x += (sx * du * c - sz * dv * s) / 2;
       z += (sx * du * s + sz * dv * c) / 2;
+      if (outline) {
+        const rotation = initial.rotation;
+        outline = outline.map((v) => {
+          const q = local(
+            { x: position.x, y: position.z, rotation },
+            { x: v.x, y: v.z },
+          );
+          const n = world(
+            { x, y: z, rotation },
+            {
+              x: (q.x * width) / initial.width,
+              y: (q.y * depth) / initial.depth,
+            },
+          );
+          return { ...v, x: n.x, z: n.y };
+        });
+      }
     }
     tx.preview(() => {
       const list = current().slice();
       list[index] = {
         ...initial,
+        ...(outline && { outline }),
         position: { ...position, x, z },
         width,
         depth,
@@ -68,7 +138,16 @@ export function createFeatureTool(editor: Editor, options: FeatureToolOptions) {
     });
   }
   return {
-    start(point: Point) {
+    handles() {
+      if (options.mode === "vertex")
+        return current().find(
+          (f) =>
+            f.floorId === editor.area.value.id &&
+            f.id === options.id &&
+            !f.locked,
+        )?.outline;
+    },
+    start(point: Point & { metersPerPixel?: number }) {
       cancel();
       const floor = editor.area.value;
       const list = current();
@@ -91,11 +170,26 @@ export function createFeatureTool(editor: Editor, options: FeatureToolOptions) {
         );
         if (index < 0) return;
         initial = list[index];
+        if (options.mode === "vertex") {
+          let best =
+            options.radiusMeters ?? (point.metersPerPixel ?? 0.025) * 10;
+          vertex = -1;
+          initial.outline?.forEach((v, i) => {
+            const d = Math.hypot(point.x - v.x, point.z - v.z);
+            if (d <= best) {
+              vertex = i;
+              best = d;
+            }
+          });
+          if (vertex < 0) return;
+        }
       }
       start = point;
       tx = editor.beginTransaction("feature:" + options.mode);
     },
-    move,
+    move(point: Point) {
+      preview(point);
+    },
     end(point: Point) {
       if (!tx?.active) return;
       if (
@@ -105,7 +199,7 @@ export function createFeatureTool(editor: Editor, options: FeatureToolOptions) {
         cancel();
         return;
       }
-      move(point);
+      if (preview(point) === false) return cancel();
       tx?.commit();
       tx = undefined;
     },

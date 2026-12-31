@@ -101,6 +101,7 @@
         "fanMetrics",
         "fanTips",
         "featureAt",
+        "featurePolygon",
         "fillBoundary",
         "fitFanArc",
         "geometry",

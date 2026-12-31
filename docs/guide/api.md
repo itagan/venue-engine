@@ -548,7 +548,7 @@ sync.update({ markers, seatStates, seatOverlays }, input);
 
 ## 空间参考区
 
-在 `Plan.features` 保存矩形参考区。每项用唯一 `id` 和 `floorId` 标识，中心位置取所在层 XZ 平面上的米制坐标，宽深以米计，旋转以度计。`toVenueDocument` 投影时复制数据。旧图可以省略此数组。参考区不生成座位，不参与座位拾取。
+在 `Plan.features` 保存矩形或简单多边形参考区。每项用唯一 `id` 和 `floorId` 标识，中心位置取所在层 XZ 平面上的米制坐标，宽深以米计，旋转以度计。`toVenueDocument` 投影时复制数据。旧图可以省略此数组。参考区不生成座位，不参与座位拾取。
 
 ```ts
 import { createEditor, createFeatureTool } from "@itagan/venue-engine/core";
@@ -572,5 +572,37 @@ scene.toolkit.activate("zone");
 按下并拖动创建矩形。宿主可从列表选定目标，将上例工具选项换成 `{ mode: "move", id }` 或 `{ mode: "resize", id }` 并分别注册、激活。缩放固定对角点。一次拖动对应一次撤销，取消操作回滚预览。用 `ed.setFeature(id, value)` 写入除 id 外的完整要素，用 `ed.setFeature(id, null)` 删除。锁定项只允许单独解锁。以当前完整要素 f 调用 `ed.setFeature(f.id, { ...f, locked: false })`，其余字段需保持原值。解锁可撤销，移动、改样式或删除请在解锁后另行执行。工具选择、控件和业务含义由宿主提供。
 
 编辑场景和二维 Viewer 都按内置默认值、主题 `features[role]`、单项 `style` 的顺序逐字段覆盖。`edgeOnly` 只绘制轮廓。线宽、虚线和间隔采用 CSS 像素。可用 `setLayerVisible("features", false)` 隐藏整层。
+
+### 可编辑多边形参考区
+
+使用 `featurePolygon(points, elevation, rotation)` 将楼层 XZ 米制顶点转换为完整几何字段。顶点顺序沿边界排列，末尾不重复首点。支持凹多边形。少于三个点、自交或退化时返回 `undefined`。高度和旋转角默认为零。角度指定外接框和缩放的局部轴，已在世界空间的顶点保持原位。
+
+```ts
+import { createEditor, createFeatureTool, featurePolygon } from "@itagan/venue-engine/core";
+import { createScene } from "@itagan/venue-engine/editor";
+
+const ed = createEditor(plan);
+const scene = createScene(ed);
+await scene.mount(host);
+const floor = ed.area.value;
+const geometry = featurePolygon(
+  [{ x: 0, z: 0 }, { x: 4, z: 0 }, { x: 3, z: 2 }, { x: 0, z: 3 }],
+  floor.elevation,
+);
+if (geometry) {
+  const id = "guide";
+  ed.setFeature(id, {
+    ...geometry, floorId: floor.id, role: "zone", name: "参考区",
+    showLabel: false,
+    style: { fillAlpha: 0, stroke: "#127986", strokeWidth: 2, dashed: true },
+  });
+  scene.toolkit.register("vertices", createFeatureTool(ed, { mode: "vertex", id }));
+  scene.toolkit.activate("vertices");
+}
+```
+
+`createScene` 显示当前工具的顶点手柄，默认拾取半径 10 CSS px，也可用 `radiusMeters` 指定米制半径。拖动顶点更新外接框，松手时若形成无效轮廓则回滚。支持整体移动、沿局部轴缩放、撤销、重做和独立锁定。增删顶点时，宿主可更新点列并重新调用 `featurePolygon`，用 `setFeature` 一次提交。
+
+`outline` 保存世界坐标，顶点的 Y 与 `position.y` 一致。自行更新几何时应同时更新轮廓和外接框。绘制与拾取以轮廓为准。参考区沿用场馆下方的独立图层，颜色不依赖座位色带。`showLabel: false` 隐藏 `projectLabels` 返回的参考区名称。填充透明时仍能拾取内部；只需边线拾取时使用 `edgeOnly: true`。Viewer 需要开启 `pickableFeatures`。原有 `boundary` 区块保持原样。
 
 临时轮廓可以在[世界自绘层](./label-design)中从 `@itagan/venue-engine/viewer` 或 `/editor` 入口导入 `drawDashedPolygon`。调用 `drawDashedPolygon(g, points, frame.worldStrokeWidth(7), frame.worldStrokeWidth(4))` 追加闭合路径，再调用 `g.stroke({ color: 0x127986, width: frame.worldStrokeWidth(1) })`。点和虚线长度都采用局部绘图单位。单边超过 8192 个虚线周期时该边回退为实线。
