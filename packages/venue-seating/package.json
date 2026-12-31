@@ -1,6 +1,6 @@
 {
   "name": "@itagan/venue-seating",
-  "version": "0.47.0-rc.5",
+  "version": "0.47.0-rc.6",
   "license": "MIT",
   "private": false,
   "type": "module",
@@ -21,7 +21,7 @@
     "build": "tsc -p tsconfig.json"
   },
   "peerDependencies": {
-    "@itagan/venue-engine": "0.47.0-rc.5"
+    "@itagan/venue-engine": "0.47.0-rc.6"
   },
   "repository": {
     "type": "git",
