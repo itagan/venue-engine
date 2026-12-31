@@ -299,3 +299,28 @@ it("replaces large snapshots with equal counts, including prototype-like IDs", (
   expect(store.clear().size).toBe(0);
   expect(store.version).toBe(4);
 });
+
+it("coalesces duplicate writes and respects custom iterators on single-item arrays", () => {
+  const store = createSeatStateStore();
+  const a = { flags: 1 };
+  store.patch([["s", a]]);
+  a.flags = 2;
+  expect(store.get("s")?.flags).toBe(1);
+  expect(
+    store.patch([
+      ["s", null],
+      ["s", { flags: 1 }],
+    ]).size,
+  ).toBe(0);
+  const broken: [string, SeatVisualState][] = [["s", a]];
+  Object.defineProperty(broken, Symbol.iterator, {
+    value: function* () {
+      yield broken[0];
+      throw Error("abort");
+    },
+  });
+  expect(() => store.patch(broken)).toThrow("abort");
+  expect(store.version).toBe(1);
+  expect(store.patch([["s", null]]).has("s")).toBe(true);
+  expect(store.get("s")).toBeUndefined();
+});

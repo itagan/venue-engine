@@ -25,6 +25,38 @@ describe("editor-hit helpers", () => {
     expect(found?.rotate).toBe(false);
   });
 
+  it("passes hits through a rotated, mirrored cutout", () => {
+    const square = (r: number) => [
+      { x: -r, y: -r },
+      { x: r, y: -r },
+      { x: r, y: r },
+      { x: -r, y: r },
+    ];
+    const b = block("standing", "Ring", 0, 0, "band-1", {
+      w: 200,
+      h: 100,
+      rotation: 90,
+      mirrored: true,
+      polygon: square(0.5),
+      holes: [square(0.1).map((p) => ({ ...p, x: p.x + 0.25 }))],
+    });
+    const pick = (y: number) =>
+      hitTest(
+        { x: 0, y },
+        {
+          shapes: [geometry(b)],
+          chosen: new Set(),
+          selected: [],
+          ringSelection: false,
+          tool: "select",
+          scale: 1,
+          seatAt: () => undefined,
+        },
+      );
+    expect(pick(-50)).toBeUndefined();
+    expect(pick(50)?.o.b.id).toBe(b.id);
+  });
+
   it("hitTest prefers rotate handle on selected blocks", () => {
     const b = block("stage", "Stage", 0, 0, "band-1", { w: 200, h: 100 });
     const shape = geometry(b);

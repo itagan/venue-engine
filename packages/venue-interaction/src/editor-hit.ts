@@ -7,7 +7,8 @@ import {
   type Block,
 } from "@itagan/venue-placement";
 import {
-  inside,
+  insidePolygon,
+  polygonHolePoints,
   local,
   polygonPoints,
   type PointXY,
@@ -81,7 +82,7 @@ export function hitTest(p: PointXY, ctx: HitContext): HitResult | undefined {
     const q = local(o.b, p);
     if (Math.abs(q.x) > o.w / 2 || Math.abs(q.y - o.cy) > o.h / 2) continue;
     const polygon = polygonPoints(o.b);
-    if (polygon && !inside(polygon, q)) continue;
+    if (polygon && !insidePolygon(polygon, q, polygonHolePoints(o.b))) continue;
     const seat = ctx.seatAt(o, q);
     if (!seat && o.clipped) continue;
     if (

@@ -51,7 +51,7 @@ try {
   await page.waitForFunction(() => !!window.sdk);
   if (centerOnly || (!compare && !process.env.VENUE_DIST)) {
     const results = await page.evaluate(
-      async ({ trials, blockCount, budget, grid }) => {
+      async ({ trials, blockCount, budget, grid, threshold }) => {
         const { block, toVenueDocument, createSceneViewer } = window.sdk;
         const host = document.querySelector("main");
         const frame = () => new Promise(requestAnimationFrame);
@@ -93,6 +93,7 @@ try {
             ];
           const viewer = createSceneViewer(doc, {
             diagnostics: true,
+            ...(threshold && { maxResolution: 2 }),
             profile: "compact",
             lod: {
               seatLabelPolicy: "settle",
@@ -104,7 +105,7 @@ try {
           try {
             await viewer.mount(host);
             await frame();
-            if (grid) {
+            if (grid && !threshold) {
               viewer.focusSeat(seat.id, {
                 minScale: Math.max(1.65, scale),
                 durationMs: 0,
@@ -162,8 +163,18 @@ try {
               done,
               centerFrame,
               peakDetail = 0,
-              peakCpu = 0;
+              motionCpu = 0,
+              peakCpu = 0,
+              peakRows = 0,
+              peakPending = 0,
+              maxWrites = 0,
+              maxSeats = 0;
             viewer.onViewportChange(() => {
+              if (ended === undefined && threshold)
+                motionCpu = Math.max(
+                  motionCpu,
+                  viewer.getRenderDiagnostics()?.cpuFrameMs ?? 0,
+                );
               if (ended === undefined || done !== undefined) return;
               const diag = viewer.getRenderDiagnostics();
               if (!diag) throw Error("Missing render diagnostics");
@@ -174,6 +185,10 @@ try {
               rasterFrames += diag.rowRasterChunks;
               peakDetail = Math.max(peakDetail, diag.cpuDetailMs);
               peakCpu = Math.max(peakCpu, diag.cpuFrameMs);
+              maxSeats = Math.max(maxSeats, diag.paintedSeats ?? 0);
+              peakPending = Math.max(peakPending, diag.pendingChunks);
+              maxWrites = Math.max(maxWrites, diag.rowTextureWrites);
+              peakRows = Math.max(peakRows, diag.rowTextureBytes);
               ctx.clearRect(0, 0, 8, 8);
               ctx.drawImage(
                 canvas,
@@ -237,11 +252,18 @@ try {
               writes,
               rasterFrames,
               peakDetail: +peakDetail.toFixed(2),
+              motionCpu: +motionCpu.toFixed(2),
               peakCpu: +peakCpu.toFixed(2),
+              peakRows,
+              peakPending,
+              maxWrites,
+              maxSeats,
+              peakBytes: viewer.textureBudget().peakBytes,
               maxInterval: +Math.max(
                 0,
                 ...times.slice(1).map((t, i) => t - times[i]),
               ).toFixed(1),
+              actualScale: viewer.getViewportMetrics().scale,
               finalLabels: viewer.getRenderDiagnostics()?.seatLabels,
             });
           } finally {
@@ -251,6 +273,7 @@ try {
         return samples;
       },
       {
+        threshold: process.env.CENTER_THRESHOLD === "1",
         grid: process.env.CENTER_GRID === "1",
         budget: process.env.CENTER_BUDGET_MS
           ? Number(process.env.CENTER_BUDGET_MS)
@@ -260,37 +283,50 @@ try {
             process.env.CENTER_SEATS ??
               (process.env.CENTER_10K === "1" ? 10000 : 2000),
           ) / 500,
-        trials: centerOnly
-          ? (process.env.CENTER_GRID === "1" ? [false] : [false, true]).flatMap(
-              (warm) =>
-                (process.env.CENTER_HIGH === "1"
-                  ? [3]
-                  : [1.64, 1.65, 1.7]
-                ).flatMap((scale) =>
-                  Array.from(
-                    { length: Number(process.env.CENTER_ROUNDS ?? 3) },
-                    (_, trial) => ({
-                      scale,
-                      trial,
-                      warm,
-                      warmFrom: Number(
-                        process.env.CENTER_WARM_FROM ??
-                          (scale === 3 ? 2.99 : 1.49),
-                      ),
-                    }),
+        trials:
+          process.env.CENTER_THRESHOLD === "1"
+            ? Array.from({ length: 5 }, (_, trial) => ({
+                trial,
+                scale: 1.75,
+                warm: false,
+              }))
+            : centerOnly
+              ? (process.env.CENTER_GRID === "1"
+                  ? [false]
+                  : [false, true]
+                ).flatMap((warm) =>
+                  (process.env.CENTER_HIGH === "1"
+                    ? [3]
+                    : [1.64, 1.65, 1.7]
+                  ).flatMap((scale) =>
+                    Array.from(
+                      { length: Number(process.env.CENTER_ROUNDS ?? 3) },
+                      (_, trial) => ({
+                        scale,
+                        trial,
+                        warm,
+                        warmFrom: Number(
+                          process.env.CENTER_WARM_FROM ??
+                            (scale === 3 ? 2.99 : 1.49),
+                        ),
+                      }),
+                    ),
                   ),
-                ),
-            )
-          : [
-              { scale: 1.64, trial: 1, warm: false },
-              { scale: 1.65, trial: 1, warm: false },
-              { scale: 1.65, trial: 1, warm: true, warmFrom: 0.99 },
-            ],
+                )
+              : [
+                  { scale: 1.64, trial: 1, warm: false },
+                  { scale: 1.65, trial: 1, warm: false },
+                  { scale: 1.65, trial: 1, warm: true, warmFrom: 0.99 },
+                ],
       },
     );
     console.log(JSON.stringify(results));
     if (!process.env.VENUE_DIST) {
       for (const row of results) {
+        if (process.env.CENTER_THRESHOLD === "1") {
+          assert.ok(row.maxSeats > 0 && row.maxSeats <= 80, "seat budget");
+          assert.ok(row.peakRows <= 12 * 1024 * 1024, "row budget");
+        }
         assert.ok(row.validFrames > 0, "missing center seat pixels");
         assert.ok(row.total !== null, "center benchmark did not settle");
         if (
@@ -307,6 +343,14 @@ try {
             "warm recovery rewrote cached row textures",
           );
         }
+        assert.ok(
+          Math.abs(row.actualScale - row.scale) < 1e-6,
+          "unexpected focus scale " + JSON.stringify(row),
+        );
+        assert.equal(
+          row.finalLabels,
+          row.actualScale + 1e-8 < 1.65 ? "hidden" : "visible",
+        );
         if (row.scale < 1.65)
           assert.equal(row.centerFrame, null, "premature seat number");
         else {
@@ -324,6 +368,85 @@ try {
     }
   }
   if (!process.env.VENUE_DIST && !compare && !centerOnly) {
+    const small = await page.evaluate(async () => {
+      const { block, toVenueDocument, createSceneViewer } = window.sdk;
+      const doc = toVenueDocument({
+        version: 1,
+        id: "small",
+        name: "Small",
+        metersPerUnit: 0.03,
+        bands: [{ id: "a", name: "A", color: "#10b981" }],
+        areas: [
+          {
+            id: "f",
+            name: "F",
+            elevation: 0,
+            blocks: [
+              block("rows", "B", 0, 0, "a", {
+                id: "b",
+                seatNamespace: "s",
+                rows: 1,
+                cols: 80,
+                gap: 20,
+                step: 22,
+              }),
+            ],
+          },
+        ],
+      });
+      const v = createSceneViewer(doc, {
+        profile: "compact",
+        diagnostics: true,
+        chunkSize: 20,
+        lod: {
+          overviewMinSeats: 1,
+          seatLabelPolicy: "settle",
+          detailLabelMinScale: 1.65,
+          chunkPaintBudgetMs: 0.001,
+        },
+      });
+      const states = [];
+      try {
+        await v.mount(document.querySelector("main"));
+        await new Promise(requestAnimationFrame);
+        let ended = false;
+        const sample = () => {
+          const d = v.getRenderDiagnostics();
+          if (ended && d)
+            states.push([
+              d.paintedChunks,
+              d.pendingChunks,
+              d.paintedSeats,
+              d.seatLabels,
+            ]);
+        };
+        v.focusSeat(doc.seats[39].id, {
+          minScale: 1.75,
+          durationMs: 200,
+          onComplete: () => {
+            ended = true;
+          },
+        });
+        for (let i = 0; i < 90; i++) {
+          await new Promise(requestAnimationFrame);
+          sample();
+          if (states.at(-1)?.[3] === "visible" && !states.at(-1)[1]) break;
+        }
+        return states;
+      } finally {
+        v.destroy();
+      }
+    });
+    assert.ok(
+      small.some(
+        ([paint, pending, seats]) =>
+          paint === 1 && pending > 0 && pending <= 3 && seats === 20,
+      ),
+      JSON.stringify(small),
+    );
+    assert.ok(small.every(([paint]) => paint <= 1));
+    assert.equal(small.at(-1)[3], "visible", JSON.stringify(small));
+    assert.equal(small.at(-1)[1], 0);
     const settlements = await page.evaluate(async () => {
       const { block, toVenueDocument, createSceneViewer } = window.sdk;
       const frame = () => new Promise(requestAnimationFrame);
@@ -418,6 +541,32 @@ try {
             afterTweenMs: signal.time - tweenCompletedAt,
             events: events.length,
           });
+          if (n === 60000) {
+            // Reverse a zoom before it settles, then settle on either side of
+            // the threshold. A concurrent state patch must not strand a batch.
+            for (const target of [1.64, 1.65, 1.64, 1.75]) {
+              events.length = 0;
+              v.scale(
+                (target < 1.65 ? 1.7 : 1.6) / v.getViewportMetrics().scale,
+              );
+              v.patchSeatStates([
+                [
+                  doc.seats[600].id,
+                  { color: target < 1.65 ? "#008080" : "#336699" },
+                ],
+              ]);
+              v.scale(target / v.getViewportMetrics().scale);
+              await waitForSignal();
+              const d = events[0].diagnostics;
+              if (
+                events.length !== 1 ||
+                Math.abs(events[0].scale - target) > 1e-6 ||
+                d.pendingChunks ||
+                d.seatLabels !== (target < 1.65 ? "hidden" : "visible")
+              )
+                throw Error("threshold reversal " + JSON.stringify(events));
+            }
+          }
           cancel();
           v.invalidate();
           await frame();

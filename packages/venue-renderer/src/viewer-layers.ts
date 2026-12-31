@@ -23,17 +23,48 @@ export interface WorldLayerFrame extends MarkerViewport {
   worldStrokeWidth(cssPixels: number): number;
 }
 export interface WorldLayerOptions {
+  space?: "world";
+  position?: never;
   before?: Slot;
   visible?: boolean;
   /** World coordinates. The host owns external textures, the viewer owns the container. */
   draw?: (layer: Container, frame: Readonly<WorldLayerFrame>) => void;
 }
+/** CSS pixels relative to the canvas, independent of camera and pixel ratio. */
+export type ScreenLayerFrame = Pick<
+  MarkerViewport,
+  "floorId" | "width" | "height"
+>;
+export interface ScreenLayerOptions {
+  space: "screen";
+  position?: "background" | "foreground";
+  before?: never;
+  visible?: boolean;
+  draw?: (layer: Container, frame: Readonly<ScreenLayerFrame>) => void;
+}
+export type LayerOptions = WorldLayerOptions | ScreenLayerOptions;
+export interface LayerHandle {
+  readonly container: Container;
+  invalidate(): void;
+  dispose(): void;
+}
+/** Keep contextual typing for legacy calls with only a draw callback. */
+export interface RegisterLayer {
+  (id: string, options?: WorldLayerOptions): LayerHandle;
+  (id: string, options: ScreenLayerOptions): LayerHandle;
+  (id: string, options: LayerOptions): LayerHandle;
+}
 type Entry = {
   id: string;
   nodes: Container[];
-  draw?: WorldLayerOptions["draw"];
   dirty: boolean;
-};
+} & (
+  | { screen?: undefined; draw?: WorldLayerOptions["draw"] }
+  | {
+      screen: NonNullable<ScreenLayerOptions["position"]>;
+      draw?: ScreenLayerOptions["draw"];
+    }
+);
 
 export function validateLayers(config: LayerVisibility) {
   if (
@@ -49,25 +80,31 @@ export function validateLayers(config: LayerVisibility) {
 }
 
 /** Keep LOD representations in one indivisible slot. Screen UI is outside the world stack. */
-export function createViewerLayers(
-  nodes: Record<Slot, Container[]>,
+export function createSceneLayers(
+  nodes: Partial<Record<Slot, Container[]>>,
   visibility: LayerVisibility,
   redraw: () => void,
-  metersPerUnit: number,
+  getUnits: () => number,
+  report?: (error: unknown) => void,
 ) {
   validateLayers(visibility);
   let parent: Container | undefined;
+  let foregroundEnd: Container | undefined;
+  let custom: Entry[] = [];
   const stack: Entry[] = slots.map((id) => ({
     id,
-    nodes: nodes[id],
+    nodes: nodes[id] ?? [],
     dirty: true,
   }));
   let disposed = false;
-  let previous: MarkerViewport | undefined;
-  const toDraw: WorldLayerFrame["toDraw"] = (x, z) => ({
-    x: x / metersPerUnit,
-    y: z / metersPerUnit,
-  });
+  let lastFloor: string | undefined,
+    lastWidth = 0,
+    lastHeight = 0,
+    lastScale = 0,
+    lastX = 0,
+    lastY = 0;
+  let units = 0;
+
   function requireActive() {
     if (disposed) throw new VenueError("DISPOSED", "图层已释放");
   }
@@ -82,39 +119,86 @@ export function createViewerLayers(
     redraw();
   }
   for (const [id, value] of Object.entries(visibility)) visible(id, value);
+  // The stage already contains the camera followed by optional system UI.
+  // Insert each host plane before its fixed boundary, retaining registration order.
+  function insert(entry: Entry, index: number) {
+    if (!parent) return;
+    const target = entry.screen ? parent.parent! : parent;
+    const anchor =
+      entry.screen === "background"
+        ? parent
+        : entry.screen
+          ? foregroundEnd
+          : stack.slice(index + 1).find((e) => !e.screen && e.nodes.length)
+              ?.nodes[0];
+    if (anchor) target.addChildAt(entry.nodes[0], target.getChildIndex(anchor));
+    else target.addChild(entry.nodes[0]);
+  }
   function attach(view: Container) {
     parent = view;
-    for (const entry of stack)
-      for (const node of entry.nodes) view.addChild(node);
+    const stage = view.parent!;
+    foregroundEnd = stage.children[stage.getChildIndex(view) + 1];
+    stack.forEach((entry, index) => {
+      if (entry.screen) insert(entry, index);
+      else for (const node of entry.nodes) view.addChild(node);
+    });
   }
-  function registerLayer(id: string, options: WorldLayerOptions = {}) {
+  // Snapshot only at registration/removal. A draw can safely remove a later layer.
+  function update() {
+    custom = stack.filter((e) => !!e.draw);
+    redraw();
+  }
+  const registerLayer: RegisterLayer = (
+    id: string,
+    options: LayerOptions = {},
+  ) => {
     requireActive();
-    const before = options.before ?? "overlays";
-    const index = stack.findIndex((e) => e.id === before);
+    const {
+      space = "world",
+      before,
+      position,
+      visible = true,
+      draw,
+    } = options ?? {};
+    const screen = space === "screen";
     if (
+      !options ||
+      typeof options !== "object" ||
+      Array.isArray(options) ||
       typeof id !== "string" ||
       !id.trim() ||
       stack.some((e) => e.id === id) ||
-      !slots.includes(before) ||
-      (options.visible !== undefined && typeof options.visible !== "boolean") ||
-      (options.draw !== undefined && typeof options.draw !== "function")
+      (screen
+        ? before !== undefined ||
+          (position !== undefined &&
+            position !== "background" &&
+            position !== "foreground")
+        : space !== "world" ||
+          position !== undefined ||
+          (before !== undefined && !slots.includes(before))) ||
+      typeof visible !== "boolean" ||
+      (draw !== undefined && typeof draw !== "function")
     )
       throw new VenueError("INVALID_ARGUMENT", "图层注册参数无效");
+    const index = screen
+      ? position === "background"
+        ? stack.findIndex((e) => e.id === "underlay")
+        : stack.length
+      : stack.findIndex((e) => e.id === (before ?? "overlays"));
     const container = new Container();
     container.eventMode = "none";
-    container.renderable = options.visible ?? true;
+    container.renderable = visible;
     const entry: Entry = {
       id,
       nodes: [container],
-      draw: options.draw,
+      ...(options.space === "screen"
+        ? { draw: options.draw, screen: position ?? "foreground" }
+        : { draw: options.draw }),
       dirty: true,
     };
     stack.splice(index, 0, entry);
-    if (parent) {
-      const next = stack.slice(index + 1).find((e) => e.nodes.length)!;
-      parent.addChildAt(container, parent.getChildIndex(next.nodes[0]));
-    }
-    redraw();
+    insert(entry, index);
+    update();
     return {
       container,
       invalidate() {
@@ -127,10 +211,10 @@ export function createViewerLayers(
         if (i < 0) return;
         stack.splice(i, 1);
         container.destroy({ children: true });
-        redraw();
+        update();
       },
     };
-  }
+  };
   return {
     attach,
     api: {
@@ -139,41 +223,67 @@ export function createViewerLayers(
       layerOrder: () => stack.map((e) => e.id),
     },
     invalidate() {
-      previous = undefined;
+      lastFloor = undefined;
     },
-    draw(frame: MarkerViewport) {
-      if (stack.length === slots.length) return;
+    draw(
+      floorId: string,
+      { width, height }: { width: number; height: number },
+    ) {
+      if (!custom.length || !parent) return;
+      // Keep scalar state only. Static screen layers allocate no frames on pan.
+      const { x: originX, y: originY } = parent,
+        scale = parent.scale.x;
+      const resized =
+        lastFloor !== floorId || lastWidth !== width || lastHeight !== height;
+      const metersPerUnit = getUnits();
       const changed =
-        !previous ||
-        previous.floorId !== frame.floorId ||
-        previous.scale !== frame.scale ||
-        previous.originX !== frame.originX ||
-        previous.originY !== frame.originY ||
-        previous.width !== frame.width ||
-        previous.height !== frame.height;
-      previous = frame;
-      let worldStrokeWidth: WorldLayerFrame["worldStrokeWidth"] | undefined;
-      for (const entry of stack.slice()) {
+        resized ||
+        units !== metersPerUnit ||
+        scale !== lastScale ||
+        originX !== lastX ||
+        originY !== lastY;
+      lastFloor = floorId;
+      lastWidth = width;
+      lastHeight = height;
+      units = metersPerUnit;
+      lastScale = scale;
+      lastX = originX;
+      lastY = originY;
+      for (const entry of custom) {
+        const node = entry.nodes[0];
         if (
-          entry.draw &&
-          (entry.dirty || changed) &&
-          !entry.nodes[0].destroyed &&
-          entry.nodes[0].renderable
-        ) {
-          entry.dirty = false;
-          try {
-            worldStrokeWidth ??= (px) => px / frame.scale;
-            entry.draw(entry.nodes[0], {
-              ...frame,
-              metersPerUnit,
-              toDraw,
-              worldStrokeWidth,
+          !entry.draw ||
+          !(entry.dirty || (entry.screen ? resized : changed)) ||
+          node.destroyed ||
+          !node.renderable
+        )
+          continue;
+        entry.dirty = false;
+        try {
+          if (entry.screen)
+            entry.draw(node, {
+              floorId,
+              width,
+              height,
             });
-          } catch (error) {
-            entry.dirty = true;
-            previous = undefined;
-            throw error;
-          }
+          else
+            entry.draw(node, {
+              floorId,
+              width,
+              height,
+              originX,
+              originY,
+              scale,
+              metersPerUnit,
+              toDraw: (x, z) => ({
+                x: x / metersPerUnit,
+                y: z / metersPerUnit,
+              }),
+              worldStrokeWidth: (px) => px / scale,
+            });
+        } catch (error) {
+          entry.dirty = true;
+          report?.(error);
         }
       }
     },
@@ -184,7 +294,8 @@ export function createViewerLayers(
           for (const n of e.nodes)
             if (!n.destroyed) n.destroy({ children: true });
       stack.length = 0;
-      parent = undefined;
+      custom = [];
+      parent = foregroundEnd = undefined;
     },
   };
 }

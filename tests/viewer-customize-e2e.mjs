@@ -1,3 +1,4 @@
+import { checkFeatures } from "./feature-e2e.mjs";
 // Real-browser verification for Phase 1 viewer customization API:
 //   - ViewerTheme (background, seat.shape, selectionStroke) & ViewerLabels (canvasAriaLabel)
 //   - ViewerRenderHooks.drawSeat overriding default seat drawing
@@ -5,14 +6,23 @@
 //   - onBeforePick returning false blocks onPick
 //   - onDoubleClick & onContextMenu hit payloads
 //   - getCustomLayer() returns a mounted Pixi Container
+import { checkSceneLayers } from "./scene-layers.mjs";
+import { checkTextLabels } from "./text-labels.mjs";
 import assert from "node:assert/strict";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  symlinkSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "venue-customize-e2e-")));
+symlinkSync(resolve("node_modules"), join(tmp, "node_modules"), "junction");
 const viewerEntry = resolve("packages/venue-engine/dist/viewer.js");
 
 writeFileSync(
@@ -21,7 +31,8 @@ writeFileSync(
 );
 writeFileSync(
   join(tmp, "main.js"),
-  `import { createPixiViewer } from ${JSON.stringify("/@fs" + viewerEntry)};
+  `import {Graphics} from "pixi.js";
+import { createPixiViewer } from ${JSON.stringify("/@fs" + viewerEntry)};
 import {createSceneViewer,resolveSceneConfig} from ${JSON.stringify("/@fs" + resolve("packages/venue-engine/dist/profiles.js"))};
 const doc = {
   schemaVersion: 2,
@@ -76,7 +87,7 @@ if (viewer.getSeat("s1")?.disabled !== true || viewer.getSeat("s1")?.tags?.[0] !
 const waitRaf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 await waitRaf();
 window.__custom = {
-  doc,createPixiViewer,createSceneViewer,resolveSceneConfig,
+  Graphics,doc,createPixiViewer,createSceneViewer,resolveSceneConfig,
   viewer, picked, dblHits, ctxHits,
   getCustomSeatCalls: () => customSeatCalls,
   setBlockPick: (v) => { blockPick = v; },
@@ -1064,6 +1075,113 @@ try {
       return { red, blue, green, note, pale, strikeInk };
     }, shot.toString("base64"));
   };
+  // Capture the real canvas sampling density, including the budget fallback.
+  const labelsPage = await browser.newPage({
+    viewport: { width: 300, height: 300 },
+    deviceScaleFactor: 2,
+  });
+  await labelsPage.goto(server.resolvedUrls.local[0]);
+  await labelsPage.waitForFunction(() => Boolean(window.__custom));
+  const densities = await labelsPage.evaluate(async () => {
+    const { doc, viewer, createSceneViewer, waitRaf } = window.__custom;
+    viewer.destroy();
+    const host = document.getElementById("host");
+    const proto = CanvasRenderingContext2D.prototype,
+      original = proto.fillText;
+    const samples = [];
+    proto.fillText = function (text, ...args) {
+      const { a, b } = this.getTransform();
+      if (["Q", "K", "A8", "H5-001", "伴"].includes(text))
+        samples.push([text, Math.hypot(a, b)]);
+      return original.call(this, text, ...args);
+    };
+    const result = [];
+    try {
+      for (const profile of ["compact", "high-density"]) {
+        for (const companion of [false, true])
+          for (const budget of companion
+            ? [0, 12000000]
+            : [0, 90000, 12000000]) {
+            samples.length = 0;
+            const seats = Array.from({ length: 4 }, (_, i) => ({
+              ...doc.seats[0],
+              id: "sharp" + i,
+              rowIndex: 0,
+              columnIndex: i,
+              autoRow: "Q",
+              companion: companion && i === 1,
+              rowLabel: !companion && !budget && i === 1 ? "K" : "Q",
+              seatLabel: i === 1 ? "A8" : i === 2 ? "H5-001" : String(i),
+              position: { x: i - 1, y: 0, z: 0 },
+            }));
+            const v = createSceneViewer(
+              {
+                ...doc,
+                seats,
+                entities: [
+                  {
+                    ...doc.entities[0],
+                    width: 4,
+                    height: 1,
+                    rotation: budget ? 0 : 30,
+                  },
+                ],
+                underlays: [],
+              },
+              {
+                profile,
+                diagnostics: true,
+                chunkSize: 2,
+                maxResolution: 1,
+                cacheBudget: { rowBytes: budget },
+                labels: { companion: "伴" },
+                lod: { seatLabelPolicy: "settle", showRowLabels: !companion },
+              },
+            );
+            await v.mount(host);
+            v.focusSeat("sharp1", { minScale: 2.5, durationMs: 0 });
+            await waitRaf();
+            await waitRaf();
+            const d = v.getRenderDiagnostics();
+            result.push({
+              profile,
+              companion,
+              budget,
+              bytes: d.rowTextureBytes,
+              samples: samples.slice(),
+            });
+            v.destroy();
+          }
+      }
+    } finally {
+      proto.fillText = original;
+    }
+    return result;
+  });
+  await checkTextLabels(labelsPage);
+  await checkSceneLayers(labelsPage);
+  await checkFeatures(labelsPage);
+  await labelsPage.close();
+  console.log("label sampling", JSON.stringify(densities));
+  for (const { budget, bytes, samples, companion } of densities) {
+    assert.ok(bytes <= budget);
+    if (companion) {
+      assert.ok(samples.some(([text, scale]) => text === "伴" && scale === 4));
+      assert.ok(!samples.some(([text]) => text === "Q"));
+      continue;
+    }
+    if (!budget)
+      for (const label of ["K", "A8", "H5-001"])
+        assert.ok(
+          samples.some(([text, scale]) => text === label && scale === 4),
+        );
+    assert.ok(
+      samples.some(
+        ([label, scale]) =>
+          label === "Q" && scale === (budget === 90000 ? 3 : 4),
+      ),
+    );
+  }
   for (const mode of [
     "vector",
     "raster",
@@ -1247,21 +1365,63 @@ try {
       rowLabel: "Probe row",
       customRowLabel: true,
     };
-    async function capture(profile) {
+    const table = {
+      ...stage,
+      id: "table-probe",
+      name: "Probe table",
+      kind: "table",
+      position: { x: 0, y: 0, z: 0 },
+    };
+    // Same 110 x 64 block as the narrow standing-area regression, in metres.
+    const ring = (r) =>
+      [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ].map(([x, z]) => ({ x: x * 5.5 * r, y: 0, z: z * 3.2 * r }));
+    const narrow = {
+      ...table,
+      kind: "standing",
+      id: "narrow",
+      capacity: 1,
+      width: 5.5,
+      depth: 3.2,
+      name: "Probe 极窄带孔站区测试",
+      outline: ring(0.5),
+      holes: [ring(0.26)],
+    };
+    async function capture(profile, showTableLabels) {
       labels.clear();
       const v = createSceneViewer(
         {
           ...doc,
-          entities: [rows, stage, longTitle],
+          entities: [
+            rows,
+            stage,
+            longTitle,
+            table,
+            narrow,
+            {
+              ...narrow,
+              id: "solid",
+              holes: undefined,
+              name: "Probe 无孔站区测试文字",
+            },
+          ],
           seats: [seat],
           layers: undefined,
         },
-        { profile, maxResolution: 1 },
+        { profile, maxResolution: 1, theme: { showTableLabels } },
       );
       try {
         await v.mount(host);
         await waitRaf();
         const canvas = host.querySelector("canvas");
+        // Only the holed block should omit the fitted text. The solid
+        // control retains legacy fitting regardless of platform font metrics.
+        if (!labels.delete("Probe 无孔站区测试文字 · 1"))
+          throw new Error("solid standing title missing");
         return { labels: Object.fromEntries(labels), width: canvas.width };
       } finally {
         v.destroy();
@@ -1269,6 +1429,7 @@ try {
     }
     try {
       return {
+        hidden: (await capture("compact", false)).labels["Probe table"] ?? null,
         compact: await capture("compact"),
         balanced: await capture("balanced"),
       };
@@ -1277,11 +1438,13 @@ try {
     }
   });
   assert.deepEqual(titleDensities, {
+    hidden: null,
     compact: {
       labels: {
         "Probe stage": 3,
+        "Probe table": 3,
         "Probe section": 3,
-        "Probe row": 2,
+        "Probe row": 4,
         ["Probe " + "wide title ".repeat(8)]: 2,
       },
       width: 300,
@@ -1289,8 +1452,9 @@ try {
     balanced: {
       labels: {
         "Probe stage": 2,
-        "Probe section": 2,
-        "Probe row": 2,
+        "Probe table": 2,
+        "Probe section": 3,
+        "Probe row": 4,
         ["Probe " + "wide title ".repeat(8)]: 2,
       },
       width: 300,

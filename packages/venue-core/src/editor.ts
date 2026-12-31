@@ -22,9 +22,11 @@ import {
   capacity,
   VenueError,
   checkPlanInputs,
+  sameValue,
   type Layout,
   type Kind,
   type Plan,
+  type VenueSpatialFeature,
   type Block,
   type PointXY,
   type Override,
@@ -419,6 +421,12 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
         resetSeatIds(b);
         if (b.boundaryId) b.boundaryId = ids.get(b.boundaryId);
       }
+      if (copy && plan.value.features)
+        plan.value.features = plan.value.features.concat(
+          plan.value.features
+            .filter((f) => f.floorId === area.value.id)
+            .map((f) => ({ ...clone(f), id: uid(), floorId: a.id })),
+        );
       plan.value.areas.push(a);
       switchArea(plan.value.areas.length - 1);
     });
@@ -426,6 +434,10 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
   function dropArea() {
     if (plan.value.areas.length > 1)
       edit(() => {
+        if (plan.value.features)
+          plan.value.features = plan.value.features.filter(
+            (f) => f.floorId !== area.value.id,
+          );
         plan.value.areas.splice(index.value, 1);
         switchArea(0);
       });
@@ -696,6 +708,27 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     snapshot,
     commit,
     edit: editHost,
+    setFeature(id: string, value: Omit<VenueSpatialFeature, "id"> | null) {
+      editHost(() => {
+        const list = plan.value.features ?? [];
+        const i = list.findIndex((f) => f.id === id);
+        const next = value === null ? null : { ...clone(value), id };
+        // Unlock is an isolated history operation. Reject a simultaneous
+        // change of geometry, style, ownership or any other saved field.
+        if (
+          list[i]?.locked &&
+          (next?.locked !== false ||
+            !sameValue({ ...list[i], locked: false }, next))
+        )
+          throw new VenueError("CONFLICT", "空间要素已锁定");
+        if (next === null) {
+          if (i >= 0) list.splice(i, 1);
+          return;
+        }
+        list[i < 0 ? list.length : i] = next;
+        plan.value.features = list;
+      });
+    },
     execute,
     /** Retain this exact object for deferred execute calls, including across same-ID reopen. */
     get editBase() {

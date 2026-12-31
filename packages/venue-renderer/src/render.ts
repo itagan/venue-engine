@@ -1,3 +1,4 @@
+import { recordText, layoutText, type FormatRun } from "./text";
 import { seatInk } from "./seat-ink";
 import { seatFill, seatStrike } from "./seat-appearance";
 import { isObjectLikeKind } from "@itagan/venue-model/viewer";
@@ -20,29 +21,55 @@ import {
   type ViewerRenderHooks,
   type ViewerTheme,
 } from "./theme";
-// Pick a wide interior span so the caption stays inside sloped or concave edges.
-function caption(points: PointXY[], height: number) {
-  let best = { x: 0, y: 0, w: 0 },
-    score = 0;
-  for (let i = -8; i <= 8; i++) {
-    const y = (height * i) / 20;
-    const intersections: number[] = [];
-    points.forEach((a, j) => {
-      const b = points[(j + 1) % points.length];
-      if (a.y > y !== b.y > y)
-        intersections.push(a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y));
-    });
-    intersections.sort((a, b) => a - b);
-    for (let j = 1; j < intersections.length; j += 2) {
-      const w = intersections[j] - intersections[j - 1];
-      const rating = w * (1 - Math.abs(i) * 0.08);
-      if (rating > score) {
-        score = rating;
-        best = { x: intersections[j] - w / 2, y, w };
+// Sweep horizontal strips in block-local units. Each edge blocks its entire
+// projection across the caption height, even when a small hole lies above
+// or below the center line. A zero-height strip keeps legacy point anchors.
+function caption(points: PointXY[], height: number, holes?: PointXY[][]) {
+  const rings = [points, ...(holes ?? [])];
+  for (const pad of holes?.length ? [11, 7] : [0]) {
+    const best = { x: 0, y: 0, w: 0, size: pad === 7 ? 8 : 14 };
+    let score = 0;
+    for (let i = -8; i <= 8; i++) {
+      const y = (height * i) / 20;
+      const edges: [number, number, boolean][] = [];
+      for (const ring of rings)
+        ring.forEach((a, j) => {
+          const b = ring[(j + 1) % ring.length];
+          const crosses = a.y > y !== b.y > y;
+          if (
+            !crosses &&
+            (!pad ||
+              Math.min(a.y, b.y) > y + pad ||
+              Math.max(a.y, b.y) < y - pad)
+          )
+            return;
+          const at = (v: number) =>
+            a.x +
+            (b.x - a.x) * Math.max(0, Math.min(1, (v - a.y) / (b.y - a.y)));
+          const x1 = a.y === b.y ? a.x : at(y - pad),
+            x2 = a.y === b.y ? b.x : at(y + pad);
+          edges.push([Math.min(x1, x2), Math.max(x1, x2), crosses]);
+        });
+      edges.sort((a, b) => a[0] - b[0]);
+      let inside = false,
+        right = -Infinity;
+      for (const [start, end, crosses] of edges) {
+        if (inside && start > right) {
+          const w = start - right;
+          const rating = w * (1 - Math.abs(i) * 0.08);
+          if (rating > score) {
+            score = rating;
+            best.x = right + w / 2;
+            best.y = y;
+            best.w = w;
+          }
+        }
+        if (crosses) inside = !inside;
+        right = Math.max(right, end);
       }
     }
+    if (!pad || best.w >= 14) return best;
   }
-  return best;
 }
 export function seatPath(
   g: Graphics,
@@ -76,47 +103,117 @@ export function seatPath(
     points.push(x + a * c - b * s, y + a * s + b * c);
   return g.poly(points);
 }
-function labelWriter(
+export function labelWriter(
   group: Container,
   b: DrawShape["b"],
   fontFamily: string,
   skip = false,
   sharpTitles = false,
+  theme?: ViewerTheme,
+  format?: FormatRun,
+  density = 4,
 ) {
   const flip =
     shouldFlipLabels(b) && Math.cos((b.rotation * Math.PI) / 180) < 0;
-  return function label(
-    value: string,
-    x: number,
-    y: number,
-    color: string,
-    size = 13,
-    limit = Infinity,
-    role?: "number" | "title",
-  ) {
-    if (skip || !value) return;
-    // 普通块和分块共用数字字形，避免跨过缩放阈值时逐席生成文字纹理。
-    const digits = role === "number" && /^[0-9]+$/.test(value);
-    const Label = digits ? BitmapText : Text;
-    const t = new Label({
-      text: value,
-      style: {
-        fontFamily,
-        fontSize: size,
-        fill: color,
-        fontWeight: "500",
-      },
-      ...(digits ? {} : { resolution: 2 }),
-    });
-    if (flip) t.angle = 180;
-    t.anchor.set(0.5);
-    t.position.set(x, y);
-    const width = t.width;
-    if (width > limit) t.scale.set(Math.max(1, limit) / width);
-    if (sharpTitles && role === "title" && width <= 160 && t.height <= 28)
-      t.resolution = 3;
-    group.addChild(t);
-  };
+  return layoutText(
+    b,
+    fontFamily,
+    flip,
+    skip,
+    theme?.text,
+    format,
+    (item) => recordText(group, item),
+    (value, x, y, color, size, limit, role, weight, angle) => {
+      // 普通块和分块共用数字字形，避免跨过缩放阈值时逐席生成文字纹理。
+      const digits = role === "seatNumber" && /^[0-9]+$/.test(value);
+      const Label = digits ? BitmapText : Text;
+      const t = new Label({
+        text: value,
+        style: {
+          fontFamily,
+          fontSize: size,
+          fill: color,
+          fontWeight: String(weight) as "400" | "500" | "600" | "700",
+        },
+        ...(digits ? {} : { resolution: 2 }),
+      });
+      if (angle) t.angle = angle;
+      t.anchor.set(0.5);
+      t.position.set(x, y);
+      const width = t.width;
+      if (width > limit) {
+        const fit = Math.max(1, limit) / width;
+        // Width fitting can shrink even a tall strip below the fallback size.
+        if (
+          role === "title" &&
+          b.kind === "standing" &&
+          b.holes?.length &&
+          size * fit < 8
+        ) {
+          t.destroy();
+          return;
+        }
+        t.scale.set(fit);
+      }
+      // Numeric BitmapText already shares Pixi's 100px glyph atlas. Bound
+      // supersampling for free-form labels before fitting them to the seat.
+      if (
+        !digits &&
+        role &&
+        role !== "title" &&
+        width <= (role === "section" ? 160 : 64) &&
+        t.height <= (role === "section" ? 28 : 20)
+      )
+        t.resolution =
+          role === "section" ? Math.max(3, Math.min(4, density)) : 4;
+      else if (
+        sharpTitles &&
+        role === "title" &&
+        width <= 160 &&
+        t.height <= 28
+      )
+        t.resolution = 3;
+      group.addChild(t);
+    },
+  );
+}
+
+export function writeAutoRow(
+  label: ReturnType<typeof labelWriter>,
+  o: DrawShape,
+  s: DrawShape["list"][number],
+  theme?: ViewerTheme,
+  selected = false,
+) {
+  const { b } = o;
+  const offset = b.mirrored ? 24 : -24,
+    a = b.layout === "fan" ? (s.angle * Math.PI) / 180 : 0;
+  const labelY = s.y + offset * Math.sin(a);
+  const top = o.cy - o.h / 2;
+  label(
+    s.autoRow,
+    s.x + offset * Math.cos(a),
+    selected && Math.abs(labelY - top) < 7 ? top - 8 : labelY,
+    theme?.rowLabelColor ?? "#536c70",
+    10,
+    17,
+    "autoRow",
+    s,
+  );
+}
+
+export function hasSection({ b, chunk }: DrawShape) {
+  return (
+    b.kind === "rows" &&
+    (!chunk || chunk.last) &&
+    !!(b.section || ((b.rows ?? 0) > 1 && (b.start !== 1 || !b.letters)))
+  );
+}
+export function writeSection(
+  label: ReturnType<typeof labelWriter>,
+  { b, cy, h, w }: DrawShape,
+) {
+  label(b.section || b.name, 0, cy + h / 2 + 16, "#496166", 13, w, "section");
 }
 
 // Ordinary seat numbers can disappear during motion without invalidating the seat surface.
@@ -125,10 +222,19 @@ export function paintSeatNumbers(
   selection: Set<string>,
   colors: ReadonlyMap<string, string>,
   theme?: ViewerTheme,
+  format?: FormatRun,
 ) {
   const group = new Container();
   const { b } = o;
-  const label = labelWriter(group, b, theme?.fontFamily ?? DEFAULT_FONT_FAMILY);
+  const label = labelWriter(
+    group,
+    b,
+    theme?.fontFamily ?? DEFAULT_FONT_FAMILY,
+    false,
+    false,
+    theme,
+    format,
+  );
   const fallback =
     b.tint ?? colors.get(b.band) ?? theme?.fallbackColor ?? "#70817c";
   const disabledColor = theme?.seat?.disabled?.color;
@@ -143,7 +249,8 @@ export function paintSeatNumbers(
       seatInk(color, theme?.seat?.labelColor),
       8,
       13,
-      "number",
+      "seatNumber",
+      s,
     );
   }
   return group;
@@ -170,6 +277,8 @@ export function paintShape(
   ) => void,
   showRowLabels = true,
   sharpTitles = false,
+  format?: FormatRun,
+  density = 4,
 ) {
   const { b, w, h, cy, list } = o;
   const seatSize = theme?.seat?.size ?? 14.8;
@@ -195,6 +304,9 @@ export function paintShape(
     fontFamily,
     !!reuse || hideLabels,
     sharpTitles,
+    theme,
+    format,
+    density,
   );
   const colors = new Map(bands.map((v) => [v.id, v.color]));
   const color = b.tint ?? colors.get(b.band) ?? fallbackColor;
@@ -274,20 +386,23 @@ export function paintShape(
     if (pts) g.poly(pts).stroke(strokeStyle);
     else g.stroke(strokeStyle);
     if (pts && holes) for (const h of holes) g.poly(h).stroke(strokeStyle);
-    const pos = pts ? caption(pts, b.h) : { x: 0, y: 0, w: b.w };
-    label(
-      b.capacity === undefined
-        ? b.name
-        : labels?.standingCapacity
-          ? labels.standingCapacity(b.name, b.capacity)
-          : b.name + " · " + b.capacity,
-      pos.x,
-      pos.y,
-      theme?.standingLabelColor ?? "#203636",
-      14,
-      pos.w * 0.76,
-      "title",
-    );
+    const pos = pts
+      ? caption(pts, b.h, holes)
+      : { x: 0, y: 0, w: b.w, size: 14 };
+    if (pos)
+      label(
+        b.capacity === undefined
+          ? b.name
+          : labels?.standingCapacity
+            ? labels.standingCapacity(b.name, b.capacity)
+            : b.name + " · " + b.capacity,
+        pos.x,
+        pos.y,
+        theme?.standingLabelColor ?? "#203636",
+        pos.size,
+        pos.w * 0.76,
+        "title",
+      );
   } else if (b.kind === "text") {
     g.roundRect(x, y, b.w, b.h, 4)
       .fill({ color: b.color, alpha: 0.07 })
@@ -312,20 +427,22 @@ export function paintShape(
     const occupied =
       b.parts?.length &&
       list.some((s) => Math.abs(s.y) < 14 && Math.abs(s.x) < b.w / 2);
-    label(
-      b.name,
-      0,
-      occupied ? y - 10 : 0,
-      theme?.tableLabelColor ?? "#284944",
-      12,
-      b.w - 6,
-    );
+    if (theme?.showTableLabels !== false)
+      label(
+        b.name,
+        0,
+        occupied ? y - 10 : 0,
+        theme?.tableLabelColor ?? "#284944",
+        12,
+        b.w - 6,
+        "title",
+      );
   }
   if (!list.length && b.kind === "rows") {
     g.rect(-11, -11, 22, 22).stroke({ width: 1, color: "#95aca8" });
     label(labels?.emptyBlock ?? "-", 0, 0, "#51645c", 10);
   }
-  const rows = new Set<string>();
+  const rows = new Set<string | number>();
   const companionText = labels?.companion ?? "C";
   for (const s of list) {
     if (clip) {
@@ -386,7 +503,8 @@ export function paintShape(
           .stroke({ color: selIcon, width: 2 });
       }
     } else if (!customSeat) {
-      if (s.companion) label(companionText, s.x, s.y, "white", 10, 12);
+      if (s.companion)
+        label(companionText, s.x, s.y, "white", 10, 12, "companion", s);
       else if (s.accessible)
         g.circle(s.x, s.y, 3.6).stroke({ color: "white", width: 1.5 });
       else if (showNumbers && !s.suppressNumber)
@@ -397,14 +515,16 @@ export function paintShape(
           seatInk(seatColor, theme?.seat?.labelColor),
           8,
           13,
-          "number",
+          "seatNumber",
+          s,
         );
     }
     if (s.note && !customSeat && disabled?.showNote !== false)
       g.circle(s.x + 5, s.y - 5, 2.4)
         .fill(noteFill)
         .stroke({ color: noteStroke, width: 0.7 });
-    if (s.rowLabel) label(s.rowLabel, s.x, s.y - 10, "#173b3b", 7, 17);
+    if (s.rowLabel)
+      label(s.rowLabel, s.x, s.y - 10, "#173b3b", 7, 17, "rowLabel", s);
     if (
       b.kind === "rows" &&
       showRowLabels &&
@@ -412,34 +532,21 @@ export function paintShape(
       !joined &&
       (!clip || s.columnIndex === 0) &&
       !s.skipRowLabel &&
-      !rows.has(s.autoRow)
+      !rows.has(s.rowIndex ?? s.autoRow)
     ) {
-      rows.add(s.autoRow);
-      const offset = b.mirrored ? 24 : -24,
-        a = b.layout === "fan" ? (s.angle * Math.PI) / 180 : 0;
-      const labelY = s.y + offset * Math.sin(a);
-      const top = cy - h / 2;
-      label(
-        s.autoRow,
-        s.x + offset * Math.cos(a),
-        selection.has(b.id) && Math.abs(labelY - top) < 7 ? top - 8 : labelY,
-        theme?.rowLabelColor ?? "#536c70",
-        10,
-        17,
-      );
+      rows.add(s.rowIndex ?? s.autoRow);
+      writeAutoRow(label, o, s, theme, selection.has(b.id));
     }
   }
   if (
-    b.kind === "rows" &&
+    hasSection(o) &&
     !(
       (b.layout === "fan" || b.ellipse) &&
       selection.has(b.id) &&
       selection.size === 1
-    ) &&
-    (!o.chunk || o.chunk.last) &&
-    (b.section || ((b.rows ?? 0) > 1 && (b.start !== 1 || !b.letters)))
+    )
   )
-    label(b.section || b.name, 0, cy + h / 2 + 16, "#496166", 13, w, "title");
+    writeSection(label, o);
   if (
     drawBlockSelection &&
     selection.has(b.id) &&

@@ -1,3 +1,4 @@
+import { drawSpatialFeatures } from "./spatial-layer";
 import { createEditorTools } from "./editor-tools";
 export type { EditorTool, ToolPoint } from "./editor-tools";
 import {
@@ -35,7 +36,7 @@ import type {
   ViewerRenderHooks,
   ViewerTheme,
 } from "./theme";
-import type { LayerVisibility } from "./viewer-layers";
+import { createSceneLayers, type LayerVisibility } from "./viewer-layers";
 import { mergeViewerTheme } from "./theme";
 export type { EntityRenderContext, ViewerRenderHooks };
 
@@ -47,6 +48,7 @@ export function createScene(
     maxResolution?: number;
     theme?: ViewerTheme;
     labels?: ViewerLabels;
+    formatText?: import("./text").TextFormatter;
     /** 相机缩放范围与滚轮/捏合/平移开关 */
     camera?: ViewerCameraOptions;
     /** LOD 切换阈值 */
@@ -59,7 +61,7 @@ export function createScene(
     >;
     /** 手势点击容差配置 */
     gesture?: ViewerGestureOptions;
-    /** 图层显隐配置（支持 venue / overlays） */
+    /** 图层显隐配置（支持 features / overlays） */
     layers?: LayerVisibility;
     /** 自定义实体绘制钩子，与 Viewer 共享 `ViewerRenderHooks["drawEntity"]` 签名 */
     renderHooks?: Pick<ViewerRenderHooks, "drawEntity">;
@@ -85,14 +87,18 @@ export function createScene(
     observer: ResizeObserver,
     detail = false;
   const { shapes, preview, chosen, plan } = ed;
+  const features = new Graphics();
+  features.eventMode = "none";
+  features.visible = false;
+  let featureKey = "";
   const layer = new Container(),
     overlay = new Graphics();
-  const showOverlayLayer = options?.layers?.overlays !== false;
+
   const showRowLabels = options?.lod?.showRowLabels ?? true;
   const lodOverviewMinSeats = options?.lod?.overviewMinSeats ?? 2000;
   const lodOverviewMaxScale = options?.lod?.overviewMaxScale ?? 0.42;
   const lodDetailLabelMinScale = options?.lod?.detailLabelMinScale ?? 1.65;
-  overlay.visible = showOverlayLayer;
+
   const limits = cacheLimits(false, options?.cacheBudget);
   const painted = createLayer(
     layer,
@@ -101,6 +107,23 @@ export function createScene(
     drawBlockSelection,
     limits.rowBytes,
     showRowLabels,
+    options?.formatText,
+    options?.onError,
+  );
+  const text = painted.bindText(
+    () =>
+      view
+        ? {
+            floor: ed.area.value.id,
+            x: view.x,
+            y: view.y,
+            scale: view.scale.x,
+            width: app.screen.width,
+            height: app.screen.height,
+          }
+        : undefined,
+    redraw,
+    options?.onError ?? (() => {}),
   );
   const overview = createOverview(Math.sqrt(limits.overviewBytes / 4));
   let theme = mergeViewerTheme(undefined, options?.theme);
@@ -169,6 +192,7 @@ export function createScene(
   const stop = [
     ed.on("toolChange", toolsPort.api.sync),
     ed.on("change", (change) => {
+      featureKey = "";
       overviewDirty = true;
       if (change?.source !== "preview") {
         input.clearMeasure();
@@ -189,7 +213,7 @@ export function createScene(
     const { hovered, cursor, drag, draft } = input;
     overlay.clear();
     const line = input.measurement.value;
-    measureText.visible = showOverlayLayer && !!line;
+    measureText.visible = !!line;
     if (line) {
       const { from, to, meters } = line,
         px = 1 / view.scale.x;
@@ -401,9 +425,42 @@ export function createScene(
         .fill({ color: "#008876", alpha: 0.1 })
         .stroke({ width: 1.5 / view.scale.x, color: "#076e66" });
     }
+    if (
+      features.renderable &&
+      (features.visible || plan.value.features?.length)
+    ) {
+      const key = ed.area.value.id + "|" + view.scale.x + "|" + themeVersion;
+      if (key !== featureKey) {
+        drawSpatialFeatures(
+          features,
+          plan.value.features,
+          ed.area.value.id,
+          true,
+          plan.value.metersPerUnit,
+          view.scale.x,
+          theme,
+        );
+        featureKey = key;
+      }
+    }
+    layers.draw(ed.area.value.id, app.screen);
     app.render();
+    text.commit(ed.area.value.id);
   }
-  const queue = editorFrames(draw, cancel);
+  const layers = createSceneLayers(
+    {
+      features: [features],
+      venue: [overview.sprite, layer],
+      overlays: [overlay, measureText],
+    },
+    options?.layers ?? {},
+    () => {
+      if (ready.value) redraw();
+    },
+    () => plan.value.metersPerUnit,
+    options?.onError,
+  );
+  const queue = editorFrames(draw, cancel, layers.invalidate);
   function redraw() {
     queue.request();
   }
@@ -501,7 +558,7 @@ export function createScene(
       toolsPort.attach(canvas);
       view = new CameraContainer();
       app.stage.addChild(view);
-      view.addChild(overview.sprite, layer, overlay, measureText);
+      layers.attach(view);
       if (options?.camera?.wheel !== false) {
         view.wheel(canvas, {
           trackpadPinch: options?.camera?.trackpadPinch !== false,
@@ -558,6 +615,8 @@ export function createScene(
     stop.forEach((off) => off());
     cancel();
     closed = true;
+    text.dispose();
+    layers.destroy();
     observer?.disconnect();
     toolsPort.destroy();
     queue.destroy();
@@ -575,6 +634,8 @@ export function createScene(
     host = undefined;
   }
   return {
+    ...text.api,
+    ...layers.api,
     toolkit: toolsPort.api,
     /** Merge appearance settings without changing the drawing or its history. */
     setTheme(next: ViewerTheme) {

@@ -1,7 +1,11 @@
 import { createFrameQueue } from "./frame";
 
 /** Both editors paint on demand. A restored context needs a frame even if the model is unchanged. */
-export function editorFrames(paint: () => void, cancelGesture: () => void) {
+export function editorFrames(
+  paint: () => void,
+  cancelGesture: () => void,
+  restore?: () => void,
+) {
   const events = new AbortController();
   const queue = createFrameQueue(paint);
   let lost = false;
@@ -22,6 +26,7 @@ export function editorFrames(paint: () => void, cancelGesture: () => void) {
         "webglcontextrestored",
         () => {
           lost = false;
+          restore?.();
           queue.request();
         },
         config,

@@ -1,10 +1,11 @@
+import { textMargin } from "./text";
 import type { Application, Container, Graphics } from "pixi.js";
 import type { VenueDocument } from "@itagan/venue-model";
 import type { CameraContainer } from "./camera";
 import type { DrawShape, Palette } from "./shape";
 import type { ViewerLabels, ViewerRenderHooks, ViewerTheme } from "./theme";
 import type { createViewerCache } from "./viewer-cache";
-import type { createViewerLayers } from "./viewer-layers";
+import type { createSceneLayers } from "./viewer-layers";
 import type {
   createOverlayTiles,
   drawViewerGrid,
@@ -45,6 +46,7 @@ export interface ViewerFrameContext {
   lodOverviewMinSeats: number;
   lodOverviewMaxScale: number;
   moving: boolean;
+  dense: boolean;
   settleNumbers: boolean;
   deferNumbers: boolean;
   holdOverview: boolean;
@@ -70,7 +72,7 @@ export interface ViewerFrameContext {
   routeLayer: Graphics;
   overlayLayer: Container;
   overlays: ReturnType<typeof createOverlayTiles>;
-  layers: ReturnType<typeof createViewerLayers>;
+  layers: ReturnType<typeof createSceneLayers>;
   showGrid: boolean;
   routes: ReadonlyMap<string, RouteOverlay[]>;
   routeVersion: number;
@@ -102,7 +104,8 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
   } = ctx;
   const start = diagnostics ? performance.now() : 0;
   let cpuDetailMs = 0;
-  let paintedChunks = 0;
+  let paintedChunks = 0,
+    paintedSeats = 0;
   let rowTextureWrites = 0;
   let rowTextureWritePixels = 0;
   const scale = view.scale.x;
@@ -115,6 +118,14 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
     (!!ctx.pitch || scale + 1e-8 >= ctx.lodDetailLabelMinScale);
   const drawKey = `${ctx.paletteVersion}|${ctx.contentRevision}|${overviewMode}|${detail}|${ctx.moving}|${ctx.deferNumbers}|${region}`;
   // Immediate focus/fit retains synchronous detail for callers applying a patch next frame.
+  if (
+    ctx.holdOverview &&
+    ctx.compact &&
+    ctx.deferNumbers &&
+    !ctx.renderHooks &&
+    scale >= ctx.lodDetailLabelMinScale * 0.65
+  )
+    cache.prepareDigits(theme);
   if (overviewMode) cache.restoringDetail = ctx.holdOverview;
   if (drawKey !== cache.lastDrawKey) {
     const detailStart = diagnostics ? performance.now() : 0;
@@ -134,12 +145,18 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
       if (!progressive && cache.limits.releaseInactive && cache.overview.pixels)
         cache.releaseOverview();
       layer.visible = true;
-      const blocks = cache.visibleBlocks(floor, view, region);
+      const blocks = cache.visibleBlocks(
+        floor,
+        view,
+        region,
+        textMargin(theme.text),
+      );
       const metrics: DetailDiagnostics | undefined = diagnostics
         ? {
             raster: 0,
             vector: 0,
             painted: 0,
+            seatsPainted: 0,
             pending: 0,
             labelsDeferred: false,
             eligible: false,
@@ -166,8 +183,9 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
           pitch: ctx.pitch,
           budgetMs: ctx.chunkPaintBudgetMs,
           fallback: ctx.lodDetailLabelMinScale,
-          incremental: progressive && blocks.length > 6,
+          incremental: progressive && (ctx.compact || blocks.length > 6),
           moving: ctx.moving,
+          dense: ctx.dense,
           settleNumbers: ctx.settleNumbers,
           deferNumbers: ctx.deferNumbers,
           diagnostics: metrics,
@@ -176,6 +194,7 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
       if (diagnostics && metrics) {
         diagnostics.detail = metrics;
         paintedChunks = metrics.painted;
+        paintedSeats = metrics.seatsPainted;
         rowTextureWrites = metrics.rowTextureWrites;
         rowTextureWritePixels = metrics.rowTextureWritePixels;
       }
@@ -269,16 +288,18 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
       ctx.lodOverlayLabelMinScale,
       (ctx.overlayLabelMode ?? "canvas") === "canvas",
     );
-  const frame: MarkerViewport = {
-    floorId: floor,
-    originX: view.x,
-    originY: view.y,
-    scale,
-    width: app.screen.width,
-    height: app.screen.height,
-  };
-  ctx.layers.draw(frame);
-  ctx.screenOverlay?.draw(frame, app.canvas);
+  ctx.layers.draw(floor, app.screen);
+  ctx.screenOverlay?.draw(
+    {
+      floorId: floor,
+      originX: view.x,
+      originY: view.y,
+      scale,
+      width: app.screen.width,
+      height: app.screen.height,
+    },
+    app.canvas,
+  );
   app.render();
   if (diagnostics) {
     const metrics = diagnostics.detail;
@@ -312,6 +333,7 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
       cpuFrameMs: performance.now() - start,
       cpuDetailMs,
       paintedChunks,
+      paintedSeats,
       pendingChunks,
       rowRasterChunks,
       vectorChunks,

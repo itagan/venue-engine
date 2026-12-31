@@ -76,6 +76,20 @@ const baseDoc = (): VenueDocument => ({
 });
 
 describe("venue-model spatial helpers", () => {
+  it("ignores seats wholly inside a hole but counts contact with its rim", () => {
+    const doc = baseDoc();
+    const ring = (r: number) =>
+      [
+        [-r, -r],
+        [r, -r],
+        [r, r],
+        [-r, r],
+      ].map(([x, z]) => ({ x: x + 5, y: 0, z }));
+    doc.entities[1].outline = ring(2);
+    doc.entities[1].holes = [ring(0.5)];
+    expect(findStandingOverlaps(doc, 0.29)).toEqual([]);
+    expect(findStandingOverlaps(doc, 0.3)[0].seatIds).toEqual(["s2"]);
+  });
   it("detects seats overlapping standing zones including edge-touching seats", () => {
     const doc = baseDoc();
     const issues = findStandingOverlaps(doc, 0.25);

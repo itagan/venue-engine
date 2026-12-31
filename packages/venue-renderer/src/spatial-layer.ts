@@ -1,3 +1,4 @@
+import { drawDashedPolygon } from "./dashes";
 import type { Graphics } from "pixi.js";
 import type {
   VenueDocument,
@@ -13,13 +14,17 @@ export const DEFAULT_ROOM_STYLE: Required<SpatialFeatureStyle> = {
   strokeWidth: 1.5,
   strokeAlpha: 0.85,
   dashed: false,
+  dashPx: 8,
+  gapPx: 5,
 };
 
+const dashDefaults = { dashPx: 7, gapPx: 4 };
 export const DEFAULT_SPATIAL_FEATURE_STYLES: Record<
   VenueSpatialFeature["role"],
   Required<SpatialFeatureStyle>
 > = {
   boundary: {
+    ...dashDefaults,
     fill: "#f1f5f9",
     fillAlpha: 0,
     stroke: "#64748b",
@@ -28,6 +33,7 @@ export const DEFAULT_SPATIAL_FEATURE_STYLES: Record<
     dashed: true,
   },
   zone: {
+    ...dashDefaults,
     fill: "#eff6ff",
     fillAlpha: 0.45,
     stroke: "#60a5fa",
@@ -36,6 +42,7 @@ export const DEFAULT_SPATIAL_FEATURE_STYLES: Record<
     dashed: true,
   },
   obstacle: {
+    ...dashDefaults,
     fill: "#cbd5e1",
     fillAlpha: 0.65,
     stroke: "#64748b",
@@ -44,6 +51,7 @@ export const DEFAULT_SPATIAL_FEATURE_STYLES: Record<
     dashed: false,
   },
   corridor: {
+    ...dashDefaults,
     fill: "#f1f5f9",
     fillAlpha: 0.7,
     stroke: "#94a3b8",
@@ -52,6 +60,7 @@ export const DEFAULT_SPATIAL_FEATURE_STYLES: Record<
     dashed: true,
   },
   entrance: {
+    ...dashDefaults,
     fill: "#dcfce7",
     fillAlpha: 0.75,
     stroke: "#16a34a",
@@ -60,6 +69,7 @@ export const DEFAULT_SPATIAL_FEATURE_STYLES: Record<
     dashed: false,
   },
   exit: {
+    ...dashDefaults,
     fill: "#fee2e2",
     fillAlpha: 0.75,
     stroke: "#dc2626",
@@ -81,6 +91,8 @@ function mergeStyle(
     strokeWidth: override.strokeWidth ?? base.strokeWidth,
     strokeAlpha: override.strokeAlpha ?? base.strokeAlpha,
     dashed: override.dashed ?? base.dashed,
+    dashPx: override.dashPx ?? base.dashPx,
+    gapPx: override.gapPx ?? base.gapPx,
   };
 }
 
@@ -93,27 +105,26 @@ function drawPolygonPath(
   gfx.closePath();
 }
 
-function drawDashedPolygon(
-  gfx: Graphics,
-  pts: readonly { x: number; y: number }[],
-  dash: number,
-  gap: number,
+function paint(
+  g: Graphics,
+  pts: { x: number; y: number }[],
+  style: Required<SpatialFeatureStyle>,
+  px: number,
+  edgeOnly = false,
 ) {
-  for (let i = 0; i < pts.length; i++) {
-    const a = pts[i]!;
-    const b = pts[(i + 1) % pts.length]!;
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    const len = Math.hypot(dx, dy);
-    if (len <= 0) continue;
-    const ux = dx / len;
-    const uy = dy / len;
-    for (let d = 0; d < len; d += dash + gap) {
-      const end = Math.min(len, d + dash);
-      gfx
-        .moveTo(a.x + ux * d, a.y + uy * d)
-        .lineTo(a.x + ux * end, a.y + uy * end);
-    }
+  if (!edgeOnly && style.fillAlpha > 0) {
+    drawPolygonPath(g, pts);
+    g.fill({ color: style.fill, alpha: style.fillAlpha });
+  }
+  if (style.strokeAlpha > 0 && style.strokeWidth > 0) {
+    if (style.dashed)
+      drawDashedPolygon(g, pts, style.dashPx * px, style.gapPx * px);
+    else drawPolygonPath(g, pts);
+    g.stroke({
+      color: style.stroke,
+      width: style.strokeWidth * px,
+      alpha: style.strokeAlpha,
+    });
   }
 }
 
@@ -167,19 +178,7 @@ export function drawRoomBounds(
   ];
   roomLayer.visible = true;
   roomLayer.clear();
-  if (style.fillAlpha > 0) {
-    drawPolygonPath(roomLayer, pts);
-    roomLayer.fill({ color: style.fill, alpha: style.fillAlpha });
-  }
-  if (style.strokeAlpha > 0 && style.strokeWidth > 0) {
-    if (style.dashed) drawDashedPolygon(roomLayer, pts, 8 * px, 5 * px);
-    else drawPolygonPath(roomLayer, pts);
-    roomLayer.stroke({
-      color: style.stroke,
-      width: style.strokeWidth * px,
-      alpha: style.strokeAlpha,
-    });
-  }
+  paint(roomLayer, pts, style, px);
 }
 
 export function drawSpatialFeatures(
@@ -208,21 +207,17 @@ export function drawSpatialFeatures(
     const base =
       DEFAULT_SPATIAL_FEATURE_STYLES[f.role] ??
       DEFAULT_SPATIAL_FEATURE_STYLES.zone;
-    const style = mergeStyle(base, theme?.features?.[f.role]);
-    const pts = featureCornersPx(f, metersPerUnit);
-    if (!f.edgeOnly && style.fillAlpha > 0) {
-      drawPolygonPath(featuresLayer, pts);
-      featuresLayer.fill({ color: style.fill, alpha: style.fillAlpha });
-    }
-    if (style.strokeAlpha > 0 && style.strokeWidth > 0) {
-      if (style.dashed) drawDashedPolygon(featuresLayer, pts, 7 * px, 4 * px);
-      else drawPolygonPath(featuresLayer, pts);
-      featuresLayer.stroke({
-        color: style.stroke,
-        width: style.strokeWidth * px,
-        alpha: style.strokeAlpha,
-      });
-    }
+    const style = mergeStyle(
+      mergeStyle(base, theme?.features?.[f.role]),
+      f.style,
+    );
+    paint(
+      featuresLayer,
+      featureCornersPx(f, metersPerUnit),
+      style,
+      px,
+      f.edgeOnly,
+    );
   }
 }
 

@@ -1,3 +1,4 @@
+import { drawDashedPolygon } from "./dashes";
 import { Color, type Graphics } from "pixi.js";
 import { world, type PointXY } from "@itagan/venue-geometry";
 import { VenueError } from "@itagan/venue-model/viewer";
@@ -163,43 +164,6 @@ function ring(s: ObjectPreviewShape, scale: number): PointXY[] {
   ].map(([x, y]) => world(o, { x, y }));
 }
 
-function dashed(
-  g: Graphics,
-  points: readonly PointXY[],
-  dash: number,
-  gap: number,
-) {
-  // Walk the closed outline and restart the pen at every dash boundary.
-  let draw = true,
-    left = dash;
-  const n = points.length;
-  g.moveTo(points[0].x, points[0].y);
-  for (let i = 0; i < n; i++) {
-    const a = points[i],
-      b = points[(i + 1) % n];
-    const length = Math.hypot(b.x - a.x, b.y - a.y);
-    if (!length) continue;
-    let at = 0;
-    while (at < length) {
-      const step = Math.min(left, length - at);
-      at += step;
-      left -= step;
-      const x = a.x + ((b.x - a.x) * at) / length,
-        y = a.y + ((b.y - a.y) * at) / length;
-      if (draw) g.lineTo(x, y);
-      else g.moveTo(x, y);
-      if (left <= 1e-9) {
-        draw = !draw;
-        left = draw ? dash : gap;
-        if (!draw && gap === 0) {
-          draw = true;
-          left = dash;
-        }
-      }
-    }
-  }
-}
-
 /** Read-only ghost outlines drawn above entities and below selection handles. */
 export function createObjectPreview(layer: Graphics) {
   layer.eventMode = "none";
@@ -246,7 +210,7 @@ export function createObjectPreview(layer: Graphics) {
           continue;
         }
         const [dash, gap] = Array.isArray(s.dash) ? s.dash : [6, 4];
-        dashed(layer, points, dash / zoom, gap / zoom);
+        drawDashedPolygon(layer, points, dash / zoom, gap / zoom);
         layer.stroke(style);
       }
     },

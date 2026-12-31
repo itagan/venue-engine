@@ -21,6 +21,7 @@ import {
   Color,
   Group,
   InstancedMesh,
+  InstancedBufferAttribute,
   MeshBasicMaterial,
   Object3D,
   Raycaster,
@@ -44,6 +45,8 @@ export type Hit = ThreeHit;
 export type ThreeAsset = ThreeAssetSpec;
 export { resolveEntityAssetKey };
 export interface ThreeOptions {
+  /** Fallback for physically disabled seats. Explicit visual colors take precedence. */
+  theme?: { seat?: { disabled?: { color?: string } } };
   /** 启用实体遮挡检测，每次最多投射 limit * 2 条射线。 */
   occlusion?: boolean;
   chunkSize?: number;
@@ -237,7 +240,10 @@ function buildOwned(
       width: 0.43,
       depth: 0.41,
       height: 0.86,
-      color: palette.get(s.styleId ?? "") ?? "#138576",
+      color:
+        (s.disabled ? options.theme?.seat?.disabled?.color : undefined) ??
+        palette.get(s.styleId ?? "") ??
+        "#138576",
     });
   }
   function write(mesh: InstancedMesh, index: number, item: Instance) {
@@ -278,6 +284,86 @@ function buildOwned(
       (key.startsWith("#") ? key : item.color)
     );
   }
+  // Geometry attributes belong to geometry, not the mesh. Isolate only batches
+  // that actually fade, leaving the shared chair and borrowed assets untouched.
+  const materials = new WeakMap<Material, Material>();
+  function fadeMaterial(base: Material) {
+    const cached = materials.get(base);
+    if (cached) return cached;
+    const faded = base.clone();
+    owned.add(faded);
+    faded.transparent = true;
+    // Clip zero-opacity instances before rasterization. A fragment discard
+    // penalizes every visible chair on software WebGL and can block early Z.
+    faded.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        "attribute float venueAlpha; varying float vVenueAlpha;\n" +
+        shader.vertexShader.replace(
+          "#include <project_vertex>",
+          "#include <project_vertex>\nvVenueAlpha = venueAlpha; if (venueAlpha <= 0.0) gl_Position = vec4(2., 2., 2., 1.);",
+        );
+      shader.fragmentShader =
+        "varying float vVenueAlpha;\n" +
+        shader.fragmentShader.replace(
+          "#include <color_fragment>",
+          "#include <color_fragment>\ndiffuseColor.a *= vVenueAlpha;",
+        );
+    };
+    materials.set(base, faded);
+    return faded;
+  }
+  const fades = new WeakMap<
+    InstancedMesh,
+    { attr: InstancedBufferAttribute; base: Material; count: number }
+  >();
+  // Bound pending uploads even when multiple patches arrive before rendering.
+  function markRange(attr: InstancedBufferAttribute, index: number) {
+    const n = attr.itemSize,
+      start = index * n;
+    const range = attr.updateRanges[0];
+    if (!range) attr.addUpdateRange(start, n);
+    else {
+      const end = Math.max(range.start + range.count, start + n);
+      range.start = Math.min(start, range.start);
+      range.count = end - range.start;
+    }
+  }
+  function setAlpha(mesh: InstancedMesh, index: number, value?: number) {
+    const alpha = Number.isFinite(value)
+      ? Math.fround(Math.max(0, Math.min(1, value!)))
+      : 1;
+    let state = fades.get(mesh);
+    if (!state) {
+      const base = mesh.material;
+      if (
+        alpha === 1 ||
+        Array.isArray(base) ||
+        !/^Mesh(Basic|Standard|Physical|Lambert|Phong|Toon|Matcap)Material$/.test(
+          base.type,
+        )
+      )
+        return;
+      const attr = new InstancedBufferAttribute(
+        new Float32Array(mesh.count).fill(1),
+        1,
+      );
+      mesh.geometry = mesh.geometry.clone();
+      owned.add(mesh.geometry);
+      mesh.geometry.setAttribute("venueAlpha", attr);
+      state = { attr, base, count: 0 };
+      fades.set(mesh, state);
+    }
+    const { attr, base } = state;
+    const before = attr.getX(index);
+    if (before !== alpha) {
+      attr.setX(index, alpha);
+      markRange(attr, index);
+      attr.needsUpdate = true;
+      if (before === 1 && ++state.count === 1)
+        mesh.material = fadeMaterial(base);
+      if (alpha === 1 && --state.count === 0) mesh.material = base;
+    }
+  }
   const tmpColor = new Color();
   function ensureFloorBuilt(floorId: string) {
     if (builtFloors.has(floorId)) return;
@@ -303,6 +389,7 @@ function buildOwned(
         write(mesh, index, item);
         const id = item.seatId ?? item.entityId;
         pendingItems.delete(id);
+        if (item.seatId) setAlpha(mesh, index, pendingColors.get(id)?.alpha);
         tmpColor.set(resolveColor(id, item));
         mesh.setColorAt(index, tmpColor);
         let list = refs.get(id);
@@ -478,18 +565,21 @@ function buildOwned(
         const previous = pendingColors.get(id);
         if (state === null) pendingColors.delete(id);
         else pendingColors.set(id, state);
-        // Custom styles have already run. Only these fields feed resolveColor.
-        if (
-          previous?.color === state?.color &&
-          previous?.colorKey === state?.colorKey &&
-          (previous !== undefined) === (state !== null)
-        )
-          continue;
         const list = refs.get(id);
         if (!list) continue;
+        if (previous?.alpha !== state?.alpha)
+          for (const { mesh, index, item } of list)
+            if (item.seatId) setAlpha(mesh, index, state?.alpha);
+        // Alpha-only patches do not require a color buffer upload.
+        if (
+          previous?.color === state?.color &&
+          previous?.colorKey === state?.colorKey
+        )
+          continue;
         for (const { mesh, index, item } of list) {
           tmpColor.set(resolveColor(id, item));
           mesh.setColorAt(index, tmpColor);
+          markRange(mesh.instanceColor!, index);
           dirty.add(mesh);
         }
       }

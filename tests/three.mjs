@@ -540,3 +540,58 @@ taps.activateTarget(250, 250, ray);
 assert.equal(events.length, 2);
 taps.dispose();
 assert.throws(() => taps.pickMarker(250, 250));
+
+// One alpha buffer per faded batch, including patches replayed on lazy floors.
+{
+  const model = createThreeVenue(
+    {
+      ...doc,
+      seats: [
+        ...seats.map((s) => ({ ...s, disabled: true })),
+        { ...seats[1], id: "neighbor", position: { x: 1, y: 4, z: 0 } },
+      ],
+    },
+    { lazyFloors: true, theme: { seat: { disabled: { color: "#ff0000" } } } },
+  );
+  model.patch([["seatb", { alpha: 0.25 }]]);
+  model.switchFloor("b");
+  const [batch] = model.group.children[1].children;
+  assert.equal(batch.count, 2);
+  assert.deepEqual([...batch.geometry.attributes.venueAlpha.array], [0.25, 1]);
+  assert.equal(
+    model.group.children[0].children[0].geometry.attributes.venueAlpha,
+    undefined,
+  );
+  assert.deepEqual([...batch.instanceColor.array.slice(0, 3)], [1, 0, 0]);
+  const version = batch.instanceColor.version;
+  model.patch([["seatb", { alpha: -1 }]]);
+  assert.equal(batch.instanceColor.version, version);
+  assert.equal(batch.geometry.attributes.venueAlpha.getX(0), 0);
+  assert.equal(model.pick(ray).seatId, "seatb");
+  model.patch([["seatb", { alpha: 0.5, color: "#0000ff" }]]);
+  assert.deepEqual([...batch.instanceColor.array.slice(0, 3)], [0, 0, 1]);
+  model.patch([["seatb", null]]);
+  assert.deepEqual([...batch.instanceColor.array.slice(0, 3)], [1, 0, 0]);
+  assert.equal(batch.geometry.attributes.venueAlpha.getX(0), 1);
+  const alpha = batch.geometry.attributes.venueAlpha;
+  const solid = batch.material;
+  const before = batch.instanceColor.version;
+  alpha.clearUpdateRanges();
+  batch.instanceColor.clearUpdateRanges();
+  model.patch([["neighbor", { alpha: 0.5 }]]);
+  assert.equal(batch.instanceColor.version, before);
+  assert.deepEqual(alpha.updateRanges, [{ start: 1, count: 1 }]);
+  const faded = batch.material;
+  assert.notEqual(solid, faded);
+  model.patch([["seatb", { alpha: 0.25, color: "#00ff00" }]]);
+  assert.deepEqual(alpha.updateRanges, [{ start: 0, count: 2 }]);
+  assert.deepEqual(batch.instanceColor.updateRanges, [{ start: 0, count: 3 }]);
+  model.patch([["neighbor", null]]);
+  assert.equal(batch.material, faded);
+  model.patch([["seatb", null]]);
+  assert.equal(batch.material, solid);
+  model.patch([["seatb", { alpha: 0 }]]);
+  assert.equal(batch.material, faded);
+  assert.equal(batch.geometry.attributes.venueAlpha, alpha);
+  model.dispose();
+}

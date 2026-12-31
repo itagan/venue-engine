@@ -1,15 +1,15 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 二维查看器
 
-`@itagan/venue-engine/viewer` · `0.46.0` · [使用指南](/guide/show) · [入口速查](/guide/api)
+`@itagan/venue-engine/viewer` · `0.47.0` · [使用指南](/guide/show) · [入口速查](/guide/api)
 
 ## 运行时导出
 
-`createEntityRegistry`、`createPixiViewer`、`createSeatOverlaySync`、`easeOutCubic`、`interpolateCamera2D`
+`createEntityRegistry`、`createPixiViewer`、`createSeatOverlaySync`、`drawDashedPolygon`、`easeOutCubic`、`interpolateCamera2D`
 
 ## 类型导出
 
-`AdapterInitOptions`、`CacheBudget`、`CameraState2D`、`EntityRegistry`、`EntityRenderContext`、`EntitySpec`、`FitOptions`、`FocusEntityOptions`、`FocusSeatOptions`、`HoverEntityListener`、`HoverListener`、`LayerVisibility`、`MarkerAnchor`、`MarkerViewport`、`OverlayLabelMode`、`PixiViewerOptions`、`PointerHitListener`、`Position3`、`ProjectLabelsOptions`、`ProjectRowRailOptions`、`ProjectedLabel2D`、`ProjectedRowRailItem`、`RenderBackendInfo`、`RenderBackendPreference`、`RenderBackendType`、`RouteOverlay`、`RowCacheSkipReason`、`SceneTarget`、`SeatCanvasContext`、`SeatOverlay`、`SeatOverlayIcon`、`SeatRenderContext`、`SeatVisualState`、`SpatialFeatureStyle`、`VenueDocument`、`VenueEntity`、`VenueSeat`、`VenueSpatialFeature`、`ViewerBounds`、`ViewerCameraOptions`、`ViewerGestureOptions`、`ViewerLabels`、`ViewerLodOptions`、`ViewerMarqueeOptions`、`ViewerPalette`、`ViewerPointerHit`、`ViewerRenderAdapter`、`ViewerRenderDiagnostics`、`ViewerRenderHooks`、`ViewerTheme`、`ViewerViewportMetrics`、`ViewerViewportState`、`WorldLayerFrame`、`WorldLayerOptions`
+`AdapterInitOptions`、`CacheBudget`、`CameraState2D`、`EntityRegistry`、`EntityRenderContext`、`EntitySpec`、`FitOptions`、`FocusEntityOptions`、`FocusSeatOptions`、`HoverEntityListener`、`HoverListener`、`LayerHandle`、`LayerOptions`、`LayerVisibility`、`MarkerAnchor`、`MarkerViewport`、`OverlayLabelMode`、`PixiViewerOptions`、`PointerHitListener`、`Position3`、`ProjectLabelsOptions`、`ProjectRowRailOptions`、`ProjectedLabel2D`、`ProjectedRowRailItem`、`ProjectedText`、`RegisterLayer`、`RenderBackendInfo`、`RenderBackendPreference`、`RenderBackendType`、`RouteOverlay`、`RowCacheSkipReason`、`SceneTarget`、`ScreenLayerFrame`、`ScreenLayerOptions`、`SeatCanvasContext`、`SeatOverlay`、`SeatOverlayIcon`、`SeatRenderContext`、`SeatVisualState`、`SpatialFeatureStyle`、`TextFormatter`、`TextInput`、`TextInvalidation`、`TextProjectionOptions`、`TextRole`、`TextStyle`、`VenueDocument`、`VenueEntity`、`VenueSeat`、`VenueSpatialFeature`、`ViewerBounds`、`ViewerCameraOptions`、`ViewerGestureOptions`、`ViewerLabels`、`ViewerLodOptions`、`ViewerMarqueeOptions`、`ViewerPalette`、`ViewerPointerHit`、`ViewerRenderAdapter`、`ViewerRenderDiagnostics`、`ViewerRenderHooks`、`ViewerTheme`、`ViewerViewportMetrics`、`ViewerViewportState`、`WorldLayerFrame`、`WorldLayerOptions`
 
 ## 完整声明
 

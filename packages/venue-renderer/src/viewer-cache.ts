@@ -1,3 +1,5 @@
+import { BitmapText } from "pixi.js";
+import { DEFAULT_FONT_FAMILY } from "./theme";
 import type { Application, Container } from "pixi.js";
 import { world } from "@itagan/venue-geometry";
 import { createLayer } from "./layer";
@@ -17,6 +19,8 @@ export function createViewerCache(
   overscan: number,
   onPaint?: Parameters<typeof createLayer>[1],
   budget?: CacheBudget,
+  format?: import("./text").TextFormatter,
+  report?: (error: unknown) => void,
 ) {
   const { drawIndices, drawFloors } = space;
   const limits = cacheLimits(compact, budget);
@@ -26,12 +30,17 @@ export function createViewerCache(
     compact,
     undefined,
     limits.rowBytes,
+    true,
+    format,
+    report,
+    overscan,
   );
   const overview = createOverview(
     Math.sqrt(limits.overviewBytes / 4),
     compact,
     limits.stampBytes / 4,
   );
+  let warmed = false;
   let lastDrawKey = "";
   let visibleCache:
     { key: string; blocks: DrawShape[]; members?: Set<DrawShape> } | undefined;
@@ -44,17 +53,23 @@ export function createViewerCache(
     overview.invalidate();
   }
   // Quantize like the layer overscan. Keep an extra margin for labels.
-  function visibleBlocks(floor: string, camera: CameraContainer, key: string) {
+  function visibleBlocks(
+    floor: string,
+    camera: CameraContainer,
+    key: string,
+    margin = 0,
+  ) {
     const index = drawIndices.get(floor);
     if (!index) return drawFloors.get(floor)!;
     const scale = camera.scale.x;
     const edge = (px: number) => (Math.floor(px / overscan) * overscan) / scale;
     if (visibleCache?.key === key) return visibleCache.blocks;
+    const pad = 40 + margin;
     const blocks = index.queryRect({
-      minX: edge(-camera.x) - overscan / scale - 40,
-      minY: edge(-camera.y) - overscan / scale - 40,
-      maxX: edge(app.screen.width - camera.x) + (2 * overscan) / scale + 40,
-      maxY: edge(app.screen.height - camera.y) + (2 * overscan) / scale + 40,
+      minX: edge(-camera.x) - overscan / scale - pad,
+      minY: edge(-camera.y) - overscan / scale - pad,
+      maxX: edge(app.screen.width - camera.x) + (2 * overscan) / scale + pad,
+      maxY: edge(app.screen.height - camera.y) + (2 * overscan) / scale + pad,
     });
     visibleCache = { key, blocks };
     return blocks;
@@ -105,6 +120,26 @@ export function createViewerCache(
     overview,
     painted,
     restoringDetail: false,
+    prepareDigits(theme: ViewerTheme) {
+      if (warmed || format || theme.text?.seatNumber || theme.fontFamily)
+        return;
+      warmed = true;
+      // Populate the shared numeric atlas while the overview is still visible.
+      // No scene node or additional ticker survives this measurement.
+      const probe = new BitmapText({
+        text: "0123456789",
+        style: {
+          fontFamily: DEFAULT_FONT_FAMILY,
+          fontSize: 8,
+          fontWeight: "500",
+        },
+      });
+      try {
+        probe.getLocalBounds();
+      } finally {
+        probe.destroy();
+      }
+    },
     limits,
     usage: () => cacheUsage(limits, overview, painted),
     releaseOverview,
@@ -142,7 +177,9 @@ export function createViewerCache(
       shape: DrawShape,
       target: DrawShape["b"] | DrawShape["list"][number],
     ) {
-      if (atlasFloor === floor) {
+      // Geometry is immutable for a viewer. Retain one patch position per
+      // seat even when a burst reaches the atlas invalidation threshold.
+      if (atlasFloor === floor && !atlasChanges.has(id)) {
         if (
           target === shape.b ||
           atlasChanges.size >= (overview.sprite.visible ? 256 : 2048)

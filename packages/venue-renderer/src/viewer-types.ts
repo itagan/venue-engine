@@ -240,6 +240,8 @@ export type ViewerRenderDiagnostics = Readonly<{
   cpuFrameMs: number;
   cpuDetailMs: number;
   paintedChunks: number;
+  /** Seats in newly painted chunks, counting a paired seat/number pass only once. */
+  paintedSeats: number;
   pendingChunks: number;
   rowRasterChunks: number;
   vectorChunks: number;
@@ -319,6 +321,7 @@ export interface PixiViewerOptions {
   theme?: ViewerTheme;
   /** 可覆盖的展示文案与无障碍标签 */
   labels?: ViewerLabels;
+  formatText?: import("./text").TextFormatter;
   /** LOD 切换与栅格化阈值 */
   lod?: ViewerLodOptions;
   /** 声明式实体渲染与拾取能力注册表 */

@@ -6,6 +6,8 @@ export * from "./spatial";
 export * from "./seat-state";
 export * from "./diff";
 export interface Plan {
+  /** Floor-local XZ metres, just like VenueDocument.features. */
+  features?: import("./scene").VenueSpatialFeature[];
   id: string;
   name: string;
   version: 1;
@@ -13,3 +15,4 @@ export interface Plan {
   areas: { id: string; name: string; elevation: number; blocks: Block[] }[];
   bands: { id: string; name: string; color: string }[];
 }
+export { sameValue } from "./plain-data";

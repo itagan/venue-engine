@@ -97,7 +97,9 @@ export function createViewerSpace(
     label?: (seat: Readonly<VenueSeat>) => string | undefined;
   },
   metersPerUnit = data.presentation?.metersPerUnit ?? 0.03,
+  dense = false,
 ) {
+  const rowSize = dense ? 13 : size;
   const drawFloors = new Map<string, DrawShape[]>();
   const drawIndices = new Map<string, SpatialIndex<DrawShape>>();
 
@@ -125,7 +127,10 @@ export function createViewerSpace(
     const blocks: DrawShape[] = [];
     drawFloors.set(floorId, blocks);
     const entries = list.map((shape, index) => {
-      const chunks = splitDrawShape(shape, size);
+      const chunks = splitDrawShape(
+        shape,
+        shape.b.kind === "rows" ? rowSize : size,
+      );
       for (const chunk of chunks) blocks.push(chunk);
       entityIndex.set(shape.b.id, { floorId, index, shape });
       if (selectableAreas.has(shape.b.id)) {
@@ -231,7 +236,7 @@ export function createViewerSpace(
         }
       };
       const chunks = drawIndices.get(floor);
-      if (chunks && shape.list.length > size && b.kind === "rows") {
+      if (chunks && shape.list.length > rowSize && b.kind === "rows") {
         for (const chunk of chunks.queryRect({
           minX: p.x - reach,
           maxX: p.x + reach,

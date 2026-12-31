@@ -1,15 +1,15 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 受控编辑器
 
-`@itagan/venue-engine/objects` · `0.46.0` · [使用指南](/guide/editing) · [入口速查](/guide/api)
+`@itagan/venue-engine/objects` · `0.47.0` · [使用指南](/guide/editing) · [入口速查](/guide/api)
 
 ## 运行时导出
 
-`createEntityRegistry`、`mountObjectEditor`
+`createEntityRegistry`、`drawDashedPolygon`、`mountObjectEditor`
 
 ## 类型导出
 
-`CacheBudget`、`DraftEvent`、`DraftTools`、`DraftingTheme`、`EditorHandleTheme`、`EditorTool`、`EntityRegistry`、`EntityRenderContext`、`EntitySpec`、`FitOptions`、`FocusEntityOptions`、`MarkerOptions`、`ObjectEditorOptions`、`ObjectEditorViewportState`、`ObjectIntent`、`ObjectPreviewShape`、`ObjectPreviewStyle`、`ObjectSnapshot`、`ProjectedMarker`、`ToolPoint`、`VenueMarker`、`ViewerBounds`、`ViewerRenderHooks`
+`CacheBudget`、`DraftEvent`、`DraftTools`、`DraftingTheme`、`EditorHandleTheme`、`EditorTool`、`EntityRegistry`、`EntityRenderContext`、`EntitySpec`、`FitOptions`、`FocusEntityOptions`、`LayerHandle`、`LayerOptions`、`MarkerOptions`、`ObjectEditorOptions`、`ObjectEditorViewportState`、`ObjectIntent`、`ObjectPreviewShape`、`ObjectPreviewStyle`、`ObjectSnapshot`、`ProjectedMarker`、`RegisterLayer`、`ScreenLayerFrame`、`ScreenLayerOptions`、`ToolPoint`、`VenueMarker`、`ViewerBounds`、`ViewerRenderHooks`、`WorldLayerFrame`、`WorldLayerOptions`
 
 ## 完整声明
 

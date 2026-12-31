@@ -1,7 +1,7 @@
 <!-- 通过 npm run docs:sync 更新 -->
 # 数据模型与查询
 
-`@itagan/venue-engine` · `0.46.0` · [使用指南](/guide/concepts) · [入口速查](/guide/api)
+`@itagan/venue-engine` · `0.47.0` · [使用指南](/guide/concepts) · [入口速查](/guide/api)
 
 ## 运行时导出
 
@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`Block`、`BuiltinEntityKind`、`BuiltinParametricGenerator`、`CustomEntityKind`、`CustomParametricGenerator`、`DiffVenueOptions`、`EntityDiffEntry`、`EntityKind`、`ExtensionPrimitive`、`ExtensionValue`、`FloorChangeField`、`FloorDiffEntry`、`ParametricGenerator`、`ParametricSeatBuilder`、`ParametricSeatDraft`、`ParametricSpec`、`Plan`、`Position3`、`RebuildParametricOptions`、`RebuildParametricResult`、`SeatChangeField`、`SeatDiffEntry`、`SeatQueryFilter`、`SeatStateStore`、`SeatVisualState`、`StandingOverlapIssue`、`VenueDiffConflict`、`VenueDocument`、`VenueDocumentDiff`、`VenueEntity`、`VenueEntitySummary`、`VenueErrorCode`、`VenueErrorMessages`、`VenueRoomBounds`、`VenueSeat`、`VenueSpatialFeature`
+`Block`、`BuiltinEntityKind`、`BuiltinParametricGenerator`、`CustomEntityKind`、`CustomParametricGenerator`、`DiffVenueOptions`、`EntityDiffEntry`、`EntityKind`、`ExtensionPrimitive`、`ExtensionValue`、`FloorChangeField`、`FloorDiffEntry`、`ParametricGenerator`、`ParametricSeatBuilder`、`ParametricSeatDraft`、`ParametricSpec`、`Plan`、`Position3`、`RebuildParametricOptions`、`RebuildParametricResult`、`SeatChangeField`、`SeatDiffEntry`、`SeatQueryFilter`、`SeatStateStore`、`SeatVisualState`、`SpatialFeatureStyle`、`StandingOverlapIssue`、`VenueDiffConflict`、`VenueDocument`、`VenueDocumentDiff`、`VenueEntity`、`VenueEntitySummary`、`VenueErrorCode`、`VenueErrorMessages`、`VenueRoomBounds`、`VenueSeat`、`VenueSpatialFeature`
 
 ## 完整声明
 

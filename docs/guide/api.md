@@ -1,6 +1,8 @@
 # 完整公共 API 参考手册
 
-本手册覆盖 `@itagan/venue-engine`（当前版本 `0.46.0`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
+本手册覆盖 `@itagan/venue-engine`（当前版本 `0.47.0`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
+
+[二维图层与文字自绘](./label-design)介绍背景图层、屏幕叠层、文字样式和按席刷新。
 
 每个入口的完整自动同步导出列表与原始 TypeScript `.d.ts` 声明，请点击下表对应链接。
 
@@ -49,6 +51,30 @@ H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 crea
 | 自管配置的二维渲染 | `/viewer` 的 `createPixiViewer` | 返回可挂载的二维查看器，由宿主直接提供渲染配置。 |
 | 视觉通道写入与目标切换 | `/scene` 的 `createSceneSync` | 返回同步器，用确认快照重放标记、座位状态和覆盖层。 |
 | 有序 SSE 或 WebSocket 视觉状态 | `/scene` 的 `createVisualFeed` | 返回带作用域和修订的状态流，报告 `applied`、`stale` 或 `resync`。宿主负责把业务事件转换为完整视觉值。 |
+
+### 多边形内孔
+
+`stage`、`standing` 和 `boundary` 可在 `polygon` 内声明 `holes`。内外环都以区块中心为原点，横纵坐标分别按宽、高归一化。每个环至少提供三个有限坐标点。请提供完全在外环内、互不相交的简单内环。输入校验检查结构和坐标，不修复拓扑。举例来说，宽 200、高 100 的区块中，归一化点 (0.25, -0.25) 对应旋转前的局部偏移 (50, -25)。若 `plan.metersPerUnit = 0.05`，该局部偏移为 (2.5, -1.25) 米。`VenueDocument` 的 `outline` 和 `holes` 还会应用区块变换，记录世界坐标。带孔站区在放置标题时会检查整条文字带，空间不足时缩小字号。按可用宽度适配后的字号若低于 8 个绘图单位，则隐藏标题。该下限只用于带孔站区，不随相机倍率变化。
+
+```ts
+const ring = (r: number) => [
+  { x: -r, y: -r }, { x: r, y: -r },
+  { x: r, y: r }, { x: -r, y: r },
+]
+const shape = { polygon: ring(0.5), holes: [ring(0.15)] }
+```
+
+将 `shape` 合入区块后，`toVenueDocument` 会应用镜像、旋转和米制换算。`fillBoundary` 为内外边缘保留同样的间距。修改已关联的边界后，使用 `synchronizeFills` 重算。`findStandingOverlaps` 忽略完整落入孔中的座位，接触孔边仍计入重叠。
+
+### 放大排号与座号
+
+短自动排号、单座排号和非纯数字座号使用 4 倍采样。长文本保留原采样，纯数字继续使用共享字形图集。紧凑模式下带排号的行纹理在目标密度为 3 倍时尝试升至 4 倍，受 `lod.rasterMaxScale`、单纹理尺寸和 `cacheBudget.rowBytes` 限制。画布分辨率与排号显隐配置保持不变。
+
+### 三维席位颜色与透明度
+
+`createThreeVenue` 和 `mountThreeVenue` 接受 `theme: { seat: { disabled: { color: "#aab4be" } } }`。显式状态色和可解析的颜色键优先，清空状态后恢复禁用色。省略主题沿用原配色。
+
+`venue.patch([["seat-1", { alpha: 0.35 }]])` 可弱化非目标席。挂载实例使用 `patchSeatStates`。透明度限制在 0 到 1，省略或非有限值按 1 处理。透明席仍可拾取。内置座椅与常规 Three 网格材质按实例混合，首次弱化时为对应批次复制几何并分配透明度属性。批内透明实例不逐席排序，重叠视角可能出现遮挡差异。自定义 ShaderMaterial 由宿主控制。
 
 ### 单席物理禁用和标签
 
@@ -483,7 +509,7 @@ stop()
 projection.dispose()
 ```
 
-通过编辑器的命令、事务或 `edit` 更新 Plan，在变更通知后读取 `document`。投影按需更新，连续编辑可以合并为一次投影。普通对象编辑复用未变的实体和座位引用。结构、楼层、比例、名称、配色和预览等变化走全量路径。桥接器使用编辑器的序列化规则读取响应式数据，无需额外传入 Vue 或 React 适配器。文档递归冻结，直接改写 Plan 不会产生编辑通知。调用 `dispose()` 后解除订阅并保留最后一次成功读取的文档。
+通过编辑器的命令、事务或 `edit` 更新 Plan，在变更通知后读取 `document`。投影按需更新，连续编辑可以合并为一次投影。普通对象编辑复用未变的实体和座位引用。仅参考区变化时，包括拖拽预览、取消及撤销，桥接器核对其余 Plan 内容后复用原实体和座位数组，重新校验并冻结参考区。结构、楼层、比例、名称、配色和其他预览变化保留全量路径。桥接器使用编辑器的序列化规则读取响应式数据，无需额外传入 Vue 或 React 适配器。文档递归冻结，直接改写 Plan 不会产生编辑通知。调用 `dispose()` 后解除订阅并保留最后一次成功读取的文档。
 
 ## 几何同步 {#geometry-input}
 
@@ -519,3 +545,32 @@ sync.update({ markers, seatStates, seatOverlays }, input);
 传入几何输入后，同步器按最近一次成功替换的文档核对引用。座位状态允许座位和实体 ID，座位覆盖仅接受座位 ID。标记根据锚点检查座位、实体或楼层。已经删除的锚点不会进入回放快照，重定向到无效锚点时会清除旧标记。索引覆盖全部楼层，切换楼层不会丢失其他楼层的有效数据。
 
 `clear()` 清空视觉通道并保留几何基准。`reset()` 同时放弃几何基准和引用检查，待下次传入几何时重新建立。未提供几何时维持原有的视觉同步行为。应用需在宿主侧保留跨场次的权威状态。
+
+## 空间参考区
+
+在 `Plan.features` 保存矩形参考区。每项用唯一 `id` 和 `floorId` 标识，中心位置取所在层 XZ 平面上的米制坐标，宽深以米计，旋转以度计。`toVenueDocument` 投影时复制数据。旧图可以省略此数组。参考区不生成座位，不参与座位拾取。
+
+```ts
+import { createEditor, createFeatureTool } from "@itagan/venue-engine/core";
+import { createScene } from "@itagan/venue-engine/editor";
+
+const ed = createEditor(plan);
+const scene = createScene(ed);
+await scene.mount(host);
+scene.toolkit.register("zone", createFeatureTool(ed, {
+  mode: "draw",
+  create: () => ({
+    id: crypto.randomUUID(),
+    role: "zone",
+    name: "参考区",
+    style: { stroke: "#127986", dashed: true, dashPx: 8, gapPx: 5 },
+  }),
+}));
+scene.toolkit.activate("zone");
+```
+
+按下并拖动创建矩形。宿主可从列表选定目标，将上例工具选项换成 `{ mode: "move", id }` 或 `{ mode: "resize", id }` 并分别注册、激活。缩放固定对角点。一次拖动对应一次撤销，取消操作回滚预览。用 `ed.setFeature(id, value)` 写入除 id 外的完整要素，用 `ed.setFeature(id, null)` 删除。锁定项只允许单独解锁。以当前完整要素 f 调用 `ed.setFeature(f.id, { ...f, locked: false })`，其余字段需保持原值。解锁可撤销，移动、改样式或删除请在解锁后另行执行。工具选择、控件和业务含义由宿主提供。
+
+编辑场景和二维 Viewer 都按内置默认值、主题 `features[role]`、单项 `style` 的顺序逐字段覆盖。`edgeOnly` 只绘制轮廓。线宽、虚线和间隔采用 CSS 像素。可用 `setLayerVisible("features", false)` 隐藏整层。
+
+临时轮廓可以在[世界自绘层](./label-design)中从 `@itagan/venue-engine/viewer` 或 `/editor` 入口导入 `drawDashedPolygon`。调用 `drawDashedPolygon(g, points, frame.worldStrokeWidth(7), frame.worldStrokeWidth(4))` 追加闭合路径，再调用 `g.stroke({ color: 0x127986, width: frame.worldStrokeWidth(1) })`。点和虚线长度都采用局部绘图单位。单边超过 8192 个虚线周期时该边回退为实线。

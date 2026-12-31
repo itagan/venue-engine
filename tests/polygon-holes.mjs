@@ -187,3 +187,50 @@ assert.equal(
 );
 
 console.log("polygon-holes tests passed");
+
+// Plan coordinates are normalized before mirroring, rotation and metric projection.
+import {
+  block,
+  fillBoundary,
+  synchronizeFills,
+  obstacles,
+  geometry,
+  seats,
+} from "@itagan/venue-engine/layout";
+import { readPlan } from "@itagan/venue-engine";
+const normalize = (ring) => ring.map(({ x, y }) => ({ x: x / 20, y: y / 20 }));
+const boundary = block("boundary", "ring", 0, 0, "b", {
+  w: 120,
+  h: 120,
+  polygon: normalize(outer),
+});
+const { grid, count } = fillBoundary(boundary, [], 20, 20);
+grid.boundaryId = boundary.id;
+const plan = {
+  id: "ring",
+  name: "test",
+  version: 1,
+  metersPerUnit: 0.1,
+  bands: [{ id: "b", name: "base", color: "#ffffff" }],
+  areas: [{ id: "f", name: "floor", elevation: 0, blocks: [boundary, grid] }],
+};
+const before = structuredClone(plan);
+boundary.holes = [normalize(hole)];
+synchronizeFills(plan, before);
+assert.equal(count, 36);
+assert.equal(seats(grid).length, 32);
+assert.equal(fillBoundary(boundary, [], 20, 20).count, 32);
+const hitFixture = obstacles([geometry({ ...boundary, kind: "standing" })]);
+assert.equal(hitFixture({ x: 0, y: 0 }), false);
+assert.equal(hitFixture({ x: 12, y: 0 }), true);
+Object.assign(boundary, { mirrored: true, rotation: 90 });
+const projected = readPlan(plan).document.entities[0];
+assert.ok(Math.abs(projected.holes[0][0].x - 1.8) < 1e-6);
+assert.ok(Math.abs(projected.holes[0][0].z - 1.8) < 1e-6);
+for (const invalid of [null, [[]], [[{}, {}, {}]]]) {
+  boundary.holes = invalid;
+  assert.throws(() => readPlan(plan), /holes/);
+}
+boundary.holes = [normalize(hole)];
+delete boundary.polygon;
+assert.throws(() => readPlan(plan), /holes/);

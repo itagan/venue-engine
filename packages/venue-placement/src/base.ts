@@ -50,6 +50,8 @@ export interface Block {
   objectType?: string;
   fontSize?: number;
   polygon?: PointXY[];
+  /** Interior rings in the same normalized local coordinates as polygon. */
+  holes?: PointXY[][];
   height: number;
   pitch: number;
   roll: number;

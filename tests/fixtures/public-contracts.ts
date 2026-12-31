@@ -1,6 +1,6 @@
 // Compiled from a clean install with no workspace aliases.
 import { toVenueDocument, type Plan } from "@itagan/venue-engine";
-import { createEditor } from "@itagan/venue-engine/core";
+import { createEditor, createFeatureTool } from "@itagan/venue-engine/core";
 import { createScene } from "@itagan/venue-engine/editor";
 import {
   createPixiViewer,
@@ -10,6 +10,8 @@ import {
   type ProjectedRowRailItem,
   type ViewerRenderDiagnostics as ProfileDiagnostics,
   type ViewerLodOptions,
+  type ProjectedText,
+  type SceneViewerOptions,
   createSceneViewer,
   createEntityRegistry,
 } from "@itagan/venue-engine/profiles";
@@ -27,17 +29,68 @@ import { solveAllocation } from "@itagan/venue-seating";
 import { createThreeVenue } from "@itagan/venue-three";
 declare const plan: Plan;
 const doc = toVenueDocument(plan);
-createScene(createEditor(plan));
+const editor = createEditor(plan);
+const scene = createScene(editor);
+scene.toolkit.register(
+  "move-feature",
+  createFeatureTool(editor, { mode: "move", id: "f" }),
+);
+editor.setFeature("f", {
+  role: "zone",
+  name: "Zone",
+  floorId: "a",
+  position: { x: 1, y: 0, z: 1 },
+  rotation: 0,
+  width: 1,
+  depth: 2,
+  style: { dashPx: 6, gapPx: 3, dashed: true },
+});
+
 const renderSample: ViewerRenderDiagnostics | undefined = createPixiViewer(
   doc,
   {
+    theme: { showTableLabels: false },
     diagnostics: true,
     lod: { seatLabelPitch: { showPx: 20, hidePx: 16 } },
   },
 ).getRenderDiagnostics();
 void renderSample?.detailMode;
 const lod: ViewerLodOptions = { seatLabelPitch: { showPx: 26 } };
-const profiled = createSceneViewer(doc, { lod });
+const labels = {
+  theme: {
+    text: { section: { mode: "external" }, seatNumber: { rotation: "seat" } },
+  },
+  formatText: ({ role, defaultText }) =>
+    role === "companion" ? "伴" : defaultText,
+} satisfies SceneViewerOptions;
+const profiled = createSceneViewer(doc, { lod, ...labels });
+for (const surface of [
+  profiled,
+  createPixiViewer(doc, labels),
+  createScene(createEditor(plan), labels),
+]) {
+  const fixed = surface.registerLayer("fixed", {
+    space: "screen",
+    draw(layer, frame) {
+      layer.x = frame.width - 20;
+    },
+  });
+  surface.registerLayer("plan", {
+    draw(layer, frame) {
+      layer.x = frame.toDraw(1, 0).x;
+    },
+  });
+  surface.setLayerVisible("fixed", false);
+  fixed.dispose();
+  const stop = surface.onTextChange(() => {
+    const items: readonly ProjectedText[] = surface.projectTextLabels({
+      roles: ["section"],
+    }).items;
+    void items;
+  });
+  surface.invalidateText({ seatIds: ["s"] });
+  stop();
+}
 const rail: readonly ProjectedRowRailItem[] = profiled.projectRowRail();
 const diag: ProfileDiagnostics | undefined = profiled.getRenderDiagnostics();
 void rail;

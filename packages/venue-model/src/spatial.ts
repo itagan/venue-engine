@@ -28,8 +28,7 @@ export interface VenueEntitySummary {
 }
 
 // 轮廓点已在世界空间，矩形先变换四角。圆与边相切也算重叠。
-function touches(points: PointXY[], p: PointXY, radius: number) {
-  if (inside(points, p)) return true;
+function touchesEdge(points: PointXY[], p: PointXY, radius: number) {
   return points.some((a, i) => {
     const b = points[(i + 1) % points.length],
       dx = b.x - a.x,
@@ -86,6 +85,9 @@ export function findStandingOverlaps(
       ].map(([x, y]) =>
         world(center, { x: (x * entity.width) / 2, y: (y * entity.depth) / 2 }),
       );
+    const holes = entity.holes?.map((ring) =>
+      ring.map(({ x, z }) => ({ x, y: z })),
+    );
     const bounds = {
       minX: Infinity,
       minY: Infinity,
@@ -102,9 +104,15 @@ export function findStandingOverlaps(
     const seatIds = indices
       .get(entity.floorId)!
       .queryRect(bounds)
-      .filter(({ position: p }) =>
-        touches(points, { x: p.x, y: p.z }, seatRadius),
-      )
+      .filter(({ position }) => {
+        const p = { x: position.x, y: position.z };
+        return (
+          (inside(points, p) || touchesEdge(points, p, seatRadius)) &&
+          !holes?.some(
+            (ring) => inside(ring, p) && !touchesEdge(ring, p, seatRadius),
+          )
+        );
+      })
       .map((s) => s.id);
     const seatCount = seatIds.length;
     if (seatCount > 0) {

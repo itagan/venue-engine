@@ -180,3 +180,59 @@ describe("seat number rendering", () => {
     ]);
   });
 });
+
+describe("caption clearance", () => {
+  const ring = (r: number) => [
+    { x: -r, y: -r },
+    { x: r, y: -r },
+    { x: r, y: r },
+    { x: -r, y: r },
+  ];
+  it("keeps a standing title outside the inner and outer strokes", () => {
+    const o = makeCustomShape("standing");
+    Object.assign(o.b, {
+      name: "Ring",
+      w: 180,
+      h: 180,
+      polygon: ring(0.5),
+      holes: [ring(0.22)],
+    });
+    for (const mirrored of [false, true]) {
+      o.b.mirrored = mirrored;
+      o.b.rotation = mirrored ? 25 : 0;
+      const title = paintShape(o, [], new Set(), false).children[1];
+      const [x, y] = vi.mocked(title.position.set).mock.calls[0];
+      expect(x).toBe(0);
+      expect(Math.abs(y!)).toBeGreaterThan(180 * 0.22 + 10);
+      expect(Math.abs(y!)).toBeLessThan(80);
+    }
+    o.b.holes = undefined;
+    expect(
+      paintShape(o, [], new Set(), false).children[1].position.set,
+    ).toHaveBeenCalledWith(0, 0);
+  });
+  it("falls back to a smaller label or skips it for very narrow strips", () => {
+    const o = makeCustomShape("standing");
+    Object.assign(o.b, {
+      name: "Ring",
+      w: 100,
+      h: 100,
+      polygon: ring(0.5),
+      holes: [ring(0.32)],
+    });
+    expect(paintShape(o, [], new Set(), false).children).toHaveLength(2);
+    o.b.holes = [ring(0.49)];
+    expect(paintShape(o, [], new Set(), false).children).toHaveLength(1);
+  });
+  it("lets a host hide just the table name", () => {
+    const o = makeCustomShape("table");
+    o.b.name = "Table";
+    o.b.tableShape = "rect";
+    const show = (showTableLabels?: boolean) =>
+      paintShape(o, [], new Set(), false, false, undefined, false, undefined, {
+        showTableLabels,
+      });
+    expect(show().children).toHaveLength(2);
+    expect(show(false).children).toHaveLength(1);
+  });
+});

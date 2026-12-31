@@ -1,23 +1,18 @@
+import { mergeText, type TextStyle, type TextRole } from "./text";
 import type { Graphics } from "pixi.js";
 import type { DrawShape } from "./shape";
 
 export const DEFAULT_FONT_FAMILY = "system-ui, -apple-system, sans-serif";
 
-export interface SpatialFeatureStyle {
-  fill?: string;
-  fillAlpha?: number;
-  stroke?: string;
-  strokeWidth?: number;
-  strokeAlpha?: number;
-  dashed?: boolean;
-}
-
+import type { SpatialFeatureStyle } from "@itagan/venue-model";
+export type { SpatialFeatureStyle };
 export interface ViewerTheme {
   /** 画布背景颜色 */
   background?: string;
   /** 自适应坐标网格线颜色 */
   gridColor?: string;
   fontFamily?: string;
+  text?: Partial<Record<TextRole, TextStyle>>;
   fallbackColor?: string;
   selectionStroke?: string;
   selectionIconColor?: string;
@@ -25,6 +20,8 @@ export interface ViewerTheme {
   tableStroke?: string;
   /** Automatic row labels only. Defaults to #536c70. */
   rowLabelColor?: string;
+  /** Hide the built-in table name when another layer supplies it. */
+  showTableLabels?: boolean;
   tableLabelColor?: string;
   standingLabelColor?: string;
   noteFill?: string;
@@ -63,6 +60,7 @@ export function mergeViewerTheme(
   next: ViewerTheme | undefined,
 ): ViewerTheme {
   const merged = { ...base, ...next };
+  if (next?.text) merged.text = mergeText(base?.text, next.text);
   if (base?.room || next?.room) merged.room = { ...base?.room, ...next?.room };
   if (base?.features || next?.features) {
     const features: NonNullable<ViewerTheme["features"]> = {};
@@ -110,7 +108,7 @@ export interface ViewerLodOptions {
   };
   overlayLabelMinScale?: number;
   rasterMaxScale?: number;
-  /** Soft CPU budget per progressive detail pass in ms. Default 4. */
+  /** Soft CPU budget per progressive detail pass in ms. Default 2 for compact settle at 10k+ seats, otherwise 4. */
   chunkPaintBudgetMs?: number;
 }
 

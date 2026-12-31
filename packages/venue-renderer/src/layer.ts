@@ -1,3 +1,10 @@
+import {
+  createTextSurface,
+  memoText,
+  textMargin,
+  type FormatRun,
+  type TextFormatter,
+} from "./text";
 import { pitchVisible } from "./seat-pitch";
 import { createDetailBudget } from "./detail-budget";
 import { rowRaster, type RowCacheSkipReason } from "./row-raster";
@@ -10,7 +17,7 @@ import {
   type PointXY,
 } from "@itagan/venue-geometry";
 import { shouldFlipLabels, type DrawShape, type Palette } from "./shape";
-import { paintShape, paintSeatNumbers } from "./render";
+import { paintShape, paintSeatNumbers, hasSection } from "./render";
 import type { ViewerLabels, ViewerRenderHooks, ViewerTheme } from "./theme";
 
 function distanceToChunk(shape: DrawShape, center: PointXY) {
@@ -55,6 +62,7 @@ export interface DetailDiagnostics {
   raster: number;
   vector: number;
   painted: number;
+  seatsPainted: number;
   pending: number;
   labelsDeferred: boolean;
   eligible: boolean;
@@ -75,13 +83,17 @@ export function createLayer(
   ) => void,
   rowBytes = (compact ? 16 : 24) * 1024 * 1024,
   showRowLabels = true,
+  formatText?: TextFormatter,
+  report: (error: unknown) => void = () => {},
+  overscan = compact ? 96 : 192,
 ) {
-  const overscan = compact ? 96 : 192;
   const raster = rowRaster(rowBytes, compact);
   const cache = new Map<
     string | symbol,
     {
       frame: number;
+      format?: FormatRun;
+      textDirty?: boolean;
       shape: DrawShape;
       key: string;
       revision?: number;
@@ -93,10 +105,12 @@ export function createLayer(
     }
   >();
 
+  let rendered: readonly DrawShape[] = [];
   const budget = createDetailBudget();
   let frame = 0;
   let refining = false;
   let wasMoving = false;
+  let hadDetail = false;
   let centered:
     { source: DrawShape[]; center: PointXY; visible: DrawShape[] } | undefined;
   function draw<T extends DrawShape>(
@@ -118,6 +132,7 @@ export function createLayer(
       fallback = 1.65,
       incremental = false,
       moving = false,
+      dense = false,
       settleNumbers = false,
       deferNumbers = false,
       budgetMs = 4,
@@ -127,18 +142,26 @@ export function createLayer(
       fallback?: number;
       incremental?: boolean;
       moving?: boolean;
+      dense?: boolean;
       settleNumbers?: boolean;
       deferNumbers?: boolean;
       diagnostics?: DetailDiagnostics;
       budgetMs?: number;
     } = {},
   ) {
+    rendered = blocks;
+    const margin = textMargin(theme?.text);
+    const density = Math.ceil(view.scale.x * app.renderer.resolution - 1e-8);
     // Only budget new work. Cached nodes retain document order on every pass.
     const splitNumbers =
       settleNumbers &&
       !hooks?.drawSeat &&
       !hooks?.drawSeatCanvas &&
       !hooks?.drawSelection;
+    // A direct zoom across the threshold may have no preceding motion frame.
+    if (dense && splitNumbers && detail && !hadDetail && cache.size)
+      refining = true;
+    hadDetail = detail;
     const start = incremental || refining ? performance.now() : 0;
     const deadline = incremental || refining ? start + budgetMs : Infinity;
     let painted = 0,
@@ -195,19 +218,16 @@ export function createLayer(
 
     // Numbered chunks already have a 40-unit margin for glyphs. At low
     // zoom a full extra quantization cell can cost several rows of uploads.
-    const inset =
-      compact && detail && splitNumbers && unitSize > 32
-        ? Math.min(unitSize - 32, unitSize * 0.75)
-        : 0;
+    const inset = compact && detail && splitNumbers ? unitSize : 0;
     // Precompute the padded rectangle once per draw, not per candidate.
-    const left = visible.x + inset - 40;
-    const top = visible.y + inset - 40;
-    const right = visible.right - inset + 40;
-    const bottom = visible.bottom - inset + 40;
+    const left = visible.x + inset - 40 - margin;
+    const top = visible.y + inset - 40 - margin;
+    const right = visible.right - inset + 40 + margin;
+    const bottom = visible.bottom - inset + 40 + margin;
     let visibleIndex = 0;
     // On a cold transition prepare the nearest chunks first, without changing z-order.
     const extentOf = (o: DrawShape) =>
-      Math.hypot(o.w, o.h) / 2 + Math.abs(o.cy) + 40;
+      Math.hypot(o.w, o.h) / 2 + Math.abs(o.cy) + 40 + margin;
     function inView(o: DrawShape) {
       const b = o.b;
       const bounds = o.chunk?.bounds;
@@ -243,8 +263,13 @@ export function createLayer(
       }
       queue = centered.visible as T[];
     } else centered = undefined;
-    const exhausted = () =>
-      painted > 0 && (painted >= batch || performance.now() >= deadline);
+    // Count new seat work, not cached nodes. Always allow the first chunk to progress.
+    let seatsPainted = 0;
+    const exhausted = (count: number) =>
+      painted > 0 &&
+      (painted >= batch ||
+        (compact && splitNumbers && prioritize && seatsPainted + count > 80) ||
+        performance.now() >= deadline);
     let first: DrawShape | undefined;
     if (incremental && !cache.size) {
       if (prioritize) first = queue.find(inView);
@@ -286,7 +311,9 @@ export function createLayer(
         (detail ||
           extentOf(o) * view.scale.x >
             Math.max(app.screen.width, app.screen.height))
-          ? visible
+          ? margin
+            ? { x: left, y: top, right, bottom }
+            : visible
           : undefined;
       let marked = "";
       if (selection.has(b.id)) {
@@ -330,9 +357,11 @@ export function createLayer(
               1,
               Math.ceil(view.scale.x * app.renderer.resolution - 1e-8),
             );
-      const key = `${themeVersion}|${joined ? 1 : 0}|${baseDetail ? 1 : 0}|${hideLabels ? 1 : 0}|${flipped ? 1 : 0}|${fanSelected ? 1 : 0}|${marked}|${clipKey}|${paletteKey}|${b.name ?? ""}|${b.color ?? ""}|${b.capacity ?? ""}|${b.band ?? ""}|${b.section ?? ""}|${b.mirrored ? 1 : 0}|${b.fontSize ?? ""}|${b.objectType ?? ""}|${b.tableShape ?? ""}`;
+      const sharp = hasSection(o) && density >= 4;
+      const key = `${theme?.text ? b.rotation : ""}|${sharp ? 1 : 0}|${themeVersion}|${joined ? 1 : 0}|${baseDetail ? 1 : 0}|${hideLabels ? 1 : 0}|${flipped ? 1 : 0}|${fanSelected ? 1 : 0}|${marked}|${clipKey}|${paletteKey}|${b.name ?? ""}|${b.color ?? ""}|${b.capacity ?? ""}|${b.band ?? ""}|${b.section ?? ""}|${b.mirrored ? 1 : 0}|${b.fontSize ?? ""}|${b.objectType ?? ""}|${b.tableShape ?? ""}`;
       const invalid =
         !entry ||
+        entry.textDirty ||
         entry.shape !== o ||
         entry.key !== key ||
         (!separate && entry.pitchRevision !== o.pitchRevision) ||
@@ -359,13 +388,16 @@ export function createLayer(
         !invalid &&
         resize &&
         refining &&
-        ((settling && separate && detail) || exhausted())
+        ((settling && separate && detail) || exhausted(o.list.length))
       ) {
         pending = true;
         pendingChunk = true;
       } else if (!entry || invalid || resize) {
         // A count cap also bounds deferred Pixi uploads, which are outside the CPU timer.
-        if (incremental && ((first && first !== o) || exhausted())) {
+        if (
+          incremental &&
+          ((first && first !== o) || exhausted(o.list.length))
+        ) {
           pending = true;
           if (diagnostics && o.list.length) {
             diagnostics.pending++;
@@ -374,18 +406,23 @@ export function createLayer(
           if (entry) entry.node.visible = false;
           return;
         }
+        seatsPainted += o.list.length;
         painted++;
         repainted = true;
         // If drawSeatCanvas is supplied, unselected chunks stay on the fast rowRaster path
         // (selected chunks automatically fall through to vector paintShape + drawSelection).
         const useVectorCustom = !!(hooks?.drawSeat && !hooks?.drawSeatCanvas);
+        const format = formatText
+          ? ((entry?.shape === o ? entry.format : undefined) ??
+            memoText(formatText, report))
+          : undefined;
         const reuse =
           !resize &&
           !useVectorCustom &&
           o.chunk &&
           entry?.shape === o &&
           entry.key === key &&
-          (!baseDetail || raster.owns(entry.node))
+          ((!baseDetail && !theme?.text && !format) || raster.owns(entry.node))
             ? entry.node
             : undefined;
         // Number geometry and ink depend on content and selection, not raster density.
@@ -413,6 +450,8 @@ export function createLayer(
                 rasterMaxScale,
                 hooks?.drawSeatCanvas,
                 separate && !joined,
+                format,
+                joined,
               );
         const rasterNode = typeof result === "string" ? undefined : result;
         if (diagnostics && rasterNode) {
@@ -436,6 +475,8 @@ export function createLayer(
             drawBlockSelection,
             showRowLabels,
             compact,
+            format,
+            density,
           );
         if (!reuse) {
           if (prioritize) layer.addChild(node);
@@ -444,6 +485,7 @@ export function createLayer(
         if (numbers) node.addChild(numbers);
         entry = {
           frame,
+          format,
           node,
           numbers,
           resolution,
@@ -459,14 +501,15 @@ export function createLayer(
       if (entry.numbers) entry.numbers.visible = detail;
       // Keep cached glyphs during zoom. Cold chunks wait for the settle budget.
       else if (separate && detail && (!deferNumbers || hadNumbers)) {
-        if (!repainted && refining && exhausted()) {
+        if (!repainted && refining && exhausted(o.list.length)) {
           pendingChunk = true;
           pending = true;
         } else {
           entry.numbers = entry.node.addChild(
-            paintSeatNumbers(o, selection, paletteMap, theme),
+            paintSeatNumbers(o, selection, paletteMap, theme, entry.format),
           );
           if (!repainted) {
+            seatsPainted += o.list.length;
             painted++;
             repainted = true;
             onPaint?.(b.id, o.list.length);
@@ -510,20 +553,26 @@ export function createLayer(
       centered = undefined;
     }
     refining = moving || (refining && pending);
+    if (diagnostics) diagnostics.seatsPainted = seatsPainted;
     return pending;
   }
   return {
     draw,
+    bindText: createTextSurface(layer, cache, () => rendered),
     pixels: raster.pixels,
     clear() {
+      rendered = [];
       budget.reset();
+      hadDetail = false;
       wasMoving = false;
       refining = false;
       centered = undefined;
       cache.clear();
     },
     release() {
+      rendered = [];
       budget.reset();
+      hadDetail = false;
       wasMoving = false;
       refining = false;
       centered = undefined;

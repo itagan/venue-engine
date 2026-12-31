@@ -3,6 +3,7 @@ import {
   local,
   inside,
   polygonPoints,
+  polygonHolePoints,
   VenueError,
   type PointXY,
 } from "@itagan/venue-geometry";
@@ -17,6 +18,11 @@ function edgeDistance(p: PointXY, a: PointXY, b: PointXY) {
   );
   return Math.hypot(p.x - a.x - x * t, p.y - a.y - y * t);
 }
+function nearEdge(ring: PointXY[], p: PointXY, pad: number) {
+  return ring.some(
+    (a, i) => edgeDistance(p, a, ring[(i + 1) % ring.length]) < pad,
+  );
+}
 function samePolygon(a?: PointXY[], b?: PointXY[]) {
   if (a === b) return true;
   if (!a || !b || a.length !== b.length) return false;
@@ -26,15 +32,15 @@ function samePolygon(a?: PointXY[], b?: PointXY[]) {
   return true;
 }
 function footprint(b: Block) {
-  const pts = polygonPoints(b);
+  const pts = polygonPoints(b),
+    holes = polygonHolePoints(b);
   return (point: PointXY, padding: number) => {
     const p = local(b, point);
     if (pts)
       return (
         inside(pts, p) &&
-        pts.every(
-          (a, i) => edgeDistance(p, a, pts[(i + 1) % pts.length]) >= padding,
-        )
+        !holes?.some((ring) => inside(ring, p) || nearEdge(ring, p, padding)) &&
+        !nearEdge(pts, p, padding)
       );
     return (
       Math.abs(p.x) <= b.w / 2 - padding && Math.abs(p.y) <= b.h / 2 - padding
@@ -48,17 +54,15 @@ export function obstacles(shapes: Shape[], ignore = new Set<string>()) {
   for (const { b, list } of shapes) {
     if (ignore.has(b.id)) continue;
     if (["stage", "standing", "table"].includes(b.kind)) {
-      const polygon = polygonPoints(b);
+      const polygon = polygonPoints(b),
+        holes = polygonHolePoints(b);
       const contains = footprint(b);
       fixtures.push((p, pad) => {
         if (!polygon) return contains(p, -pad);
         const q = local(b, p);
         return (
-          inside(polygon, q) ||
-          polygon.some(
-            (a, i) =>
-              edgeDistance(q, a, polygon[(i + 1) % polygon.length]) < pad,
-          )
+          (inside(polygon, q) || nearEdge(polygon, q, pad)) &&
+          !holes?.some((ring) => inside(ring, q) && !nearEdge(ring, q, pad))
         );
       });
     }
@@ -198,6 +202,8 @@ export function synchronizeFills(plan: FillScene, before: FillScene) {
         old.rotation === b.rotation &&
         old.mirrored === b.mirrored &&
         samePolygon(old.polygon, b.polygon) &&
+        (old.holes?.length ?? 0) === (b.holes?.length ?? 0) &&
+        !old.holes?.some((ring, i) => !samePolygon(ring, b.holes?.[i])) &&
         prior.gap === grid.gap &&
         prior.step === grid.step
       )

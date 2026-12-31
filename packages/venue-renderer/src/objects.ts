@@ -1,3 +1,4 @@
+export { drawDashedPolygon } from "./dashes";
 import { stageGeometry } from "@itagan/venue-model/scene-sync";
 import { createEditorTools } from "./editor-tools";
 export type { EditorTool, ToolPoint } from "./editor-tools";
@@ -7,6 +8,16 @@ import {
   resolveRenderResolution,
 } from "./cache-budget";
 export type { CacheBudget } from "./cache-budget";
+import { createSceneLayers } from "./viewer-layers";
+export type {
+  WorldLayerOptions,
+  WorldLayerFrame,
+  ScreenLayerFrame,
+  ScreenLayerOptions,
+  LayerOptions,
+  LayerHandle,
+  RegisterLayer,
+} from "./viewer-layers";
 import { editorFrames } from "./editor-frame";
 import { Application, Container, Graphics } from "pixi.js";
 import { CameraContainer } from "./camera";
@@ -109,13 +120,14 @@ export async function mountObjectEditor(
   );
   const view = new CameraContainer();
   app.stage.addChild(view);
-  const roomLayer = view.addChild(new Graphics());
+  const roomLayer = new Graphics();
   roomLayer.eventMode = "none";
-  const featuresLayer = view.addChild(new Graphics());
+  const featuresLayer = new Graphics();
   featuresLayer.eventMode = "none";
   let renderedSpatialKey = "";
+  const detail = new Container();
   const layer = createLayer(
-    view.addChild(new Container()),
+    detail,
     undefined,
     false,
     options.theme
@@ -124,11 +136,11 @@ export async function mountObjectEditor(
     limits.rowBytes,
   );
   const overview = createOverview(Math.sqrt(limits.overviewBytes / 4));
-  view.addChild(overview.sprite);
+
   // Read-only ghosts sit above entities and below selection handles.
-  const previewLayer = view.addChild(new Graphics());
+  const previewLayer = new Graphics();
   const ghosts = createObjectPreview(previewLayer);
-  const overlay = view.addChild(new Graphics());
+  const overlay = new Graphics();
   const hud = options.tools
     ? draftingLayer(canvas, options.labels?.canvasAriaLabel, options.theme)
     : undefined;
@@ -238,6 +250,7 @@ export async function mountObjectEditor(
         { ...marks, guides: preview?.guides ?? marks.guides },
         compact,
       );
+    layers.draw(activeFloor, app.screen);
     app.render();
     if (ready && options.onViewChange) {
       const viewKey = `${activeFloor}|${zoom}|${view.x}|${view.y}`;
@@ -253,7 +266,20 @@ export async function mountObjectEditor(
     }
     options.onRender?.(performance.now() - start, !!change);
   }
-  const queue = editorFrames(paint, cancel);
+  const layers = createSceneLayers(
+    {
+      room: [roomLayer],
+      features: [featuresLayer],
+      venue: [detail, overview.sprite],
+      overlays: [previewLayer, overlay],
+    },
+    {},
+    draw,
+    () => scale,
+    options.onError,
+  );
+  layers.attach(view);
+  const queue = editorFrames(paint, cancel, layers.invalidate);
   function draw() {
     queue.request();
   }
@@ -453,6 +479,7 @@ export async function mountObjectEditor(
     cancel();
     toolsPort.destroy();
     queue.destroy();
+    layers.destroy();
     hud?.destroy();
     overview.destroy();
     layer.clear();
@@ -659,6 +686,7 @@ export async function mountObjectEditor(
     draw,
   });
   return {
+    ...layers.api,
     update,
     select,
     fit,

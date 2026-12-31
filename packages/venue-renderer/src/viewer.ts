@@ -1,3 +1,13 @@
+export { drawDashedPolygon } from "./dashes";
+export type {
+  TextStyle,
+  TextRole,
+  TextInput,
+  TextFormatter,
+  ProjectedText,
+  TextProjectionOptions,
+  TextInvalidation,
+} from "./text";
 import { projectViewerRowRail } from "./viewer-row-rail";
 export type { Palette as ViewerPalette } from "./shape";
 import { resolveRenderResolution } from "./cache-budget";
@@ -21,9 +31,14 @@ export type {
   MarkerViewport,
   SceneTarget,
 } from "@itagan/venue-model/markers";
-import { createViewerLayers, type LayerVisibility } from "./viewer-layers";
+import { createSceneLayers, type LayerVisibility } from "./viewer-layers";
 export type {
   LayerVisibility,
+  LayerOptions,
+  LayerHandle,
+  RegisterLayer,
+  ScreenLayerFrame,
+  ScreenLayerOptions,
   WorldLayerOptions,
   WorldLayerFrame,
 } from "./viewer-layers";
@@ -151,7 +166,16 @@ export function createPixiViewer(
   resolveRenderResolution(options.maxResolution, compact, 1);
   if (!Number.isSafeInteger(warning) || warning < 1)
     throw new VenueError("INVALID_ARGUMENT", "纹理告警阈值无效");
-  const overscan = compact ? 96 : 192;
+  const overscan = compact
+    ? options.lod?.seatLabelPolicy === "settle"
+      ? 48
+      : 96
+    : 192;
+  // Bound dense runs without fragmenting ordinary straight rows.
+  const dense =
+    compact &&
+    data.seats.length >= 10000 &&
+    options.lod?.seatLabelPolicy === "settle";
   const size = options.chunkSize ?? 256;
   if (!Number.isSafeInteger(size) || size < 1)
     throw new VenueError("INVALID_ARGUMENT", "分块大小无效");
@@ -167,7 +191,9 @@ export function createPixiViewer(
     options.entityRegistry,
     options.lod?.showRowLabels,
   );
-  const chunkPaintBudgetMs = paintBudget(options.lod?.chunkPaintBudgetMs);
+  const chunkPaintBudgetMs = paintBudget(
+    options.lod?.chunkPaintBudgetMs ?? (dense ? 2 : 4),
+  );
   const pitch = resolvePitch(options.lod?.seatLabelPitch);
   if (pitch)
     for (const shapes of floors.values())
@@ -179,6 +205,7 @@ export function createPixiViewer(
     model,
     options,
     metersPerUnit,
+    dense && options.chunkSize === undefined,
   );
   const { placeOwner, entityIndex, floorSeatCount } = space;
   let measuredPitch: WeakSet<DrawShape> | undefined;
@@ -279,6 +306,8 @@ export function createPixiViewer(
     overscan,
     options.onPaint,
     options.cacheBudget,
+    options.formatText,
+    (error) => events.emitError(error),
   );
   const { painted, overview } = cache;
 
@@ -323,6 +352,25 @@ export function createPixiViewer(
   let closed = false;
   let initialized = false;
   let floor = model.floorId;
+  const text = painted.bindText(
+    () =>
+      view && !state.lost
+        ? {
+            floor,
+            x: view.x,
+            y: view.y,
+            scale: view.scale.x,
+            width: app.screen.width,
+            height: app.screen.height,
+          }
+        : undefined,
+    () => {
+      contentRevision++;
+      redraw();
+    },
+    events.emitError,
+    (id) => placeOwner.get(id)?.draw,
+  );
   let cameraOptions: ViewerCameraOptions = { ...options.camera };
   let backendInfo: import("./render-adapter").RenderBackendInfo | undefined;
   let activeBackend: import("./render-adapter").RenderBackendType | undefined;
@@ -331,7 +379,7 @@ export function createPixiViewer(
     ...(options.showFeatures === false ? { features: false } : {}),
     ...options.layers,
   };
-  const layers = createViewerLayers(
+  const layers = createSceneLayers(
     {
       underlay: options.screenOverlay?.background
         ? [options.screenOverlay.background]
@@ -346,7 +394,8 @@ export function createPixiViewer(
     },
     initialLayerVisibility,
     redraw,
-    metersPerUnit,
+    () => metersPerUnit,
+    events.emitError,
   );
 
   let retryStyle: Set<string> | undefined;
@@ -358,14 +407,14 @@ export function createPixiViewer(
     if (!dirty.size) return;
     let styles: Map<string, SeatVisualState> | undefined;
     if (options.style) {
-      styles = new Map();
       retryStyle = dirty;
       for (const id of dirty) {
         const state = stateStore.get(id);
         if (state && placeOwner.has(id)) {
           const styled = options.style(id, state);
           // Store records are already frozen. Only detach host-owned styles.
-          if (styled && styled !== state) styles.set(id, { ...styled });
+          if (styled && styled !== state)
+            (styles ??= new Map()).set(id, { ...styled });
         }
       }
     }
@@ -468,6 +517,7 @@ export function createPixiViewer(
           pitch,
           requestFrame: redraw,
           moving,
+          dense,
           settleNumbers: labelMotion.independent,
           deferNumbers:
             options.lod?.seatLabelPolicy === "settle" &&
@@ -505,6 +555,7 @@ export function createPixiViewer(
           drawRoutes: drawViewerRoutes,
           screenOverlay: options.screenOverlay,
         }));
+      text.commit(floor);
       return !moving;
     }
   }
@@ -575,6 +626,7 @@ export function createPixiViewer(
     model.destroy();
     stateStore.clear();
     retryStyle = undefined;
+    text.dispose();
     cache.destroy();
     space.clear();
     shapes = [];
@@ -718,6 +770,7 @@ export function createPixiViewer(
 
   const api = {
     ...layers.api,
+    ...text.api,
     hitTest,
     visitTargets(offer: Parameters<typeof space.visitTargets>[6]) {
       if (view && !closed && !state.lost)
@@ -873,6 +926,7 @@ export function createPixiViewer(
     },
     setTheme(next: ViewerTheme) {
       theme = mergeViewerTheme(theme, next);
+      cache.dropVisible();
       themeVersion++;
       contentRevision++;
       if (initialized && next.background) {

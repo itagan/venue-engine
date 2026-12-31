@@ -340,7 +340,7 @@ const off = viewer.onPickFeature((featureId, role) => {
 
 ### 世界图层与自定义绘制
 
-2D 查看器按 underlay、grid、venue、routes、custom、overlays 从后往前绘制，屏幕标记始终在世界层上方。venue 包含概览、细节和选中反馈，不能单独隐藏。文档内实体继续按自身图层的 zIndex 排序。grid 配置控制网格生成，layers.grid 控制该层是否展示。
+[世界与屏幕自绘层](./label-design)覆盖 Viewer 和编辑器。2D 查看器的世界层按 underlay、grid、room、features、venue、routes、custom、overlays 从后往前绘制，屏幕标记始终在世界层上方。venue 包含概览、细节和选中反馈，不能单独隐藏。文档内实体继续按自身图层的 zIndex 排序。grid 配置控制网格生成，layers.grid 控制该层是否展示。
 
 ```ts
 const aisles = viewer.registerLayer("aisles", {
@@ -354,7 +354,7 @@ viewer.setLayerVisible("routes", false);
 aisles.invalidate();
 ```
 
-可在挂载前或挂载后注册。同一插入点按注册顺序绘制，默认插在 overlays 前。用 `viewer.layerOrder()` 检查顺序。图层采用绘图单位，米制坐标需除以 metersPerUnit。通过返回的 container 持有 Pixi 子节点，draw 仅在初次绘制、视口变化、重新显示、上下文恢复或调用该图层 invalidate 时触发。业务数据变化后主动调用 invalidate。注销时调用 `aisles.dispose()`，查看器销毁时自动清理子节点，外部纹理由宿主管理。自定义图层不拦截命中。交互标记请使用 setMarkers。
+可在挂载前或挂载后注册。同一插入点按注册顺序绘制，世界层默认插在 overlays 前。用 `viewer.layerOrder()` 检查顺序。世界层采用绘图单位，米制坐标需除以 metersPerUnit。通过返回的 container 持有 Pixi 子节点，draw 仅在初次绘制、视口变化、重新显示、上下文恢复或调用该图层 invalidate 时触发。业务数据变化后主动调用 invalidate。注销时调用 `aisles.dispose()`，查看器销毁时自动清理子节点，外部纹理由宿主管理。自定义图层不拦截命中。交互标记请使用 setMarkers。
 
 场景预设的 layers 和 patchAppearance 支持控制内置辅助层的显隐。隐藏 overlays 会同步隐藏 projectLabels 中的座位覆盖标签，保留逻辑记录。局部视口按世界瓦片查询，静止期间只重绘变动瓦片。隐藏图层不会自动释放所有资源，需要移除底图资源时传入空的图片集合。
 
@@ -442,7 +442,7 @@ const options = {
 
 连续调用 `scale()`、`panBy()`、滚轮及手势缩放期间，Viewer 复用已有座位分块的纹理精度，最多额外保留 64 个离开可见范围的分块，仍受行纹理预算约束。最后一次输入约 100 ms 后清理并分帧调整精度。启用 `settle` 时，内置分块的普通座号与底图独立缓存。停稳后优先显示已有数字，下一帧起分批调整底图精度。只改变纹理精度时复用座号，选择、状态和主题变化仍会使相应缓存失效。运动结束后分批释放视口外分块，有座号时每帧最多清理 2 个，无座号时最多 8 个，超过 64 个的部分立即回收。单指拖动、鼠标拖动、`panBy()` 和同一渲染帧内倍率不变的双指平移会保持座号。捏合后转为单指平移时，满足显示条件的已有座号随平移恢复。新进入视口的分块仍需绘制。自定义座位或选中态绘制仍通过原钩子处理。
 
-从概览经过动画或连续手势转到详情时，启用 `deferDetailDuringTransition` 的 Viewer 会在大于 6 个候选分块时分批绘制，冷启动优先视口中心。构建期间概览保留在底层。每批采用约 4 ms 的 CPU 软预算，至少处理一项，冷启动首批只绘制距视口中心最近的一项。后续根据连续绘制帧的间隔调整批量，超过 22 ms 时减半，至多 18 ms 时逐步增加。有座号时最多 5 项，否则最多 14 项。间隔超过 100 ms 或恢复结束时重置预算。compact 与 settle 同时启用时，符合尺寸和缓存限制的内置直排可将排号绘入座位纹理，普通座号仍独立显示。单项、GPU 上传和宿主绘制钩子可能超出预算。相机的 `onComplete` 表示定位结束，完整详情可能晚几帧出现。交互命中使用当前场景几何。无动画的直接定位保留单次绘制。需要在运动中同步构建详情时可禁用该选项。
+从概览经过动画或连续手势转到详情时，启用 `deferDetailDuringTransition` 的 compact Viewer 即使只有 6 个或更少候选分块也会分批绘制，其他模式在超过 6 块时分批绘制，冷启动优先视口中心。构建期间概览保留在底层。每批采用下文的 CPU 软预算，至少处理一项，冷启动首批只绘制距视口中心最近的一项。后续根据连续绘制帧的间隔调整批量，超过 22 ms 时减半，至多 18 ms 时逐步增加。有座号时最多 5 项，否则最多 14 项。间隔超过 100 ms 或恢复结束时重置预算。compact 与 settle 同时启用时，符合尺寸和缓存限制的内置直排可将排号绘入座位纹理，普通座号仍独立显示。单项、GPU 上传和宿主绘制钩子可能超出预算。相机的 `onComplete` 表示定位结束，完整详情可能晚几帧出现。交互命中使用当前场景几何。万席及以上 compact 场馆使用 settle 时，直接缩放从已有缓存跨入座号详情也可能分帧恢复。需要在运动中同步构建详情时可禁用该选项。
 
 - `markers.seatPlacement` 默认 `auto`。无显式偏移的座位标记优先放在上方，冲突时在本座中心显示紧凑徽标。空间不足会按优先级隐藏。密集场馆建议使用 `compact` 直接居中。原有上下堆叠用 `stack`。外部 DOM 必须使用投影返回的中心、宽高，避免硬编码偏移量。极低倍率时紧凑徽标可能跨座。pickMarker 仅返回徽标盒命中，业务分发应使用 pickTarget 或 onPickTarget，几何命中其他座位时优先该座位。
 - 普通座号对三位或六位十六进制填色自动选择深浅文字。透明叠加或特殊底图可用 `theme.seat.labelColor` 指定固定颜色。自绘座位自行控制文字。
@@ -473,7 +473,9 @@ CPU 计时覆盖向渲染器提交命令的工作。行纹理字节是缓存占�
 
 ### 详情绘制与缓存排查
 
-`createSceneViewer` 和 `createPixiViewer` 均可设置 `lod.chunkPaintBudgetMs`。默认 4 ms，传入有限正数。它限制渐进恢复时每帧用于构建详情的 CPU 时间，至少允许一个分块开始绘制。已经开始的绘制不会被打断，GPU 上传和整帧耗时可能更长。首帧仍优先恢复中心区域，后续帧仍受动态分块上限约束。
+`createSceneViewer` 和 `createPixiViewer` 均可设置 `lod.chunkPaintBudgetMs`。通常默认 4 ms。文档达到 10000 席、使用 compact 和显式 `seatLabelPolicy: "settle"` 时默认 2 ms，直排默认每段至多 13 席。显式传入的正数预算和 `chunkSize` 分别优先。它限制渐进恢复时每帧用于构建详情的 CPU 时间，至少允许一个分块开始绘制。已经开始的绘制不会被打断，GPU 上传和整帧耗时可能更长。首帧仍优先恢复中心区域，后续帧仍受动态分块上限约束。
+
+compact + settle 将视口边缘的分块查询步长缩至 48 CSS 像素，仍为文字保留外边距。由概览动画进入详情时，默认数字样式可在动画期间准备共享字形，减少首次显示时的集中开销。自定义字体、文字格式化及自绘座位不执行这一步。评估时同时采样运动与恢复阶段的 `cpuFrameMs`，并检查连续横移时的纹理写入。
 
 先看 `detailMode`。如果处于详情模式而 `rowTextureBytes` 为零，按 `rowCacheSkippedReasons` 的计数定位原因。未出现的键视为零，单个分块只记录一个原因。
 
@@ -548,7 +550,7 @@ viewer.patchAppearance({ theme: { rowLabelColor: "#c3d4df" } });
 
 ### 自定义图层的坐标和线宽
 
-SDK 为 `registerLayer` 的 `draw(layer, frame)` 提供 `frame.metersPerUnit`、`frame.toDraw(xMeters, zMeters)` 和 `frame.worldStrokeWidth(cssPixels)`。坐标换算结果可以直接交给图层容器。线宽按当前相机倍率换算，画布分辨率由渲染器独立处理。图层仍由宿主决定绘制内容，Viewer 管理图层容器的生命周期。
+SDK 为世界层 `registerLayer` 的 `draw(layer, frame)` 提供 `frame.metersPerUnit`、`frame.toDraw(xMeters, zMeters)` 和 `frame.worldStrokeWidth(cssPixels)`。坐标换算结果可以直接交给图层容器。线宽按当前相机倍率换算，画布分辨率由渲染器独立处理。图层仍由宿主决定绘制内容，Viewer 管理图层容器的生命周期。
 
 ### 查询局部座距
 
@@ -559,3 +561,13 @@ SDK 为 `registerLayer` 的 `draw(layer, frame)` 提供 `frame.metersPerUnit`、
 ### 紧凑模式标题清晰度
 
 紧凑模式下，尺寸不超过 160×28 世界绘制单位的内置舞台、区域和独立文字标题使用 3 倍字形纹理。超出尺寸的标题继续使用 2 倍纹理。字形纹理在绘制标题时确定，不随拖动和缩放反复切换。画布 `maxResolution`、座号和自动排号的渲染策略沿用各自配置。此调整作用于 Viewer 的详情图层。
+
+### 座号恢复诊断
+
+compact 内置独立座号在中心优先恢复时按每批约 80 席控制新增工作量。已有缓存不计入，首块即使超过预算也会完整处理。自定义绘制或显式大块可能增加峰值。开启 `diagnostics` 后，结合 `paintedSeats`、`paintedChunks`、`pendingChunks`、`rowTextureWrites`、`cpuFrameMs` 和 `rowTextureBytes` 判断瓶颈。更小的块可能从矢量回退转为使用行缓存，降低重复绘制的 CPU 峰值，同时可能增加纹理占用或恢复帧数。纹理字节数只估算 SDK 缓存，最终帧时和 GPU 内存需在目标设备测量。
+
+## 自绘桌名与文字清晰度
+
+宿主通过世界坐标图层绘制桌名时，可设置 `theme: { showTableLabels: false }` 关闭内置桌名。默认保留桌名，桌形和座号独立显示。紧凑模式的短桌名沿用标题精度策略。长文本仍受可用宽度和纹理预算限制。
+
+紧凑模式下符合缓存条件的标准直排会减少上下透明留白。复杂排标和备注保留原有留白。数字预热时机保持不变。需要调整排标距离时使用 `theme.text.rowLabel.offset`。

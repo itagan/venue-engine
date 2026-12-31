@@ -1,4 +1,9 @@
-import { seatId, type Block, type Plan } from "@itagan/venue-model";
+import {
+  sameValue as deepEqual,
+  seatId,
+  type Block,
+  type Plan,
+} from "@itagan/venue-model";
 
 export type EditorChangeKind =
   "pose" | "style" | "geometry" | "structure" | "area" | "meta" | "reset";
@@ -29,36 +34,6 @@ export interface EditorTransaction {
   cancel(): void;
 }
 
-function deepEqual(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (
-    typeof a !== "object" ||
-    typeof b !== "object" ||
-    a === null ||
-    b === null
-  ) {
-    return false;
-  }
-  if (Array.isArray(a) || Array.isArray(b)) {
-    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length)
-      return false;
-    for (let i = 0; i < a.length; i++) {
-      if (!deepEqual(a[i], b[i])) return false;
-    }
-    return true;
-  }
-  const ra = a as Record<string, unknown>;
-  const rb = b as Record<string, unknown>;
-  const keysA = Object.keys(ra);
-  const keysB = Object.keys(rb);
-  if (keysA.length !== keysB.length) return false;
-  for (const k of keysA) {
-    if (!Object.prototype.hasOwnProperty.call(rb, k)) return false;
-    if (!deepEqual(ra[k], rb[k])) return false;
-  }
-  return true;
-}
-
 /**
  * A host edit can mutate nested values in place. Replace changed container
  * references so both reactive hosts and the reference-based shape cache
@@ -81,6 +56,7 @@ export function refreshGeometryInputs(
         "seatIds",
         "rowBands",
         "polygon",
+        "holes",
         "path",
       ] as const) {
         const value = block[key];
@@ -180,6 +156,11 @@ export function diffPlanChanges(
   const areaIds = new Set<string>();
   const blockIds = new Set<string>();
   let areaChanged = before.areas.length !== after.areas.length;
+  if (!deepEqual(before.features, after.features)) {
+    areaChanged = true;
+    for (const list of [before.features, after.features])
+      for (const item of list ?? []) areaIds.add(item.floorId);
+  }
   let structureChanged = false;
   if (!deepEqual(before.bands, after.bands)) domains.add("style");
 
