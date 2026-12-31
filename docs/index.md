@@ -3,7 +3,7 @@ layout: home
 hero:
   name: Venue Engine
   text: 场馆空间 SDK
-  tagline: 0.47.0 · 从场馆建模、选座到三维协同和智能排座
+  tagline: 0.48.0-rc.1 · 从场馆建模、选座到三维协同和智能排座
   actions:
     - theme: brand
       text: 安装并运行示例

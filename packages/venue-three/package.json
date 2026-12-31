@@ -1,6 +1,6 @@
 {
   "name": "@itagan/venue-three",
-  "version": "0.47.0",
+  "version": "0.48.0-rc.1",
   "license": "MIT",
   "private": false,
   "type": "module",
@@ -21,7 +21,7 @@
     "build": "vite build && tsc -p tsconfig.json --emitDeclarationOnly"
   },
   "peerDependencies": {
-    "@itagan/venue-engine": "0.47.0",
+    "@itagan/venue-engine": "0.48.0-rc.1",
     "three": "^0.186.1"
   },
   "devDependencies": {
