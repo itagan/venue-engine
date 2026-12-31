@@ -134,12 +134,12 @@ export default defineConfig({
                 treeShaking: false,
                 legalComments: "inline",
               });
-              // Compress large ESM chunks before hashing. Keep public property names intact.
-              if (result.code.length < 8000) return result;
+              // Skip tiny entry shims before the final ESM compression pass. Keep public property names intact.
+              if (result.code.length < 1000) return result;
               const compact = await minify(result.code, {
                 module: true,
                 ecma: 2020,
-                compress: { passes: 2 },
+                compress: { passes: 3 },
               });
               return compact.code ?? result.code;
             },
