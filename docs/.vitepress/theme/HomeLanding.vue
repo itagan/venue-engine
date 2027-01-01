@@ -8,6 +8,7 @@ const { lang } = useData();
 const en = computed(() => lang.value.startsWith("en"));
 const t = (zh: string, english: string) => en.value ? english : zh;
 const install = `npm install -E @itagan/venue-engine@${sdk.version} 'pixi.js@>=8.14.0 <9'`;
+const demoScene = ref<"theatre" | "meeting">("theatre");
 const copied = ref(false);
 const copyStatus = ref("");
 async function copyInstall() {
@@ -40,8 +41,8 @@ const links = computed(() => [
     <section class="ve-shell ve-hero" aria-labelledby="ve-title">
       <div class="ve-hero-copy">
         <div class="ve-version"><span></span> v{{ sdk.version }} <span class="ve-version-divider"></span> TypeScript · MIT</div>
-        <h1 id="ve-title">{{ t("让复杂会场，", "Build venues.") }}<br><em>{{ t("成为可交互的空间。", "Make space interactive.") }}</em></h1>
-        <p class="ve-lead">{{ t("Venue Engine 是面向场馆、座位与空间编排的开源 SDK。从布局建模到二维选座、三维协同和约束排座，在你的应用中构建完整的会场体验。", "Venue Engine is an open-source SDK for venues, seating and spatial workflows. Model layouts, render interactive seat maps, connect 2D and 3D views, and build constrained seating workflows in your own app.") }}</p>
+        <h1 id="ve-title">{{ t("构建真实空间，", "Build real spaces.") }}<br><em>{{ t("连接数字场馆。", "Create digital venues.") }}</em></h1>
+        <p class="ve-lead">{{ t("Venue Engine 是面向数字场馆的开源空间引擎，提供物理与虚拟元素建模、分层渲染、2D / 3D 可视化与交互能力，为影院、演出场馆选座及会务会场智能排座提供基础设施。", "Venue Engine is an open-source spatial engine for digital venues. Model physical and virtual elements, render in layers, and connect interactive 2D and 3D views — with a focus on cinema and live-event seat selection and meeting-space seating allocation.") }}</p>
         <div class="ve-actions">
           <a class="ve-primary" :href="withBase('/guide/getting-started')">{{ t("开始使用", "Get started") }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
           <a class="ve-secondary" :href="withBase('/playground/')" target="_self">{{ t("探索演示", "Explore demos") }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 9 7-9 7V5Z"/></svg></a>
@@ -53,23 +54,52 @@ const links = computed(() => [
         <p v-if="copyStatus" class="ve-copy-status" aria-live="polite">{{ copyStatus }}</p>
         <p class="ve-under-install">{{ t("框架无关 · 按需导入 · 可离线部署", "Framework-agnostic · Modular imports · Offline-ready") }}</p>
       </div>
-      <VenueHero :en="en" />
+      <VenueHero :key="demoScene" :en="en" :scene="demoScene" @switch-scene="demoScene = $event" />
     </section>
 
     <div class="ve-architecture">
       <div class="ve-shell ve-architecture-inner">
-        <div><strong>Plan</strong><small>{{ t("建模与编辑", "Model & edit") }}</small></div>
+        <div><strong>Plan</strong><small>{{ t("真实与虚拟元素建模", "Physical & virtual modeling") }}</small></div>
         <svg class="ve-flow-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
-        <div class="ve-document"><strong>VenueDocument</strong><small>{{ t("统一空间文档", "Shared spatial document") }}</small></div>
+        <div class="ve-document"><strong>VenueDocument</strong><small>{{ t("米制空间、楼层与图层", "Metric space, floors & layers") }}</small></div>
         <svg class="ve-flow-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
-        <div><strong>Viewer / Three / Seating</strong><small>{{ t("渲染、交互和分配", "Render, interact, allocate") }}</small></div>
+        <div><strong>Viewer / Three / Seating</strong><small>{{ t("二维 / 三维渲染与排座", "2D/3D rendering & seating") }}</small></div>
         <a :href="withBase('/guide/architecture')" class="ve-text-link">{{ t("理解架构", "Architecture") }} <span aria-hidden="true">→</span></a>
       </div>
     </div>
 
+    <section class="ve-shell ve-section ve-position" aria-labelledby="ve-capabilities">
+      <div class="ve-position-intro">
+        <h2 id="ve-capabilities">{{ t("一套空间模型，多种场馆体验。", "One spatial model. Many venue experiences.") }}</h2>
+        <p>{{ t("从真实场地的几何到运行期业务标记，统一空间身份与坐标，让各类视图和场景共用一份空间事实。", "From physical geometry to runtime business annotations, shared identities and coordinates connect every view to the same spatial facts.") }}</p>
+        <a :href="withBase('/guide/overview')" class="ve-text-link">{{ t("了解 SDK 定位与能力", "Explore the engine's scope") }} <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="ve-capability-list">
+        <a :href="withBase('/model')"><strong>{{ t("空间建模", "Spatial modeling") }}</strong><span>{{ t("房间、楼层、区域、舞台、桌椅和自定义对象", "Rooms, floors, zones, stages, furniture and custom objects") }}</span><span aria-hidden="true">→</span></a>
+        <a :href="withBase('/guide/label-design')"><strong>{{ t("分层渲染", "Layered rendering") }}</strong><span>{{ t("实体层、二维世界层与屏幕层、标注和动态业务状态", "Entity layers, 2D world and screen layers, annotations and live states") }}</span><span aria-hidden="true">→</span></a>
+        <a :href="withBase('/guide/sync-2d-3d')"><strong>{{ t("2D / 3D 协同", "2D / 3D views") }}</strong><span>{{ t("共享米制坐标、稳定 ID、确认状态及定位能力", "Shared metric coordinates, stable IDs, confirmed state and focus") }}</span><span aria-hidden="true">→</span></a>
+        <a :href="withBase('/guide/editing')"><strong>{{ t("空间编辑与交互", "Spatial editing & interaction") }}</strong><span>{{ t("编辑、缩放、拾取、查询、吸附与布局检查", "Edit, zoom, pick, query, snap and validate layouts") }}</span><span aria-hidden="true">→</span></a>
+        <a :href="withBase('/guide/seating')"><strong>{{ t("智能排座", "Seating allocation") }}</strong><span>{{ t("约束求解、预览复验、连座推荐与人员查座", "Constraint solving, preview validation, adjacent seats and lookup") }}</span><span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+
+    <section class="ve-shell ve-section ve-priorities" aria-labelledby="ve-priorities">
+      <div class="ve-section-head"><div><h2 id="ve-priorities">{{ t("重点场景，持续打磨。", "Two focused applications.") }}</h2><p>{{ t("以通用空间引擎为基础，重点深化演出选座与会务排座的能力。", "Build on the general spatial engine; deepen seat selection for live events and seating allocation for meetings.") }}</p></div></div>
+      <div class="ve-priority-grid">
+        <article class="ve-priority">
+          <div class="ve-priority-visual theatre-visual" aria-hidden="true"><svg viewBox="0 0 320 120" fill="none"><path d="M112 20h96" stroke="currentColor" stroke-width="8" stroke-linecap="round"/><g fill="currentColor"><circle v-for="i in 120" :key="i" :cx="57+(i-1)%20*10.8" :cy="40+Math.floor((i-1)/20)*12+Math.abs((i-1)%20-9.5)*1.1" r="3.5" :opacity="i%11===0?.27:.8"/></g></svg></div>
+          <div><h3>{{ t("影院与演出场馆", "Cinema & live events") }}</h3><p>{{ t("扇形、直排与多区域座位图；高性能浏览、选座、连座推荐及场次售控状态展示。", "Fan-shaped and straight seat rows, multizone maps, high-performance browsing, seat selection, adjacency and inventory visualization.") }}</p><a :href="withBase('/guide/show')" class="ve-text-link">{{ t("演出选座接入案例", "Seat selection integration") }} <span aria-hidden="true">→</span></a></div>
+        </article>
+        <article class="ve-priority">
+          <div class="ve-priority-visual meeting-visual" aria-hidden="true"><svg viewBox="0 0 320 120" fill="none" stroke="currentColor"><path d="M116 14h88" stroke-width="7" stroke-linecap="round"/><g v-for="i in 8" :key="i" :transform="'translate('+(70+(i-1)%4*60)+' '+(48+Math.floor((i-1)/4)*42)+')'"><circle r="12" stroke-width="1.8"/><g fill="currentColor"><circle v-for="j in 6" :key="j" :cx="17*Math.cos(j*Math.PI/3)" :cy="17*Math.sin(j*Math.PI/3)" r="2.6" stroke="none"/></g></g></svg></div>
+          <div><h3>{{ t("会务与会议场馆", "Meetings & conferences") }}</h3><p>{{ t("剧院式、课桌式、圆桌等混合布局；人员分配、约束排座、手动调整和现场查座。", "Mixed theater, classroom and round-table layouts; attendee allocation, constrained seating, manual adjustment and onsite lookup.") }}</p><a :href="withBase('/guide/meeting-case')" class="ve-text-link">{{ t("会务排座接入案例", "Meeting allocation integration") }} <span aria-hidden="true">→</span></a></div>
+        </article>
+      </div>
+    </section>
+
     <section class="ve-shell ve-section" aria-labelledby="ve-explore">
       <div class="ve-section-head">
-        <div><h2 id="ve-explore">{{ t("先体验，再接入。", "Experience it. Then integrate.") }}</h2><p>{{ t("每个演示使用 SDK 公开 API 与独立示例数据。", "Every demo is built on public SDK APIs using independent sample data.") }}</p></div>
+        <div><h2 id="ve-explore">{{ t("从能力到交互示例。", "From capabilities to live demos.") }}</h2><p>{{ t("每个演示使用 SDK 公开 API 与独立示例数据。", "Every demo is built on public SDK APIs using independent sample data.") }}</p></div>
         <a class="ve-text-link" :href="withBase('/playground/')" target="_self">{{ t("全部 Playground", "All playgrounds") }} <span aria-hidden="true">→</span></a>
       </div>
       <div class="ve-demo-grid">
@@ -122,6 +152,6 @@ const links = computed(() => [
         <a v-for="link in links" :key="link.href" :href="withBase(link.href)"><div><strong>{{ link.name }}</strong><small>{{ link.detail }}</small></div><span aria-hidden="true">→</span></a>
       </div>
     </section>
-    <section class="ve-shell ve-bottom"><h2>{{ t("构建你的下一张场馆图。", "Build your next venue.") }}</h2><a class="ve-primary" :href="withBase('/guide/getting-started')">{{ t("阅读快速入门", "Read the quick start") }} <span aria-hidden="true">→</span></a><a class="ve-text-link" href="https://github.com/itagan/venue-engine">GitHub <span aria-hidden="true">→</span></a></section>
+    <section class="ve-shell ve-bottom"><h2>{{ t("构建你的下一个数字场馆。", "Build your next digital venue.") }}</h2><a class="ve-primary" :href="withBase('/guide/getting-started')">{{ t("阅读快速入门", "Read the quick start") }} <span aria-hidden="true">→</span></a><a class="ve-text-link" href="https://github.com/itagan/venue-engine">GitHub <span aria-hidden="true">→</span></a></section>
   </main>
 </template>

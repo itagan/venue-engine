@@ -1,6 +1,14 @@
 # Venue Engine SDK
 
-用同一份场馆数据生成座位、编辑布局、查询位置，并在二维画布或三维场景中展示。SDK 提供带 TypeScript 声明的 ESM 包。只做几何计算、排座或查座时，可以直接在 Node.js 中运行，无需加载 PixiJS、Three.js 或 UI 框架。
+**构建真实空间，连接数字场馆。**
+
+Venue Engine 是面向数字场馆的开源空间引擎，提供物理与虚拟空间元素建模、分层渲染、2D / 3D 可视化与交互能力，重点面向影院、演出场馆的选座，以及会务会场的布局、智能排座和分座。
+
+- 空间模型：房间、楼层、区域、舞台、桌椅、通道、自定义对象与标注。
+- 分层呈现：实体图层、二维世界层与屏幕层、标注及动态业务状态；基于共享米制文档适配二维与三维视图。
+- 编辑、交互与计算：布局设计、空间查询、定位、约束排座与查座。
+
+SDK 提供带 TypeScript 声明的 ESM 包。只做几何计算、排座或查座时，可以直接在 Node.js 中运行，无需加载 PixiJS、Three.js 或 UI 框架。详见[定位与能力](docs/guide/overview.md)及[当前能力与验收边界](docs/guide/roadmap.md)。
 
 **当前版本 0.48.0** · [官网 / 在线文档](https://itagan.github.io/venue-engine/) · [English](https://itagan.github.io/venue-engine/en/) · [Playground](https://itagan.github.io/venue-engine/playground/) · [API 参考](docs/guide/api.md) · [更新记录](CHANGELOG.md) · [升级与回退](docs/guide/migration.md)
 

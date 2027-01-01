@@ -1,5 +1,7 @@
 # 娱乐演出场景完整接入案例
 
+影院、剧院与演唱会场馆的排座和选座是 SDK 的重点打磨方向之一。空间建模还原场馆区域与席位关系，二维渲染负责浏览与交互，库存和下单权限由宿主确认；如需三维展示，使用共享空间文档接入 Three.js 入口。
+
 本案例演示如何将 `@itagan/venue-engine` 接入演出选座业务：
 
 - 使用 `createPixiViewer` 加载只读 `VenueDocument` 并自动选择渲染档位（`renderProfile: "auto"`）

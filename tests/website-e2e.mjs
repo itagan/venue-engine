@@ -85,10 +85,37 @@ try {
   await page.getByRole("button", { name: "清空", exact: true }).click();
   assert.equal(await page.locator(".ve-picked strong").textContent(), "0");
 
+  // Switch to a distinct mixed meeting venue with modeled furniture and features.
+  await page.getByRole("button", { name: "会务排座", exact: true }).click();
+  await ready();
+  assert.match(await page.locator(".ve-live-meta").textContent(), /112/);
+  assert.match(
+    await page.locator(".ve-live-legend").textContent(),
+    /模拟已分配/,
+  );
+  assert.equal(await page.locator(".ve-map-host canvas").count(), 1);
+  assert.equal(await page.locator(".ve-picked strong").textContent(), "0");
+  if (screenshots)
+    await page.screenshot({
+      path: resolve(screenshots, "venue-meeting-hero.png"),
+    });
+  await page.getByRole("button", { name: "选择示例席位" }).click();
+  assert.equal(await page.locator(".ve-picked strong").textContent(), "1");
+  await page.getByRole("button", { name: "演出选座", exact: true }).click();
+  await ready();
+  assert.match(await page.locator(".ve-live-meta").textContent(), /1,000|1000/);
+  assert.equal(await page.locator(".ve-picked strong").textContent(), "0");
+
   // Route to documentation and back; mounted canvas must be removed.
   await page.getByRole("link", { name: "开始使用", exact: true }).click();
   await page.locator(".VPDoc h1").waitFor();
   assert.equal(await page.locator(".ve-map-host canvas").count(), 0);
+  await page.goBack();
+  await ready();
+
+  await page.getByRole("link", { name: "了解 SDK 定位与能力" }).click();
+  await page.locator(".VPDoc h1").waitFor();
+  assert.match(await page.locator(".VPDoc h1").textContent(), /定位与能力/);
   await page.goBack();
   await ready();
 
@@ -107,13 +134,26 @@ try {
   assert.match(page.url(), /workbench\.html\?demo=viewer/);
   await page.goto(new URL("en/", base).href);
   await ready();
-  assert.match(await page.locator("#ve-title").textContent(), /Build venues/);
+  assert.match(
+    await page.locator("#ve-title").textContent(),
+    /Build real spaces/,
+  );
   assert.equal(await page.locator("html").getAttribute("lang"), "en-US");
   await page
     .getByRole("button", { name: "Select a seat", exact: true })
     .click();
   assert.equal(await page.locator(".ve-picked strong").textContent(), "1");
   await verifyViewport();
+
+  await page
+    .getByRole("button", { name: "Meeting seating", exact: true })
+    .click();
+  await ready();
+  assert.match(await page.locator(".ve-live-meta").textContent(), /112/);
+  assert.match(
+    await page.locator(".ve-live-legend").textContent(),
+    /Mock assigned/,
+  );
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(base);
@@ -132,6 +172,14 @@ try {
   assert.equal(await page.locator(".ve-picked strong").textContent(), "1");
   await page.getByRole("button", { name: "清空", exact: true }).click();
   assert.equal(await page.locator(".ve-picked strong").textContent(), "0");
+  await page.getByRole("button", { name: "会务排座", exact: true }).click();
+  await ready();
+  assert.match(await page.locator(".ve-live-meta").textContent(), /112/);
+  await verifyViewport();
+  if (screenshots)
+    await page.screenshot({
+      path: resolve(screenshots, "venue-meeting-mobile.png"),
+    });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.reload();
   await ready();
@@ -149,7 +197,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "Website: 1000-seat SDK demo, selection, zoom, fit, reset, docs navigation, seven demo/benchmark links, English route, mobile and dark layout passed",
+    "Website: 1000-seat theatre and 112-seat mixed meeting SDK demos, selection, zoom, fit, reset, docs navigation, seven demo/benchmark links, English route, mobile and dark layout passed",
   );
 } finally {
   await browser?.close();

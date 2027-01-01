@@ -4,7 +4,9 @@ import type { createPixiViewer } from "@itagan/venue-engine/viewer";
 import type { VenueDocument } from "@itagan/venue-engine";
 import { withBase } from "vitepress";
 
-const props = defineProps<{ en: boolean }>();
+const props = defineProps<{ en: boolean; scene: "theatre" | "meeting" }>();
+const emit = defineEmits<{ "switch-scene": [scene: "theatre" | "meeting"] }>();
+const meeting = computed(() => props.scene === "meeting");
 const t = (zh: string, en: string) => props.en ? en : zh;
 const host = ref<HTMLElement>();
 const state = ref<"loading" | "ready" | "error">("loading");
@@ -31,7 +33,7 @@ function refresh() {
 function toggle(id: string) {
   if (!viewer || !playable.value) return;
   if (blocked.has(id)) {
-    note.value = t("该座位为模拟已售，可尝试其他席位。", "This seat is marked as sold. Try another seat.");
+    note.value = meeting.value ? t("该席位为模拟已分配，请尝试其他席位。", "This seat is marked as assigned. Try another seat.") : t("该座位为模拟已售，可尝试其他席位。", "This seat is marked as sold. Try another seat.");
     return;
   }
   note.value = "";
@@ -59,18 +61,22 @@ function zoom(scale: number) { viewer?.scale(scale); }
 onMounted(async () => {
   let pending: ReturnType<typeof createPixiViewer> | undefined;
   try {
-    const [{ createPixiViewer }, { toVenueDocument }, { fixture }] = await Promise.all([
+    const [{ createPixiViewer }, { toVenueDocument }, { fixture }, { meetingFixture }] = await Promise.all([
       import("@itagan/venue-engine/viewer"),
       import("@itagan/venue-engine"),
       import("../../../apps/playground/src/fixtures"),
+      import("./meeting-fixture"),
     ]);
     if (stopped || !host.value) return;
-    const plan = fixture(1000);
-    plan.name = "Venue Engine live demo";
-    const stage = plan.areas[0].blocks[0];
-    stage.name = "STAGE";
-    plan.bands = plan.bands.map((b, i) => ({ ...b, color: ["#dc9860", "#4b9e88", "#6694cd", "#8e83c2"][i] ?? b.color }));
-    doc = toVenueDocument(plan);
+    if (meeting.value) {
+      doc = meetingFixture();
+    } else {
+      const plan = fixture(1000);
+      plan.name = "Venue Engine live demo";
+      plan.areas[0].blocks[0].name = "STAGE";
+      plan.bands = plan.bands.map((b, i) => ({ ...b, color: ["#dc9860", "#4b9e88", "#6694cd", "#8e83c2"][i] ?? b.color }));
+      doc = toVenueDocument(plan);
+    }
     count.value = doc.seats.length;
     const v = createPixiViewer(doc, {
       theme: { background: "#e9f0ec", gridColor: "#d9e5df", selectionStroke: "#103c40", seat: { shape: "circle" } },
@@ -106,7 +112,12 @@ onBeforeUnmount(() => {
   <div class="ve-live">
     <div class="ve-live-head">
       <div class="ve-window-title"><span class="ve-live-dot" :class="{ ready: playable }"></span>{{ t("交互式会场", "Interactive venue") }}</div>
-      <div class="ve-live-meta"><span>{{ count ? count.toLocaleString() : "1,000" }} {{ t("示例席位", "demo seats") }}</span><span>{{ liveText }}</span></div>
+      <div class="ve-live-meta"><span>{{ count ? count.toLocaleString() : "—" }} {{ t("示例席位", "demo seats") }}</span><span>{{ liveText }}</span></div>
+    </div>
+    <div class="ve-scene-switch" :aria-label="t('选择示例场馆', 'Choose a demo venue')">
+      <button type="button" :aria-pressed="!meeting" @click="emit('switch-scene', 'theatre')">{{ t("演出选座", "Live-event seating") }}</button>
+      <button type="button" :aria-pressed="meeting" @click="emit('switch-scene', 'meeting')">{{ t("会务排座", "Meeting seating") }}</button>
+      <a :href="withBase('/playground/workbench.html?demo=three')" target="_self">{{ t("3D 示例", "3D demo") }} <span aria-hidden="true">→</span></a>
     </div>
     <div class="ve-map">
       <div ref="host" class="ve-map-host" aria-label="Interactive venue SDK canvas"></div>
@@ -122,11 +133,11 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <div class="ve-live-context">
-      <div class="ve-live-legend"><span><i class="available"></i>{{ t("可选", "Available") }}</span><span><i class="sold"></i>{{ t("模拟已售", "Mock sold") }}</span><span><i class="chosen"></i>{{ t("已选", "Selected") }}</span></div>
+      <div class="ve-live-legend"><span><i class="available"></i>{{ t("可选", "Available") }}</span><span><i class="sold"></i>{{ meeting ? t("模拟已分配", "Mock assigned") : t("模拟已售", "Mock sold") }}</span><span><i class="chosen"></i>{{ t("已选", "Selected") }}</span></div>
       <div aria-live="polite" class="ve-picked">{{ t("已选", "Selected") }} <strong>{{ picked }}</strong></div>
     </div>
     <div class="ve-live-action">
-      <span class="ve-selection-caption" aria-live="polite">{{ note || seatName || t("拖动、缩放，或点击座位", "Pan, zoom, or click a seat") }}</span>
+      <span class="ve-selection-caption" aria-live="polite">{{ note || seatName || (meeting ? t("圆桌、直排、舞台、通道及出入口", "Round tables, rows, stage, aisles & entrances") : t("拖动、缩放，或点击座位", "Pan, zoom, or click a seat")) }}</span>
       <button type="button" class="ve-demo-button" :disabled="!playable" @click="selectExample">{{ t("选择示例席位", "Select a seat") }}</button>
       <button type="button" class="ve-clear-button" :disabled="!playable || !picked" @click="clear">{{ t("清空", "Clear") }}</button>
     </div>

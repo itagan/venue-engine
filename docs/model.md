@@ -30,7 +30,7 @@ const deg = yawRadToClockwiseDeg(yawRad); // 90（保留 0.1° 交互精度）
 
 ## 三层数据模型
 
-### 1. 编辑源：`Plan`（演出参数化设计）
+### 1. 编辑源：`Plan`（参数化场馆设计）
 
 `Plan` 保留排块参数（行数、列数、曲率、扇角、椭圆参数）、过道字符串、隐藏槽位、票档与覆盖项（`overrides`）。
 
@@ -68,6 +68,8 @@ interface VenueDocument {
   room?: VenueRoomBounds;          // 可选房间边界（支持 center / northwest-floor）
   features?: VenueSpatialFeature[]; // 边界、区域、障碍、通道、出入口
   groups?: VenueGroup[];           // 同楼层组合森林（引用 entityId 或子组 id）
+  layers?: VenueLayer[];           // 实体的图层顺序、显隐、锁定
+  underlays?: VenueUnderlay[];     // 经米制标定的底图
   floors: { id: string; name: string; elevation: number }[];
   entities: VenueEntity[];
   seats: VenueSeat[];
@@ -75,6 +77,8 @@ interface VenueDocument {
 ```
 
 以上为字段节选。[当前声明](./reference/root)接受 v1 和 v2。`toVenueDocument(plan)` 输出 v1。需要统一为 v2 时，从 `@itagan/venue-engine/scene` 调用 `migrateVenueDocument(doc)`，它会先校验、再克隆并更新格式版本。原文档保持不变，迁移不会补出缺失的排块参数。
+
+空间文档同时容纳对实际空间的表达和持久化的虚拟区域、标注等实体；非持久化的动态业务状态、临时水印与高亮可使用运行期覆盖或[二维自绘图层](./guide/label-design)。详见[定位与能力](./guide/overview)。
 
 关键实体说明：
 

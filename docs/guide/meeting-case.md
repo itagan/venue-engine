@@ -1,5 +1,7 @@
 # 会议会场及智能排座完整接入案例
 
+会务会场是 SDK 的重点打磨方向之一。以真实房间、区域、桌椅与通道为布局基础，将参会人规则和人员分配保留在宿主，可支持剧院式、课桌式、圆桌及混合式空间。
+
 本案例演示如何将 `@itagan/venue-engine`、`@itagan/venue-seating` 与 `@itagan/venue-three` 接入会议会场编排与智能排座业务：
 
 - 使用 `mountObjectEditor` 实现宿主持有确认态的二维受控编辑
