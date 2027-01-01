@@ -61,13 +61,13 @@ npx --no-install vite examples/docs
 
 ## 离线安装和本地联调
 
-本地联调可直接使用离线包。需要自行构建时，先在 SDK 根执行 `npm run pack:all -- --out ../.sdk-local/0.49.0-rc.2`。联调本地改动时，按实际版本安装 tgz（下方假设两个仓库位于同一父目录，请将文件名替换为实际生成的版本号，当前为 `0.49.0-rc.2`）：
+本地联调可直接使用离线包。需要自行构建时，先在 SDK 根执行 `npm run pack:all -- --out ../.sdk-local/0.49.0-rc.3`。联调本地改动时，按实际版本安装 tgz（下方假设两个仓库位于同一父目录，请将文件名替换为实际生成的版本号，当前为 `0.49.0-rc.3`）：
 
 ```bash
 # 只保留项目使用的包与渲染依赖，已使用的 SDK 包一起升级
-npm install ../.sdk-local/0.49.0-rc.2/itagan-venue-engine-0.49.0-rc.2.tgz \
-  ../.sdk-local/0.49.0-rc.2/itagan-venue-seating-0.49.0-rc.2.tgz \
-  ../.sdk-local/0.49.0-rc.2/itagan-venue-three-0.49.0-rc.2.tgz \
+npm install ../.sdk-local/0.49.0-rc.3/itagan-venue-engine-0.49.0-rc.3.tgz \
+  ../.sdk-local/0.49.0-rc.3/itagan-venue-seating-0.49.0-rc.3.tgz \
+  ../.sdk-local/0.49.0-rc.3/itagan-venue-three-0.49.0-rc.3.tgz \
   'pixi.js@>=8.14.0 <9' 'three@^0.186.1'
 ```
 
