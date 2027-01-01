@@ -97,6 +97,14 @@ function summarize(rows) {
     mount: median(rows.map((r) => r.mountMs)),
     construct: median(rows.map((r) => r.constructMs)),
     mountAfterCreate: median(rows.map((r) => r.mountMs - r.constructMs)),
+    peakAnimationCpu: median(
+      rows.map((r) =>
+        Math.max(
+          0,
+          ...r.frames.filter((f) => f[0] === "animation").map((f) => f[2]),
+        ),
+      ),
+    ),
     peakCpu: median(
       rows.map((r) =>
         Math.max(

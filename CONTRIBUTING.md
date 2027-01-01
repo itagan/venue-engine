@@ -75,7 +75,7 @@ npm run test:scenarios -- --full --only numeric-100000,letters-100000 --baseline
 
 基线选用最近稳定版或已验收提交，在独立 SDK 工作树执行 `npm ci` 和 `npm run build`。两个工作树均需包含 getSeatPitchStats 及渲染诊断接口。使用本机 Chrome，避免并行构建或 GPU 任务。可设置 `SWIFT=1` 单独测软件渲染。
 
-- CI 已通过 `verify:release` 串行执行 2 千席数字排号、1 万席横屏旧 JSON 混合排号。完整模式测 2 千、6 万和 10 万席，并在 10 万席增加旧图竖横屏、字母、中文排号（第 N 排）和中英混排。汇总的 construct 是同步创建耗时，mountAfterCreate 从创建完成算到挂载完成，mount 为两者总和。peakCpu 和 peakDetail 分别取每轮恢复期最高 CPU 帧耗时和详情耗时的中位数。默认短测 1 轮，完整模式 5 轮。
+- CI 已通过 `verify:release` 串行执行 2 千席数字排号、1 万席横屏旧 JSON 混合排号。完整模式测 2 千、6 万和 10 万席，并在 10 万席增加旧图竖横屏、字母、中文排号（第 N 排）和中英混排。汇总的 construct 是同步创建耗时，mountAfterCreate 从创建完成算到挂载完成，mount 为两者总和。peakAnimationCpu 记录动画期 CPU 帧峰值中位数。peakCpu 和 peakDetail 分别取每轮恢复期最高 CPU 帧耗时和详情耗时的中位数。默认短测 1 轮，完整模式 5 轮。
 - 默认输出到 `test-results/acceptance/`。每次覆盖同名报告，保留历史时指定独立 `--out`。查看 `summary.json`、原始帧 `samples.jsonl` 和按需组合 `entries.json`。版本和指标按基线、当前排列，单版本只有当前。耗时单位 ms，longFrames 为超过 50 ms 的总次数。
 - 核对实际 1.75×、真实动画完成后的可见性和唯一停稳通知、排号非空与固定复用、行纹理预算。跨版额外对照座距与排号数量。断言失败时命令返回非零，未完成的报告不能作为通过证据。
 - 至少 3 轮跨版样本才评估性能趋势。中位数同时增加超过 10% 和绝对差值时标为 review。挂载、首次排号、平移、停稳、帧间隔 P95、恢复期详情 CPU 峰值分别采用 3、1、0.2、10、2、2 ms。此为复测提示，非发布预算。存在波动时同机追加到至少 10 轮并保留初始结果。无对照的短测只证明功能通过。
