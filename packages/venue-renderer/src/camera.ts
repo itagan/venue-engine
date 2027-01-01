@@ -6,22 +6,35 @@ import { Container, type DestroyOptions } from "pixi.js";
  * 需要惯性滑行、回弹等高级特效的宿主，可在应用层自行接入 pixi-viewport 或自定义控制器。
  */
 export class CameraContainer extends Container {
-  private screenWidth = 1;
-  private screenHeight = 1;
-  private minScale = 0.001;
-  private maxScale = 10;
-  private wheelEnabled = true;
-  private trackpadPinchEnabled = true;
-  private wheelAbort?: AbortController;
-
-  readonly plugins = {
-    pause: (name: string) => {
-      if (name === "wheel") this.wheelEnabled = false;
-    },
-    resume: (name: string) => {
-      if (name === "wheel") this.wheelEnabled = true;
-    },
+  declare private screenWidth: number;
+  declare private screenHeight: number;
+  declare private minScale: number;
+  declare private maxScale: number;
+  declare private wheelEnabled: boolean;
+  declare private trackpadPinchEnabled: boolean;
+  declare private wheelAbort?: AbortController;
+  declare readonly plugins: {
+    pause(name: string): void;
+    resume(name: string): void;
   };
+
+  constructor(...args: ConstructorParameters<typeof Container>) {
+    super(...args);
+    this.screenWidth = 1;
+    this.screenHeight = 1;
+    this.minScale = 0.001;
+    this.maxScale = 10;
+    this.wheelEnabled = true;
+    this.trackpadPinchEnabled = true;
+    this.plugins = {
+      pause: (name) => {
+        if (name === "wheel") this.wheelEnabled = false;
+      },
+      resume: (name) => {
+        if (name === "wheel") this.wheelEnabled = true;
+      },
+    };
+  }
 
   resize(width: number, height: number) {
     this.screenWidth = Math.max(1, width);
