@@ -2,6 +2,15 @@
 
 本文档记录 `@itagan/venue-engine` 与 `@itagan/venue-three` 各轮迭代的核心变更。历史评审与验证报告保留在 `reviews/` 目录中，原始性能采样见 `reviews/sdk-*-metrics.json`。`*-local.0` 版本均为本地验证版本，未发布至 npm；`0.11.0-alpha.0` 为已发布的首个预发布版本（dist-tag `alpha`）。
 
+## [0.49.0]
+
+三个包同步升级。保留 14 个公开入口、现有依赖范围和体积上限。合法场馆图无需转换。
+
+- 编辑器与 Viewer 可共用 drawSeat、drawSeatCanvas 和 drawSelection。行缓存超出预算或席位被选中时使用矢量绘制。
+- 优化大场馆挂载、排号投影和 compact 详情恢复。缩放停稳后提高短标题的采样精度。
+- 空间要素的可选开关须为布尔值。无效要素提供路径和原因。编辑工具收到非法 XZ 坐标时取消手势并抛出 INVALID_ARGUMENT。
+- 诊断模式提示 focusSeat 不支持的缩放选项。保留原有投影坐标字段顺序，按字段值比较 Viewer 只读快照。
+
 ## [0.49.0-rc.4]
 
 三包本地候选版。保持 14 个入口、原体积上限和依赖范围。

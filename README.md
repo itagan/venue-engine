@@ -13,7 +13,7 @@ Venue Engine 是面向数字场馆的开源空间引擎，提供物理与虚拟�
 
 SDK 提供带 TypeScript 声明的 ESM 包。只做几何计算、排座或查座时，可以直接在 Node.js 中运行，无需加载 PixiJS、Three.js 或 UI 框架。详见[定位与能力](docs/guide/overview.md)及[当前能力与验收边界](docs/guide/roadmap.md)。
 
-**npm 正式版 0.48.0** · [本地候选版 0.49.0-rc.4](docs/guide/migration.md) · [官网 / 在线文档](https://itagan.github.io/venue-engine/) · [English](https://itagan.github.io/venue-engine/en/) · [Playground](https://itagan.github.io/venue-engine/playground/) · [API 参考](docs/guide/api.md) · [更新记录](CHANGELOG.md) · [升级与回退](docs/guide/migration.md)
+**npm 正式版 0.49.0** · [官网 / 在线文档](https://itagan.github.io/venue-engine/) · [English](https://itagan.github.io/venue-engine/en/) · [Playground](https://itagan.github.io/venue-engine/playground/) · [API 参考](docs/guide/api.md) · [更新记录](CHANGELOG.md) · [升级与回退](docs/guide/migration.md)
 
 ## 开源参考应用：Easy Events
 
@@ -31,10 +31,10 @@ Easy Events 是基于 Venue Engine 的开源座位设计与选座参考应用，
 
 | 目标 | 安装命令 |
 | --- | --- |
-| 建模、查询、几何计算与寻路 | `npm i -E @itagan/venue-engine@0.48.0` |
-| 二维查看与编辑 | `npm i -E @itagan/venue-engine@0.48.0 'pixi.js@>=8.14.0 <9'` |
-| 排座求解、连座与查座 | `npm i -E @itagan/venue-engine@0.48.0 @itagan/venue-seating@0.48.0` |
-| 三维查看与编辑 | `npm i -E @itagan/venue-engine@0.48.0 @itagan/venue-three@0.48.0 'three@^0.186.1'` |
+| 建模、查询、几何计算与寻路 | `npm i -E @itagan/venue-engine@0.49.0` |
+| 二维查看与编辑 | `npm i -E @itagan/venue-engine@0.49.0 'pixi.js@>=8.14.0 <9'` |
+| 排座求解、连座与查座 | `npm i -E @itagan/venue-engine@0.49.0 @itagan/venue-seating@0.49.0` |
+| 三维查看与编辑 | `npm i -E @itagan/venue-engine@0.49.0 @itagan/venue-three@0.49.0 'three@^0.186.1'` |
 
 ## 从一排六席开始
 

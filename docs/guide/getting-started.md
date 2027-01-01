@@ -6,24 +6,24 @@
 
 Venue Engine 是数字场馆空间引擎，初次接入建议先读[定位与能力](./overview)，再根据空间建模、二维选座、三维、会务分座或非座位空间搭建的需要选择入口。
 
-SDK 使用 ESM，推荐 Node.js 22。下例适用于 npm 已发布的 `0.48.0`。先按需安装，再运行本页示例。
+SDK 使用 ESM，推荐 Node.js 22。下例适用于 npm 已发布的 `0.49.0`。先按需安装，再运行本页示例。
 
 ## 从 npm 安装
 
 只做读图、投影和逻辑查询时安装主包即可。
 
 ```bash
-npm install --save-exact @itagan/venue-engine@0.48.0
+npm install --save-exact @itagan/venue-engine@0.49.0
 ```
 
 使用二维场景和排座时，可在一次安装中对齐依赖。
 
 ```bash
-npm install --save-exact @itagan/venue-engine@0.48.0 @itagan/venue-seating@0.48.0 'pixi.js@>=8.14.0 <9'
+npm install --save-exact @itagan/venue-engine@0.49.0 @itagan/venue-seating@0.49.0 'pixi.js@>=8.14.0 <9'
 ```
 
 - `/viewer`、`/profiles`、`/editor`、`/objects` 使用 PixiJS。在 SSR 应用中把画布模块放在客户端挂载阶段动态导入。
-- 使用三维时在同一次安装中加入 `@itagan/venue-three@0.48.0` 与 `'three@^0.186.1'`。TypeScript 项目可安装 `@types/three@0.186.0`。
+- 使用三维时在同一次安装中加入 `@itagan/venue-three@0.49.0` 与 `'three@^0.186.1'`。TypeScript 项目可安装 `@types/three@0.186.0`。
 - Seating 与 Three 都要求精确匹配 Engine 版本。升级时一次安装所有已用的 SDK 包。用 `npm ls @itagan/venue-engine @itagan/venue-seating @itagan/venue-three` 检查重复版本。
 
 ## 第一个示例：生成一排六席并定位首席
@@ -61,13 +61,13 @@ npx --no-install vite examples/docs
 
 ## 离线安装和本地联调
 
-本地联调可直接使用离线包。需要自行构建时，先在 SDK 根执行 `npm run pack:all -- --out ../.sdk-local/0.49.0-rc.4`。联调本地改动时，按实际版本安装 tgz（下方假设两个仓库位于同一父目录，请将文件名替换为实际生成的版本号，当前为 `0.49.0-rc.4`）：
+本地联调可直接使用离线包。需要自行构建时，先在 SDK 根执行 `npm run pack:all -- --out ../.sdk-local/0.49.0`。联调本地改动时，按实际版本安装 tgz（下方假设两个仓库位于同一父目录，请将文件名替换为实际生成的版本号，当前为 `0.49.0`）：
 
 ```bash
 # 只保留项目使用的包与渲染依赖，已使用的 SDK 包一起升级
-npm install ../.sdk-local/0.49.0-rc.4/itagan-venue-engine-0.49.0-rc.4.tgz \
-  ../.sdk-local/0.49.0-rc.4/itagan-venue-seating-0.49.0-rc.4.tgz \
-  ../.sdk-local/0.49.0-rc.4/itagan-venue-three-0.49.0-rc.4.tgz \
+npm install ../.sdk-local/0.49.0/itagan-venue-engine-0.49.0.tgz \
+  ../.sdk-local/0.49.0/itagan-venue-seating-0.49.0.tgz \
+  ../.sdk-local/0.49.0/itagan-venue-three-0.49.0.tgz \
   'pixi.js@>=8.14.0 <9' 'three@^0.186.1'
 ```
 

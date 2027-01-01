@@ -251,7 +251,7 @@ const customLayer = viewer.getCustomLayer();
 
 ### 让编辑与查看共用座椅样式
 
-从 0.49.0-rc.4 开始，`createScene(core, { renderHooks })` 和 `new VenueEditor({ data, container, renderHooks })` 可以直接复用上例中 Viewer 的 `renderHooks`。可以用 `import type { ViewerRenderHooks } from "@itagan/venue-engine/editor"` 标注同一个对象。
+从 0.49.0 开始，`createScene(core, { renderHooks })` 和 `new VenueEditor({ data, container, renderHooks })` 可以直接复用上例中 Viewer 的 `renderHooks`。可以用 `import type { ViewerRenderHooks } from "@itagan/venue-engine/editor"` 标注同一个对象。
 
 - 仅提供 `drawSeat` 时使用矢量绘制。座位坐标位于块的局部平面，块旋转由 SDK 处理。自定义非对称图案还须考虑座位自身的 `seat.angle`。自绘不会改变座位命中区域或保存到图纸。
 - 同时提供 `drawSeatCanvas` 时，编辑器可将尺寸合适的未选中直排作为整体缓存。Viewer 可按分块缓存。只提供 Canvas 钩子时，矢量回退仍显示内置椅形。建议两条路径都实现。更改 Canvas 变换时使用 `save()` 和 `restore()`，保持图形在原座椅附近以免裁切。
