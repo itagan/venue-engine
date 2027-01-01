@@ -108,7 +108,7 @@ export interface ViewerLodOptions {
   };
   overlayLabelMinScale?: number;
   rasterMaxScale?: number;
-  /** Soft CPU budget per progressive detail pass in ms. Default 2 for compact settle at 10k+ seats, otherwise 4. */
+  /** Soft CPU budget per progressive detail pass in ms. Default 4. Compact settle at 10k+ seats starts at 2 and can use 3.5 after two smooth 60 Hz intervals. */
   chunkPaintBudgetMs?: number;
 }
 

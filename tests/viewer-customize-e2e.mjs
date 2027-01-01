@@ -1091,10 +1091,16 @@ try {
     const proto = CanvasRenderingContext2D.prototype,
       original = proto.fillText;
     const samples = [];
+    // Test-only estimate for standalone labels. Count each backing canvas
+    // once at its largest observed size, not GPU residency or bitmap atlases.
+    const surfaces = new Map();
     proto.fillText = function (text, ...args) {
       const { a, b } = this.getTransform();
-      if (["Q", "K", "A8", "H5-001", "伴", "左区"].includes(text))
+      if (["Q", "K", "A8", "H5-001", "伴", "左区"].includes(text)) {
         samples.push([text, Math.hypot(a, b)]);
+        const c = this.canvas;
+        surfaces.set(c, Math.max(surfaces.get(c) ?? 0, c.width * c.height * 4));
+      }
       return original.call(this, text, ...args);
     };
     const result = [];
@@ -1105,6 +1111,7 @@ try {
             ? [0, 12000000]
             : [0, 90000, 12000000]) {
             samples.length = 0;
+            surfaces.clear();
             const seats = Array.from({ length: 4 }, (_, i) => ({
               ...doc.seats[0],
               id: "sharp" + i,
@@ -1166,9 +1173,14 @@ try {
               companion,
               budget,
               bytes: d.rowTextureBytes,
+              standaloneBytes: budget
+                ? undefined
+                : [...surfaces.values()].reduce((a, b) => a + b, 0),
               samples: samples.slice(),
             });
             v.destroy();
+            if (host.querySelector("canvas"))
+              throw Error("label viewer leaked a canvas");
           }
       }
     } finally {
@@ -1181,7 +1193,18 @@ try {
   await checkFeatures(labelsPage);
   await labelsPage.close();
   console.log("label sampling", JSON.stringify(densities));
-  for (const { budget, bytes, samples, companion } of densities) {
+  for (const {
+    budget,
+    bytes,
+    samples,
+    companion,
+    standaloneBytes,
+  } of densities) {
+    if (!budget)
+      assert.ok(
+        standaloneBytes > 0 && standaloneBytes <= 4 * 1024 * 1024,
+        "label surface fixture exceeded 4 MiB",
+      );
     assert.ok(bytes <= budget);
     if (companion) {
       assert.ok(samples.some(([text, scale]) => text === "伴" && scale === 4));

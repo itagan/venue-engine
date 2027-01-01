@@ -6,56 +6,14 @@ import {
   type TextFormatter,
 } from "./text";
 
-import { createDetailBudget } from "./detail-budget";
+import type { createViewerRecovery } from "./viewer-recovery";
 import { rowRaster, type RowCacheSkipReason } from "./row-raster";
 import type { Application, Container, Graphics } from "pixi.js";
 import type { CameraContainer } from "./camera";
-import {
-  world,
-  fitViewport,
-  local,
-  type PointXY,
-} from "@itagan/venue-geometry";
+import { world, fitViewport } from "@itagan/venue-geometry";
 import { shouldFlipLabels, type DrawShape, type Palette } from "./shape";
-import { paintShape, paintSeatNumbers, refineLabels } from "./render";
+import { paintShape, refineLabels } from "./render";
 import type { ViewerLabels, ViewerRenderHooks, ViewerTheme } from "./theme";
-
-function distanceToChunk(shape: DrawShape, center: PointXY) {
-  const box = shape.chunk?.bounds;
-  if (!box) return 0; // No lower bound for unsplit geometry.
-  const x = Math.max(box.minX - center.x, 0, center.x - box.maxX);
-  const y = Math.max(box.minY - center.y, 0, center.y - box.maxY);
-  return x * x + y * y;
-}
-
-/** Chunk bounds can overlap on rotated, curved and staggered rows. Verify the
- * first candidate against the actual seat positions in competing chunks. */
-function orderByCenter<T extends DrawShape>(blocks: T[], center: PointXY) {
-  const ranked = blocks.map((block) => ({
-    block,
-    distance: block.list.length ? distanceToChunk(block, center) : Infinity,
-  }));
-  ranked.sort((a, b) =>
-    a.distance === b.distance ? 0 : a.distance - b.distance,
-  );
-  let nearest = Infinity;
-  let first = 0;
-  for (let i = 0; i < ranked.length && ranked[i].distance < nearest; i++) {
-    const { block } = ranked[i];
-    const point = local(block.b, center);
-    for (const seat of block.list) {
-      const dx = seat.x - point.x;
-      const dy = seat.y - point.y;
-      const distance = dx * dx + dy * dy;
-      if (distance < nearest) {
-        first = i;
-        nearest = distance;
-      }
-    }
-  }
-  if (first > 0) ranked.unshift(...ranked.splice(first, 1));
-  return ranked.map(({ block }) => block);
-}
 
 export interface DetailDiagnostics {
   skips: Partial<Record<RowCacheSkipReason, number>>;
@@ -86,6 +44,7 @@ export function createLayer(
   formatText?: TextFormatter,
   report: (error: unknown) => void = () => {},
   overscan = compact ? 96 : 192,
+  recovery?: ReturnType<typeof createViewerRecovery>,
 ) {
   const raster = rowRaster(rowBytes, compact);
   const cache = new Map<
@@ -107,13 +66,11 @@ export function createLayer(
   >();
 
   let rendered: readonly DrawShape[] = [];
-  const budget = createDetailBudget();
+
   let frame = 0;
   let refining = false;
   let wasMoving = false;
   let hadDetail = false;
-  let centered:
-    { source: DrawShape[]; center: PointXY; visible: DrawShape[] } | undefined;
   function draw<T extends DrawShape>(
     app: Application,
     view: CameraContainer,
@@ -136,7 +93,7 @@ export function createLayer(
       dense = false,
       settleNumbers = false,
       deferNumbers = false,
-      budgetMs = 4,
+      budgetMs,
       diagnostics,
     }: {
       pitch?: (shape: DrawShape, scale: number, fallback: number) => boolean;
@@ -173,7 +130,14 @@ export function createLayer(
       refining = true;
     hadDetail = detail;
     const start = incremental || refining ? performance.now() : 0;
-    const deadline = incremental || refining ? start + budgetMs : Infinity;
+    const prioritize =
+      detail && !moving && (incremental || (refining && splitNumbers));
+    const budget = recovery?.budget;
+    const batched = incremental || prioritize;
+    const batch = batched ? budget!.begin(start, detail) : detail ? 3 : 8;
+    if (!batched) budget?.reset();
+    const ms = budgetMs ?? (dense ? budget!.denseMs() : 4);
+    const deadline = incremental || refining ? start + ms : Infinity;
     let painted = 0,
       pending = false;
     const paletteKey = bands.map((b) => b.id + ":" + b.color).join(",");
@@ -252,27 +216,17 @@ export function createLayer(
           b.x - extent > visible.right ||
           b.y - extent > visible.bottom);
     }
-    const prioritize =
-      detail && !moving && (incremental || (refining && splitNumbers));
-    const batched = incremental || prioritize;
-    const batch = batched ? budget.begin(start, detail) : detail ? 3 : 8;
-    if (!batched) budget.reset();
-    let queue = blocks;
-    if (prioritize) {
-      const center = view.center;
-      if (
-        centered?.source !== blocks ||
-        centered.center.x !== center.x ||
-        centered.center.y !== center.y
-      ) {
-        centered = {
-          source: blocks,
-          center,
-          visible: orderByCenter(blocks, center),
-        };
-      }
-      queue = centered.visible as T[];
-    } else centered = undefined;
+    const pass = recovery?.prepare(
+      blocks,
+      view,
+      prioritize,
+      incremental,
+      !cache.size,
+      inView,
+    );
+    const queue = pass?.queue ?? blocks;
+    const first = pass?.first;
+
     // Count new seat work, not cached nodes. Always allow the first chunk to progress.
     let seatsPainted = 0;
     const exhausted = (count: number) =>
@@ -280,25 +234,6 @@ export function createLayer(
       (painted >= batch ||
         (compact && splitNumbers && prioritize && seatsPainted + count > 80) ||
         performance.now() >= deadline);
-    let first: DrawShape | undefined;
-    if (incremental && !cache.size) {
-      if (prioritize) first = queue.find(inView);
-      else {
-        const center = view.center;
-        let nearest = Infinity;
-        for (const block of blocks) {
-          if (!inView(block)) continue;
-          const d = block.chunk
-            ? distanceToChunk(block, center)
-            : (block.b.x - center.x) ** 2 + (block.b.y - center.y) ** 2;
-          if (d < nearest) {
-            nearest = d;
-            first = block;
-            if (!d) break;
-          }
-        }
-      }
-    }
     const allowNumbers = detail;
     queue.forEach((o) => {
       const b = o.b;
@@ -518,7 +453,13 @@ export function createLayer(
           pending = true;
         } else {
           entry.numbers = entry.node.addChild(
-            paintSeatNumbers(o, selection, paletteMap, theme, entry.format),
+            recovery!.paintSeatNumbers(
+              o,
+              selection,
+              paletteMap,
+              theme,
+              entry.format,
+            ),
           );
           if (!repainted) {
             seatsPainted += o.list.length;
@@ -561,8 +502,7 @@ export function createLayer(
       }
     }
     if (!pending) {
-      budget.reset();
-      centered = undefined;
+      recovery?.reset();
     }
     refining = moving || (refining && pending);
     if (diagnostics) diagnostics.seatsPainted = seatsPainted;
@@ -572,27 +512,19 @@ export function createLayer(
     draw,
     bindText: createTextSurface(layer, cache, () => rendered),
     pixels: raster.pixels,
-    clear() {
-      rendered = [];
-      budget.reset();
-      hadDetail = false;
-      wasMoving = false;
-      refining = false;
-      centered = undefined;
-      cache.clear();
-    },
+    clear: reset,
     release() {
-      rendered = [];
-      budget.reset();
-      hadDetail = false;
-      wasMoving = false;
-      refining = false;
-      centered = undefined;
       for (const entry of cache.values())
         entry.node.destroy({ children: true });
-      cache.clear();
+      reset();
     },
   };
+  function reset() {
+    rendered = [];
+    recovery?.reset();
+    hadDetail = wasMoving = refining = false;
+    cache.clear();
+  }
 }
 export function computeSceneWorldBounds(
   blocks: DrawShape[],

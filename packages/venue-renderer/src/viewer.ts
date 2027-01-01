@@ -191,9 +191,10 @@ export function createPixiViewer(
     scale: metersPerUnit,
     allSeats,
   } = projectDocument(data, options.entityRegistry, options.lod?.showRowLabels);
-  const chunkPaintBudgetMs = paintBudget(
-    options.lod?.chunkPaintBudgetMs ?? (dense ? 2 : 4),
-  );
+  const chunkPaintBudgetMs =
+    options.lod?.chunkPaintBudgetMs == null
+      ? undefined
+      : paintBudget(options.lod.chunkPaintBudgetMs);
   // Only Viewer projects local seat pitch. Keep its indexing and hysteresis
   // out of the shared layer consumed by both editor entry points.
   const thresholds = resolvePitch(options.lod?.seatLabelPitch);

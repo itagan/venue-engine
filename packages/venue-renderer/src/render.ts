@@ -238,46 +238,6 @@ export function writeSection(
   label(b.section || b.name, 0, cy + h / 2 + 16, "#496166", 13, w, "section");
 }
 
-// Ordinary seat numbers can disappear during motion without invalidating the seat surface.
-export function paintSeatNumbers(
-  o: DrawShape,
-  selection: Set<string>,
-  colors: ReadonlyMap<string, string>,
-  theme?: ViewerTheme,
-  format?: FormatRun,
-) {
-  const group = new Container();
-  const { b } = o;
-  const label = labelWriter(
-    group,
-    b,
-    theme?.fontFamily ?? DEFAULT_FONT_FAMILY,
-    false,
-    false,
-    theme,
-    format,
-  );
-  const fallback =
-    b.tint ?? colors.get(b.band) ?? theme?.fallbackColor ?? "#70817c";
-  const disabledColor = theme?.seat?.disabled?.color;
-  for (const s of o.list) {
-    if (s.suppressNumber || selection.has(s.id) || s.companion || s.accessible)
-      continue;
-    const color = seatFill(s, colors, disabledColor) ?? fallback;
-    label(
-      String(s.num),
-      s.x,
-      s.y,
-      seatInk(color, theme?.seat?.labelColor),
-      8,
-      13,
-      "seatNumber",
-      s,
-    );
-  }
-  return group;
-}
-
 export function paintShape(
   o: DrawShape,
   bands: Palette,

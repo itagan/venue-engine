@@ -1,3 +1,4 @@
+import { createViewerRecovery } from "./viewer-recovery";
 import { BitmapText } from "pixi.js";
 import { DEFAULT_FONT_FAMILY } from "./theme";
 import type { Application, Container } from "pixi.js";
@@ -34,6 +35,7 @@ export function createViewerCache(
     format,
     report,
     overscan,
+    createViewerRecovery(),
   );
   const overview = createOverview(
     Math.sqrt(limits.overviewBytes / 4),

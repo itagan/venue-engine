@@ -56,7 +56,7 @@ export interface ViewerFrameContext {
   lodDetailLabelMinScale: number;
   lodOverlayLabelMinScale: number;
   lodRasterMaxScale: number;
-  chunkPaintBudgetMs: number;
+  chunkPaintBudgetMs: number | undefined;
   overlayLabelMode?: OverlayLabelMode;
   floorSeatCount: ReadonlyMap<string, number>;
   placeOwner: ReadonlyMap<string, unknown>;
