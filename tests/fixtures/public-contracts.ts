@@ -10,7 +10,11 @@ import {
   featurePolygon,
   createFeatureTool,
 } from "@itagan/venue-engine/core";
-import { createScene } from "@itagan/venue-engine/editor";
+import {
+  createScene,
+  VenueEditor,
+  type ViewerRenderHooks,
+} from "@itagan/venue-engine/editor";
 import {
   createPixiViewer,
   type ViewerRenderDiagnostics,
@@ -181,3 +185,24 @@ featurePolygon([xy]);
 profiled.focusSeat("id", { targetScale: 2 });
 // @ts-expect-error maxScale is not a focus option
 profiled.focusSeat("id", { maxScale: 2 });
+
+const seatHooks: ViewerRenderHooks = {
+  drawSeat({ graphics, seat }) {
+    graphics.circle(seat.x, seat.y, 5);
+    return true;
+  },
+  drawSeatCanvas({ ctx, seat }) {
+    ctx.fillRect(seat.x, seat.y, 8, 8);
+    return true;
+  },
+  drawSelection({ selected }) {
+    return selected;
+  },
+};
+createScene(editor, { renderHooks: seatHooks });
+new VenueEditor({
+  data: plan,
+  container: document.createElement("div"),
+  renderHooks: seatHooks,
+});
+createSceneViewer(doc, { renderHooks: seatHooks });

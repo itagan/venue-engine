@@ -109,6 +109,7 @@ export function createLayer(
   ) {
     rendered = blocks;
     const margin = textMargin(theme?.text);
+    // A round trip can end a few ulps above an integer density.
     const pixels = Math.ceil(view.scale.x * app.renderer.resolution - 1e-8);
     // Cache short labels at discrete densities. Retain their textures while zooming.
     const tier =
@@ -292,12 +293,22 @@ export function createLayer(
         entry.numbers = undefined;
         entry.pitchRevision = o.pitchRevision;
       }
-      // A round trip can end a few ulps above an integer density.
-      const resolution = !o.chunk
-        ? 0
-        : moving && entry?.shape === o
-          ? entry.resolution
-          : Math.max(1, pixels);
+      // Editors retain whole mutable rows. Let eligible custom chairs use
+      // the existing bounded raster without splitting edit handles or IDs.
+      const canvasRow =
+        drawBlockSelection &&
+        hooks?.drawSeatCanvas &&
+        b.kind === "rows" &&
+        !clip &&
+        b.layout !== "fan" &&
+        !b.path &&
+        !b.ellipse;
+      const resolution =
+        !o.chunk && !canvasRow
+          ? 0
+          : moving && entry?.shape === o
+            ? entry.resolution
+            : Math.max(1, pixels);
       const density = moving && entry?.shape === o ? entry.labelDensity : tier;
       const key = `${theme?.text ? b.rotation : ""}|${themeVersion}|${joined ? 1 : 0}|${baseDetail ? 1 : 0}|${hideLabels ? 1 : 0}|${flipped ? 1 : 0}|${fanSelected ? 1 : 0}|${marked}|${clipKey}|${paletteKey}|${b.name ?? ""}|${b.color ?? ""}|${b.capacity ?? ""}|${b.band ?? ""}|${b.section ?? ""}|${b.mirrored ? 1 : 0}|${b.fontSize ?? ""}|${b.objectType ?? ""}|${b.tableShape ?? ""}`;
       const invalid =
@@ -375,7 +386,7 @@ export function createLayer(
         else entry?.numbers?.destroy({ children: true });
         const result = useVectorCustom
           ? "custom"
-          : !o.chunk
+          : !resolution
             ? "geometry"
             : raster(
                 o,
@@ -394,6 +405,7 @@ export function createLayer(
                 format,
                 joined,
                 density,
+                showRowLabels,
               );
         const rasterNode = typeof result === "string" ? undefined : result;
         if (diagnostics && rasterNode) {

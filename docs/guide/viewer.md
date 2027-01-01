@@ -249,6 +249,18 @@ viewer.setMarquee({ enabled: true, modifier: "shift" });
 const customLayer = viewer.getCustomLayer();
 ```
 
+### 让编辑与查看共用座椅样式
+
+从 0.49.0-rc.4 开始，`createScene(core, { renderHooks })` 和 `new VenueEditor({ data, container, renderHooks })` 可以直接复用上例中 Viewer 的 `renderHooks`。可以用 `import type { ViewerRenderHooks } from "@itagan/venue-engine/editor"` 标注同一个对象。
+
+- 仅提供 `drawSeat` 时使用矢量绘制。座位坐标位于块的局部平面，块旋转由 SDK 处理。自定义非对称图案还须考虑座位自身的 `seat.angle`。自绘不会改变座位命中区域或保存到图纸。
+- 同时提供 `drawSeatCanvas` 时，编辑器可将尺寸合适的未选中直排作为整体缓存。Viewer 可按分块缓存。只提供 Canvas 钩子时，矢量回退仍显示内置椅形。建议两条路径都实现。更改 Canvas 变换时使用 `save()` 和 `restore()`，保持图形在原座椅附近以免裁切。
+- 选中座位、选中整块、复杂排、裁剪、倍率或预算超限时，编辑器回到矢量路径。`drawSelection` 只接管单席选中标记，整块编辑手柄仍由编辑器绘制。低倍率总览保留简化点位，详情模式下核对样式。
+- 绘制钩子返回 true 表示接管对应绘制，返回 false 或不返回时沿用默认绘制。接管座椅后按需自行绘制号码和状态标识。排号、区名继续独立绘制。
+- 选中变化、编辑及 `setTheme` 会重新评估缓存。宿主若修改钩子闭包中的样式，可调用编辑器的 `trimCaches()` 请求重画。通过 `textureBudget().rowBytes` 查看用量。设置 `cacheBudget: { rowBytes: 0 }` 可验证矢量回退。
+
+### 其他自定义入口
+
 - `renderHooks.drawEntity` 同样支持挂载在 `mountObjectEditor`（`./objects`）、`createScene` 与 `VenueEditor`（`./editor`），签名与查看器完全同构。
 - `doc.room` 与 `doc.features` 会自动渲染在不可拾取的 `room` / `features` 原生层（位于 `grid` 之上、`venue` 之下），可通过 `theme.room` / `theme.features` 自定义颜色与虚线，并通过 `showRoom` / `showFeatures` 或 `setLayerVisible("room" | "features", visible)` 控制显隐；`mountObjectEditor` 同样支持只读展示。
 - `options.label(seat)` 仍可用于自定义单个座位的默认号码显示文本。

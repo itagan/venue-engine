@@ -52,13 +52,15 @@ export function rowRaster(bytes: number, compact: boolean) {
     format?: FormatRun,
     joined = false,
     density = 4,
+    showRowLabels = true,
   ): Container | RowCacheSkipReason {
     const { b, list } = shape;
     // Straight runs can share a texture with their fixed row legend. Keep complex
     // layout, custom paint and oversized geometry on the original vector path.
-    const showRows = shouldShowRowLabels(b);
+    const whole = !shape.chunk;
+    const showRows = showRowLabels && shouldShowRowLabels(b);
     const styles = theme?.text;
-    const customRow = !!(format || styles?.autoRow);
+    const customRow = !!(whole || format || styles?.autoRow);
     const customCompanion = !!(format || styles?.companion);
     const customNumber = !!(format || styles?.seatNumber);
     const bakeRows =
@@ -74,13 +76,13 @@ export function rowRaster(bytes: number, compact: boolean) {
       (theme?.seat?.size ?? 14.8) <= 16;
     const offset = b.mirrored ? 24 : -24;
     if (!bytes) return "disabled";
-    if (!shape.chunk || !list.length) return "geometry";
+    if ((whole && !drawSeatCanvas) || !list.length) return "geometry";
     if (scale > maxScale) return "scale";
     if (typeof CanvasRenderingContext2D.prototype.roundRect !== "function")
       return "canvas";
     if (selection.has(b.id)) return "selection";
     const section = hasSection(shape);
-    if (section && !format && !styles?.section) return "labels";
+    if (section && !whole && !format && !styles?.section) return "labels";
     let hasLegend = false,
       padded = false,
       complex = false;
@@ -93,7 +95,7 @@ export function rowRaster(bytes: number, compact: boolean) {
       if (s.angle || s.companion) complex = true;
       if (selection.size && selection.has(s.id)) return "selection";
       if (
-        (s.rowLabel && !format && !styles?.rowLabel) ||
+        (s.rowLabel && !whole && !format && !styles?.rowLabel) ||
         (!customRow && !bakeRows && showRows && s.autoRow && !s.skipRowLabel)
       )
         return "labels";
@@ -273,7 +275,7 @@ export function rowRaster(bytes: number, compact: boolean) {
       // Styled glyphs are separate from the cached chair canvas. Preserve
       // the fast path for unmodified roles and for ordinary digit runs.
       const write =
-        format || styles
+        whole || format || styles
           ? labelWriter(
               node,
               b,
@@ -287,6 +289,7 @@ export function rowRaster(bytes: number, compact: boolean) {
           : undefined;
       if (write) {
         if (section) writeSection(write, shape);
+        const seen = whole ? new Set<number | string>() : undefined;
         if (customRow || styles?.rowLabel)
           for (const s of list) {
             if (s.rowLabel)
@@ -297,9 +300,12 @@ export function rowRaster(bytes: number, compact: boolean) {
               !joined &&
               b.kind === "rows" &&
               !s.skipRowLabel &&
-              s.autoRow
-            )
+              s.autoRow &&
+              !seen?.has(s.rowIndex ?? s.autoRow)
+            ) {
+              seen?.add(s.rowIndex ?? s.autoRow);
               writeAutoRow(write, shape, s, theme);
+            }
           }
       }
       if (bakeRows && hasLegend) {

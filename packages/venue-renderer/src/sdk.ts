@@ -93,11 +93,11 @@ import type { FanSection } from "@itagan/venue-core";
 export type { FanSection };
 // Document data remains snapshot-based. Only host-owned custom layers expose a container.
 export class VenueEditor {
-  private readonly core;
-  private readonly scene;
-  private readonly resolvedTools: ToolDescriptor[];
-  readonly ready: Promise<void>;
-  private disposed = false;
+  declare private readonly core: ReturnType<typeof createEditor>;
+  declare private readonly scene: ReturnType<typeof createScene>;
+  declare private readonly resolvedTools: ToolDescriptor[];
+  declare readonly ready: Promise<void>;
+  declare private disposed: boolean;
 
   constructor(options: {
     container: HTMLElement;
@@ -125,9 +125,10 @@ export class VenueEditor {
     tools?: ResolveToolDescriptorsOptions;
     /** 声明式实体渲染与能力注册表 */
     entityRegistry?: EntityRegistry;
-    /** 自定义实体绘制钩子，与 Viewer 共享 `ViewerRenderHooks["drawEntity"]` 签名 */
-    renderHooks?: Pick<ViewerRenderHooks, "drawEntity">;
+    /** 与 Viewer 共享绘制钩子。选中、超预算和复杂排使用矢量路径。 */
+    renderHooks?: ViewerRenderHooks;
   }) {
+    this.disposed = false;
     this.core = createEditor(options.data, {
       notify: options.notify,
       defaultBlockNames: options.defaultBlockNames,
@@ -218,7 +219,7 @@ export class VenueEditor {
   get toolkit() {
     return this.scene.toolkit;
   }
-  readonly registerLayer: import("./viewer-layers").RegisterLayer;
+  declare readonly registerLayer: import("./viewer-layers").RegisterLayer;
   setLayerVisible(id: string, visible: boolean) {
     this.scene.setLayerVisible(id, visible);
   }
