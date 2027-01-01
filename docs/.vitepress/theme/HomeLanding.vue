@@ -40,7 +40,7 @@ const links = computed(() => [
   <main class="ve-home">
     <section class="ve-shell ve-hero" aria-labelledby="ve-title">
       <div class="ve-hero-copy">
-        <div class="ve-version"><span></span> v{{ sdk.version }} <span class="ve-version-divider"></span> TypeScript · MIT</div>
+        <div class="ve-version"><span></span> v{{ sdk.version }} <span class="ve-version-divider"></span> TypeScript · MIT <span class="ve-stability-badge">{{ t("高速迭代中", "Active development") }}</span></div>
         <h1 id="ve-title">{{ t("构建真实空间，", "Build real spaces.") }}<br><em>{{ t("连接数字场馆。", "Create digital venues.") }}</em></h1>
         <p class="ve-lead">{{ t("Venue Engine 是面向数字场馆的开源空间引擎，提供物理与虚拟元素建模、分层渲染、2D / 3D 可视化与交互能力，面向影院演出选座、会务智能排座与展会空间搭建等场景。", "Venue Engine is an open-source spatial engine for digital venues. Model physical and virtual elements, render in layers, and connect interactive 2D and 3D views — for cinema and live-event seating, meeting allocation, exhibitions and other spatial layouts.") }}</p>
         <div class="ve-actions">
@@ -52,6 +52,10 @@ const links = computed(() => [
           <button type="button" @click="copyInstall" :aria-label="t('复制安装命令', 'Copy install command')">{{ copied ? t("已复制", "Copied") : t("复制", "Copy") }}</button>
         </div>
         <p v-if="copyStatus" class="ve-copy-status" aria-live="polite">{{ copyStatus }}</p>
+        <div class="ve-stability-note" role="note">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4m0 4h.01M10.4 4.9 3 18a1.6 1.6 0 0 0 1.4 2.4h15.2A1.6 1.6 0 0 0 21 18L13.6 4.9a1.8 1.8 0 0 0-3.2 0Z"/></svg>
+          <div><strong>{{ t("API 尚未稳定", "APIs are not yet stable") }}</strong><p>{{ t("项目处于 0.x 高速迭代与优化阶段，接口和数据契约可能发生不兼容变更。请锁定已验证版本，升级前查阅", "The project is in active 0.x development. APIs and data contracts may introduce breaking changes. Pin a tested version and review the ") }}<a :href="withBase('/guide/migration')">{{ t("迁移说明", "migration guide") }}</a>{{ t("。", " before upgrading.") }}</p></div>
+        </div>
         <p class="ve-under-install">{{ t("框架无关 · 按需导入 · 可离线部署", "Framework-agnostic · Modular imports · Offline-ready") }}</p>
       </div>
       <VenueHero :key="demoScene" :en="en" :scene="demoScene" @switch-scene="demoScene = $event" />

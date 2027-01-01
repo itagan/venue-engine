@@ -45,6 +45,19 @@ try {
   await ready();
   assert.match(await page.locator(".ve-live-meta").textContent(), /1,000|1000/);
   assert.equal(await page.locator(".ve-module").count(), 6);
+  assert.match(
+    await page.locator(".ve-stability-badge").textContent(),
+    /高速迭代中/,
+  );
+  assert.match(
+    await page.locator(".ve-stability-note").textContent(),
+    /API 尚未稳定/,
+  );
+  assert.match(
+    await page.locator(".ve-stability-note a").getAttribute("href"),
+    /guide\/migration/,
+  );
+
   const referenceLinks = await page
     .locator(".ve-case-links a")
     .evaluateAll((nodes) =>
@@ -204,6 +217,15 @@ try {
     /Build real spaces/,
   );
   assert.equal(await page.locator("html").getAttribute("lang"), "en-US");
+  assert.match(
+    await page.locator(".ve-stability-badge").textContent(),
+    /Active development/,
+  );
+  assert.match(
+    await page.locator(".ve-stability-note").textContent(),
+    /APIs are not yet stable/,
+  );
+
   await page
     .getByRole("button", { name: "Select a seat", exact: true })
     .click();
