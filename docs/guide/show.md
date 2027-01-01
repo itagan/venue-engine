@@ -1,10 +1,22 @@
 # 娱乐演出场景完整接入案例
 
+影院、剧院与演唱会场馆的排座和选座是 SDK 的重点打磨方向之一。空间建模还原场馆区域与席位关系，二维渲染负责浏览与交互，库存和下单权限由宿主确认；如需三维展示，使用共享空间文档接入 Three.js 入口。
+
 本案例演示如何将 `@itagan/venue-engine` 接入演出选座业务：
 
 - 使用 `createPixiViewer` 加载只读 `VenueDocument` 并自动选择渲染档位（`renderProfile: "auto"`）
 - 使用 `createVisualFeed` 按场次 `scope` 接收全量状态，断档恢复见下文
 - 使用 `contiguousRun` 在过滤后的候选中查找连续席位
+
+## 开源参考应用：Easy Events
+
+Easy Events 是基于 Venue Engine 的开源座位设计与选座参考应用，包含 PC 设计器和 H5 观众端。
+
+- [GitHub 开源仓库](https://github.com/itagan/easy-events)
+- [PC 座位设计器（GitHub Pages）](https://itagan.github.io/easy-events/)
+- [H5 观众选座（GitHub Pages）](https://itagan.github.io/easy-events/h5/)
+
+在线部署为纯前端 Mock 演示，数据保存在本地，不提供真实后端或跨设备数据同步。生产业务仍需宿主自行实现与校验。
 
 ## 可运行完整示例（`examples/docs/show.ts`）
 

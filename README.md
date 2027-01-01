@@ -1,8 +1,29 @@
 # Venue Engine SDK
 
-用同一份场馆数据生成座位、编辑布局、查询位置，并在二维画布或三维场景中展示。SDK 提供带 TypeScript 声明的 ESM 包。只做几何计算、排座或查座时，可以直接在 Node.js 中运行，无需加载 PixiJS、Three.js 或 UI 框架。
+**构建真实空间，连接数字场馆。**
 
-**当前版本 0.48.0** · [在线文档](https://itagan.github.io/venue-engine/) · [Playground](https://itagan.github.io/venue-engine/playground/) · [API 参考](docs/guide/api.md) · [更新记录](CHANGELOG.md) · [升级与回退](docs/guide/migration.md)
+> [!IMPORTANT]
+> 项目目前处于 **0.x 高速迭代与持续优化阶段，API 尚未达到稳定版本**。公开入口、接口签名、配置、默认行为和数据契约仍可能演进，包括向后不兼容的调整。建议锁定已验证的精确 SDK 版本，同时对齐使用的 Engine、Seating 和 Three 包；升级前查阅版本记录与迁移说明并在测试环境复验、保留原始场馆数据和锁文件。 详见[升级与回退](docs/guide/migration.md)。
+
+Venue Engine 是面向数字场馆的开源空间引擎，提供物理与虚拟空间元素建模、分层渲染、2D / 3D 可视化与交互能力，重点面向影院、演出场馆的选座，以及会务会场的布局、智能排座和分座，并适用于展会、展馆及多功能活动场地等非座位空间搭建与展示。
+
+- 空间模型：房间、楼层、区域、舞台、桌椅、通道、自定义对象与标注。
+- 分层呈现：实体图层、二维世界层与屏幕层、标注及动态业务状态；基于共享米制文档适配二维与三维视图。
+- 编辑、交互与计算：布局设计、空间查询、定位、约束排座与查座。
+
+SDK 提供带 TypeScript 声明的 ESM 包。只做几何计算、排座或查座时，可以直接在 Node.js 中运行，无需加载 PixiJS、Three.js 或 UI 框架。详见[定位与能力](docs/guide/overview.md)及[当前能力与验收边界](docs/guide/roadmap.md)。
+
+**当前版本 0.48.0** · [官网 / 在线文档](https://itagan.github.io/venue-engine/) · [English](https://itagan.github.io/venue-engine/en/) · [Playground](https://itagan.github.io/venue-engine/playground/) · [API 参考](docs/guide/api.md) · [更新记录](CHANGELOG.md) · [升级与回退](docs/guide/migration.md)
+
+## 开源参考应用：Easy Events
+
+Easy Events 是基于 Venue Engine 的开源座位设计与选座参考应用，包含 PC 设计器和 H5 观众端。
+
+- [GitHub 开源仓库](https://github.com/itagan/easy-events)
+- [PC 座位设计器（GitHub Pages）](https://itagan.github.io/easy-events/)
+- [H5 观众选座（GitHub Pages）](https://itagan.github.io/easy-events/h5/)
+
+在线部署为纯前端 Mock 演示，数据保存在本地，不提供真实后端或跨设备数据同步。生产业务仍需宿主自行实现与校验。
 
 ## 选择安装方式
 

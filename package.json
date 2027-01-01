@@ -28,6 +28,7 @@
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
+    "test:website": "npm run build:pages && node tests/website-e2e.mjs",
     "build:pages": "rm -rf _site && npm run build && npm run docs:build && npm run build:pages -w @itagan/venue-engine-playground",
     "verify:release": "npm run lint && npm run format:check && npm run verify && npm run test:coverage && npm run test:viewer-e2e && npm run docs:check && npm run pack:all",
     "verify": "npm run typecheck && npm run test",
