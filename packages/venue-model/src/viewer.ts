@@ -138,7 +138,37 @@ export function parseVenueDocument(value: unknown) {
     ? { ok: false as const, issues: [error] }
     : { ok: true as const, document };
 }
-function inspectDocument(document: VenueDocument): SceneIssue | undefined {
+function snapshotSeat(s: VenueSeat, groundPlane: boolean) {
+  return Object.isFrozen(s) &&
+    Object.isFrozen(s.position) &&
+    Object.isFrozen(s.tags)
+    ? s
+    : Object.freeze({
+        ...s,
+        // Use the same ground-plane layout as projected points for legacy JSON.
+        // Keep extra enumerable fields and leave pure model queries in input order.
+        position: Object.freeze(
+          groundPlane
+            ? {
+                x: s.position.x,
+                z: s.position.z,
+                y: s.position.y,
+                ...(s.position as Partial<Position3>),
+              }
+            : { ...s.position },
+        ),
+        ...(s.tags !== undefined && {
+          tags: Object.freeze(s.tags.slice()),
+        }),
+      });
+}
+
+// Viewer construction uses the same map for uniqueness checks and immutable queries.
+function inspectDocument(
+  document: VenueDocument,
+  indexSeats?: Map<string, VenueSeat>,
+  groundPlane = false,
+): SceneIssue | undefined {
   if (
     !document ||
     (document.schemaVersion !== 1 && document.schemaVersion !== 2) ||
@@ -350,7 +380,7 @@ function inspectDocument(document: VenueDocument): SceneIssue | undefined {
   }
 
   const anchors = new Map<string, Set<string>>();
-  const seats = new Set<string>();
+  const seats = indexSeats ?? new Set<string>();
   if (!Array.isArray(document.seats))
     return issue("seat", "seats", "座位身份、坐标或所属对象无效");
   for (let index = 0; index < document.seats.length; index++) {
@@ -394,7 +424,8 @@ function inspectDocument(document: VenueDocument): SceneIssue | undefined {
       keys.add(s.anchorId);
       anchors.set(s.entityId, keys);
     }
-    seats.add(s.id);
+    if (seats instanceof Set) seats.add(s.id);
+    else seats.set(s.id, snapshotSeat(s, groundPlane));
   }
   if (document.groups !== undefined) {
     const invalid = () =>
@@ -449,36 +480,9 @@ export function createIndexedViewer(
   railIndex?: Map<string, VenueSeat>,
 ) {
   const index = railIndex ?? new Map<string, VenueSeat>();
-  const error = validateVenueDocument(document);
-  if (error) throw new VenueError("INVALID_DOCUMENT", error);
+  const error = inspectDocument(document, index, !!railIndex);
+  if (error) throw new VenueError("INVALID_DOCUMENT", error.message);
   const floors = document.floors.map((f) => f.id);
-  for (const s of document.seats) {
-    index.set(
-      s.id,
-      Object.isFrozen(s) &&
-        Object.isFrozen(s.position) &&
-        Object.isFrozen(s.tags)
-        ? s
-        : Object.freeze({
-            ...s,
-            // Use the same ground-plane layout as projected points for legacy JSON.
-            // Keep extra enumerable fields and leave pure model queries in input order.
-            position: Object.freeze(
-              railIndex
-                ? {
-                    x: s.position.x,
-                    z: s.position.z,
-                    y: s.position.y,
-                    ...(s.position as Partial<Position3>),
-                  }
-                : { ...s.position },
-            ),
-            ...(s.tags !== undefined && {
-              tags: Object.freeze(s.tags.slice()),
-            }),
-          }),
-    );
-  }
   let floorId = floors[0];
   let selection = new Set<string>();
   const listeners = new Set<() => void>();

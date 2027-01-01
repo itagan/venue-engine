@@ -211,3 +211,32 @@ it("keeps filtered seat visibility and tie order on the all-projected fast path"
     })[0],
   ).toMatchObject({ screenX: 6, seatCount: 1 });
 });
+
+it("keeps foreign clearance for partial rows and skips it for rows shared by all entities", () => {
+  const seats = [
+    seat(0, 10, 20),
+    seat(1, 30, 20, { entityId: "other" }),
+    seat(2, 50, 20, { rowLabel: "B" }),
+    seat(3, 70, 20, { entityId: "other", rowLabel: " " }),
+  ];
+  const ctx: RowRailProjectionContext = {
+    floor: "f",
+    screenWidth: 100,
+    screenHeight: 60,
+    scale: 1,
+    metersPerUnit: 1,
+    seats,
+    toGlobal: (p) => p,
+    cache: {},
+    anchor: "viewport-left",
+  };
+  for (let i = 0; i < 2; i++) {
+    const [shared, partial] = projectViewerRowRail(ctx);
+    expect(shared.entityIds).toEqual(["e", "other"]);
+    expect(shared.clearRightPx).toBeUndefined();
+    expect(partial).toMatchObject({ clearLeftPx: 20, clearRightPx: 20 });
+  }
+  const [merged] = projectViewerRowRail(ctx, { formatRowLabel: () => "K" });
+  expect(merged).toMatchObject({ seatCount: 4, entityIds: ["e", "other"] });
+  expect(projectViewerRowRail(ctx)).toHaveLength(2);
+});

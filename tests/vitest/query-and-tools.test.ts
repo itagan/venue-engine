@@ -314,3 +314,24 @@ it("bounds viewer event delivery when callbacks move to the end of the set", () 
   expect(calls).toBe(2);
   viewer.destroy();
 });
+
+it("rejects duplicate seats during index construction and preserves query isolation", () => {
+  const doc = makeLayeredDoc();
+  const first = doc.seats[0];
+  expect(() =>
+    createViewer({ ...doc, seats: [...doc.seats, { ...first }] }),
+  ).toThrowError(expect.objectContaining({ code: "INVALID_DOCUMENT" }));
+  const input = { ...first, position: { ...first.position }, tags: ["one"] };
+  const viewer = createViewer({
+    ...doc,
+    seats: [input, ...doc.seats.slice(1)],
+  });
+  input.position.x++;
+  input.tags.push("two");
+  expect(viewer.getSeat(first.id)).toMatchObject({
+    position: first.position,
+    tags: ["one"],
+  });
+  viewer.destroy();
+  expect(viewer.getSeat(first.id)).toBeUndefined();
+});

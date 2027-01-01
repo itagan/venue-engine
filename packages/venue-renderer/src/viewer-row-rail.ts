@@ -30,8 +30,8 @@ function groupRows(
   const groups = new Map<string, Group>();
 
   let lastLabel: string | undefined, lastGroup: Group | undefined;
-  let firstEntity: string | undefined;
-  let multipleEntities = false;
+  const entities = new Set<string>();
+  let previousEntity: string | undefined, lastGroupEntity: string | undefined;
   // Compact ranges preserve input order, including equal-distance anchors.
   const ranges: { min: number; max: number; start: number; end: number }[] = [];
   let range: (typeof ranges)[number] | undefined;
@@ -39,8 +39,10 @@ function groupRows(
     const s = ctx.seats[i];
     if (s.floorId !== floor || (ctx.placeOwner && !ctx.placeOwner.has(s.id)))
       continue;
-    firstEntity ??= s.entityId;
-    multipleEntities ||= firstEntity !== s.entityId;
+    if (previousEntity !== s.entityId) {
+      entities.add(s.entityId);
+      previousEntity = s.entityId;
+    }
     if (!range || range.end !== i || i - range.start === 64) {
       range = { min: Infinity, max: -Infinity, start: i, end: i };
       ranges.push(range);
@@ -54,32 +56,46 @@ function groupRows(
     const rawLabel = opts.formatRowLabel
       ? opts.formatRowLabel(ctx.source?.[i] ?? s)
       : s.rowLabel;
-    const label = rawLabel?.trim();
-    if (!label) continue;
-    let g = lastLabel === label ? lastGroup : groups.get(label);
-    if (!g) {
-      g = {
-        sumX: 0,
-        sumZ: 0,
-        minX: s.position.x,
-        maxX: s.position.x,
-        count: 0,
-        entityIds: new Set<string>(),
-      };
-      groups.set(label, g);
+    let g = lastGroup;
+    if (!g || lastLabel !== rawLabel) {
+      const label = rawLabel?.trim();
+      if (!label) continue;
+      g = groups.get(label);
+      if (!g) {
+        g = {
+          sumX: 0,
+          sumZ: 0,
+          minX: s.position.x,
+          maxX: s.position.x,
+          count: 0,
+          entityIds: new Set<string>(),
+        };
+        groups.set(label, g);
+      }
+      lastLabel = rawLabel;
+      lastGroup = g;
+      lastGroupEntity = undefined;
     }
-    lastLabel = label;
-    lastGroup = g;
     g.sumX += s.position.x;
     g.sumZ += s.position.z;
     if (s.position.x < g.minX) g.minX = s.position.x;
     if (s.position.x > g.maxX) g.maxX = s.position.x;
     g.count++;
-    g.entityIds.add(s.entityId);
+    if (lastGroupEntity !== s.entityId) {
+      g.entityIds.add(s.entityId);
+      lastGroupEntity = s.entityId;
+    }
 
     anchor(s, g);
   }
-  return { floor, entityId, groups, multipleEntities, ranges };
+  // A row spanning every projected entity cannot have a foreign obstruction.
+  let needsClearance = false;
+  for (const g of groups.values())
+    if (g.entityIds.size < entities.size) {
+      needsClearance = true;
+      break;
+    }
+  return { floor, entityId, groups, needsClearance, ranges };
 }
 
 export interface RowRailProjectionContext extends ProjectRowRailOptions {
@@ -137,7 +153,7 @@ export function projectViewerRowRail(
   const hit = prior && prior.floor === floor && prior.entityId === entityId;
   const data = hit ? prior : groupRows(ctx, opts, anchorSeat);
   if (cache) cache.current = data;
-  const { groups, multipleEntities, ranges } = data;
+  const { groups, needsClearance, ranges } = data;
   if (hit) for (const group of groups.values()) group.point = undefined;
   if (!groups.size) return [];
   const pitch =
@@ -155,7 +171,7 @@ export function projectViewerRowRail(
   const out: ProjectedRowRailItem[] = [];
   const bandH = Math.max(1, height);
   const yBand = (y: number) => Math.floor(y / bandH);
-  const seatBands = multipleEntities
+  const seatBands = needsClearance
     ? new Map<number, { entityId: string; x: number; y: number }[]>()
     : undefined;
   if (seatBands || (hit && target !== undefined))
