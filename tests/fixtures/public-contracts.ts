@@ -10,7 +10,11 @@ import {
   featurePolygon,
   createFeatureTool,
 } from "@itagan/venue-engine/core";
-import { createScene } from "@itagan/venue-engine/editor";
+import {
+  createScene,
+  VenueEditor,
+  type ViewerRenderHooks,
+} from "@itagan/venue-engine/editor";
 import {
   createPixiViewer,
   type ViewerRenderDiagnostics,
@@ -175,3 +179,30 @@ import { bounds as oldInteractionBounds } from "@itagan/venue-engine/interaction
 import { editorCommand as oldInteractionEditorCommand } from "@itagan/venue-engine/interaction";
 // @ts-expect-error Removed in 0.41 after migration in 0.40.
 import { createSceneSync as oldProfilesCreateSceneSync } from "@itagan/venue-engine/profiles";
+// @ts-expect-error drawing XY coordinates need an explicit conversion to world XZ
+featurePolygon([xy]);
+// @ts-expect-error minScale sets a lower bound
+profiled.focusSeat("id", { targetScale: 2 });
+// @ts-expect-error maxScale is not a focus option
+profiled.focusSeat("id", { maxScale: 2 });
+
+const seatHooks: ViewerRenderHooks = {
+  drawSeat({ graphics, seat }) {
+    graphics.circle(seat.x, seat.y, 5);
+    return true;
+  },
+  drawSeatCanvas({ ctx, seat }) {
+    ctx.fillRect(seat.x, seat.y, 8, 8);
+    return true;
+  },
+  drawSelection({ selected }) {
+    return selected;
+  },
+};
+createScene(editor, { renderHooks: seatHooks });
+new VenueEditor({
+  data: plan,
+  container: document.createElement("div"),
+  renderHooks: seatHooks,
+});
+createSceneViewer(doc, { renderHooks: seatHooks });

@@ -88,9 +88,13 @@ export function projectDocument(
   let previous: DrawShape | undefined,
     cos = 1,
     sin = 0;
+  let allSeats = true;
   for (const s of doc.seats) {
     const shape = entities.get(s.entityId);
-    if (!shape) continue;
+    if (!shape) {
+      allSeats = false;
+      continue;
+    }
     const { b } = shape;
     if (previous !== shape) {
       previous = shape;
@@ -100,7 +104,7 @@ export function projectDocument(
     }
     const x = s.position.x / scale - b.x,
       z = s.position.z / scale - b.y;
-    shape.list.push({
+    const projected: DrawShape["list"][number] = {
       x: x * cos - z * sin,
       y: x * sin + z * cos,
       id: s.id,
@@ -116,16 +120,18 @@ export function projectDocument(
           : undefined,
       rowIndex: s.rowIndex,
       columnIndex: s.columnIndex ?? 0,
+      skipRowLabel: undefined,
       accessible: s.accessible,
       companion: s.companion,
       note: s.hasNote,
-      ...(s.disabled !== undefined && { disabled: s.disabled }),
-      ...(s.tags !== undefined && { tags: Object.freeze(s.tags.slice()) }),
-    });
+    };
+    if (s.disabled !== undefined) projected.disabled = s.disabled;
+    if (s.tags !== undefined) projected.tags = Object.freeze(s.tags.slice());
+    shape.list.push(projected);
   }
   for (const shape of entities.values())
     Object.assign(shape, shapeBounds(shape.b, shape.list));
-  return { floors, scale };
+  return { floors, scale, allSeats };
 }
 
 export function validateRegistration(

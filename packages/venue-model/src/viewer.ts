@@ -138,7 +138,36 @@ export function parseVenueDocument(value: unknown) {
     ? { ok: false as const, issues: [error] }
     : { ok: true as const, document };
 }
-function inspectDocument(document: VenueDocument): SceneIssue | undefined {
+function snapshotSeat(s: VenueSeat, groundPlane: boolean) {
+  if (
+    Object.isFrozen(s) &&
+    Object.isFrozen(s.position) &&
+    Object.isFrozen(s.tags)
+  )
+    return s;
+  // Copy only present annotations. Avoid spreading a conditional object for every seat.
+  const copy = { ...s };
+  const p = s.position;
+  copy.position = Object.freeze(
+    groundPlane
+      ? { x: p.x, z: p.z, y: p.y, ...(p as Partial<Position3>) }
+      : { ...p },
+  );
+  if (s.tags !== undefined) copy.tags = Object.freeze(s.tags.slice());
+  return Object.freeze(copy);
+}
+
+// Viewer construction uses the same map for uniqueness checks and immutable queries.
+interface SeatIndex {
+  index: Map<string, number>;
+  seats: VenueSeat[];
+}
+function inspectDocument(
+  document: VenueDocument,
+  output?: SeatIndex,
+  groundPlane = false,
+  strictFeatures = false,
+): SceneIssue | undefined {
   if (
     !document ||
     (document.schemaVersion !== 1 && document.schemaVersion !== 2) ||
@@ -183,7 +212,7 @@ function inspectDocument(document: VenueDocument): SceneIssue | undefined {
   }
 
   const validPoint = (p: Position3 | undefined) =>
-    !!p && [p.x, p.y, p.z].every(Number.isFinite);
+    !!p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z);
 
   if (document.room !== undefined) {
     const r = document.room;
@@ -199,7 +228,7 @@ function inspectDocument(document: VenueDocument): SceneIssue | undefined {
   }
 
   if (document.features !== undefined) {
-    const index = invalidFeature(document.features, floorIds);
+    const index = invalidFeature(document.features, floorIds, strictFeatures);
     if (index !== undefined)
       return issue(
         "feature",
@@ -350,7 +379,7 @@ function inspectDocument(document: VenueDocument): SceneIssue | undefined {
   }
 
   const anchors = new Map<string, Set<string>>();
-  const seats = new Set<string>();
+  const seats = output?.index ?? new Set<string>();
   if (!Array.isArray(document.seats))
     return issue("seat", "seats", "座位身份、坐标或所属对象无效");
   for (let index = 0; index < document.seats.length; index++) {
@@ -364,7 +393,7 @@ function inspectDocument(document: VenueDocument): SceneIssue | undefined {
       typeof s.aisleBefore !== "boolean" ||
       entities.has(s.id) ||
       seats.has(s.id) ||
-      !entities.has(s.entityId) ||
+      s.floorId === undefined ||
       entities.get(s.entityId) !== s.floorId ||
       !validPoint(s.position) ||
       !Number.isFinite(s.rotation)
@@ -394,7 +423,11 @@ function inspectDocument(document: VenueDocument): SceneIssue | undefined {
       keys.add(s.anchorId);
       anchors.set(s.entityId, keys);
     }
-    seats.add(s.id);
+    if (seats instanceof Set) seats.add(s.id);
+    else {
+      seats.set(s.id, index);
+      output!.seats[index] = snapshotSeat(s, groundPlane);
+    }
   }
   if (document.groups !== undefined) {
     const invalid = () =>
@@ -440,26 +473,26 @@ function inspectDocument(document: VenueDocument): SceneIssue | undefined {
 
 // Keep only an isolated query index. External selections may span multiple floors.
 export function createViewer(document: VenueDocument) {
-  const error = validateVenueDocument(document);
-  if (error) throw new VenueError("INVALID_DOCUMENT", error);
-  const floors = document.floors.map((f) => f.id);
-  const index = new Map<string, VenueSeat>();
-  for (const s of document.seats) {
-    index.set(
-      s.id,
-      Object.isFrozen(s) &&
-        Object.isFrozen(s.position) &&
-        Object.isFrozen(s.tags)
-        ? s
-        : Object.freeze({
-            ...s,
-            position: Object.freeze({ ...s.position }),
-            ...(s.tags !== undefined && {
-              tags: Object.freeze(s.tags.slice()),
-            }),
-          }),
-    );
+  return createIndexedViewer(document);
+}
+
+// The renderer can share this insertion-ordered snapshot without building a second map.
+export function createIndexedViewer(
+  document: VenueDocument,
+  railIndex?: SeatIndex,
+) {
+  const output = railIndex ?? {
+    index: new Map<string, number>(),
+    seats: [] as VenueSeat[],
+  };
+  const { index, seats } = output;
+  function lookup(id: string) {
+    const i = index.get(id);
+    return i === undefined ? undefined : seats[i];
   }
+  const error = inspectDocument(document, output, !!railIndex, true);
+  if (error) throw new VenueError("INVALID_DOCUMENT", error.message);
+  const floors = document.floors.map((f) => f.id);
   let floorId = floors[0];
   let selection = new Set<string>();
   const listeners = new Set<() => void>();
@@ -480,7 +513,7 @@ export function createViewer(document: VenueDocument) {
       return [...selection];
     },
     getSeat(id: string): Readonly<VenueSeat> | undefined {
-      return index.get(id);
+      return lookup(id);
     },
     select(ids: readonly string[]) {
       const missingSeatId = ids.find((id) => !index.has(id));
@@ -493,7 +526,7 @@ export function createViewer(document: VenueDocument) {
     },
     switchFloor,
     focusSeat(id: string) {
-      const seat = index.get(id);
+      const seat = lookup(id);
       if (!seat)
         throw new VenueError("UNKNOWN_SEAT", "座位不存在", { seatId: id });
       switchFloor(seat.floorId);
@@ -508,6 +541,7 @@ export function createViewer(document: VenueDocument) {
     destroy() {
       listeners.clear();
       index.clear();
+      seats.length = 0;
       selection.clear();
     },
   };
@@ -520,7 +554,7 @@ export const CURRENT_SCHEMA_VERSION = 2 as const;
  * Returns a fresh cloned document without mutating the input.
  */
 export function migrateVenueDocument(document: VenueDocument): VenueDocument {
-  const error = validateVenueDocument(document);
+  const error = inspectDocument(document, undefined, false, true)?.message;
   if (error) throw new VenueError("INVALID_DOCUMENT", error);
   const next = structuredClone(document);
   next.schemaVersion = CURRENT_SCHEMA_VERSION;

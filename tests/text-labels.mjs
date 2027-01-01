@@ -211,6 +211,114 @@ export async function checkTextLabels(page) {
         bands: [{ id: "a", name: "A", color: "#0000ff" }],
         areas: [{ id: "f", name: "F", elevation: 0, blocks: [b] }],
       };
+      // The same hooks must work with the low-level scene, facade, and Viewer.
+      for (const kind of ["scene", "facade", "viewer", "no-cache"]) {
+        const calls = { canvas: 0, vector: 0, selected: 0 };
+        let first;
+        const renderHooks = {
+          drawSeatCanvas({ seat, ctx }) {
+            calls.canvas++;
+            first ??= seat.id;
+            if (seat.columnIndex === 1) return false;
+            ctx.fillStyle = "#ff0088";
+            ctx.fillRect(seat.x - 6, seat.y - 6, 12, 12);
+            return true;
+          },
+          drawSeat({ seat, graphics }) {
+            calls.vector++;
+            if (seat.columnIndex === 1) return false;
+            graphics.rect(seat.x - 6, seat.y - 6, 12, 12).fill("#ff0088");
+            return true;
+          },
+          drawSelection({ selected, seat, graphics }) {
+            check(selected && seat.id === first, "unexpected selection");
+            calls.selected++;
+            graphics.circle(seat.x, seat.y, 5).fill("#00ff00");
+            return true;
+          },
+        };
+        const options = {
+          renderHooks,
+          camera: { maxScale: 1.5 },
+          maxResolution: 1,
+          theme: { text },
+          lod: {
+            overviewMinSeats: 2000,
+            overviewMaxScale: 20,
+            detailLabelMinScale: 0.1,
+          },
+          cacheBudget: { rowBytes: kind === "no-cache" ? 0 : 524288 },
+        };
+        const core = createEditor(plan);
+        const facade = kind === "facade",
+          isViewer = kind === "viewer";
+        const ed = facade
+          ? new VenueEditor({ ...options, container: host, data: plan })
+          : isViewer
+            ? createSceneViewer(
+                (await import(root + "/index.js")).toVenueDocument(plan),
+                { ...options, chunkSize: 3 },
+              )
+            : createScene(core, options);
+        try {
+          if (facade) await ed.ready;
+          else await ed.mount(host);
+          await waitRaf();
+          const debug = () => kind + " " + JSON.stringify(calls);
+          if (kind === "no-cache") {
+            check(
+              !calls.canvas &&
+                calls.vector >= 6 &&
+                !ed.textureBudget().rowBytes,
+              debug(),
+            );
+            continue;
+          }
+          check(calls.canvas >= 6, debug());
+          if (!isViewer) {
+            const bytes = ed.textureBudget().rowBytes;
+            check(bytes > 0 && bytes <= 524288, debug());
+            const before = calls.canvas;
+            ed.setTheme({ seat: { size: 13 } });
+            await waitRaf();
+            check(calls.canvas > before, "theme did not invalidate " + debug());
+            const items = ed.projectTextLabels().items;
+            check(
+              items.filter((x) => x.role === "autoRow").length === 2 &&
+                items.some((x) => x.text === "左区"),
+              "row labels " + JSON.stringify(items),
+            );
+          }
+          if (facade) continue;
+          const target = isViewer ? ed : core;
+          target.select([first]);
+          await waitRaf();
+          check(calls.selected > 0 && calls.vector > 0, debug());
+          if (!isViewer)
+            check(
+              ed.textureBudget().rowBytes === 0,
+              "selected texture retained",
+            );
+          const before = calls.canvas;
+          target.select([]);
+          await waitRaf();
+          check(calls.canvas > before, "unselect " + debug());
+          if (!isViewer) {
+            const prev = calls.canvas;
+            core.edit(() => {
+              core.area.value.blocks[0].rotation = 12;
+            });
+            await waitRaf();
+            check(calls.canvas > prev, "edit " + debug());
+            core.undo();
+            await waitRaf();
+            check(core.area.value.blocks[0].rotation === 30, "undo");
+          }
+        } finally {
+          ed.destroy();
+          core.destroy();
+        }
+      }
       for (const facade of [false, true]) {
         const options = {
           theme: { text },

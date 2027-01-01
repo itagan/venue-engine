@@ -46,7 +46,7 @@ import { buildViewerTextureBudget, mountViewerCanvas } from "./viewer-mount";
 import type { bindPointers } from "./pointers";
 import { Application, Container, Graphics } from "pixi.js";
 import type { CameraContainer } from "./camera";
-import { createViewer, VenueError } from "@itagan/venue-model/viewer";
+import { createIndexedViewer, VenueError } from "@itagan/venue-model/viewer";
 import {
   createSeatStateStore,
   type SeatVisualState,
@@ -183,17 +183,22 @@ export function createPixiViewer(
   const diagnostics: ViewerDiagnosticsState | undefined = options.diagnostics
     ? {}
     : undefined;
-  const model = createViewer(data);
+  const railSeats = {
+    index: new Map<string, number>(),
+    seats: [] as VenueDocument["seats"],
+  };
+  const model = createIndexedViewer(data, railSeats);
   const issues = options.validate?.(data);
   if (issues?.length) throw new VenueError("CONFLICT", issues.join(", "));
-  const { floors, scale: metersPerUnit } = projectDocument(
-    data,
-    options.entityRegistry,
-    options.lod?.showRowLabels,
-  );
-  const chunkPaintBudgetMs = paintBudget(
-    options.lod?.chunkPaintBudgetMs ?? (dense ? 2 : 4),
-  );
+  const {
+    floors,
+    scale: metersPerUnit,
+    allSeats,
+  } = projectDocument(data, options.entityRegistry, options.lod?.showRowLabels);
+  const chunkPaintBudgetMs =
+    options.lod?.chunkPaintBudgetMs == null
+      ? undefined
+      : paintBudget(options.lod.chunkPaintBudgetMs);
   // Only Viewer projects local seat pitch. Keep its indexing and hysteresis
   // out of the shared layer consumed by both editor entry points.
   const thresholds = resolvePitch(options.lod?.seatLabelPitch);
@@ -212,6 +217,7 @@ export function createPixiViewer(
     options,
     metersPerUnit,
     dense && options.chunkSize === undefined,
+    railSeats.index,
   );
   const { placeOwner, entityIndex, floorSeatCount } = space;
   let rail: RowRailCache | undefined;
@@ -763,6 +769,7 @@ export function createPixiViewer(
     }
   }
   const focus = createViewerFocus({
+    diagnostics: !!diagnostics,
     app,
     view: () => view,
     closed: () => closed,
@@ -1034,8 +1041,9 @@ export function createPixiViewer(
           scale: view.scale.x,
           screenHeight: app.screen.height,
           metersPerUnit,
-          seats: data.seats,
-          placeOwner,
+          seats: railSeats.seats,
+          source: data.seats,
+          placeOwner: allSeats ? undefined : placeOwner,
           toGlobal: (p) => view!.toGlobal(p),
         },
         opts,

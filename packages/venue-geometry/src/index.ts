@@ -20,18 +20,7 @@ export {
   yawRadToClockwiseDeg,
   type RotationPoint,
 } from "./rotation";
-/**
- * Map a 2D planar rectangle (`x, y, width, depth, rotation`) to ground-plane metric bounds (`x, z, width, depth, rotation`).
- */
-export function metricBounds(
-  x: number,
-  y: number,
-  width: number,
-  depth: number,
-  rotation = 0,
-) {
-  return { x, z: y, width, depth, rotation };
-}
+export { metricBounds } from "./coordinates";
 /** Coordinates in the drawing plane. */
 export type PointXY = { x: number; y: number };
 export function transform(p: PointXY, angle: number) {
@@ -97,10 +86,18 @@ export function polygonBounds(points: PointXY[]) {
   const cross = (a: PointXY, b: PointXY, c: PointXY) =>
     (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
   const next = (i: number) => points[(i + 1) % points.length];
-  let area = 0;
+  let area = 0,
+    minX = Infinity,
+    maxX = -Infinity,
+    minY = Infinity,
+    maxY = -Infinity;
   for (let i = 0; i < points.length; i++) {
     const a = points[i],
       b = next(i);
+    minX = Math.min(minX, a.x);
+    maxX = Math.max(maxX, a.x);
+    minY = Math.min(minY, a.y);
+    maxY = Math.max(maxY, a.y);
     area += a.x * b.y - b.x * a.y;
     for (let j = i + 2; j < points.length; j++) {
       if (next(j) === a) continue;
@@ -121,12 +118,10 @@ export function polygonBounds(points: PointXY[]) {
     }
   }
   if (Math.abs(area) < 1) return;
-  const xs = points.map((p) => p.x),
-    ys = points.map((p) => p.y);
-  const w = Math.max(...xs) - Math.min(...xs),
-    h = Math.max(...ys) - Math.min(...ys);
-  const x = Math.min(...xs) + w / 2,
-    y = Math.min(...ys) + h / 2;
+  const w = maxX - minX,
+    h = maxY - minY;
+  const x = minX + w / 2,
+    y = minY + h / 2;
   return {
     x,
     y,

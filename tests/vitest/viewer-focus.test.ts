@@ -6,6 +6,7 @@ import type { CameraContainer } from "../../packages/venue-renderer/src/camera";
 
 function makeHarness(
   overrides: {
+    diagnostics?: boolean;
     floor?: string;
     mounted?: boolean;
     closed?: boolean;
@@ -49,6 +50,7 @@ function makeHarness(
     screen: { width: 800, height: 600 },
   } as unknown as Application;
   const focus = createViewerFocus({
+    diagnostics: overrides.diagnostics,
     app,
     view: () => view,
     closed: () => closed,
@@ -159,4 +161,21 @@ describe("viewer-focus focusSeats / focusSelection", () => {
     expect(calls.redraw).toBe(1);
     expect(calls.center).toEqual([[6, 14]]);
   });
+});
+it("only warns once per diagnostic viewer for known focusSeat mistakes", () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const options = { durationMs: 0, targetScale: 8 };
+    makeHarness().focus.focusSeat("s1", options);
+    const { focus } = makeHarness({ diagnostics: true });
+    focus.focusSeat("s1", { minScale: 3 });
+    expect(warn).not.toHaveBeenCalled();
+    focus.focusSeat("s1", options);
+    const second = { durationMs: 0, maxScale: 8 };
+    focus.focusSeat("s1", second);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("minScale"));
+  } finally {
+    warn.mockRestore();
+  }
 });

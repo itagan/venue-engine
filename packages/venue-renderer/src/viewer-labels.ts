@@ -36,7 +36,7 @@ export interface LabelProjectionContext extends ProjectLabelsOptions {
   metersPerUnit: number;
   visibleSeatOverlays: Iterable<readonly [string, SeatOverlay]>;
   getSeat: (id: string) => VenueSeat | undefined;
-  placeOwner: ReadonlySet<string> | ReadonlyMap<string, unknown>;
+  placeOwner: { has(id: string): boolean };
   features: VenueDocument["features"];
   entities: VenueDocument["entities"];
   entityIndex: ReadonlyMap<string, unknown>;

@@ -13,6 +13,9 @@ import type { Block } from "@itagan/venue-placement";
 
 // All IDs are opaque and scoped to a document. Hidden slots still reserve an ID.
 export function identityError(plan: Plan) {
+  return inspectIdentity(plan, false);
+}
+function inspectIdentity(plan: Plan, strict: boolean) {
   let slots = 0;
   const floors = new Set<string>();
   const used = new Set<string>();
@@ -68,7 +71,7 @@ export function identityError(plan: Plan) {
   }
   if (
     plan.features !== undefined &&
-    invalidFeature(plan.features, floors) !== undefined
+    invalidFeature(plan.features, floors, strict) !== undefined
   )
     return "空间要素无效";
 }
@@ -266,7 +269,7 @@ export function syncVenueDocumentFromPlan(
   )
     return toVenueDocument(plan, documentId === plan.id ? revision : 0);
   const styles = checkStructure(plan);
-  const error = identityError(plan);
+  const error = inspectIdentity(plan, true);
   if (error) throw new VenueError("INVALID_DOCUMENT", error);
   const dirty = new Set(blockIds);
   const prevEntities = new Map(previous.entities.map((e) => [e.id, e]));
@@ -442,7 +445,7 @@ export function checkPlanInputs(plan: Plan) {
     plan.metersPerUnit <= 0
   )
     throw new VenueError("INVALID_ARGUMENT", "座位图版本或比例无效");
-  const error = identityError(plan);
+  const error = inspectIdentity(plan, true);
   if (error) throw new VenueError("INVALID_DOCUMENT", error);
   return styles;
 }

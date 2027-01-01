@@ -249,6 +249,18 @@ viewer.setMarquee({ enabled: true, modifier: "shift" });
 const customLayer = viewer.getCustomLayer();
 ```
 
+### 让编辑与查看共用座椅样式
+
+从 0.49.0 开始，`createScene(core, { renderHooks })` 和 `new VenueEditor({ data, container, renderHooks })` 可以直接复用上例中 Viewer 的 `renderHooks`。可以用 `import type { ViewerRenderHooks } from "@itagan/venue-engine/editor"` 标注同一个对象。
+
+- 仅提供 `drawSeat` 时使用矢量绘制。座位坐标位于块的局部平面，块旋转由 SDK 处理。自定义非对称图案还须考虑座位自身的 `seat.angle`。自绘不会改变座位命中区域或保存到图纸。
+- 同时提供 `drawSeatCanvas` 时，编辑器可将尺寸合适的未选中直排作为整体缓存。Viewer 可按分块缓存。只提供 Canvas 钩子时，矢量回退仍显示内置椅形。建议两条路径都实现。更改 Canvas 变换时使用 `save()` 和 `restore()`，保持图形在原座椅附近以免裁切。
+- 选中座位、选中整块、复杂排、裁剪、倍率或预算超限时，编辑器回到矢量路径。`drawSelection` 只接管单席选中标记，整块编辑手柄仍由编辑器绘制。低倍率总览保留简化点位，详情模式下核对样式。
+- 绘制钩子返回 true 表示接管对应绘制，返回 false 或不返回时沿用默认绘制。接管座椅后按需自行绘制号码和状态标识。排号、区名继续独立绘制。
+- 选中变化、编辑及 `setTheme` 会重新评估缓存。宿主若修改钩子闭包中的样式，可调用编辑器的 `trimCaches()` 请求重画。通过 `textureBudget().rowBytes` 查看用量。设置 `cacheBudget: { rowBytes: 0 }` 可验证矢量回退。
+
+### 其他自定义入口
+
 - `renderHooks.drawEntity` 同样支持挂载在 `mountObjectEditor`（`./objects`）、`createScene` 与 `VenueEditor`（`./editor`），签名与查看器完全同构。
 - `doc.room` 与 `doc.features` 会自动渲染在不可拾取的 `room` / `features` 原生层（位于 `grid` 之上、`venue` 之下），可通过 `theme.room` / `theme.features` 自定义颜色与虚线，并通过 `showRoom` / `showFeatures` 或 `setLayerVisible("room" | "features", visible)` 控制显隐；`mountObjectEditor` 同样支持只读展示。
 - `options.label(seat)` 仍可用于自定义单个座位的默认号码显示文本。
@@ -475,7 +487,7 @@ CPU 计时覆盖向渲染器提交命令的工作。行纹理字节是缓存占�
 
 ### 详情绘制与缓存排查
 
-`createSceneViewer` 和 `createPixiViewer` 均可设置 `lod.chunkPaintBudgetMs`。通常默认 4 ms。文档达到 10000 席、使用 compact 和显式 `seatLabelPolicy: "settle"` 时默认 2 ms，直排默认每段至多 13 席。显式传入的正数预算和 `chunkSize` 分别优先。它限制渐进恢复时每帧用于构建详情的 CPU 时间，至少允许一个分块开始绘制。已经开始的绘制不会被打断，GPU 上传和整帧耗时可能更长。首帧仍优先恢复中心区域，后续帧仍受动态分块上限约束。
+`createSceneViewer` 和 `createPixiViewer` 均可设置 `lod.chunkPaintBudgetMs`。通常默认 4 ms。文档达到 10000 席、使用 compact 和显式 `seatLabelPolicy: "settle"` 时从 2 ms 开始，直排默认每段至多 13 席。连续两次详情绘制起点间隔都在 14～18 ms 内时，软预算升至 3.5 ms。间隔离开该范围、切出详情或开始新一轮恢复时回到 2 ms。显式传入的正数预算和 `chunkSize` 分别优先。它限制渐进恢复时每帧用于构建详情的 CPU 时间，至少允许一个分块开始绘制。已经开始的绘制不会被打断，GPU 上传和整帧耗时可能更长。首帧仍优先恢复中心区域，后续帧仍受动态分块上限约束。
 
 compact + settle 将视口边缘的分块查询步长缩至 48 CSS 像素，仍为文字保留外边距。由概览动画进入详情时，默认数字样式可在动画期间准备共享字形，减少首次显示时的集中开销。自定义字体、文字格式化及自绘座位不执行这一步。评估时同时采样运动与恢复阶段的 `cpuFrameMs`，并检查连续横移时的纹理写入。
 
@@ -502,7 +514,7 @@ viewer.scale(targetScale / current);
 const actualScale = viewer.getViewportMetrics().scale;
 ```
 
-`focusSeat` 的 `minScale` 是下限。`viewer.scale(k)` 立即调整相机，受相机上下限约束。以 `actualScale` 核实结果，避免使用四舍五入的 `zoom` 百分比计算。相机变化后座号可能仍在分帧恢复，检查像素时应在渲染后的 `onViewportChange` 回调内读取，并核对中心命中和待绘分块。
+`focusSeat` 的 `minScale` 是下限。传入 `targetScale` 或 `maxScale` 会被忽略。开启 `diagnostics: true` 后，同一 Viewer 对这两类误参合计最多提示一次。`viewer.scale(k)` 立即调整相机，受相机上下限约束。以 `actualScale` 核实结果，避免使用四舍五入的 `zoom` 百分比计算。相机变化后座号可能仍在分帧恢复，检查像素时应在渲染后的 `onViewportChange` 回调内读取，并核对中心命中和待绘分块。
 
 ## 画布内自动排号与外部排号条
 
@@ -566,7 +578,9 @@ SDK 为世界层 `registerLayer` 的 `draw(layer, frame)` 提供 `frame.metersPe
 
 ### 紧凑模式标题清晰度
 
-紧凑模式下，尺寸不超过 160×28 世界绘制单位的内置舞台、区域和独立文字标题使用 3 倍字形纹理。超出尺寸的标题继续使用 2 倍纹理。字形纹理在绘制标题时确定，不随拖动和缩放反复切换。画布 `maxResolution`、座号和自动排号的渲染策略沿用各自配置。此调整作用于 Viewer 的详情图层。
+`profile: "compact"` 默认把画布限制在 1×。DPR 2 或 3 的设备可显式传 `maxResolution: 2`，实际分辨率受设备 DPR 限制。相同 CSS 尺寸从 1× 升到 2×，画布像素数变为四倍。可用 1 到 4 的数值设置上限。
+
+独立 `title` 在适配宽度前测量。宽不超过 160、高不超过 28 绘图单位的标题，低倍率下 compact 从 3× 起，其他模式从 2× 起。按相机倍率与实际画布分辨率的乘积分档升到 4、6、8、12×。宽超过 80 时最高 6×，超出 160×28 保留 2×。运动中复用已有分档，停稳后更新可见文字。以 80×28、12× 为例，采样区域约 32 万像素，实际纹理还会受字体和对齐影响。独立文字不计入行缓存 `rowBytes`，请另行关注同时可见的标题数量。
 
 ### 座号恢复诊断
 

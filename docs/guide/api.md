@@ -4,7 +4,7 @@
 项目目前处于 **0.x 高速迭代与持续优化阶段，API 尚未达到稳定版本**。公开入口、接口签名、配置、默认行为和数据契约仍可能演进，包括向后不兼容的调整。建议锁定已验证的精确 SDK 版本，同时对齐使用的 Engine、Seating 和 Three 包；升级前查阅版本记录与迁移说明并在测试环境复验、保留原始场馆数据和锁文件。 请参阅[升级与回退](./migration)。
 :::
 
-本手册覆盖 `@itagan/venue-engine`（当前版本 `0.48.0`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
+本手册覆盖 `@itagan/venue-engine`（当前版本 `0.49.0`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
 
 [二维图层与文字自绘](./label-design)介绍背景图层、屏幕叠层、文字样式和按席刷新。
 
@@ -578,6 +578,12 @@ scene.toolkit.activate("zone");
 编辑场景和二维 Viewer 都按内置默认值、主题 `features[role]`、单项 `style` 的顺序逐字段覆盖。`edgeOnly` 只绘制轮廓。线宽、虚线和间隔采用 CSS 像素。可用 `setLayerVisible("features", false)` 隐藏整层。
 
 ### 可编辑多边形参考区
+
+绘图平面上的 `inside`、`insidePolygon` 使用 `PointXY`。地面上的 `pointDistance`、`featurePolygon` 和 `createFeatureTool` 的 start、move、end 使用米制 XZ。三维位置的 y 是高程。屏幕像素应先经过相机逆变换，再按场馆比例换算。
+
+从 `@itagan/venue-engine/space` 导入 `footprint` 和 `contains`，用 `contains(footprint(feature), { x, z })` 检查点是否落在参考区。重复查询可复用同一版几何的 footprint。旧矩形使用旋转角，多边形直接使用世界轮廓。边界两侧的射线判定可能不同，需要统一含边语义时请单独判断到边的距离。
+
+构建文档、创建 Viewer 或迁移文档遇到非法空间要素时，捕获 `VenueError` 的 `INVALID_DOCUMENT`，读取 `context.path`、可用时的 `context.featureId` 和 `context.reason`。例如 `outline.length` 表示不足三点，`outline.point` 包括非有限坐标或高程不符，`outline.geometry` 包含自交或退化。其他原因有 features、id、floorId、role、position、bounds、flag、style。交互工具遇到缺轴或非有限值会撤销预览，报 `INVALID_ARGUMENT` 和 `point.xz`。纯函数仍可用于预校验。
 
 使用 `featurePolygon(points, elevation, rotation)` 将楼层 XZ 米制顶点转换为完整几何字段。顶点顺序沿边界排列，末尾不重复首点。支持凹多边形。少于三个点、自交或退化时返回 `undefined`。高度和旋转角默认为零。角度指定外接框和缩放的局部轴，已在世界空间的顶点保持原位。
 

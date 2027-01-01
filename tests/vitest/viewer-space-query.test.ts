@@ -67,6 +67,7 @@ describe("viewer bounds query", () => {
           });
         }
       }
+      if (count === 500) doc.seats.reverse();
       const model = createViewer(doc);
       const projection = projectDocument(doc);
       const space = createViewerSpace(
@@ -79,6 +80,16 @@ describe("viewer bounds query", () => {
       );
       expect(space.drawIndices.has("a")).toBe(count >= 10000);
       const entities = new Map(doc.entities.map((e) => [e.id, e]));
+      if (count === 500)
+        for (const seat of doc.seats) {
+          const owner = space.placeOwner.get(seat.id);
+          if (entities.get(seat.entityId)?.layerId)
+            expect(owner).toBeUndefined();
+          else {
+            expect(owner?.target.id).toBe(seat.id);
+            expect(owner?.draw.b.id).toBe(seat.entityId);
+          }
+        }
       const rectangles = [
         { minX: -100, maxX: 100, minZ: -15, maxZ: 12 },
         { minX: 6.5, maxX: -21, minZ: 15.7, maxZ: -0.5 },

@@ -203,8 +203,8 @@ export function snapBoxTranslation<T = unknown>(
     for (const item of candidates) {
       if (options.excludeIds?.has(item.id)) continue;
       const b = item.bounds;
-      const lo = axis === "x" ? b.minX : b.minY,
-        hi = axis === "x" ? b.maxX : b.maxY;
+      const lo = b[start],
+        hi = b[end];
       consider(b, "center", (lo + hi) / 2, item.id);
       consider(b, "min", lo, item.id);
       consider(b, "max", hi, item.id);

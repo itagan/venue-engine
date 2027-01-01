@@ -1,3 +1,4 @@
+import { createViewerRecovery } from "./viewer-recovery";
 import { BitmapText } from "pixi.js";
 import { DEFAULT_FONT_FAMILY } from "./theme";
 import type { Application, Container } from "pixi.js";
@@ -34,13 +35,14 @@ export function createViewerCache(
     format,
     report,
     overscan,
+    createViewerRecovery(),
   );
   const overview = createOverview(
     Math.sqrt(limits.overviewBytes / 4),
     compact,
     limits.stampBytes / 4,
   );
-  let warmed = false;
+  let warmPass = 0;
   let lastDrawKey = "";
   let visibleCache:
     { key: string; blocks: DrawShape[]; members?: Set<DrawShape> } | undefined;
@@ -120,10 +122,39 @@ export function createViewerCache(
     overview,
     painted,
     restoringDetail: false,
-    prepareDigits(theme: ViewerTheme) {
-      if (warmed || format || theme.text?.seatNumber || theme.fontFamily)
+    prepareDigits(theme: ViewerTheme, floor: string) {
+      if (warmPass >= 2 || format || theme.text?.seatNumber || theme.fontFamily)
         return;
-      warmed = true;
+      // On a separate overview frame prime the system fallback font for one
+      // short non-ASCII legend. Never scan the venue or retain text/bitmaps.
+      if (++warmPass === 2) {
+        if (!limits.rowBytes || theme.text?.autoRow) return;
+        const blocks = drawFloors.get(floor)!;
+        for (let i = 0; i < Math.min(4, blocks.length); i++) {
+          const { b, list, chunk } = blocks[i];
+          if (!chunk || b.kind !== "rows" || !b.showRowLabels) continue;
+          for (let j = 0; j < Math.min(16, list.length); j++) {
+            const s = list[j],
+              t = s.autoRow;
+            if (
+              !s.skipRowLabel &&
+              t &&
+              t.length <= 24 &&
+              /[\u0080-\uffff]/.test(t)
+            ) {
+              const canvas = document.createElement("canvas");
+              canvas.width = canvas.height = 1;
+              const ctx = canvas.getContext("2d");
+              if (ctx) {
+                ctx.font = `500 10px ${DEFAULT_FONT_FAMILY}`;
+                ctx.measureText(t);
+              }
+              return;
+            }
+          }
+        }
+        return;
+      }
       // Populate the shared numeric atlas while the overview is still visible.
       // No scene node or additional ticker survives this measurement.
       const probe = new BitmapText({

@@ -106,12 +106,15 @@ export function seatPath(
 // Track just the short labels that can benefit. The group owns the glyphs,
 // so destruction and content changes do not leave a secondary texture cache.
 const scalable = new WeakMap<Container, { min: number; max: number }>();
+function sampling(min: number, max: number, density: number) {
+  return min === 2 && density <= 3 ? 2 : Math.max(min, Math.min(max, density));
+}
 export function refineLabels(group: Container, density: number) {
   for (const child of group.children) {
     const cap = scalable.get(child);
     if (!cap) continue;
     const t = child as Text;
-    const next = Math.max(cap.min, Math.min(cap.max, density));
+    const next = sampling(cap.min, cap.max, density);
     if (t.resolution !== next) t.resolution = next;
   }
 }
@@ -174,27 +177,21 @@ export function labelWriter(
       }
       // Numeric BitmapText already shares Pixi's 100px glyph atlas. Bound
       // supersampling for free-form labels before fitting them to the seat.
+      const wide = role === "section" || role === "title";
       if (
         !digits &&
         role &&
-        role !== "title" &&
-        width <= (role === "section" ? 160 : 64) &&
-        height <= (role === "section" ? 28 : 20)
+        width <= (wide ? 160 : 64) &&
+        height <= (wide ? 28 : 20)
       ) {
         if (role === "seatNumber") t.resolution = 4;
         else {
-          const min = role === "section" ? 3 : 4,
+          const min = role === "title" && !sharpTitles ? 2 : wide ? 3 : 4,
             max = width > 80 ? 6 : 12;
           scalable.set(t, { min, max });
-          t.resolution = Math.max(min, Math.min(max, density));
+          t.resolution = sampling(min, max, density);
         }
-      } else if (
-        sharpTitles &&
-        role === "title" &&
-        width <= 160 &&
-        t.height <= 28
-      )
-        t.resolution = 3;
+      }
       group.addChild(t);
     },
   );
@@ -238,46 +235,6 @@ export function writeSection(
   label(b.section || b.name, 0, cy + h / 2 + 16, "#496166", 13, w, "section");
 }
 
-// Ordinary seat numbers can disappear during motion without invalidating the seat surface.
-export function paintSeatNumbers(
-  o: DrawShape,
-  selection: Set<string>,
-  colors: ReadonlyMap<string, string>,
-  theme?: ViewerTheme,
-  format?: FormatRun,
-) {
-  const group = new Container();
-  const { b } = o;
-  const label = labelWriter(
-    group,
-    b,
-    theme?.fontFamily ?? DEFAULT_FONT_FAMILY,
-    false,
-    false,
-    theme,
-    format,
-  );
-  const fallback =
-    b.tint ?? colors.get(b.band) ?? theme?.fallbackColor ?? "#70817c";
-  const disabledColor = theme?.seat?.disabled?.color;
-  for (const s of o.list) {
-    if (s.suppressNumber || selection.has(s.id) || s.companion || s.accessible)
-      continue;
-    const color = seatFill(s, colors, disabledColor) ?? fallback;
-    label(
-      String(s.num),
-      s.x,
-      s.y,
-      seatInk(color, theme?.seat?.labelColor),
-      8,
-      13,
-      "seatNumber",
-      s,
-    );
-  }
-  return group;
-}
-
 export function paintShape(
   o: DrawShape,
   bands: Palette,
@@ -301,6 +258,7 @@ export function paintShape(
   sharpTitles = false,
   format?: FormatRun,
   density = 4,
+  colors = new Map(bands.map((v) => [v.id, v.color])),
 ) {
   const { b, w, h, cy, list } = o;
   const seatSize = theme?.seat?.size ?? 14.8;
@@ -334,7 +292,7 @@ export function paintShape(
     format,
     density,
   );
-  const colors = new Map(bands.map((v) => [v.id, v.color]));
+
   const color = b.tint ?? colors.get(b.band) ?? fallbackColor;
   const x = -b.w / 2,
     y = -b.h / 2;

@@ -63,8 +63,8 @@ export function createScene(
     gesture?: ViewerGestureOptions;
     /** 图层显隐配置（支持 features / overlays） */
     layers?: LayerVisibility;
-    /** 自定义实体绘制钩子，与 Viewer 共享 `ViewerRenderHooks["drawEntity"]` 签名 */
-    renderHooks?: Pick<ViewerRenderHooks, "drawEntity">;
+    /** 与 Viewer 共享绘制钩子。选中、超预算和复杂排使用矢量路径。 */
+    renderHooks?: ViewerRenderHooks;
     onError?: (error: unknown) => void;
   },
 ) {
@@ -412,7 +412,7 @@ export function createScene(
           undefined,
           theme,
           options?.labels,
-          undefined,
+          options?.renderHooks,
           undefined,
           showRowLabels,
         ),

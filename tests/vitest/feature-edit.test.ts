@@ -2,6 +2,7 @@ import { extractRoutingLayout } from "../../packages/venue-engine/src/routing";
 import { expect, it } from "vitest";
 import {
   block,
+  readPlan,
   toVenueDocument,
   syncVenueDocumentFromPlan,
   type Plan,
@@ -376,4 +377,97 @@ it("retains concave outlines for routing obstacles and corridors", () => {
   const layout = extractRoutingLayout(doc, "f");
   expect(layout.obstacles.some((s) => s.polygon.length === 6)).toBe(true);
   expect(layout.corridors[0].polygon).toEqual(feature.outline);
+});
+
+it("round-trips sparse legacy rectangles beside transparent locked polygons", () => {
+  const legacy = zone();
+  const polygon = {
+    ...zone(),
+    ...featurePolygon(path, 3, 30)!,
+    floorId: "g",
+    id: "poly",
+    locked: true,
+    showLabel: false,
+    style: { fillAlpha: 0, dashed: false, strokeWidth: 0 },
+  };
+  const input = { ...plan(), features: [legacy, polygon] };
+  const { plan: restored, document } = readPlan(JSON.stringify(input));
+  expect(restored.features).toEqual(input.features);
+  expect(document.features).toEqual(input.features);
+  expect(document.features![0]).not.toHaveProperty("outline");
+  expect(document.seats.map((x) => x.id)).toEqual(
+    toVenueDocument(input).seats.map((x) => x.id),
+  );
+  for (const key of ["locked", "edgeOnly", "wallBound", "showLabel"]) {
+    const features = [{ ...polygon, [key]: "false" }];
+    expect(() => readPlan(JSON.stringify({ ...input, features }))).toThrow();
+    expect(validateVenueDocument({ ...document, features })).toContain(
+      "空间要素",
+    );
+  }
+});
+it("reports feature validation paths without changing string validators", () => {
+  for (const [reason, coords] of [
+    [
+      "outline.length",
+      [
+        [0, 0],
+        [1, 1],
+      ],
+    ],
+    [
+      "outline.point",
+      [
+        [0, 0],
+        [1, 1],
+        [2, NaN],
+      ],
+    ],
+    [
+      "outline.geometry",
+      [
+        [0, 0],
+        [1, 1],
+        [2, 2],
+      ],
+    ],
+    [
+      "outline.geometry",
+      [
+        [0, 0],
+        [2, 2],
+        [0, 2],
+        [2, 0],
+      ],
+    ],
+  ] as const) {
+    const features = [
+      { ...zone(), outline: coords.map(([x, z]) => ({ x, y: 0, z })) },
+    ];
+    expect(() => toVenueDocument({ ...plan(), features })).toThrowError(
+      expect.objectContaining({
+        code: "INVALID_DOCUMENT",
+        context: { path: "features[0]", featureId: "z", reason },
+      }),
+    );
+    expect(
+      validateVenueDocument({ ...toVenueDocument(plan()), features }),
+    ).toEqual(expect.any(String));
+  }
+});
+it("cancels invalid XZ gestures", () => {
+  const ed = createEditor({ ...plan(), features: [zone()] });
+  const tool = createFeatureTool(ed, { mode: "move", id: "z" });
+  const bad = { x: 0, z: NaN };
+  for (const method of ["start", "move", "end"] as const) {
+    tool.start({ x: 0, z: 0 });
+    tool.move({ x: 1, z: 2 });
+    expect(() => tool[method](bad)).toThrowError(
+      expect.objectContaining({
+        code: "INVALID_ARGUMENT",
+        context: { featureId: "z", reason: "point.xz" },
+      }),
+    );
+    expect(ed.plan.value.features).toEqual([zone()]);
+  }
 });
