@@ -1,9 +1,14 @@
 import type { Editor, EditorTransaction } from "@itagan/venue-core";
 import type { VenueSpatialFeature } from "@itagan/venue-model";
 
-import { local, world, polygonBounds } from "@itagan/venue-geometry";
+import {
+  local,
+  world,
+  polygonBounds,
+  VenueError,
+} from "@itagan/venue-geometry";
 
-type Point = { x: number; z: number };
+import type { PointXZ as Point } from "./space";
 /** Derive oriented bounds without rotating the world outline twice. */
 export function featurePolygon(
   points: readonly Point[],
@@ -61,8 +66,17 @@ export function createFeatureTool(editor: Editor, options: FeatureToolOptions) {
     tx = undefined;
     old?.cancel();
   }
+  function checkPoint(p: Point) {
+    if (Number.isFinite(p?.x) && Number.isFinite(p?.z)) return;
+    cancel();
+    throw new VenueError("INVALID_ARGUMENT", "需要有限的 XZ 米制坐标", {
+      reason: "point.xz",
+      featureId: options.mode === "draw" ? undefined : options.id,
+    });
+  }
   function preview(p: Point) {
     if (!tx?.active) return;
+    checkPoint(p);
     if (initial.floorId !== editor.area.value.id) {
       cancel();
       return;
@@ -149,6 +163,7 @@ export function createFeatureTool(editor: Editor, options: FeatureToolOptions) {
     },
     start(point: Point & { metersPerPixel?: number }) {
       cancel();
+      checkPoint(point);
       const floor = editor.area.value;
       const list = current();
       if (options.mode === "draw") {
@@ -192,6 +207,7 @@ export function createFeatureTool(editor: Editor, options: FeatureToolOptions) {
     },
     end(point: Point) {
       if (!tx?.active) return;
+      checkPoint(point);
       if (
         options.mode === "draw" &&
         (point.x === start.x || point.z === start.z)

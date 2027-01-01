@@ -63,3 +63,42 @@ try {
   viewer.destroy();
 }
 assert.equal(viewer.getSeat(ids[0]), undefined);
+import { contains, footprint } from "@itagan/venue-engine/space";
+const rect = {
+  position: { x: 0, y: 0, z: 0 },
+  rotation: 90,
+  width: 6,
+  depth: 2,
+};
+const concave = {
+  ...rect,
+  outline: [
+    [0, 0],
+    [5, 0],
+    [5, 1],
+    [1, 1],
+    [1, 4],
+    [0, 4],
+  ].map(([x, z]) => ({ x, y: 0, z })),
+};
+for (const [f, x, z, expect] of [
+  [rect, 0, 2, true],
+  [rect, 2, 0, false],
+  [concave, 0.5, 2, true],
+  [concave, 2, 2, false],
+])
+  assert.equal(contains(footprint(f), { x, z }), expect);
+const broken = structuredClone(doc);
+const feature = broken.features[0];
+feature.outline = feature.outline.slice(0, 2);
+assert.equal(typeof validateVenueDocument(broken), "string");
+for (const open of [createViewer, migrateVenueDocument]) {
+  assert.throws(() => open(broken), {
+    code: "INVALID_DOCUMENT",
+    context: {
+      path: "features[0]",
+      featureId: feature.id,
+      reason: "outline.length",
+    },
+  });
+}

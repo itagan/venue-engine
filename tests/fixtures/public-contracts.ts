@@ -175,3 +175,9 @@ import { bounds as oldInteractionBounds } from "@itagan/venue-engine/interaction
 import { editorCommand as oldInteractionEditorCommand } from "@itagan/venue-engine/interaction";
 // @ts-expect-error Removed in 0.41 after migration in 0.40.
 import { createSceneSync as oldProfilesCreateSceneSync } from "@itagan/venue-engine/profiles";
+// @ts-expect-error drawing XY coordinates need an explicit conversion to world XZ
+featurePolygon([xy]);
+// @ts-expect-error minScale sets a lower bound
+profiled.focusSeat("id", { targetScale: 2 });
+// @ts-expect-error maxScale is not a focus option
+profiled.focusSeat("id", { maxScale: 2 });

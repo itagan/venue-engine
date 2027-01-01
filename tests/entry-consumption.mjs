@@ -61,3 +61,30 @@ for (const [entry, symbol, extra = ""] of [
     }),
   );
 }
+// Deliberately bundle peers to detect accidental runtime imports.
+const tween = buildSync({
+  stdin: {
+    contents: 'export {stepCameraTween3D} from "@itagan/venue-three"',
+    resolveDir: root,
+  },
+  bundle: true,
+  write: false,
+  format: "esm",
+  minify: true,
+  metafile: true,
+  target: "es2022",
+});
+const output = Object.values(tween.metafile.outputs)[0];
+for (const [file, input] of Object.entries(output.inputs))
+  if (file.includes("/three/")) assert.equal(input.bytesInOutput, 0);
+assert.deepEqual(output.imports, []);
+const gzip = gzipSync(tween.outputFiles[0].contents).length;
+assert.ok(gzip < 1024);
+console.log(
+  JSON.stringify({
+    entry: "three",
+    symbol: "stepCameraTween3D",
+    gzip,
+    imports: [],
+  }),
+);

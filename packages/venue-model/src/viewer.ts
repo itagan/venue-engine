@@ -139,28 +139,22 @@ export function parseVenueDocument(value: unknown) {
     : { ok: true as const, document };
 }
 function snapshotSeat(s: VenueSeat, groundPlane: boolean) {
-  return Object.isFrozen(s) &&
+  if (
+    Object.isFrozen(s) &&
     Object.isFrozen(s.position) &&
     Object.isFrozen(s.tags)
-    ? s
-    : Object.freeze({
-        ...s,
-        // Use the same ground-plane layout as projected points for legacy JSON.
-        // Keep extra enumerable fields and leave pure model queries in input order.
-        position: Object.freeze(
-          groundPlane
-            ? {
-                x: s.position.x,
-                z: s.position.z,
-                y: s.position.y,
-                ...(s.position as Partial<Position3>),
-              }
-            : { ...s.position },
-        ),
-        ...(s.tags !== undefined && {
-          tags: Object.freeze(s.tags.slice()),
-        }),
-      });
+  )
+    return s;
+  // Copy only present annotations. Avoid spreading a conditional object for every seat.
+  const copy = { ...s };
+  const p = s.position;
+  copy.position = Object.freeze(
+    groundPlane
+      ? { x: p.x, z: p.z, y: p.y, ...(p as Partial<Position3>) }
+      : { ...p },
+  );
+  if (s.tags !== undefined) copy.tags = Object.freeze(s.tags.slice());
+  return Object.freeze(copy);
 }
 
 // Viewer construction uses the same map for uniqueness checks and immutable queries.
@@ -168,6 +162,7 @@ function inspectDocument(
   document: VenueDocument,
   indexSeats?: Map<string, VenueSeat>,
   groundPlane = false,
+  strictFeatures = false,
 ): SceneIssue | undefined {
   if (
     !document ||
@@ -229,7 +224,7 @@ function inspectDocument(
   }
 
   if (document.features !== undefined) {
-    const index = invalidFeature(document.features, floorIds);
+    const index = invalidFeature(document.features, floorIds, strictFeatures);
     if (index !== undefined)
       return issue(
         "feature",
@@ -480,7 +475,7 @@ export function createIndexedViewer(
   railIndex?: Map<string, VenueSeat>,
 ) {
   const index = railIndex ?? new Map<string, VenueSeat>();
-  const error = inspectDocument(document, index, !!railIndex);
+  const error = inspectDocument(document, index, !!railIndex, true);
   if (error) throw new VenueError("INVALID_DOCUMENT", error.message);
   const floors = document.floors.map((f) => f.id);
   let floorId = floors[0];
@@ -543,7 +538,7 @@ export const CURRENT_SCHEMA_VERSION = 2 as const;
  * Returns a fresh cloned document without mutating the input.
  */
 export function migrateVenueDocument(document: VenueDocument): VenueDocument {
-  const error = validateVenueDocument(document);
+  const error = inspectDocument(document, undefined, false, true)?.message;
   if (error) throw new VenueError("INVALID_DOCUMENT", error);
   const next = structuredClone(document);
   next.schemaVersion = CURRENT_SCHEMA_VERSION;

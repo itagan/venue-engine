@@ -406,3 +406,68 @@ it("round-trips sparse legacy rectangles beside transparent locked polygons", ()
     );
   }
 });
+it("reports feature validation paths without changing string validators", () => {
+  for (const [reason, coords] of [
+    [
+      "outline.length",
+      [
+        [0, 0],
+        [1, 1],
+      ],
+    ],
+    [
+      "outline.point",
+      [
+        [0, 0],
+        [1, 1],
+        [2, NaN],
+      ],
+    ],
+    [
+      "outline.geometry",
+      [
+        [0, 0],
+        [1, 1],
+        [2, 2],
+      ],
+    ],
+    [
+      "outline.geometry",
+      [
+        [0, 0],
+        [2, 2],
+        [0, 2],
+        [2, 0],
+      ],
+    ],
+  ] as const) {
+    const features = [
+      { ...zone(), outline: coords.map(([x, z]) => ({ x, y: 0, z })) },
+    ];
+    expect(() => toVenueDocument({ ...plan(), features })).toThrowError(
+      expect.objectContaining({
+        code: "INVALID_DOCUMENT",
+        context: { path: "features[0]", featureId: "z", reason },
+      }),
+    );
+    expect(
+      validateVenueDocument({ ...toVenueDocument(plan()), features }),
+    ).toEqual(expect.any(String));
+  }
+});
+it("cancels invalid XZ gestures", () => {
+  const ed = createEditor({ ...plan(), features: [zone()] });
+  const tool = createFeatureTool(ed, { mode: "move", id: "z" });
+  const bad = { x: 0, z: NaN };
+  for (const method of ["start", "move", "end"] as const) {
+    tool.start({ x: 0, z: 0 });
+    tool.move({ x: 1, z: 2 });
+    expect(() => tool[method](bad)).toThrowError(
+      expect.objectContaining({
+        code: "INVALID_ARGUMENT",
+        context: { featureId: "z", reason: "point.xz" },
+      }),
+    );
+    expect(ed.plan.value.features).toEqual([zone()]);
+  }
+});

@@ -12,6 +12,7 @@ import type {
 } from "./viewer-types";
 
 interface FocusContext {
+  diagnostics?: boolean;
   app: Application;
   view(): CameraContainer | undefined;
   closed(): boolean;
@@ -35,6 +36,7 @@ interface FocusContext {
 
 /** Viewport framing helpers (bounds, seat, seats, selection, entity). */
 export function createViewerFocus(ctx: FocusContext) {
+  let warned = false;
   const { app, metersPerUnit: unit } = ctx;
   function mounted() {
     const view = ctx.view();
@@ -124,6 +126,19 @@ export function createViewerFocus(ctx: FocusContext) {
     },
     focusSeat(id: string, options?: FocusSeatOptions) {
       const view = mounted();
+      if (
+        ctx.diagnostics &&
+        !warned &&
+        options &&
+        (Object.prototype.hasOwnProperty.call(options, "targetScale") ||
+          Object.prototype.hasOwnProperty.call(options, "maxScale"))
+      ) {
+        warned = true;
+        // eslint-disable-next-line no-console
+        console.warn(
+          "focusSeat: targetScale/maxScale ignored. minScale is a lower bound.",
+        );
+      }
       if (!ctx.placeOwner.has(id))
         throw new VenueError("UNKNOWN_SEAT", "座位不存在或不可见", {
           seatId: id,

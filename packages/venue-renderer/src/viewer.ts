@@ -768,6 +768,7 @@ export function createPixiViewer(
     }
   }
   const focus = createViewerFocus({
+    diagnostics: !!diagnostics,
     app,
     view: () => view,
     closed: () => closed,
