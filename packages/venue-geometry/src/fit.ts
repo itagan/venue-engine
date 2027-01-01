@@ -42,25 +42,24 @@ export function focusViewport(
   const available = size ? visibleSvgViewport(fit, size) : fit;
   // 最外侧姓名在座位旁边横排，额外保留左右各 64 像素、上下各 28 像素。
   // 狭小画布最多留出四分之一，避免为文字反而缩到全场比例以下。
+  const dx = o.maxX - o.minX,
+    dz = o.maxZ - o.minZ;
   const captionLimit =
     size && size.width && size.height
       ? Math.min(
           (available.width * Math.max(0.75, 1 - 128 / size.width)) /
-            Math.max(0.01, o.maxX - o.minX),
+            Math.max(0.01, dx),
           (available.depth * Math.max(0.75, 1 - 56 / size.height)) /
-            Math.max(0.01, o.maxZ - o.minZ),
+            Math.max(0.01, dz),
         )
       : Infinity;
-  const upper = Math.max(8, maxZoom);
   const zoom = Math.max(
     size ? 1 : 0.25,
     Math.min(
-      upper,
+      Math.max(8, maxZoom),
       captionLimit,
-      Math.min(
-        available.width / (o.maxX - o.minX + 1.6),
-        (available.depth * (1 - covered)) / (o.maxZ - o.minZ + 1.6),
-      ),
+      available.width / (dx + 1.6),
+      (available.depth * (1 - covered)) / (dz + 1.6),
     ),
   );
   const width = fit.width / zoom,

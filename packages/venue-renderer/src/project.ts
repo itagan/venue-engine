@@ -104,7 +104,7 @@ export function projectDocument(
     }
     const x = s.position.x / scale - b.x,
       z = s.position.z / scale - b.y;
-    shape.list.push({
+    const projected: DrawShape["list"][number] = {
       x: x * cos - z * sin,
       y: x * sin + z * cos,
       id: s.id,
@@ -123,9 +123,10 @@ export function projectDocument(
       accessible: s.accessible,
       companion: s.companion,
       note: s.hasNote,
-      ...(s.disabled !== undefined && { disabled: s.disabled }),
-      ...(s.tags !== undefined && { tags: Object.freeze(s.tags.slice()) }),
-    });
+    };
+    if (s.disabled !== undefined) projected.disabled = s.disabled;
+    if (s.tags !== undefined) projected.tags = Object.freeze(s.tags.slice());
+    shape.list.push(projected);
   }
   for (const shape of entities.values())
     Object.assign(shape, shapeBounds(shape.b, shape.list));

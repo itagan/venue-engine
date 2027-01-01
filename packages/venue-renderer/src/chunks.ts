@@ -5,6 +5,9 @@ import type { DrawShape } from "./shape";
 export function splitDrawShape(shape: DrawShape, size: number) {
   const { b, list } = shape;
   if (list.length <= size) return [shape];
+  const angle = (b.rotation * Math.PI) / 180,
+    c = Math.cos(angle),
+    s = Math.sin(angle);
   const rows = new Set<string | number>();
   const chunks: DrawShape[] = [];
   // Bound physical extent as well as count. Keep contiguous runs so overlap order is stable.
@@ -24,20 +27,22 @@ export function splitDrawShape(shape: DrawShape, size: number) {
     };
     while (start < list.length && seats.length < size) {
       const seat = list[start];
-      const p = world(b, seat);
+      const x = b.x + (seat.x * c - seat.y * s),
+        y = b.y + (seat.x * s + seat.y * c);
       if (
         seats.length &&
-        (p.x - bounds.minX > 384 ||
-          bounds.maxX - p.x > 384 ||
-          p.y - bounds.minY > 384 ||
-          bounds.maxY - p.y > 384)
+        (x - bounds.minX > 384 ||
+          bounds.maxX - x > 384 ||
+          y - bounds.minY > 384 ||
+          bounds.maxY - y > 384)
       )
         break;
       seats.push(seat);
       start++;
-      include(p.x, p.y);
-      seat.skipRowLabel = rows.has(seat.rowIndex ?? seat.autoRow);
-      rows.add(seat.rowIndex ?? seat.autoRow);
+      include(x, y);
+      const row = seat.rowIndex ?? seat.autoRow;
+      seat.skipRowLabel = rows.has(row);
+      if (!seat.skipRowLabel) rows.add(row);
     }
     const last = start === list.length;
     if (last && b.section) {
