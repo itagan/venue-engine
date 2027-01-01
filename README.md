@@ -25,6 +25,12 @@ Easy Events 是基于 Venue Engine 的开源座位设计与选座参考应用，
 
 在线部署为纯前端 Mock 演示，数据保存在本地，不提供真实后端或跨设备数据同步。生产业务仍需宿主自行实现与校验。
 
+## 开源参考应用：智能会场排座平台
+
+智能会场排座平台使用 Venue Engine 搭建会场、按规则试排座位，并为参会者提供现场查座和路线引导。
+
+[智能会场排座平台开源仓库](https://github.com/itagan/smart-seating-platform) · [PC 会场管理](https://itagan.github.io/smart-seating-platform/) · [H5 现场查座](https://itagan.github.io/smart-seating-platform/h5/)。两个静态演示各自使用模拟数据。
+
 ## 选择安装方式
 
 推荐使用 Node.js 22。按需要安装下列组合。排座包和三维包都要求主包版本完全匹配，升级时请一次更新项目用到的所有 SDK 包。

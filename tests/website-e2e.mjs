@@ -58,20 +58,27 @@ try {
     /guide\/migration/,
   );
 
-  const referenceLinks = await page
-    .locator(".ve-case-links a")
-    .evaluateAll((nodes) =>
-      nodes.map((a) => ({ href: a.href, text: a.textContent })),
+  async function checkReferenceApps(title) {
+    assert.equal(await page.locator("#ve-seating-title").textContent(), title);
+    const referenceLinks = await page
+      .locator(".ve-case-links a")
+      .evaluateAll((nodes) =>
+        nodes.map((a) => ({ href: a.href, text: a.textContent })),
+      );
+    assert.deepEqual(
+      referenceLinks.map((a) => a.href),
+      [
+        "https://github.com/itagan/easy-events",
+        "https://itagan.github.io/easy-events/",
+        "https://itagan.github.io/easy-events/h5/",
+        "https://github.com/itagan/smart-seating-platform",
+        "https://itagan.github.io/smart-seating-platform/",
+        "https://itagan.github.io/smart-seating-platform/h5/",
+      ],
     );
-  assert.deepEqual(
-    referenceLinks.map((a) => a.href),
-    [
-      "https://github.com/itagan/easy-events",
-      "https://itagan.github.io/easy-events/",
-      "https://itagan.github.io/easy-events/h5/",
-    ],
-  );
-  for (const link of referenceLinks) assert.ok(link.text.includes(link.href));
+    for (const link of referenceLinks) assert.ok(link.text.includes(link.href));
+  }
+  await checkReferenceApps("智能会场排座平台");
 
   assert.ok(
     (await page.locator(".ve-version").textContent()).includes(version),
@@ -212,6 +219,7 @@ try {
   assert.match(page.url(), /workbench\.html\?demo=viewer/);
   await page.goto(new URL("en/", base).href);
   await ready();
+  await checkReferenceApps("Smart Seating Platform");
   assert.match(
     await page.locator("#ve-title").textContent(),
     /Build real spaces/,
