@@ -2,6 +2,7 @@ import { extractRoutingLayout } from "../../packages/venue-engine/src/routing";
 import { expect, it } from "vitest";
 import {
   block,
+  readPlan,
   toVenueDocument,
   syncVenueDocumentFromPlan,
   type Plan,
@@ -376,4 +377,32 @@ it("retains concave outlines for routing obstacles and corridors", () => {
   const layout = extractRoutingLayout(doc, "f");
   expect(layout.obstacles.some((s) => s.polygon.length === 6)).toBe(true);
   expect(layout.corridors[0].polygon).toEqual(feature.outline);
+});
+
+it("round-trips sparse legacy rectangles beside transparent locked polygons", () => {
+  const legacy = zone();
+  const polygon = {
+    ...zone(),
+    ...featurePolygon(path, 3, 30)!,
+    floorId: "g",
+    id: "poly",
+    locked: true,
+    showLabel: false,
+    style: { fillAlpha: 0, dashed: false, strokeWidth: 0 },
+  };
+  const input = { ...plan(), features: [legacy, polygon] };
+  const { plan: restored, document } = readPlan(JSON.stringify(input));
+  expect(restored.features).toEqual(input.features);
+  expect(document.features).toEqual(input.features);
+  expect(document.features![0]).not.toHaveProperty("outline");
+  expect(document.seats.map((x) => x.id)).toEqual(
+    toVenueDocument(input).seats.map((x) => x.id),
+  );
+  for (const key of ["locked", "edgeOnly", "wallBound", "showLabel"]) {
+    const features = [{ ...polygon, [key]: "false" }];
+    expect(() => readPlan(JSON.stringify({ ...input, features }))).toThrow();
+    expect(validateVenueDocument({ ...document, features })).toContain(
+      "空间要素",
+    );
+  }
 });

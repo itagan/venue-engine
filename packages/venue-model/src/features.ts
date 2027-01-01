@@ -46,7 +46,9 @@ export function invalidFeature(
       f.depth <= 0 ||
       (f.height !== undefined &&
         (!Number.isFinite(f.height) || f.height < 0)) ||
-      (f.showLabel !== undefined && typeof f.showLabel !== "boolean") ||
+      [f.showLabel, f.locked, f.wallBound, f.edgeOnly].some(
+        (flag) => flag !== undefined && typeof flag !== "boolean",
+      ) ||
       (f.outline !== undefined &&
         (!Array.isArray(f.outline) ||
           !Array.from(f.outline).every(
