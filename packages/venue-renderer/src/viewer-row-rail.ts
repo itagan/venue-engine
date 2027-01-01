@@ -109,7 +109,7 @@ export interface RowRailProjectionContext extends ProjectRowRailOptions {
   // User callbacks receive the original seats, even when geometry uses the frozen index.
   source?: readonly VenueSeat[];
   // No per-seat membership check when projection retained every seat.
-  placeOwner?: ReadonlySet<string> | ReadonlyMap<string, unknown>;
+  placeOwner?: { has(id: string): boolean };
   toGlobal: (p: { x: number; y: number }) => { x: number; y: number };
 }
 

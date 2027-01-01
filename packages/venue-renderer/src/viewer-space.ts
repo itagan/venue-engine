@@ -119,6 +119,9 @@ export function createViewerSpace(
   },
   metersPerUnit = data.presentation?.metersPerUnit ?? 0.03,
   dense = false,
+  seatIndex: ReadonlyMap<string, number> = new Map(
+    data.seats.map((s, i) => [s.id, i]),
+  ),
 ) {
   const rowSize = dense ? 13 : size;
   const drawFloors = new Map<string, DrawShape[]>();
@@ -132,15 +135,22 @@ export function createViewerSpace(
 
   // Map seatId / standing entityId -> owning { floorId, entityId } for dirty-block patching
   // and keep original immutable base band per seat/standing so clearing state restores colorKey.
-  const placeOwner = new Map<
-    string,
-    {
-      floorId: string;
-      band: string;
-      draw: DrawShape;
-      target: DrawShape["b"] | DrawShape["list"][number];
-    }
-  >();
+  type Owner = {
+    floorId: string;
+    band: string;
+    draw: DrawShape;
+    target: DrawShape["b"] | DrawShape["list"][number];
+  };
+  const areas = new Map<string, Owner>();
+  // Common case: input and draw order agree. Layer ordering and interleaved
+  // seats use the same ID index as immutable queries instead of a second Map.
+  const owners: Owner[] = [];
+  let cursor = 0;
+  function owner(id: string) {
+    const i = seatIndex.get(id);
+    return i === undefined ? areas.get(id) : owners[i];
+  }
+  const placeOwner = { get: owner, has: (id: string) => !!owner(id) };
   const entityIndex = new Map<string, EntityRef>();
   const floorSpatial = new Map<string, SpatialIndex<number>>();
 
@@ -155,7 +165,7 @@ export function createViewerSpace(
       for (const chunk of chunks) blocks.push(chunk);
       entityIndex.set(shape.b.id, { floorId, index, shape });
       if (selectableAreas.has(shape.b.id)) {
-        placeOwner.set(shape.b.id, {
+        areas.set(shape.b.id, {
           floorId,
           band: shape.b.band,
           draw: shape,
@@ -166,12 +176,15 @@ export function createViewerSpace(
         for (const s of draw.list) {
           if (options.label)
             s.num = options.label(model.getSeat(s.id)!) ?? s.num;
-          placeOwner.set(s.id, {
+          const slot =
+            data.seats[cursor]?.id === s.id ? cursor : seatIndex.get(s.id)!;
+          cursor = slot + 1;
+          owners[slot] = {
             floorId,
             band: s.band,
             draw,
             target: s,
-          });
+          };
         }
       return { bounds: shapeWorldBounds(shape), value: index };
     });
@@ -386,7 +399,8 @@ export function createViewerSpace(
       floorSeatCount.clear();
       entityIndex.clear();
       floorSpatial.clear();
-      placeOwner.clear();
+      areas.clear();
+      owners.length = 0;
       selectableAreas.clear();
     },
   };

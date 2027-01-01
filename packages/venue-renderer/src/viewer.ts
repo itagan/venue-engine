@@ -183,7 +183,10 @@ export function createPixiViewer(
   const diagnostics: ViewerDiagnosticsState | undefined = options.diagnostics
     ? {}
     : undefined;
-  const railSeats = new Map<string, VenueDocument["seats"][number]>();
+  const railSeats = {
+    index: new Map<string, number>(),
+    seats: [] as VenueDocument["seats"],
+  };
   const model = createIndexedViewer(data, railSeats);
   const issues = options.validate?.(data);
   if (issues?.length) throw new VenueError("CONFLICT", issues.join(", "));
@@ -214,11 +217,10 @@ export function createPixiViewer(
     options,
     metersPerUnit,
     dense && options.chunkSize === undefined,
+    railSeats.index,
   );
   const { placeOwner, entityIndex, floorSeatCount } = space;
   let rail: RowRailCache | undefined;
-  // Allocate only references on the first rail request. Validation guarantees unique IDs.
-  let orderedSeats: VenueDocument["seats"] | undefined;
   let measuredPitch: WeakSet<DrawShape> | undefined;
   const stateStore = createSeatStateStore();
   const app = new Application();
@@ -637,7 +639,6 @@ export function createPixiViewer(
     model.destroy();
     stateStore.clear();
     rail = undefined;
-    orderedSeats = undefined;
     retryStyle = undefined;
     text.dispose();
     cache.destroy();
@@ -1040,7 +1041,7 @@ export function createPixiViewer(
           scale: view.scale.x,
           screenHeight: app.screen.height,
           metersPerUnit,
-          seats: (orderedSeats ??= Array.from(railSeats.values())),
+          seats: railSeats.seats,
           source: data.seats,
           placeOwner: allSeats ? undefined : placeOwner,
           toGlobal: (p) => view!.toGlobal(p),

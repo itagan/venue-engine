@@ -120,6 +120,7 @@ export function projectDocument(
           : undefined,
       rowIndex: s.rowIndex,
       columnIndex: s.columnIndex ?? 0,
+      skipRowLabel: undefined,
       accessible: s.accessible,
       companion: s.companion,
       note: s.hasNote,

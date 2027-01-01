@@ -59,7 +59,7 @@ export interface ViewerFrameContext {
   chunkPaintBudgetMs: number | undefined;
   overlayLabelMode?: OverlayLabelMode;
   floorSeatCount: ReadonlyMap<string, number>;
-  placeOwner: ReadonlyMap<string, unknown>;
+  placeOwner: { has(id: string): boolean };
   getSeat(
     id: string,
   ): { floorId: string; position: { x: number; z: number } } | undefined;
@@ -125,7 +125,7 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
     !ctx.renderHooks &&
     scale >= ctx.lodDetailLabelMinScale * 0.65
   )
-    cache.prepareDigits(theme);
+    cache.prepareDigits(theme, floor);
   if (overviewMode) cache.restoringDetail = ctx.holdOverview;
   if (drawKey !== cache.lastDrawKey) {
     const detailStart = diagnostics ? performance.now() : 0;

@@ -158,9 +158,13 @@ function snapshotSeat(s: VenueSeat, groundPlane: boolean) {
 }
 
 // Viewer construction uses the same map for uniqueness checks and immutable queries.
+interface SeatIndex {
+  index: Map<string, number>;
+  seats: VenueSeat[];
+}
 function inspectDocument(
   document: VenueDocument,
-  indexSeats?: Map<string, VenueSeat>,
+  output?: SeatIndex,
   groundPlane = false,
   strictFeatures = false,
 ): SceneIssue | undefined {
@@ -208,7 +212,7 @@ function inspectDocument(
   }
 
   const validPoint = (p: Position3 | undefined) =>
-    !!p && [p.x, p.y, p.z].every(Number.isFinite);
+    !!p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z);
 
   if (document.room !== undefined) {
     const r = document.room;
@@ -375,7 +379,7 @@ function inspectDocument(
   }
 
   const anchors = new Map<string, Set<string>>();
-  const seats = indexSeats ?? new Set<string>();
+  const seats = output?.index ?? new Set<string>();
   if (!Array.isArray(document.seats))
     return issue("seat", "seats", "座位身份、坐标或所属对象无效");
   for (let index = 0; index < document.seats.length; index++) {
@@ -389,7 +393,7 @@ function inspectDocument(
       typeof s.aisleBefore !== "boolean" ||
       entities.has(s.id) ||
       seats.has(s.id) ||
-      !entities.has(s.entityId) ||
+      s.floorId === undefined ||
       entities.get(s.entityId) !== s.floorId ||
       !validPoint(s.position) ||
       !Number.isFinite(s.rotation)
@@ -420,7 +424,10 @@ function inspectDocument(
       anchors.set(s.entityId, keys);
     }
     if (seats instanceof Set) seats.add(s.id);
-    else seats.set(s.id, snapshotSeat(s, groundPlane));
+    else {
+      seats.set(s.id, index);
+      output!.seats[index] = snapshotSeat(s, groundPlane);
+    }
   }
   if (document.groups !== undefined) {
     const invalid = () =>
@@ -472,10 +479,18 @@ export function createViewer(document: VenueDocument) {
 // The renderer can share this insertion-ordered snapshot without building a second map.
 export function createIndexedViewer(
   document: VenueDocument,
-  railIndex?: Map<string, VenueSeat>,
+  railIndex?: SeatIndex,
 ) {
-  const index = railIndex ?? new Map<string, VenueSeat>();
-  const error = inspectDocument(document, index, !!railIndex, true);
+  const output = railIndex ?? {
+    index: new Map<string, number>(),
+    seats: [] as VenueSeat[],
+  };
+  const { index, seats } = output;
+  function lookup(id: string) {
+    const i = index.get(id);
+    return i === undefined ? undefined : seats[i];
+  }
+  const error = inspectDocument(document, output, !!railIndex, true);
   if (error) throw new VenueError("INVALID_DOCUMENT", error.message);
   const floors = document.floors.map((f) => f.id);
   let floorId = floors[0];
@@ -498,7 +513,7 @@ export function createIndexedViewer(
       return [...selection];
     },
     getSeat(id: string): Readonly<VenueSeat> | undefined {
-      return index.get(id);
+      return lookup(id);
     },
     select(ids: readonly string[]) {
       const missingSeatId = ids.find((id) => !index.has(id));
@@ -511,7 +526,7 @@ export function createIndexedViewer(
     },
     switchFloor,
     focusSeat(id: string) {
-      const seat = index.get(id);
+      const seat = lookup(id);
       if (!seat)
         throw new VenueError("UNKNOWN_SEAT", "座位不存在", { seatId: id });
       switchFloor(seat.floorId);
@@ -526,6 +541,7 @@ export function createIndexedViewer(
     destroy() {
       listeners.clear();
       index.clear();
+      seats.length = 0;
       selection.clear();
     },
   };

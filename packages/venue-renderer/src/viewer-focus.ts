@@ -20,7 +20,7 @@ interface FocusContext {
   metersPerUnit: number;
   redraw(force?: boolean): void;
   /** Visible, placeable seats keyed by ID. */
-  placeOwner: ReadonlyMap<string, unknown>;
+  placeOwner: { has(id: string): boolean };
   entityIndex: ReadonlyMap<string, { floorId: string; shape: DrawShape }>;
   finishGesture?(): void;
   tween?: ReturnType<typeof createCameraTweenRunner>;
