@@ -44,6 +44,8 @@ Venue Engine 是面向数字场馆的开源 TypeScript 空间引擎。它提供�
 
 [会议会场及智能排座案例](./meeting-case) · [排座约束](./seating)
 
+[智能会场排座平台开源仓库](https://github.com/itagan/smart-seating-platform) · [PC 会场管理](https://itagan.github.io/smart-seating-platform/) · [H5 现场查座](https://itagan.github.io/smart-seating-platform/h5/)。两个静态演示各自使用模拟数据。
+
 ## 拓展应用：空间搭建与展示
 
 - 展会：展位划分、展商定位、通道以及辅助区域规划。

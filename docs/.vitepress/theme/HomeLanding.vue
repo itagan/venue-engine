@@ -154,6 +154,37 @@ const links = computed(() => [
       </div>
     </section>
 
+    <section class="ve-shell ve-section ve-showcase" aria-labelledby="ve-seating-title">
+      <div class="ve-case-art" aria-hidden="true">
+        <svg viewBox="0 0 380 200" fill="none">
+          <rect x="18" y="16" width="252" height="166" rx="10" fill="#fff" stroke="#b0c8bd"/>
+          <path d="M18 40h252" stroke="#d9e7df"/>
+          <path d="M34 28h32m8 0h20" stroke="#75a797" stroke-width="4" stroke-linecap="round"/>
+          <path d="M100 55h88" stroke="#315a5b" stroke-width="8" stroke-linecap="round"/>
+          <g v-for="i in 6" :key="i" :transform="`translate(${72+(i-1)%3*72} ${92+Math.floor((i-1)/3)*55})`">
+            <circle r="15" fill="#e9f1eb" stroke="#75a797"/>
+            <circle v-for="j in 8" :key="j" :transform="`rotate(${45*j})`" cy="-21" r="3.7" :fill="i===3 && j===2 ? '#d88132' : '#579784'"/>
+          </g>
+          <rect x="280" y="38" width="81" height="147" rx="12" fill="#fff" stroke="#b0c8bd"/>
+          <path d="M311 48h19" stroke="#315a5b" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="321" cy="97" r="18" fill="#e9f1eb" stroke="#75a797"/>
+          <circle v-for="i in 8" :key="i" :transform="`rotate(${45*i} 321 97)`" cx="321" cy="71" :r="i===2 ? 6 : 4" :fill="i===2 ? '#d88132' : '#579784'"/>
+          <path d="M294 144h53v-39" stroke="#d88132" stroke-width="2" stroke-dasharray="4 3"/>
+          <rect x="291" y="157" width="59" height="14" rx="4" fill="#347f70"/>
+        </svg>
+        <span>{{ t("会场排座 · 现场查座（示意）", "Table assignments · Seat lookup (illustration)") }}</span>
+      </div>
+      <div class="ve-case-copy">
+        <h2 id="ve-seating-title">{{ t("智能会场排座平台", "Smart Seating Platform") }}</h2>
+        <p>{{ t("在管理端搭建会场、设置排座规则并预览分配结果。在手机端查找座位和入场路线。两个静态演示各自使用模拟数据。", "Design the room, set seating rules and preview assignments on desktop. Find a seat and its route on mobile. Each static demo uses its own sample data.") }}</p>
+        <div class="ve-case-links">
+          <a href="https://github.com/itagan/smart-seating-platform" target="_blank" rel="noopener"><div><strong>{{ t("智能排座 · GitHub 开源仓库", "Smart Seating · GitHub repository") }}</strong><span>https://github.com/itagan/smart-seating-platform</span></div><span aria-hidden="true">↗</span></a>
+          <a href="https://itagan.github.io/smart-seating-platform/" target="_blank" rel="noopener"><div><strong>{{ t("PC 会场管理 · 静态演示", "Desktop administration · Static demo") }}</strong><span>https://itagan.github.io/smart-seating-platform/</span></div><span aria-hidden="true">↗</span></a>
+          <a href="https://itagan.github.io/smart-seating-platform/h5/" target="_blank" rel="noopener"><div><strong>{{ t("H5 现场查座 · 静态演示", "Mobile seat lookup · Static demo") }}</strong><span>https://itagan.github.io/smart-seating-platform/h5/</span></div><span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+
     <section class="ve-shell ve-section ve-resources" aria-labelledby="ve-doc-title">
       <div><h2 id="ve-doc-title">{{ t("为开发者而建。", "Built for developers.") }}</h2><p>{{ t("阅读契约，选择模块，从示例开始。", "Read the contracts, choose modules, and start with working examples.") }} <span v-if="en">Documentation is currently written in Chinese.</span></p></div>
       <div class="ve-resource-list">

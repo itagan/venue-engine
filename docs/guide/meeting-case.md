@@ -2,6 +2,8 @@
 
 会务会场是 SDK 的重点打磨方向之一。以真实房间、区域、桌椅与通道为布局基础，将参会人规则和人员分配保留在宿主，可支持剧院式、课桌式、圆桌及混合式空间。
 
+[智能会场排座平台开源仓库](https://github.com/itagan/smart-seating-platform) · [PC 会场管理](https://itagan.github.io/smart-seating-platform/) · [H5 现场查座](https://itagan.github.io/smart-seating-platform/h5/)。两个静态演示各自使用模拟数据。
+
 本案例演示如何将 `@itagan/venue-engine`、`@itagan/venue-seating` 与 `@itagan/venue-three` 接入会议会场编排与智能排座业务：
 
 - 使用 `mountObjectEditor` 实现宿主持有确认态的二维受控编辑
