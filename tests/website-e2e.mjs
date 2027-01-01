@@ -106,6 +106,56 @@ try {
   assert.match(await page.locator(".ve-live-meta").textContent(), /1,000|1000/);
   assert.equal(await page.locator(".ve-picked strong").textContent(), "0");
 
+  await page.getByRole("button", { name: "空间搭建", exact: true }).click();
+  await ready();
+  assert.match(
+    await page.locator(".ve-live-meta").textContent(),
+    /12 展位 · 0 座/,
+  );
+  assert.equal(await page.locator(".ve-map-host canvas").count(), 1);
+  if (screenshots)
+    await page.screenshot({
+      path: resolve(screenshots, "venue-exhibition-hero.png"),
+    });
+  // A1 sits at (-13.1m, -8m) inside the centered 38m × 27m room.
+  const canvas = page.locator(".ve-map-host canvas");
+  const box = await canvas.boundingBox();
+  assert.ok(box);
+  const metersToPixels = Math.min(
+    (box.width - 48) / 38,
+    (box.height - 48) / 27,
+  );
+  await canvas.click({
+    position: {
+      x: box.width / 2 - 13.1 * metersToPixels,
+      y: box.height / 2 - 8 * metersToPixels,
+    },
+  });
+  assert.match(
+    await page.locator(".ve-selection-caption").textContent(),
+    /展位 A1 · 5.4 × 4.2 m/,
+  );
+  await page.getByRole("button", { name: "清空", exact: true }).click();
+  await page.waitForTimeout(250);
+  await page.getByRole("button", { name: "定位展位", exact: true }).click();
+  assert.match(
+    await page.locator(".ve-selection-caption").textContent(),
+    /展位 A1 · 5.4 × 4.2 m/,
+  );
+  await page.getByRole("button", { name: "隐藏辅助层", exact: true }).click();
+  assert.equal(
+    await page
+      .getByRole("button", { name: "显示辅助层", exact: true })
+      .getAttribute("aria-pressed"),
+    "false",
+  );
+  await page.getByRole("button", { name: "显示辅助层", exact: true }).click();
+  await page.getByRole("button", { name: "清空", exact: true }).click();
+  assert.equal(await page.locator(".ve-picked strong").textContent(), "0");
+  await page.getByRole("button", { name: "演出选座", exact: true }).click();
+  await ready();
+  assert.match(await page.locator(".ve-live-meta").textContent(), /1,000|1000/);
+
   // Route to documentation and back; mounted canvas must be removed.
   await page.getByRole("link", { name: "开始使用", exact: true }).click();
   await page.locator(".VPDoc h1").waitFor();
@@ -155,6 +205,19 @@ try {
     /Mock assigned/,
   );
 
+  await page.getByRole("button", { name: "Exhibition", exact: true }).click();
+  await ready();
+  assert.match(
+    await page.locator(".ve-live-meta").textContent(),
+    /12 booths · 0 seats/,
+  );
+  await page.getByRole("button", { name: "Focus booth", exact: true }).click();
+  assert.match(
+    await page.locator(".ve-selection-caption").textContent(),
+    /Booth A1/,
+  );
+  await verifyViewport();
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(base);
   await ready();
@@ -180,6 +243,24 @@ try {
     await page.screenshot({
       path: resolve(screenshots, "venue-meeting-mobile.png"),
     });
+  await page.getByRole("button", { name: "空间搭建", exact: true }).click();
+  await ready();
+  await verifyViewport();
+  assert.match(
+    await page.locator(".ve-live-meta").textContent(),
+    /12 展位 · 0 座/,
+  );
+  if (screenshots)
+    await page.screenshot({
+      path: resolve(screenshots, "venue-exhibition-mobile.png"),
+    });
+  await page
+    .getByRole("link", { name: "空间搭建接入案例", exact: true })
+    .click();
+  await page.locator(".VPDoc h1").waitFor();
+  assert.match(await page.locator(".VPDoc h1").textContent(), /展位图接入案例/);
+  await page.goBack();
+  await ready();
   await page.emulateMedia({ colorScheme: "dark" });
   await page.reload();
   await ready();
@@ -197,7 +278,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "Website: 1000-seat theatre and 112-seat mixed meeting SDK demos, selection, zoom, fit, reset, docs navigation, seven demo/benchmark links, English route, mobile and dark layout passed",
+    "Website: 1000-seat theatre and 112-seat mixed meeting and 12-booth zero-seat exhibition SDK demos, selection, zoom, fit, reset, docs navigation, seven demo/benchmark links, English route, mobile and dark layout passed",
   );
 } finally {
   await browser?.close();

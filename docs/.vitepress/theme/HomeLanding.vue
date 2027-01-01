@@ -8,7 +8,7 @@ const { lang } = useData();
 const en = computed(() => lang.value.startsWith("en"));
 const t = (zh: string, english: string) => en.value ? english : zh;
 const install = `npm install -E @itagan/venue-engine@${sdk.version} 'pixi.js@>=8.14.0 <9'`;
-const demoScene = ref<"theatre" | "meeting">("theatre");
+const demoScene = ref<"theatre" | "meeting" | "exhibition">("theatre");
 const copied = ref(false);
 const copyStatus = ref("");
 async function copyInstall() {
@@ -42,7 +42,7 @@ const links = computed(() => [
       <div class="ve-hero-copy">
         <div class="ve-version"><span></span> v{{ sdk.version }} <span class="ve-version-divider"></span> TypeScript · MIT</div>
         <h1 id="ve-title">{{ t("构建真实空间，", "Build real spaces.") }}<br><em>{{ t("连接数字场馆。", "Create digital venues.") }}</em></h1>
-        <p class="ve-lead">{{ t("Venue Engine 是面向数字场馆的开源空间引擎，提供物理与虚拟元素建模、分层渲染、2D / 3D 可视化与交互能力，为影院、演出场馆选座及会务会场智能排座提供基础设施。", "Venue Engine is an open-source spatial engine for digital venues. Model physical and virtual elements, render in layers, and connect interactive 2D and 3D views — with a focus on cinema and live-event seat selection and meeting-space seating allocation.") }}</p>
+        <p class="ve-lead">{{ t("Venue Engine 是面向数字场馆的开源空间引擎，提供物理与虚拟元素建模、分层渲染、2D / 3D 可视化与交互能力，面向影院演出选座、会务智能排座与展会空间搭建等场景。", "Venue Engine is an open-source spatial engine for digital venues. Model physical and virtual elements, render in layers, and connect interactive 2D and 3D views — for cinema and live-event seating, meeting allocation, exhibitions and other spatial layouts.") }}</p>
         <div class="ve-actions">
           <a class="ve-primary" :href="withBase('/guide/getting-started')">{{ t("开始使用", "Get started") }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
           <a class="ve-secondary" :href="withBase('/playground/')" target="_self">{{ t("探索演示", "Explore demos") }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 9 7-9 7V5Z"/></svg></a>
@@ -84,15 +84,19 @@ const links = computed(() => [
     </section>
 
     <section class="ve-shell ve-section ve-priorities" aria-labelledby="ve-priorities">
-      <div class="ve-section-head"><div><h2 id="ve-priorities">{{ t("重点场景，持续打磨。", "Two focused applications.") }}</h2><p>{{ t("以通用空间引擎为基础，重点深化演出选座与会务排座的能力。", "Build on the general spatial engine; deepen seat selection for live events and seating allocation for meetings.") }}</p></div></div>
+      <div class="ve-section-head"><div><h2 id="ve-priorities">{{ t("多元应用场景。", "Spatial applications.") }}</h2><p>{{ t("以通用空间引擎为基础，重点深化演出选座与会务排座，并延伸至无座位的场馆搭建与空间展示。", "Build on the general spatial engine; focus on live-event seat selection and meeting allocation, while enabling non-seating venue layout and visualization.") }}</p></div></div>
       <div class="ve-priority-grid">
         <article class="ve-priority">
           <div class="ve-priority-visual theatre-visual" aria-hidden="true"><svg viewBox="0 0 320 120" fill="none"><path d="M112 20h96" stroke="currentColor" stroke-width="8" stroke-linecap="round"/><g fill="currentColor"><circle v-for="i in 120" :key="i" :cx="57+(i-1)%20*10.8" :cy="40+Math.floor((i-1)/20)*12+Math.abs((i-1)%20-9.5)*1.1" r="3.5" :opacity="i%11===0?.27:.8"/></g></svg></div>
-          <div><h3>{{ t("影院与演出场馆", "Cinema & live events") }}</h3><p>{{ t("扇形、直排与多区域座位图；高性能浏览、选座、连座推荐及场次售控状态展示。", "Fan-shaped and straight seat rows, multizone maps, high-performance browsing, seat selection, adjacency and inventory visualization.") }}</p><a :href="withBase('/guide/show')" class="ve-text-link">{{ t("演出选座接入案例", "Seat selection integration") }} <span aria-hidden="true">→</span></a></div>
+          <div><span class="ve-priority-label">{{ t("重点打磨", "Core focus") }}</span><h3>{{ t("影院与演出场馆", "Cinema & live events") }}</h3><p>{{ t("扇形、直排与多区域座位图；高性能浏览、选座、连座推荐及场次售控状态展示。", "Fan-shaped and straight seat rows, multizone maps, high-performance browsing, seat selection, adjacency and inventory visualization.") }}</p><a :href="withBase('/guide/show')" class="ve-text-link">{{ t("演出选座接入案例", "Seat selection integration") }} <span aria-hidden="true">→</span></a></div>
         </article>
         <article class="ve-priority">
           <div class="ve-priority-visual meeting-visual" aria-hidden="true"><svg viewBox="0 0 320 120" fill="none" stroke="currentColor"><path d="M116 14h88" stroke-width="7" stroke-linecap="round"/><g v-for="i in 8" :key="i" :transform="'translate('+(70+(i-1)%4*60)+' '+(48+Math.floor((i-1)/4)*42)+')'"><circle r="12" stroke-width="1.8"/><g fill="currentColor"><circle v-for="j in 6" :key="j" :cx="17*Math.cos(j*Math.PI/3)" :cy="17*Math.sin(j*Math.PI/3)" r="2.6" stroke="none"/></g></g></svg></div>
-          <div><h3>{{ t("会务与会议场馆", "Meetings & conferences") }}</h3><p>{{ t("剧院式、课桌式、圆桌等混合布局；人员分配、约束排座、手动调整和现场查座。", "Mixed theater, classroom and round-table layouts; attendee allocation, constrained seating, manual adjustment and onsite lookup.") }}</p><a :href="withBase('/guide/meeting-case')" class="ve-text-link">{{ t("会务排座接入案例", "Meeting allocation integration") }} <span aria-hidden="true">→</span></a></div>
+          <div><span class="ve-priority-label">{{ t("重点打磨", "Core focus") }}</span><h3>{{ t("会务与会议场馆", "Meetings & conferences") }}</h3><p>{{ t("剧院式、课桌式、圆桌等混合布局；人员分配、约束排座、手动调整和现场查座。", "Mixed theater, classroom and round-table layouts; attendee allocation, constrained seating, manual adjustment and onsite lookup.") }}</p><a :href="withBase('/guide/meeting-case')" class="ve-text-link">{{ t("会务排座接入案例", "Meeting allocation integration") }} <span aria-hidden="true">→</span></a></div>
+        </article>
+        <article class="ve-priority">
+          <div class="ve-priority-visual exhibition-visual" aria-hidden="true"><svg viewBox="0 0 320 120" fill="none" stroke="currentColor"><rect x="47" y="11" width="226" height="98" rx="4" stroke-width="1.6"/><path d="M160 15v90" stroke-width="2" stroke-dasharray="5 5"/><g fill="currentColor" stroke="none"><rect v-for="i in 12" :key="i" :x="[73,113,183,223][(i-1)%4]" :y="24+Math.floor((i-1)/4)*27" width="24" height="18" rx="2" :opacity="(i-1)%4<2?.65:.9"/></g><path d="M153 98h14M153 22h14" stroke-width="2.5" stroke-linecap="round"/></svg></div>
+          <div><span class="ve-priority-label expansion">{{ t("拓展应用", "Extended use") }}</span><h3>{{ t("空间搭建与展示", "Exhibition & spatial layout") }}</h3><p>{{ t("展会展位、展馆展品、展台、通道与多功能空间布置；不依赖座位的编辑、区域标注、二维与三维展示。", "Booths, exhibits, displays, aisles and multipurpose layouts; seat-independent editing, spatial annotations and 2D/3D visualization.") }}</p><a :href="withBase('/guide/exhibition-case')" class="ve-text-link">{{ t("空间搭建接入案例", "Spatial layout integration") }} <span aria-hidden="true">→</span></a></div>
         </article>
       </div>
     </section>

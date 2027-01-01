@@ -37,6 +37,7 @@ export default defineConfig({
       { text: "案例与性能", items: [
         { text: "演出选座", link: "/guide/show" },
         { text: "会议编排", link: "/guide/meeting-case" },
+        { text: "空间搭建与展位图", link: "/guide/exhibition-case" },
         { text: "性能与诊断", link: "/guide/performance" },
       ] },
       { text: "版本记录", items: [
@@ -100,6 +101,7 @@ export default defineConfig({
           { text: "演出选座", link: "/guide/show" },
           { text: "宿主数据示例", link: "/guide/host-model" },
           { text: "会议编排", link: "/guide/meeting-case" },
+          { text: "空间搭建与展位图", link: "/guide/exhibition-case" },
           { text: "排座与约束", link: "/guide/seating" },
           { text: "查座与定位", link: "/guide/lookup" },
           { text: "Worker 与异步求解", link: "/guide/worker" },
