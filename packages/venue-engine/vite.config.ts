@@ -114,12 +114,15 @@ export default defineConfig({
             )
           )
             return "fields";
+          if (/\/venue-geometry\/src\/(index|fit|hit|grid)\.ts$/.test(id))
+            return "geometry-base";
+          // Keep layout generation and drafting out of the read-only viewer.
           if (
-            /\/venue-geometry\/src\/(index|ellipse|path|rotation|measure|ruler|fit|grid|hit)\.ts$/.test(
+            /\/venue-geometry\/src\/(ellipse|path|rotation|measure|ruler)\.ts$/.test(
               id,
             )
           )
-            return "geometry-base";
+            return "geometry-tools";
           if (/\/venue-geometry\/src\/(errors|spatial-index)\.ts$/.test(id))
             return "spatial-index";
         },
