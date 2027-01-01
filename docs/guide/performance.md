@@ -89,6 +89,22 @@ const offErr = viewer.onRenderError((err) => {
 
 `reviews/budgets.json` 保存基线。Geometry 以 6,806 B 为硬上限，其余入口允许 4% 浮动。CPU 项与校准循环的相对比值允许 3 倍浮动，用于发现大幅回退。历史测量保留在仓库 reviews 目录。
 
+### 对照两个已构建的 SDK
+
+在候选版仓库根目录运行。将 BASELINE 指向安装好独立依赖并已构建的旧版工作树。每轮交换执行顺序，每页只挂载一个版本。关闭其他 GPU 工作负载。
+
+```bash
+BASELINE=../baseline SIZES=2000,60000,100000 ROUNDS=5 node tests/render-benchmark.mjs
+BASELINE=../baseline SIZES=100000 ROUNDS=5 LETTERS=1 node tests/render-benchmark.mjs
+BASELINE=../baseline SIZES=100000 ROUNDS=5 LEGACY=1 node tests/render-benchmark.mjs
+node tests/entry-consumption.mjs getSeatPitchStats
+```
+
+- 双版本输出中 version 0 是基线，1 是候选。LEGACY 使用 x、y、z 键序的 JSON 往返数据。LANDSCAPE=1 切横屏，SWIFT=1 切软件渲染。单独比较不同模式，记录实际后端。
+- pitchMs 在创建 Viewer 前测量，mountMs 覆盖创建至挂载完成。动画由 focusSeat 的 minScale 和 onComplete 控制。visible、complete 和 settle 分别记录动画结束后首次报告座号可见、可见且待绘清零、收到待绘清零的停稳回调。实际倍率偏离 1.75 或超时会使检查失败。下降沿用 viewer.scale(目标倍率 / 当前倍率) 并核对结果。中心像素由 tests/viewer-transition.mjs 单独复核。
+- rail 在恢复后采样。分别报告首次调用和固定、平移各自剔除前两次的耗时。按需消费脚本也测试 Viewer 与编辑器或座距统计组合，外部 peer 单独列出。
+- rowTextureBytes 只估算行缓存。浏览器文字用例在关闭行缓存时按样例文字绘制所用画布去重，取各画布最大宽高乘积 × 4 后求和。该指标用于发现文字表面异常增长，不能代替 GPU 显存读数。
+
 ## 复现命令
 
 ```bash
