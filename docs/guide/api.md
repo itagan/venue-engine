@@ -4,7 +4,7 @@
 项目目前处于 **0.x 高速迭代与持续优化阶段，API 尚未达到稳定版本**。公开入口、接口签名、配置、默认行为和数据契约仍可能演进，包括向后不兼容的调整。建议锁定已验证的精确 SDK 版本，同时对齐使用的 Engine、Seating 和 Three 包；升级前查阅版本记录与迁移说明并在测试环境复验、保留原始场馆数据和锁文件。 请参阅[升级与回退](./migration)。
 :::
 
-本手册覆盖 `@itagan/venue-engine`（当前版本 `0.49.0-rc.1`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
+本手册覆盖 `@itagan/venue-engine`（当前版本 `0.49.0-rc.2`）与独立包 `@itagan/venue-seating`、`@itagan/venue-three` 的**全部对外入口**与**核心 API 规范**。
 
 [二维图层与文字自绘](./label-design)介绍背景图层、屏幕叠层、文字样式和按席刷新。
 
