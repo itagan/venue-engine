@@ -440,10 +440,18 @@ function inspectDocument(document: VenueDocument): SceneIssue | undefined {
 
 // Keep only an isolated query index. External selections may span multiple floors.
 export function createViewer(document: VenueDocument) {
+  return createIndexedViewer(document);
+}
+
+// The renderer can share this insertion-ordered snapshot without building a second map.
+export function createIndexedViewer(
+  document: VenueDocument,
+  railIndex?: Map<string, VenueSeat>,
+) {
+  const index = railIndex ?? new Map<string, VenueSeat>();
   const error = validateVenueDocument(document);
   if (error) throw new VenueError("INVALID_DOCUMENT", error);
   const floors = document.floors.map((f) => f.id);
-  const index = new Map<string, VenueSeat>();
   for (const s of document.seats) {
     index.set(
       s.id,
@@ -453,7 +461,18 @@ export function createViewer(document: VenueDocument) {
         ? s
         : Object.freeze({
             ...s,
-            position: Object.freeze({ ...s.position }),
+            // Use the same ground-plane layout as projected points for legacy JSON.
+            // Keep extra enumerable fields and leave pure model queries in input order.
+            position: Object.freeze(
+              railIndex
+                ? {
+                    x: s.position.x,
+                    z: s.position.z,
+                    y: s.position.y,
+                    ...(s.position as Partial<Position3>),
+                  }
+                : { ...s.position },
+            ),
             ...(s.tags !== undefined && {
               tags: Object.freeze(s.tags.slice()),
             }),

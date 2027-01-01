@@ -2,6 +2,11 @@
 
 本文档记录 `@itagan/venue-engine` 与 `@itagan/venue-three` 各轮迭代的核心变更。历史评审与验证报告保留在 `reviews/` 目录中，原始性能采样见 `reviews/sdk-*-metrics.json`。`*-local.0` 版本均为本地验证版本，未发布至 npm；`0.11.0-alpha.0` 为已发布的首个预发布版本（dist-tag `alpha`）。
 
+## [Unreleased]
+
+- 二维 Viewer 首次调用 `projectRowRail` 时按原始顺序缓存只读座位引用，减少旧版 JSON 场馆的首次排号耗时。未使用排号的场景不创建该数组，销毁 Viewer 时释放。
+- 二维 Viewer 新建的座位快照按 x、z、y 写入坐标，保留额外字段。输入文档和纯模型查询不变，排号过滤与格式化回调仍接收原始座位。比较坐标请按字段值比较。
+
 ## [0.49.0-rc.1]
 
 本地候选版。三个包同版本，公开入口保持不变。

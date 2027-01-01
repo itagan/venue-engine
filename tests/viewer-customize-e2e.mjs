@@ -1330,7 +1330,21 @@ try {
     try {
       await v.mount(host);
       const options = { anchor: "viewport-left", minHeight: 28, maxHeight: 28 };
+      const original = JSON.stringify(seats);
       const all = v.projectRowRail(options);
+      const filtered = v.projectRowRail({
+        ...options,
+        filter: (s) => seats.includes(s),
+        formatRowLabel: (s) =>
+          seats.includes(s) ? s.rowLabel : "wrong identity",
+      });
+      if (
+        JSON.stringify(seats) !== original ||
+        JSON.stringify(filtered) !== JSON.stringify(all)
+      )
+        throw new Error(
+          "Rail snapshots changed legacy inputs or callback identity",
+        );
       const spaced = v.projectRowRail({ ...options, minGapPx: 4 });
       result = {
         all,

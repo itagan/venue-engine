@@ -46,7 +46,7 @@ import { buildViewerTextureBudget, mountViewerCanvas } from "./viewer-mount";
 import type { bindPointers } from "./pointers";
 import { Application, Container, Graphics } from "pixi.js";
 import type { CameraContainer } from "./camera";
-import { createViewer, VenueError } from "@itagan/venue-model/viewer";
+import { createIndexedViewer, VenueError } from "@itagan/venue-model/viewer";
 import {
   createSeatStateStore,
   type SeatVisualState,
@@ -183,7 +183,8 @@ export function createPixiViewer(
   const diagnostics: ViewerDiagnosticsState | undefined = options.diagnostics
     ? {}
     : undefined;
-  const model = createViewer(data);
+  const railSeats = new Map<string, VenueDocument["seats"][number]>();
+  const model = createIndexedViewer(data, railSeats);
   const issues = options.validate?.(data);
   if (issues?.length) throw new VenueError("CONFLICT", issues.join(", "));
   const {
@@ -216,6 +217,8 @@ export function createPixiViewer(
   );
   const { placeOwner, entityIndex, floorSeatCount } = space;
   let rail: RowRailCache | undefined;
+  // Allocate only references on the first rail request. Validation guarantees unique IDs.
+  let orderedSeats: VenueDocument["seats"] | undefined;
   let measuredPitch: WeakSet<DrawShape> | undefined;
   const stateStore = createSeatStateStore();
   const app = new Application();
@@ -634,6 +637,7 @@ export function createPixiViewer(
     model.destroy();
     stateStore.clear();
     rail = undefined;
+    orderedSeats = undefined;
     retryStyle = undefined;
     text.dispose();
     cache.destroy();
@@ -1035,7 +1039,8 @@ export function createPixiViewer(
           scale: view.scale.x,
           screenHeight: app.screen.height,
           metersPerUnit,
-          seats: data.seats,
+          seats: (orderedSeats ??= Array.from(railSeats.values())),
+          source: data.seats,
           placeOwner: allSeats ? undefined : placeOwner,
           toGlobal: (p) => view!.toGlobal(p),
         },

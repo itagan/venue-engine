@@ -50,8 +50,10 @@ function groupRows(
     range.max = Math.max(range.max, s.position.z);
     // Other entities still participate in horizontal clearance.
     if (entityId !== undefined && s.entityId !== entityId) continue;
-    if (opts.filter && !opts.filter(s)) continue;
-    const rawLabel = opts.formatRowLabel ? opts.formatRowLabel(s) : s.rowLabel;
+    if (opts.filter && !opts.filter(ctx.source?.[i] ?? s)) continue;
+    const rawLabel = opts.formatRowLabel
+      ? opts.formatRowLabel(ctx.source?.[i] ?? s)
+      : s.rowLabel;
     const label = rawLabel?.trim();
     if (!label) continue;
     let g = lastLabel === label ? lastGroup : groups.get(label);
@@ -88,6 +90,8 @@ export interface RowRailProjectionContext extends ProjectRowRailOptions {
   screenHeight: number;
   metersPerUnit: number;
   seats: readonly VenueSeat[];
+  // User callbacks receive the original seats, even when geometry uses the frozen index.
+  source?: readonly VenueSeat[];
   // No per-seat membership check when projection retained every seat.
   placeOwner?: ReadonlySet<string> | ReadonlyMap<string, unknown>;
   toGlobal: (p: { x: number; y: number }) => { x: number; y: number };
