@@ -71,6 +71,7 @@ function run(file, env, args = []) {
       LEGACY: "",
       LANDSCAPE: "",
       MIXED: "",
+      CHINESE: "",
       LETTERS: "",
       ...env,
     },
@@ -94,6 +95,15 @@ function summarize(rows) {
   assert.equal(rows.length, rounds);
   return {
     mount: median(rows.map((r) => r.mountMs)),
+    construct: median(rows.map((r) => r.constructMs)),
+    mountAfterCreate: median(rows.map((r) => r.mountMs - r.constructMs)),
+    peakCpu: median(
+      rows.map((r) =>
+        Math.max(
+          ...r.frames.filter((f) => f[0] === "recovery").map((f) => f[2]),
+        ),
+      ),
+    ),
     pitch: median(rows.map((r) => r.pitchMs)),
     first: median(rows.map((r) => r.rail[0][1])),
     pan: median(rows.flatMap((r) => r.rail.slice(14).map((x) => x[1]))),
@@ -115,6 +125,7 @@ const scenarios = values.full
       ["legacy", "100000", { LEGACY: "1" }],
       ["landscape", "100000", { LEGACY: "1", LANDSCAPE: "1" }],
       ["letters", "100000", { LETTERS: "1" }],
+      ["chinese", "100000", { CHINESE: "1" }],
       ["mixed", "100000", { MIXED: "1" }],
     ]
   : [

@@ -58,7 +58,7 @@ try {
         );
         await page.addScriptTag({ content: builds[version] });
         const result = await page.evaluate(
-          async ({ n, trace, letters, legacy, mixed }) => {
+          async ({ n, trace, letters, legacy, mixed, chinese }) => {
             const { block, toVenueDocument, createSceneViewer } = window.sdk;
             const cols = Math.ceil(Math.sqrt(n / 500));
             const blocks = Array.from({ length: Math.ceil(n / 500) }, (_, i) =>
@@ -87,10 +87,10 @@ try {
               bands: [{ id: "a", name: "A", color: "#3b82f6" }],
               areas: [{ id: "f1", name: "F1", elevation: 0, blocks }],
             });
-            if (mixed) {
+            if (mixed || chinese) {
               for (const seat of doc.seats) {
                 const label =
-                  seat.rowIndex % 2
+                  chinese || seat.rowIndex % 2
                     ? "第" + seat.rowLabel + "排"
                     : "K" + seat.rowLabel;
                 seat.rowLabel = seat.autoRow = label;
@@ -120,6 +120,7 @@ try {
                 detailLabelMinScale: 1.65,
               },
             });
+            const constructMs = performance.now() - mountStart;
             const frame = () =>
               new Promise((resolve) => requestAnimationFrame(resolve));
             try {
@@ -252,6 +253,7 @@ try {
               return {
                 renderer,
                 settles,
+                constructMs,
                 mountMs,
                 animationMs: end - started,
                 pitchMs,
@@ -275,6 +277,7 @@ try {
             letters: process.env.LETTERS === "1",
             legacy: process.env.LEGACY === "1",
             mixed: process.env.MIXED === "1",
+            chinese: process.env.CHINESE === "1",
             trace: process.env.TRACE_GL === "1",
           },
         );
@@ -313,6 +316,7 @@ try {
             letters: process.env.LETTERS === "1",
             legacy: process.env.LEGACY === "1",
             mixed: process.env.MIXED === "1",
+            chinese: process.env.CHINESE === "1",
             landscape,
             chrome: browser.version(),
             ...result,
