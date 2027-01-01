@@ -502,7 +502,7 @@ viewer.scale(targetScale / current);
 const actualScale = viewer.getViewportMetrics().scale;
 ```
 
-`focusSeat` 的 `minScale` 是下限。`viewer.scale(k)` 立即调整相机，受相机上下限约束。以 `actualScale` 核实结果，避免使用四舍五入的 `zoom` 百分比计算。相机变化后座号可能仍在分帧恢复，检查像素时应在渲染后的 `onViewportChange` 回调内读取，并核对中心命中和待绘分块。
+`focusSeat` 的 `minScale` 是下限。传入 `targetScale` 或 `maxScale` 会被忽略。开启 `diagnostics: true` 后，同一 Viewer 对这两类误参合计最多提示一次。`viewer.scale(k)` 立即调整相机，受相机上下限约束。以 `actualScale` 核实结果，避免使用四舍五入的 `zoom` 百分比计算。相机变化后座号可能仍在分帧恢复，检查像素时应在渲染后的 `onViewportChange` 回调内读取，并核对中心命中和待绘分块。
 
 ## 画布内自动排号与外部排号条
 
@@ -566,7 +566,9 @@ SDK 为世界层 `registerLayer` 的 `draw(layer, frame)` 提供 `frame.metersPe
 
 ### 紧凑模式标题清晰度
 
-紧凑模式下，尺寸不超过 160×28 世界绘制单位的内置舞台、区域和独立文字标题使用 3 倍字形纹理。超出尺寸的标题继续使用 2 倍纹理。字形纹理在绘制标题时确定，不随拖动和缩放反复切换。画布 `maxResolution`、座号和自动排号的渲染策略沿用各自配置。此调整作用于 Viewer 的详情图层。
+`profile: "compact"` 默认把画布限制在 1×。DPR 2 或 3 的设备可显式传 `maxResolution: 2`，实际分辨率受设备 DPR 限制。相同 CSS 尺寸从 1× 升到 2×，画布像素数变为四倍。可用 1 到 4 的数值设置上限。
+
+独立 `title` 在适配宽度前测量。宽不超过 160、高不超过 28 绘图单位的标题，低倍率下 compact 从 3× 起，其他模式从 2× 起。按相机倍率与实际画布分辨率的乘积分档升到 4、6、8、12×。宽超过 80 时最高 6×，超出 160×28 保留 2×。运动中复用已有分档，停稳后更新可见文字。以 80×28、12× 为例，采样区域约 32 万像素，实际纹理还会受字体和对齐影响。独立文字不计入行缓存 `rowBytes`，请另行关注同时可见的标题数量。
 
 ### 座号恢复诊断
 

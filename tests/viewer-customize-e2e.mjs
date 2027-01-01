@@ -1389,133 +1389,166 @@ try {
     }
   }
 
-  const titleDensities = await page.evaluate(async () => {
-    const { doc, createSceneViewer, waitRaf } = window.__custom;
-    const host = document.getElementById("host");
-    const labels = new Map();
-    const fillText = CanvasRenderingContext2D.prototype.fillText;
-    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
-      if (text.startsWith("Probe")) labels.set(text, this.getTransform().a);
-      return fillText.call(this, text, ...args);
-    };
-    const stage = {
-      ...doc.entities[0],
-      id: "stage-title",
-      kind: "stage",
-      name: "Probe stage",
-      position: { x: 0, y: 0, z: -1.6 },
-    };
-    const longTitle = {
-      ...stage,
-      id: "long-title",
-      name: "Probe " + "wide title ".repeat(8),
-      position: { x: 0, y: 0, z: 1.6 },
-    };
-    const rows = {
-      ...doc.entities[0],
-      appearance: { caption: "Probe section" },
-    };
-    const seat = {
-      ...doc.seats[0],
-      rowLabel: "Probe row",
-      customRowLabel: true,
-    };
-    const table = {
-      ...stage,
-      id: "table-probe",
-      name: "Probe table",
-      kind: "table",
-      position: { x: 0, y: 0, z: 0 },
-    };
-    // Same 110 x 64 block as the narrow standing-area regression, in metres.
-    const ring = (r) =>
-      [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ].map(([x, z]) => ({ x: x * 5.5 * r, y: 0, z: z * 3.2 * r }));
-    const narrow = {
-      ...table,
-      kind: "standing",
-      id: "narrow",
-      capacity: 1,
-      width: 5.5,
-      depth: 3.2,
-      name: "Probe 极窄带孔站区测试",
-      outline: ring(0.5),
-      holes: [ring(0.26)],
-    };
-    async function capture(profile, showTableLabels) {
-      labels.clear();
-      const v = createSceneViewer(
-        {
-          ...doc,
-          entities: [
-            rows,
-            stage,
-            longTitle,
-            table,
-            narrow,
-            {
-              ...narrow,
-              id: "solid",
-              holes: undefined,
-              name: "Probe 无孔站区测试文字",
-            },
-          ],
-          seats: [seat],
-          layers: undefined,
-        },
-        { profile, maxResolution: 1, theme: { showTableLabels } },
-      );
-      try {
-        await v.mount(host);
-        await waitRaf();
-        const canvas = host.querySelector("canvas");
-        // Only the holed block should omit the fitted text. The solid
-        // control retains legacy fitting regardless of platform font metrics.
-        if (!labels.delete("Probe 无孔站区测试文字 · 1"))
-          throw new Error("solid standing title missing");
-        return { labels: Object.fromEntries(labels), width: canvas.width };
-      } finally {
-        v.destroy();
-      }
+  for (const deviceScaleFactor of [1, 2, 3]) {
+    const target =
+      deviceScaleFactor === 1
+        ? page
+        : await browser.newPage({
+            viewport: { width: 300, height: 300 },
+            deviceScaleFactor,
+          });
+    if (target !== page) {
+      await target.goto(server.resolvedUrls.local[0]);
+      await target.waitForFunction(() => Boolean(window.__custom));
     }
-    try {
-      return {
-        hidden: (await capture("compact", false)).labels["Probe table"] ?? null,
-        compact: await capture("compact"),
-        balanced: await capture("balanced"),
+    const titleDensities = await target.evaluate(async () => {
+      window.__custom.viewer.destroy();
+      const { doc, createSceneViewer, waitRaf } = window.__custom;
+      const host = document.getElementById("host");
+      const labels = new Map();
+      const fillText = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+        if (text.startsWith("Probe") || text === "主舞台")
+          labels.set(text, this.getTransform().a);
+        return fillText.call(this, text, ...args);
       };
-    } finally {
-      CanvasRenderingContext2D.prototype.fillText = fillText;
-    }
-  });
-  assert.deepEqual(titleDensities, {
-    hidden: null,
-    compact: {
-      labels: {
-        "Probe stage": 3,
-        "Probe table": 3,
-        "Probe section": 3,
-        "Probe row": 4,
-        ["Probe " + "wide title ".repeat(8)]: 2,
+      const stage = {
+        ...doc.entities[0],
+        id: "stage-title",
+        kind: "stage",
+        name: "Probe stage",
+        position: { x: 0, y: 0, z: -1.6 },
+      };
+      const longTitle = {
+        ...stage,
+        id: "long-title",
+        name: "Probe " + "wide title ".repeat(8),
+        position: { x: 0, y: 0, z: 1.6 },
+      };
+      const rows = {
+        ...doc.entities[0],
+        appearance: { caption: "Probe section" },
+      };
+      const seat = {
+        ...doc.seats[0],
+        rowLabel: "Probe row",
+        customRowLabel: true,
+      };
+      const table = {
+        ...stage,
+        id: "table-probe",
+        name: "主舞台",
+        rotation: 17,
+        kind: "table",
+        position: { x: 0, y: 0, z: 0 },
+      };
+      // Same 110 x 64 block as the narrow standing-area regression, in metres.
+      const ring = (r) =>
+        [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ].map(([x, z]) => ({ x: x * 5.5 * r, y: 0, z: z * 3.2 * r }));
+      const narrow = {
+        ...table,
+        kind: "standing",
+        id: "narrow",
+        capacity: 1,
+        width: 5.5,
+        depth: 3.2,
+        name: "Probe 极窄带孔站区测试",
+        outline: ring(0.5),
+        holes: [ring(0.26)],
+      };
+      async function capture(profile, showTableLabels, zoom = false, cap) {
+        labels.clear();
+        const v = createSceneViewer(
+          {
+            ...doc,
+            entities: [
+              rows,
+              stage,
+              longTitle,
+              table,
+              narrow,
+              {
+                ...narrow,
+                id: "solid",
+                holes: undefined,
+                name: "Probe 无孔站区测试文字",
+              },
+            ],
+            seats: [seat],
+            layers: undefined,
+          },
+          {
+            profile,
+            maxResolution: profile === "compact" ? cap : 1,
+            theme: { showTableLabels },
+          },
+        );
+        try {
+          await v.mount(host);
+          await waitRaf();
+          if (zoom) {
+            v.focusSeat(seat.id, { minScale: 8, durationMs: 0 });
+            for (let i = 0; i < 6; i++) await waitRaf();
+            const high = labels.get("主舞台");
+            v.fit({ padding: 12, durationMs: 0 });
+            for (let i = 0; i < 6; i++) await waitRaf();
+            return [high, labels.get("主舞台")];
+          }
+          const canvas = host.querySelector("canvas");
+          // Only the holed block should omit the fitted text. The solid
+          // control retains legacy fitting regardless of platform font metrics.
+          if (!labels.delete("Probe 无孔站区测试文字 · 1"))
+            throw new Error("solid standing title missing");
+          return { labels: Object.fromEntries(labels), width: canvas.width };
+        } finally {
+          v.destroy();
+        }
+      }
+      try {
+        return {
+          capped: (await capture("compact", true, false, 2)).width,
+          zoom: await capture("compact", true, true),
+          hidden: (await capture("compact", false)).labels["主舞台"] ?? null,
+          compact: await capture("compact"),
+          balanced: await capture("balanced"),
+        };
+      } finally {
+        CanvasRenderingContext2D.prototype.fillText = fillText;
+      }
+    });
+    assert.deepEqual(titleDensities, {
+      capped: 300 * Math.min(2, deviceScaleFactor),
+      zoom: [8, 3],
+      hidden: null,
+      compact: {
+        labels: {
+          "Probe stage": 3,
+          主舞台: 3,
+          "Probe section": 3,
+          "Probe row": 4,
+          ["Probe " + "wide title ".repeat(8)]: 2,
+        },
+        width: 300,
       },
-      width: 300,
-    },
-    balanced: {
-      labels: {
-        "Probe stage": 2,
-        "Probe table": 2,
-        "Probe section": 3,
-        "Probe row": 4,
-        ["Probe " + "wide title ".repeat(8)]: 2,
+      balanced: {
+        labels: {
+          "Probe stage": 2,
+          主舞台: 2,
+          "Probe section": 3,
+          "Probe row": 4,
+          ["Probe " + "wide title ".repeat(8)]: 2,
+        },
+        width: 300,
       },
-      width: 300,
-    },
-  });
+    });
 
+    if (target !== page) await target.close();
+  }
   // The editor accepts ViewerLodOptions too. Exercise the real editor path,
   // not just the read-only viewer with a similar options type.
   for (const showRowLabels of [true, false]) {

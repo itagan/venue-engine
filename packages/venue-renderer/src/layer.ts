@@ -419,6 +419,7 @@ export function createLayer(
             compact,
             format,
             density,
+            paletteMap,
           );
         if (!reuse) {
           if (prioritize) layer.addChild(node);
