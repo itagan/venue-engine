@@ -186,11 +186,11 @@ export function createPixiViewer(
   const model = createViewer(data);
   const issues = options.validate?.(data);
   if (issues?.length) throw new VenueError("CONFLICT", issues.join(", "));
-  const { floors, scale: metersPerUnit } = projectDocument(
-    data,
-    options.entityRegistry,
-    options.lod?.showRowLabels,
-  );
+  const {
+    floors,
+    scale: metersPerUnit,
+    allSeats,
+  } = projectDocument(data, options.entityRegistry, options.lod?.showRowLabels);
   const chunkPaintBudgetMs = paintBudget(
     options.lod?.chunkPaintBudgetMs ?? (dense ? 2 : 4),
   );
@@ -1035,7 +1035,7 @@ export function createPixiViewer(
           screenHeight: app.screen.height,
           metersPerUnit,
           seats: data.seats,
-          placeOwner,
+          placeOwner: allSeats ? undefined : placeOwner,
           toGlobal: (p) => view!.toGlobal(p),
         },
         opts,

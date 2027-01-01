@@ -156,3 +156,58 @@ it("keeps neighbouring blocks as obstacles without using their seats as anchors"
       recommendedSide: "right",
     });
 });
+
+it("preserves input order and rejects both neighbors of a duplicate column", () => {
+  const other = (i: number) => seat(i, i * 2, 1, { rowIndex: 1 });
+  const seats = [
+    seat(0, 0),
+    other(2),
+    seat(1, 3),
+    other(0),
+    seat(3, 7),
+    seat(1, 5),
+    other(1),
+    seat(2, 6),
+    seat(4, 9, 0, { aisleBefore: true }),
+  ];
+  const before = seats.slice();
+  expect(getSeatPitchStats({ seats })).toEqual({
+    min: 1,
+    median: 2,
+    sampleCount: 3,
+  });
+  expect(seats).toEqual(before);
+});
+
+it("keeps filtered seat visibility and tie order on the all-projected fast path", () => {
+  const seats = [
+    seat(0, 4, 8),
+    seat(1, 6, 8),
+    seat(2, 9, 9, { entityId: "e2", rowLabel: "A" }),
+  ];
+  const ctx: RowRailProjectionContext = {
+    floor: "f",
+    screenWidth: 100,
+    screenHeight: 100,
+    scale: 1,
+    metersPerUnit: 1,
+    seats,
+    toGlobal: (p) => p,
+    anchor: { screenX: 5 },
+    cache: {},
+  };
+  const result = projectViewerRowRail(ctx);
+  expect(result[0]).toMatchObject({
+    screenX: 4,
+    seatCount: 3,
+    entityIds: ["e", "e2"],
+  });
+  expect(projectViewerRowRail(ctx)).toEqual(result);
+  expect(
+    projectViewerRowRail({
+      ...ctx,
+      cache: undefined,
+      placeOwner: new Set(["1"]),
+    })[0],
+  ).toMatchObject({ screenX: 6, seatCount: 1 });
+});

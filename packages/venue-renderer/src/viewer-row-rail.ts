@@ -29,6 +29,7 @@ function groupRows(
   const { entityId } = opts;
   const groups = new Map<string, Group>();
 
+  let lastLabel: string | undefined, lastGroup: Group | undefined;
   let firstEntity: string | undefined;
   let multipleEntities = false;
   // Compact ranges preserve input order, including equal-distance anchors.
@@ -36,7 +37,8 @@ function groupRows(
   let range: (typeof ranges)[number] | undefined;
   for (let i = 0; i < ctx.seats.length; i++) {
     const s = ctx.seats[i];
-    if (s.floorId !== floor || !ctx.placeOwner.has(s.id)) continue;
+    if (s.floorId !== floor || (ctx.placeOwner && !ctx.placeOwner.has(s.id)))
+      continue;
     firstEntity ??= s.entityId;
     multipleEntities ||= firstEntity !== s.entityId;
     if (!range || range.end !== i || i - range.start === 64) {
@@ -52,7 +54,7 @@ function groupRows(
     const rawLabel = opts.formatRowLabel ? opts.formatRowLabel(s) : s.rowLabel;
     const label = rawLabel?.trim();
     if (!label) continue;
-    let g = groups.get(label);
+    let g = lastLabel === label ? lastGroup : groups.get(label);
     if (!g) {
       g = {
         sumX: 0,
@@ -64,6 +66,8 @@ function groupRows(
       };
       groups.set(label, g);
     }
+    lastLabel = label;
+    lastGroup = g;
     g.sumX += s.position.x;
     g.sumZ += s.position.z;
     if (s.position.x < g.minX) g.minX = s.position.x;
@@ -84,7 +88,8 @@ export interface RowRailProjectionContext extends ProjectRowRailOptions {
   screenHeight: number;
   metersPerUnit: number;
   seats: readonly VenueSeat[];
-  placeOwner: ReadonlySet<string> | ReadonlyMap<string, unknown>;
+  // No per-seat membership check when projection retained every seat.
+  placeOwner?: ReadonlySet<string> | ReadonlyMap<string, unknown>;
   toGlobal: (p: { x: number; y: number }) => { x: number; y: number };
 }
 

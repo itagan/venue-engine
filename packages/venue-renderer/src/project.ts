@@ -88,9 +88,13 @@ export function projectDocument(
   let previous: DrawShape | undefined,
     cos = 1,
     sin = 0;
+  let allSeats = true;
   for (const s of doc.seats) {
     const shape = entities.get(s.entityId);
-    if (!shape) continue;
+    if (!shape) {
+      allSeats = false;
+      continue;
+    }
     const { b } = shape;
     if (previous !== shape) {
       previous = shape;
@@ -125,7 +129,7 @@ export function projectDocument(
   }
   for (const shape of entities.values())
     Object.assign(shape, shapeBounds(shape.b, shape.list));
-  return { floors, scale };
+  return { floors, scale, allSeats };
 }
 
 export function validateRegistration(

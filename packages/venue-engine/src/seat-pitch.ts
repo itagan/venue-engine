@@ -8,13 +8,17 @@ export interface SeatPitchStats {
   sampleCount: number;
 }
 
-/** Compute on demand, without sorting or retaining the input seats. */
+/** Compute on demand, without mutating the document or retaining an index. */
 export function getSeatPitchStats(
   document: Pick<VenueDocument, "seats">,
   options: { floorId?: string; entityId?: string } = {},
 ): SeatPitchStats | undefined {
-  type Row = Map<number, VenueSeat | null>;
+  // Most documents store whole rows in column order. Only sort a private
+  // row when a column goes backwards; never reorder the source document.
+  type Row = { seats: VenueSeat[]; unordered: boolean };
   const entities = new Map<string, Map<string | number, Row>>();
+  let previous: VenueSeat | undefined;
+  let row: Row | undefined;
   for (const seat of document.seats) {
     const { columnIndex: col, floorId, entityId } = seat;
     if (
@@ -24,30 +28,54 @@ export function getSeatPitchStats(
       (options.entityId !== undefined && entityId !== options.entityId)
     )
       continue;
-    // Entity IDs are unique across a VenueDocument. Rows may arrive out of order.
-    let rows = entities.get(entityId);
-    if (!rows) entities.set(entityId, (rows = new Map()));
     const key = seat.rowIndex ?? seat.autoRow ?? seat.rowLabel;
-    let row = rows.get(key);
-    if (!row) rows.set(key, (row = new Map()));
-    row.set(col, row.has(col) ? null : seat);
+    if (
+      !row ||
+      !previous ||
+      previous.entityId !== entityId ||
+      (previous.rowIndex ?? previous.autoRow ?? previous.rowLabel) !== key
+    ) {
+      let rows = entities.get(entityId);
+      if (!rows) entities.set(entityId, (rows = new Map()));
+      row = rows.get(key);
+      if (!row) rows.set(key, (row = { seats: [], unordered: false }));
+    }
+    const list = row.seats;
+    if (list.length && list[list.length - 1].columnIndex! > col)
+      row.unordered = true;
+    list.push(seat);
+    previous = seat;
   }
   const samples: number[] = [];
+  let uniform = true;
   for (const rows of entities.values())
-    for (const row of rows.values())
-      for (const [col, seat] of row) {
-        const left = row.get(col - 1);
-        if (!seat || seat.aisleBefore || !left || left.floorId !== seat.floorId)
+    for (const { seats, unordered } of rows.values()) {
+      if (unordered) seats.sort((a, b) => a.columnIndex! - b.columnIndex!);
+      for (let i = 1; i < seats.length; i++) {
+        const left = seats[i - 1],
+          seat = seats[i];
+        // A duplicate column invalidates the intervals on both sides.
+        if (
+          seat.columnIndex! - left.columnIndex! !== 1 ||
+          seats[i - 2]?.columnIndex === left.columnIndex ||
+          seats[i + 1]?.columnIndex === seat.columnIndex ||
+          seat.aisleBefore ||
+          left.floorId !== seat.floorId
+        )
           continue;
         const d = Math.hypot(
           left.position.x - seat.position.x,
           left.position.z - seat.position.z,
         );
-        if (d > 0 && Number.isFinite(d)) samples.push(d);
+        if (d > 0 && Number.isFinite(d)) {
+          if (samples.length && d !== samples[0]) uniform = false;
+          samples.push(d);
+        }
       }
+    }
   const n = samples.length;
   if (!n) return;
-  samples.sort((a, b) => a - b);
+  if (!uniform) samples.sort((a, b) => a - b);
   const k = n >> 1;
   return {
     min: samples[0],

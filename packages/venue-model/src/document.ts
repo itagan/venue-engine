@@ -90,7 +90,8 @@ function projectBlock(
   styles: ReadonlySet<string>,
 ): { entity: VenueEntity; seats: VenueSeat[] } {
   const position = (p: { x: number; y: number }, height: number) => {
-    const point = { x: p.x * scale, y: a.elevation + height, z: p.y * scale };
+    // Keep the ground-plane axes together on every projected point.
+    const point = { x: p.x * scale, z: p.y * scale, y: a.elevation + height };
     if (
       !Number.isFinite(point.x) ||
       !Number.isFinite(point.y) ||
