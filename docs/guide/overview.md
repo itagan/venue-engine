@@ -29,6 +29,8 @@ Venue Engine 是面向数字场馆的开源 TypeScript 空间引擎。它提供�
 
 [演出选座接入案例](./show) · [高性能调优](./performance)
 
+参考应用： [Easy Events 开源仓库](https://github.com/itagan/easy-events) · [PC 在线设计器](https://itagan.github.io/easy-events/) · [H5 在线选座](https://itagan.github.io/easy-events/h5/)。线上为纯前端 Mock 演示。
+
 ### 会务与会议会场
 
 - 根据会议空间和使用需求搭建剧院式、课桌式、圆桌、混合式布局。

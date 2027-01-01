@@ -12,6 +12,16 @@ SDK 提供带 TypeScript 声明的 ESM 包。只做几何计算、排座或查�
 
 **当前版本 0.48.0** · [官网 / 在线文档](https://itagan.github.io/venue-engine/) · [English](https://itagan.github.io/venue-engine/en/) · [Playground](https://itagan.github.io/venue-engine/playground/) · [API 参考](docs/guide/api.md) · [更新记录](CHANGELOG.md) · [升级与回退](docs/guide/migration.md)
 
+## 开源参考应用：Easy Events
+
+Easy Events 是基于 Venue Engine 的开源座位设计与选座参考应用，包含 PC 设计器和 H5 观众端。
+
+- [GitHub 开源仓库](https://github.com/itagan/easy-events)
+- [PC 座位设计器（GitHub Pages）](https://itagan.github.io/easy-events/)
+- [H5 观众选座（GitHub Pages）](https://itagan.github.io/easy-events/h5/)
+
+在线部署为纯前端 Mock 演示，数据保存在本地，不提供真实后端或跨设备数据同步。生产业务仍需宿主自行实现与校验。
+
 ## 选择安装方式
 
 推荐使用 Node.js 22。按需要安装下列组合。排座包和三维包都要求主包版本完全匹配，升级时请一次更新项目用到的所有 SDK 包。

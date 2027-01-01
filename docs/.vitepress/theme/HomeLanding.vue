@@ -141,11 +141,11 @@ const links = computed(() => [
       <div class="ve-case-art" aria-hidden="true"><svg viewBox="0 0 380 200" fill="none"><rect x="18" y="16" width="252" height="166" rx="10" fill="#fff" stroke="#b0c8bd"/><path d="M18 40h252M63 40v142" stroke="#d9e7df"/><rect x="32" y="51" width="17" height="4" rx="2" fill="#75a797"/><rect x="32" y="62" width="17" height="4" rx="2" fill="#d4e2d9"/><rect x="32" y="73" width="17" height="4" rx="2" fill="#d4e2d9"/><path d="M104 62h110" stroke="#315a5b" stroke-width="8" stroke-linecap="round"/><g fill="#67a891"><circle v-for="i in 88" :key="i" :cx="85+(i-1)%11*14" :cy="81+Math.floor((i-1)/11)*11" r="3.6" :opacity="i%11==5?.25:.85"/></g><rect x="280" y="38" width="81" height="147" rx="12" fill="#fff" stroke="#b0c8bd"/><rect x="309" y="46" width="22" height="4" rx="2" fill="#315a5b"/><path d="M294 67h53" stroke="#315a5b" stroke-width="5" stroke-linecap="round"/><g fill="#67a891"><rect v-for="i in 48" :key="i" :x="291+(i-1)%6*10" :y="77+Math.floor((i-1)/6)*9" width="6" height="6" rx="2" :opacity="i%9===0?.25:.85"/></g><rect x="291" y="157" width="59" height="14" rx="4" fill="#347f70"/></svg><span>{{ t("PC 编辑 · 移动端选座（示意）", "PC editor · Mobile selection (illustration)") }}</span></div>
       <div class="ve-case-copy">
         <h2 id="ve-case-title">Easy Events</h2>
-        <p>{{ t("开源参考应用，将场馆编辑与移动端选座串成一条完整体验。在线演示使用模拟数据，适合了解真实接入方式。", "An open-source reference application connecting venue editing and mobile seat selection. Its online demo uses mock data to demonstrate integration patterns.") }}</p>
+        <p>{{ t("开源参考应用，将场馆编辑与移动端选座串成一条完整体验。PC 与 H5 在线演示运行在纯前端 Mock 模式，适合了解 SDK 的真实接入方式。", "An open-source reference application connecting venue editing and mobile seat selection. Its deployed PC and mobile demos use frontend mock data to demonstrate integration patterns.") }}</p>
         <div class="ve-case-links">
-          <a class="ve-secondary" href="https://itagan.github.io/easy-events/" target="_blank" rel="noopener">{{ t("PC 编辑器", "PC editor") }}</a>
-          <a class="ve-secondary" href="https://itagan.github.io/easy-events/h5/" target="_blank" rel="noopener">{{ t("H5 选座", "Mobile seat selection") }}</a>
-          <a class="ve-text-link" href="https://github.com/itagan/easy-events">{{ t("源码", "Source") }} <span aria-hidden="true">→</span></a>
+          <a href="https://github.com/itagan/easy-events" target="_blank" rel="noopener"><div><strong>{{ t("GitHub 开源仓库", "GitHub repository") }}</strong><span>https://github.com/itagan/easy-events</span></div><span aria-hidden="true">↗</span></a>
+          <a href="https://itagan.github.io/easy-events/" target="_blank" rel="noopener"><div><strong>{{ t("PC 座位设计器 · 在线部署", "PC editor · Live demo") }}</strong><span>https://itagan.github.io/easy-events/</span></div><span aria-hidden="true">↗</span></a>
+          <a href="https://itagan.github.io/easy-events/h5/" target="_blank" rel="noopener"><div><strong>{{ t("H5 观众选座 · 在线部署", "Mobile seat selection · Live demo") }}</strong><span>https://itagan.github.io/easy-events/h5/</span></div><span aria-hidden="true">↗</span></a>
         </div>
       </div>
     </section>

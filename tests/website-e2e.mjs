@@ -45,6 +45,21 @@ try {
   await ready();
   assert.match(await page.locator(".ve-live-meta").textContent(), /1,000|1000/);
   assert.equal(await page.locator(".ve-module").count(), 6);
+  const referenceLinks = await page
+    .locator(".ve-case-links a")
+    .evaluateAll((nodes) =>
+      nodes.map((a) => ({ href: a.href, text: a.textContent })),
+    );
+  assert.deepEqual(
+    referenceLinks.map((a) => a.href),
+    [
+      "https://github.com/itagan/easy-events",
+      "https://itagan.github.io/easy-events/",
+      "https://itagan.github.io/easy-events/h5/",
+    ],
+  );
+  for (const link of referenceLinks) assert.ok(link.text.includes(link.href));
+
   assert.ok(
     (await page.locator(".ve-version").textContent()).includes(version),
   );

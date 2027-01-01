@@ -8,6 +8,16 @@
 - 使用 `createVisualFeed` 按场次 `scope` 接收全量状态，断档恢复见下文
 - 使用 `contiguousRun` 在过滤后的候选中查找连续席位
 
+## 开源参考应用：Easy Events
+
+Easy Events 是基于 Venue Engine 的开源座位设计与选座参考应用，包含 PC 设计器和 H5 观众端。
+
+- [GitHub 开源仓库](https://github.com/itagan/easy-events)
+- [PC 座位设计器（GitHub Pages）](https://itagan.github.io/easy-events/)
+- [H5 观众选座（GitHub Pages）](https://itagan.github.io/easy-events/h5/)
+
+在线部署为纯前端 Mock 演示，数据保存在本地，不提供真实后端或跨设备数据同步。生产业务仍需宿主自行实现与校验。
+
 ## 可运行完整示例（`examples/docs/show.ts`）
 
 <<< ../../examples/docs/show.ts

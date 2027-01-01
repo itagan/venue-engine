@@ -122,7 +122,12 @@
 }
 @media (prefers-reduced-motion: reduce) { .ve-home .ve-primary,.ve-home .ve-secondary,.ve-home .ve-module { transition: none; }.ve-home .ve-primary:hover,.ve-home .ve-secondary:hover,.ve-home .ve-module:hover { transform: none; } }
 
-.ve-case-links { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.ve-case-links { display: grid; border-top: 1px solid var(--ve-rule); }
+.ve-case-links a { padding: 10px 4px; display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--ve-ink); border-bottom: 1px solid var(--ve-rule); }
+.ve-case-links a:hover { background: var(--ve-paper); }
+.ve-case-links a strong { display: block; font-weight: 650; font-size: 14px; }
+.ve-case-links a div > span { color: var(--ve-accent); display: block; font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+.ve-case-links a > span { color: var(--ve-accent); flex: 0 0 auto; }
 
 .ve-scene-switch { display: flex; align-items: center; gap: 5px; padding: 0 18px 13px; }
 .ve-scene-switch button { border: 1px solid var(--ve-rule); border-radius: 6px; font-size: 12px; padding: 5px 10px; color: var(--ve-sub); }
