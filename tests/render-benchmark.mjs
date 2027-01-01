@@ -58,7 +58,7 @@ try {
         );
         await page.addScriptTag({ content: builds[version] });
         const result = await page.evaluate(
-          async ({ n, trace, letters, legacy }) => {
+          async ({ n, trace, letters, legacy, mixed }) => {
             const { block, toVenueDocument, createSceneViewer } = window.sdk;
             const cols = Math.ceil(Math.sqrt(n / 500));
             const blocks = Array.from({ length: Math.ceil(n / 500) }, (_, i) =>
@@ -87,6 +87,15 @@ try {
               bands: [{ id: "a", name: "A", color: "#3b82f6" }],
               areas: [{ id: "f1", name: "F1", elevation: 0, blocks }],
             });
+            if (mixed) {
+              for (const seat of doc.seats) {
+                const label =
+                  seat.rowIndex % 2
+                    ? "第" + seat.rowLabel + "排"
+                    : "K" + seat.rowLabel;
+                seat.rowLabel = seat.autoRow = label;
+              }
+            }
             // Also test the previous wire order instead of measuring generated plans alone.
             if (legacy) {
               doc = JSON.parse(
@@ -95,6 +104,7 @@ try {
                 ),
               );
             }
+
             const t = performance.now();
             const stats = window.sdk.getSeatPitchStats(doc);
             const pitchMs = performance.now() - t;
@@ -104,6 +114,7 @@ try {
               maxResolution: 2,
               diagnostics: true,
               lod: {
+                showRowLabels: true,
                 seatLabelPolicy: "settle",
                 deferDetailDuringTransition: true,
                 detailLabelMinScale: 1.65,
@@ -158,12 +169,15 @@ try {
                   };
                 }
               }
+              let settles = 0;
               const stop = viewer.onSettle(() => {
                 if (
                   end !== undefined &&
                   !viewer.getRenderDiagnostics().pendingChunks
-                )
+                ) {
+                  settles++;
                   settle ??= performance.now() - end;
+                }
               });
               const started = performance.now();
               viewer.focusSeat(doc.seats[Math.floor(doc.seats.length / 2)].id, {
@@ -237,6 +251,7 @@ try {
                 distribution[Math.ceil(q * distribution.length) - 1];
               return {
                 renderer,
+                settles,
                 mountMs,
                 animationMs: end - started,
                 pitchMs,
@@ -259,6 +274,7 @@ try {
             n,
             letters: process.env.LETTERS === "1",
             legacy: process.env.LEGACY === "1",
+            mixed: process.env.MIXED === "1",
             trace: process.env.TRACE_GL === "1",
           },
         );
@@ -277,6 +293,17 @@ try {
               settle: result.settle,
             }),
         );
+        assert.ok(
+          result.rail.length === 24 &&
+            result.rail[0][2] > 0 &&
+            result.rail.slice(0, 12).every((r) => r[2] === result.rail[0][2]),
+          "Empty or unstable fixed rail",
+        );
+        assert.equal(
+          result.settles,
+          1,
+          "Expected exactly one completed recovery",
+        );
         assert.ok(result.frames.every((f) => f[6] <= 12 * 1024 * 1024));
         console.log(
           JSON.stringify({
@@ -285,6 +312,7 @@ try {
             version,
             letters: process.env.LETTERS === "1",
             legacy: process.env.LEGACY === "1",
+            mixed: process.env.MIXED === "1",
             landscape,
             chrome: browser.version(),
             ...result,

@@ -1,0 +1,188 @@
+{
+  "features": [
+    {
+      "id": "z",
+      "floorId": "f",
+      "role": "zone",
+      "name": "区",
+      "outline": [
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 3
+        }
+      ],
+      "position": {
+        "x": 2,
+        "y": 0,
+        "z": 1.5
+      },
+      "width": 4,
+      "depth": 3,
+      "rotation": 0,
+      "locked": true,
+      "showLabel": false,
+      "style": {
+        "fillAlpha": 0,
+        "dashed": false
+      }
+    }
+  ],
+  "schemaVersion": 1,
+  "id": "fixture",
+  "name": "Fixture",
+  "coordinates": {
+    "unit": "m",
+    "up": "Y",
+    "plane": "XZ",
+    "rotation": "clockwise-degrees"
+  },
+  "presentation": {
+    "metersPerUnit": 0.05,
+    "palette": [
+      {
+        "id": "a",
+        "color": "#334455"
+      }
+    ]
+  },
+  "floors": [
+    {
+      "id": "f",
+      "name": "F",
+      "elevation": 3
+    }
+  ],
+  "entities": [
+    {
+      "id": "b",
+      "floorId": "f",
+      "kind": "rows",
+      "name": "A",
+      "position": {
+        "x": 5,
+        "y": 3,
+        "z": 6
+      },
+      "rotation": 12,
+      "width": 3.0500000000000003,
+      "depth": 1.1500000000000001,
+      "height": 0,
+      "rowSpacing": 1.1,
+      "styleId": "a",
+      "appearance": {
+        "color": "#193c40",
+        "fan": false,
+        "stadium": false,
+        "joined": false
+      },
+      "parametric": {
+        "generator": "rows",
+        "version": 2,
+        "params": {
+          "w": 8,
+          "h": 2.7,
+          "gap": 0.9500000000000001,
+          "step": 1.1,
+          "curve": 0,
+          "rise": 0,
+          "rows": 1,
+          "cols": 3,
+          "extra": 0,
+          "start": 1,
+          "first": 1,
+          "letters": false,
+          "reverse": false,
+          "numbering": "continuous",
+          "aisles": "",
+          "fanAngle": 90
+        }
+      }
+    }
+  ],
+  "seats": [
+    {
+      "rowIndex": 0,
+      "localX": -0.9500000000000001,
+      "id": "fixture/0-0",
+      "entityId": "b",
+      "floorId": "f",
+      "position": {
+        "x": 4.070759779302885,
+        "y": 3,
+        "z": 5.802483893723129
+      },
+      "rotation": 12,
+      "rowLabel": "1",
+      "seatLabel": "1",
+      "accessible": false,
+      "companion": false,
+      "aisleBefore": false,
+      "styleId": "a",
+      "autoRow": "1",
+      "customRowLabel": false,
+      "columnIndex": 0,
+      "hasNote": false,
+      "disabled": true,
+      "tags": [
+        "tag"
+      ]
+    },
+    {
+      "rowIndex": 0,
+      "localX": 0,
+      "id": "fixture/0-1",
+      "entityId": "b",
+      "floorId": "f",
+      "position": {
+        "x": 5,
+        "y": 3,
+        "z": 6
+      },
+      "rotation": 12,
+      "rowLabel": "1",
+      "seatLabel": "2",
+      "accessible": false,
+      "companion": false,
+      "aisleBefore": false,
+      "styleId": "a",
+      "autoRow": "1",
+      "customRowLabel": false,
+      "columnIndex": 1,
+      "hasNote": false
+    },
+    {
+      "rowIndex": 0,
+      "localX": 0.9500000000000001,
+      "id": "fixture/0-2",
+      "entityId": "b",
+      "floorId": "f",
+      "position": {
+        "x": 5.929240220697116,
+        "y": 3,
+        "z": 6.197516106276872
+      },
+      "rotation": 12,
+      "rowLabel": "1",
+      "seatLabel": "3",
+      "accessible": false,
+      "companion": false,
+      "aisleBefore": false,
+      "styleId": "a",
+      "autoRow": "1",
+      "customRowLabel": false,
+      "columnIndex": 2,
+      "hasNote": false
+    }
+  ]
+}

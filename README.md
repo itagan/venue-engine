@@ -126,6 +126,7 @@ npm run verify
 | `npm run build`、`npm run typecheck` | 构建三个包，检查源码和测试类型 |
 | `npm run test:unit`、`npm run test:vitest` | 运行 Node 与 Vitest 测试 |
 | `npm run test:pack`、`npm run test:viewer-e2e` | 验证离线安装、导出与浏览器交互 |
+| `npm run verify:scenarios` | 构建并运行 SDK 独立浏览器场景。跨版本对照与联调范围见 [SDK 自验与宿主验收](CONTRIBUTING.md#sdk-自验与宿主验收) |
 | `npm run test:budgets -- --details` | 查看各入口的体积、依赖和预算余量 |
 | `npm run device:lan` | 在同一局域网的手机上打开性能测试页 |
 | `npm run docs:sync`、`npm run docs:check` | 更新 API 参考，构建文档并验证示例 |

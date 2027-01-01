@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+  copyFileSync,
   realpathSync,
   readFileSync,
   mkdtempSync,
@@ -236,18 +237,9 @@ try {
     ...extensions,
   ]);
   run("npm", ["ls", "--all"]);
-  run(process.execPath, [
-    "--input-type=module",
-    "-e",
-    `
-    import assert from "node:assert/strict";
-    import { createRoundTable, solveAllocation } from "@itagan/venue-seating";
-    import { createThreeVenue } from "@itagan/venue-three";
-    assert.equal(createRoundTable({name:"A"}).block.kind, "table");
-    assert.equal(typeof solveAllocation, "function");
-    assert.equal(typeof createThreeVenue, "function");
-  `,
-  ]);
+  for (const file of ["consumer.mjs", "venue-0.48.json"])
+    copyFileSync(resolve("tests/fixtures", file), join(cwd, file));
+  run(process.execPath, ["consumer.mjs"]);
   symlinkSync(resolve("node_modules/@types"), join(cwd, "node_modules/@types"));
   // Simulate a browser host providing the single optional peerDependency (pixi.js).
   symlinkSync(

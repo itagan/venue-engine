@@ -45,3 +45,37 @@ npm run test:viewer-e2e   # 涉及渲染或交互时
 - `node tests/render-benchmark.mjs` 采样 500 至 10 万席，设置 `VENUE_PROJECT` 可改测其他工作树。用 `SIZES=60000,100000`、`ROUNDS=3` 选择样本，`LANDSCAPE=1` 改测横屏，`SWIFT=1` 切换软件渲染。以实际 renderer 为准。
 - `frames` 依次记录阶段、rAF 间隔、CPU 帧与详情毫秒、重绘席数、待绘块、行纹理字节、座号状态、详情模式、行纹理写入次数和像素、矢量块数。`TRACE_GL=1` 另附 WebGL 调用次数与提交耗时，会干扰计时。排号固定和平移各 12 次，首调单列，各剔除前两次后统计。用 `CENTER_ONLY=1 CENTER_GRID=1 CENTER_THRESHOLD=1 CENTER_SEATS=100000 node tests/viewer-transition.mjs` 独立核对像素。
 - `VENUE_PROJECT=../baseline node tests/three-benchmark.mjs` 交替对比两个工作树的 2000 席场景。每次更新 500 席，依次记录操作、同步耗时、到 onRender 的毫秒数、几何体、纹理和程序数量。可加 `SWIFT=1`，比较时保持 Three 版本及设备一致。
+
+## SDK 自验与宿主验收
+
+小步迭代优先在 SDK 内复现和回归。打一个 RC 不自动触发一次宿主升级。发起联调时列明影响范围、SDK 已覆盖的检查和仍需宿主确认的问题。
+
+| 变更 | SDK 侧验证 | 宿主侧动作 |
+| --- | --- | --- |
+| 内部重构、缓存、分块、体积优化、兼容修复 | 受影响的单测和 `npm run verify`，渲染改动补浏览器测试 | 自验通过且对外行为不变时无需接入 |
+| 影响挂载、排号、文字、恢复性能 | SDK 场景对照，保存原始样本，异常先在 SDK 复测 | 仅当问题依赖真实页面、数据或设备时，针对该场景复验 |
+| 文档格式、默认行为、公开契约、peer 变化 | 历史样本、声明快照、离线消费者及迁移说明 | 仅联系实际使用该契约的宿主 |
+| 宿主特有缺陷、真实持久化、真机输入和 GPU | 提取最小通用复现，回填测试 | 原反馈方补 SDK 无法覆盖的部分 |
+| 阶段定版 | `npm run verify:release`，归档版本和证据 | 按风险集中验收一次。后续 RC 只复查变化与未通过项 |
+
+历史回归样本使用匿名合成数据。`tests/fixtures/venue-0.48.json` 来自 0.48.0 旋转排座和多边形参考区，含禁用席、标签、零透明度与显式 false。保留旧样本，避免用当前版本重新生成后掩盖迁移缺陷。测试从临时目录实际安装的三个 tarball 导入公开 API，执行迁移、座距、求解、定位、外观更新和销毁。
+
+### 浏览器场景命令
+
+```bash
+# 从源码构建并进行短测
+npm run verify:scenarios
+
+# 使用已构建的当前工作树和独立基线，交替采样
+npm run test:scenarios -- --full --baseline ../sdk-baseline --rounds 5 --out test-results/comparison
+
+# 只复测具体场景，用新的目录保留原始结果
+npm run test:scenarios -- --full --only numeric-100000,letters-100000 --baseline ../sdk-baseline --rounds 7 --out test-results/recheck
+```
+
+基线选用最近稳定版或已验收提交，在独立 SDK 工作树执行 `npm ci` 和 `npm run build`。两个工作树均需包含 getSeatPitchStats 及渲染诊断接口。使用本机 Chrome，避免并行构建或 GPU 任务。可设置 `SWIFT=1` 单独测软件渲染。
+
+- CI 已通过 `verify:release` 串行执行 2 千席数字排号、1 万席横屏旧 JSON 混合排号。完整模式测 2 千、6 万和 10 万席，并在 10 万席增加旧图竖横屏、字母和中文混排。默认短测 1 轮，完整模式 5 轮。
+- 默认输出到 `test-results/acceptance/`。每次覆盖同名报告，保留历史时指定独立 `--out`。查看 `summary.json`、原始帧 `samples.jsonl` 和按需组合 `entries.json`。版本和指标按基线、当前排列，单版本只有当前。耗时单位 ms，longFrames 为超过 50 ms 的总次数。
+- 核对实际 1.75×、真实动画完成后的可见性和唯一停稳通知、排号非空与固定复用、行纹理预算。跨版额外对照座距与排号数量。断言失败时命令返回非零，未完成的报告不能作为通过证据。
+- 至少 3 轮跨版样本才评估性能趋势。中位数同时增加超过 10% 和绝对差值时标为 review。挂载、首次排号、平移、停稳、帧间隔 P95、恢复期详情 CPU 峰值分别采用 3、1、0.2、10、2、2 ms。此为复测提示，非发布预算。存在波动时同机追加到至少 10 轮并保留初始结果。无对照的短测只证明功能通过。
