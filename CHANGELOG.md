@@ -2,7 +2,9 @@
 
 本文档记录 `@itagan/venue-engine` 与 `@itagan/venue-three` 各轮迭代的核心变更。历史评审与验证报告保留在 `reviews/` 目录中，原始性能采样见 `reviews/sdk-*-metrics.json`。`*-local.0` 版本均为本地验证版本，未发布至 npm；`0.11.0-alpha.0` 为已发布的首个预发布版本（dist-tag `alpha`）。
 
-## 未发布（0.51.0 开发中）
+## [0.51.0]
+
+三个包同步升级。保留 14 个公开入口与零通配导出、现有体积与性能预算。合法场馆图无需转换。
 
 - 修复 `synchronizeFills` 在无关编辑时无条件写回已偏移锁定关联排块位姿导致误报 `ENTITY_LOCKED` 的问题，并保护锁定块上的既有悬空 `boundaryId` 不被静默清除（BUG-006）。
 - 解耦 Viewer 专用的总览增量修补模块（`overview-patch.ts`）并在构建配置中加入依赖边界检查，`./editor` 与 `./objects` 包体余量显著释放。
