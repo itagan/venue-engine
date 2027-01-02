@@ -1981,7 +1981,16 @@ try {
         container: document.getElementById("host"),
         data,
         entityRegistry: registry,
+        maxResolution: 1,
+        snapping: { joinPx: 0 },
       };
+      let rejected = false;
+      try {
+        new VenueEditor({ ...options, snapping: { alignPx: -1 } });
+      } catch (error) {
+        rejected = error.code === "INVALID_ARGUMENT";
+      }
+      if (!rejected) throw new Error("snapping option lost");
       const editor = new VenueEditor(options);
       options.entityRegistry = createEntityRegistry();
       const first = editor.toolDescriptors[0];

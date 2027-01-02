@@ -36,6 +36,13 @@ export interface KeyboardInput {
 }
 
 export interface InteractionPort {
+  /** Alignment and row joining only. Pixel distances are CSS pixels. */
+  snapping?: {
+    alignPx?: number;
+    joinPx?: number;
+    joinMaxUnits?: number;
+    joinStartPx?: number;
+  };
   worldAt: (event: PointerInput) => PointXY;
   screenAt: (x: number, y: number) => PointXY;
   scale: () => number;

@@ -396,3 +396,58 @@ describe("0.20 incremental document sync, entity registry, lazy 3D floors, and t
     );
   });
 });
+
+it("separates alignment, row join radius, start distance and drawing-unit cap", () => {
+  function drag(
+    snapping: Parameters<typeof createInteraction>[1]["snapping"],
+    altKey = false,
+    shiftKey = false,
+    scale = 1,
+  ) {
+    const plan = makeMultiFloorPlan();
+    const row = (x: number) =>
+      block("rows", "A", x, 0, "0", {
+        rows: 1,
+        cols: 5,
+        gap: 20,
+        curve: 0,
+        aisles: "",
+      });
+    plan.areas[0].blocks = [row(0), row(200)];
+    for (const b of plan.areas[0].blocks) b.band = plan.bands[0].id;
+    const ed = createEditor(plan);
+    const input = createInteraction(ed, {
+      snapping,
+      worldAt: (e) => ({ x: e.clientX, y: e.clientY }),
+      screenAt: (x, y) => ({ x, y }),
+      scale: () => scale,
+      origin: () => ({ x: 0, y: 0 }),
+      pan() {},
+      capture() {},
+      release() {},
+      hint() {},
+      redraw() {},
+    });
+    const event = {
+      clientX: 0,
+      clientY: 0,
+      button: 0,
+      pointerId: 1,
+      altKey,
+      shiftKey,
+    };
+    input.down(event);
+    input.move({ ...event, clientX: 90, clientY: 4 });
+    const { x, y } = ed.area.value.blocks[0];
+    input.cancel();
+    return [x, y];
+  }
+  expect(drag(undefined)).toEqual([100, 0]);
+  expect(drag({ joinPx: 0 })).toEqual([90, 0]);
+  expect(drag({ joinMaxUnits: 5, alignPx: 0 })).toEqual([90, 4]);
+  expect(drag({ joinStartPx: 100 })).toEqual([90, 0]);
+  expect(drag({}, true)).toEqual([90, 4]);
+  expect(drag({}, false, true)).toEqual([90, 0]);
+  expect(drag({}, false, false, 2)).toEqual([90, 4]);
+  expect(() => drag({ joinPx: NaN })).toThrow();
+});

@@ -703,6 +703,7 @@
         "Solid",
         "SpatialPolicy",
         "SpatialVolume",
+        "SpatialVolumeOptions",
         "VenueDiffConflict",
         "VenueDocument",
         "VenueDocumentDiff",

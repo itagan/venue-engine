@@ -175,6 +175,15 @@ export function createThreeEditorWith<T extends ThreeBuiltModel>(
         if (state) states.set(id, { ...state });
         else states.delete(id);
     },
+    get view() {
+      return session.view;
+    },
+    get hasUndo() {
+      return session.hasUndo;
+    },
+    get hasRedo() {
+      return session.hasRedo;
+    },
     get snapshot() {
       return session.snapshot;
     },
@@ -280,5 +289,5 @@ export function createThreeEditorWith<T extends ThreeBuiltModel>(
       states.clear();
       group.removeFromParent();
     },
-  };
+  } as const;
 }

@@ -46,17 +46,33 @@ export type FeatureToolOptions =
         "id" | "name" | "role" | "style" | "edgeOnly" | "height"
       >;
     }
-  | { mode: "move" | "resize"; id: string }
+  | { mode: "move"; id: string }
+  | { mode: "resize"; id: string; minSizeMeters?: number }
   | {
       mode: "vertex";
       id: string;
       /** Default pick radius is 10 CSS pixels in createScene. */
       radiusMeters?: number;
+      radiusPixels?: number;
     };
 
 /** Optional adapter for createScene().toolkit. Input points and extents use metres.
  * Resize follows the dragged corner in local axes, fixing its opposite corner. */
 export function createFeatureTool(editor: Editor, options: FeatureToolOptions) {
+  options =
+    options.mode === "draw"
+      ? { mode: "draw", create: options.create.bind(options) }
+      : { ...options };
+  const minimum =
+    options.mode === "resize" ? (options.minSizeMeters ?? 0.001) : 0.001;
+  const pixels = options.mode === "vertex" ? (options.radiusPixels ?? 10) : 10;
+  const meters = options.mode === "vertex" ? options.radiusMeters : undefined;
+  if (
+    !Number.isFinite(minimum) ||
+    minimum <= 0 ||
+    ![pixels, meters ?? 0].every((n) => Number.isFinite(n) && n >= 0)
+  )
+    throw new VenueError("INVALID_ARGUMENT", "编辑手柄尺寸无效");
   let tx: EditorTransaction | undefined;
   let vertex = -1;
   let start: Point, initial: VenueSpatialFeature, index: number;
@@ -115,8 +131,8 @@ export function createFeatureTool(editor: Editor, options: FeatureToolOptions) {
         s = Math.sin(a);
       const sx = (start.x - x) * c + (start.z - z) * s < 0 ? -1 : 1;
       const sz = (start.z - z) * c - (start.x - x) * s < 0 ? -1 : 1;
-      const du = Math.max(0.001 - width, sx * (dx * c + dz * s));
-      const dv = Math.max(0.001 - depth, sz * (dz * c - dx * s));
+      const du = Math.max(minimum - width, sx * (dx * c + dz * s));
+      const dv = Math.max(minimum - depth, sz * (dz * c - dx * s));
       width += du;
       depth += dv;
       x += (sx * du * c - sz * dv * s) / 2;
@@ -188,8 +204,7 @@ export function createFeatureTool(editor: Editor, options: FeatureToolOptions) {
         if (index < 0) return;
         initial = list[index];
         if (options.mode === "vertex") {
-          let best =
-            options.radiusMeters ?? (point.metersPerPixel ?? 0.025) * 10;
+          let best = meters ?? (point.metersPerPixel ?? 0.025) * pixels;
           vertex = -1;
           initial.outline?.forEach((v, i) => {
             const d = Math.hypot(point.x - v.x, point.z - v.z);

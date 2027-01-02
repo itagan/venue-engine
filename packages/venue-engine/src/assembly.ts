@@ -1,7 +1,12 @@
 import { solids, occupiedBounds } from "./entity-solids";
 import { VenueError } from "@itagan/venue-model/viewer";
 import { createSpatialIndex } from "@itagan/venue-geometry";
-import type { VenueEntity, VenueSeat, Position3 } from "@itagan/venue-model";
+import type {
+  ReadView,
+  VenueEntity,
+  VenueSeat,
+  Position3,
+} from "@itagan/venue-model";
 import type { SceneCommand, SceneSnapshot } from "./session";
 
 import {
@@ -21,7 +26,7 @@ import {
   type SpatialVolume,
   type OcclusionIssue,
 } from "./space";
-export function entityPolicy(e: VenueEntity) {
+export function entityPolicy(e: ReadView<VenueEntity>) {
   return {
     occupiesSpace:
       e.spatial?.occupiesSpace ?? (e.kind !== "boundary" && e.kind !== "text"),
@@ -83,7 +88,7 @@ export interface AssemblyMove {
 export function createAssemblyIndex({
   document,
   geometryRevision,
-}: SceneSnapshot) {
+}: ReadView<SceneSnapshot>) {
   const byId = new Map(
     document.entities.map((e) => [e.id, { e, parts: solids(e) }]),
   );
@@ -100,7 +105,7 @@ export function createAssemblyIndex({
     );
   for (const f of document.features ?? []) {
     if (f.role !== "obstacle" && f.role !== "corridor") continue;
-    const e: VenueEntity = {
+    const e: ReadView<VenueEntity> = {
       ...f,
       kind: "object",
       height: f.height ?? Infinity,
@@ -119,7 +124,7 @@ export function createAssemblyIndex({
   const elevations = new Map(document.floors.map((f) => [f.id, f.elevation]));
   function members(id: AssemblyTarget) {
     const ids = new Set(typeof id === "string" ? [id] : id),
-      result: VenueEntity[] = [];
+      result: ReadView<VenueEntity>[] = [];
     for (const key of ids) {
       const children = groups.get(key);
       if (children) for (const child of children) ids.add(child);
@@ -168,7 +173,7 @@ export function createAssemblyIndex({
       }),
     );
     function nearby(
-      e: VenueEntity,
+      e: ReadView<VenueEntity>,
       points: Point[],
       pad: number,
       height: number,
@@ -280,7 +285,7 @@ export function createAssemblyIndex({
         seatsByOwner.get(seat.entityId)!.push(seat);
       }
     }
-    function inspect(e: VenueEntity, part: Solid, seat?: VenueSeat) {
+    function inspect(e: ReadView<VenueEntity>, part: Solid, seat?: VenueSeat) {
       const at = (t: number): Solid => {
         const project = (p: Point) => {
           const r = rotate(p, pivot, rotation * t);
@@ -526,10 +531,16 @@ const ENTITY_FALLBACK_LABELS: Record<string, string> = {
   seating: "座位区",
 };
 
+export interface SpatialVolumeOptions {
+  floorId?: string;
+  /** Nullish uses the entity name and built-in fallback. Empty text is allowed. */
+  label?: (entity: ReadView<VenueEntity>) => string | undefined;
+}
+
 /** Convert VenueEntity records into metric SpatialVolume[] for space checks. */
 export function toSpatialVolumes(
-  entities: readonly VenueEntity[],
-  options?: { floorId?: string },
+  entities: readonly ReadView<VenueEntity>[],
+  options?: SpatialVolumeOptions,
 ): SpatialVolume[] {
   const volumes: SpatialVolume[] = [];
   for (const e of entities) {
@@ -537,7 +548,8 @@ export function toSpatialVolumes(
       continue;
     const policy = entityPolicy(e);
     const label =
-      e.name?.trim() || ENTITY_FALLBACK_LABELS[e.kind] || "未命名物体";
+      options?.label?.(e) ??
+      (e.name?.trim() || ENTITY_FALLBACK_LABELS[e.kind] || "未命名物体");
     for (const shape of solids(e)) {
       volumes.push({
         id: e.id,
@@ -555,9 +567,9 @@ export function toSpatialVolumes(
 
 /** Evaluate 2D/2.5D sightlines directly against VenueEntity records. */
 export function checkEntitySightlines(
-  entities: readonly VenueEntity[],
+  entities: readonly ReadView<VenueEntity>[],
   sightlines: readonly Sightline[],
-  options?: { floorId?: string },
+  options?: SpatialVolumeOptions,
 ): OcclusionIssue[] {
   return checkSightlines(toSpatialVolumes(entities, options), sightlines);
 }

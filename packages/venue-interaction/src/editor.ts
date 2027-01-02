@@ -8,6 +8,7 @@ import {
   joinTargets,
 } from "@itagan/venue-placement";
 import {
+  VenueError,
   createSeatLookup,
   pointDistance,
   world,
@@ -99,6 +100,15 @@ export interface InteractionHost {
 }
 
 export function createInteraction(ed: InteractionHost, port: InteractionPort) {
+  const {
+    alignPx = 6,
+    joinPx = 14,
+    joinMaxUnits = 48,
+    joinStartPx = 3,
+  } = port.snapping ?? {};
+  const snapping = [alignPx, joinPx, joinMaxUnits, joinStartPx] as const;
+  if (!snapping.every((n) => Number.isFinite(n) && n >= 0))
+    throw new VenueError("INVALID_ARGUMENT", "吸附参数无效");
   const { ref } = ed.state;
   const { tool, preview, shapes, plan, chosen, ids } = ed;
   const { redraw, worldAt: position } = port;
@@ -459,6 +469,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
   ): boolean {
     const result = applyMove(d, dx, dy, e, {
       snap: ed.snap.value,
+      snapping,
       scale: port.scale(),
       metersPerUnit: plan.value.metersPerUnit,
       screenAt: port.screenAt,

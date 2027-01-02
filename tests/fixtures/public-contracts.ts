@@ -39,7 +39,7 @@ import { createSceneSync } from "@itagan/venue-engine/scene";
 import { footprintBounds, type PointXZ } from "@itagan/venue-engine/space";
 import { findRoute } from "@itagan/venue-engine/routing";
 import { solveAllocation } from "@itagan/venue-seating";
-import { createThreeVenue } from "@itagan/venue-three";
+import { createThreeEditor, createThreeVenue } from "@itagan/venue-three";
 declare const plan: Plan;
 const doc = toVenueDocument(plan);
 const spacing: SeatPitchStats | undefined = getSeatPitchStats(doc, {
@@ -217,6 +217,9 @@ createSceneViewer(doc, { renderHooks: seatHooks });
 import { querySeats, createViewer } from "@itagan/venue-engine";
 import {
   visibleEntities,
+  createAssemblyIndex,
+  toSpatialVolumes,
+  validateVenueDocument,
   createSceneSession,
   sceneSnapshot,
 } from "@itagan/venue-engine/scene";
@@ -229,7 +232,23 @@ export function readContracts(source: Plan) {
   visibleEntities(doc)[0].position.x = 1;
   // @ts-expect-error layer filtering preserves readonly entities
   visibleEntities(projection.view)[0].position.x = 1;
-  const viewer = createViewer(projection.document);
+  const three = createThreeEditor(session.snapshot);
+  // @ts-expect-error three mirrors session history without writable controls
+  three.hasRedo = false;
+  createAssemblyIndex(three.view);
+  three.dispose();
+  createAssemblyIndex(session.view);
+  validateVenueDocument(projection.view);
+  toSpatialVolumes(projection.view.entities, {
+    label(entity) {
+      // @ts-expect-error label formatters borrow nested positions
+      entity.position.z = 2;
+      return entity.id;
+    },
+  });
+  // @ts-expect-error stack state is queried, not assigned
+  session.hasUndo = true;
+  const viewer = createViewer(projection.view);
   // @ts-expect-error nested snapshot position
   session.view.document.entities[0].position.x = 3;
   // @ts-expect-error nested array

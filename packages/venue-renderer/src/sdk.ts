@@ -100,9 +100,20 @@ export class VenueEditor {
   declare private disposed: boolean;
   declare private unsubscribeRegistry?: () => void;
 
-  constructor(options: {
+  constructor({
+    data,
+    container,
+    notify,
+    blockDefaults,
+    defaultBlockNames,
+    tools,
+    entityRegistry,
+    ...options
+  }: {
     container: HTMLElement;
     cacheBudget?: CacheBudget;
+    maxResolution?: number;
+    snapping?: import("@itagan/venue-core").InteractionPort["snapping"];
     data: Plan;
     notify?: (text: string) => void;
     onError?: (error: unknown) => void;
@@ -131,36 +142,23 @@ export class VenueEditor {
     renderHooks?: ViewerRenderHooks;
   }) {
     this.disposed = false;
-    this.core = createEditor(options.data, {
-      notify: options.notify,
-      blockDefaults: options.blockDefaults,
-      defaultBlockNames: options.defaultBlockNames,
+    this.core = createEditor(data, {
+      notify,
+      blockDefaults,
+      defaultBlockNames,
     });
-    this.resolvedTools = resolveToolDescriptors(options.tools);
-    const registry = options.entityRegistry;
-    const renderHooks = registry
-      ? registry.toRenderHooks(options.renderHooks)
-      : options.renderHooks;
-    this.scene = createScene(this.core, {
-      cacheBudget: options.cacheBudget,
-      theme: options.theme,
-      labels: options.labels,
-      formatText: options.formatText,
-      camera: options.camera,
-      lod: options.lod,
-      gesture: options.gesture,
-      layers: options.layers,
-      renderHooks,
-      onError: options.onError,
-    });
+    this.resolvedTools = resolveToolDescriptors(tools);
+    if (entityRegistry)
+      options.renderHooks = entityRegistry.toRenderHooks(options.renderHooks);
+    this.scene = createScene(this.core, options);
     this.registerLayer = this.scene.registerLayer;
-    this.ready = this.scene.mount(options.container).then(() => {
+    this.ready = this.scene.mount(container).then(() => {
       if (this.disposed) return;
       if (!this.scene.ready.value)
         throw new VenueError("CONFLICT", this.scene.tooltip.value);
       // Reuse appearance invalidation so cached vectors are replaced next frame,
       // never synchronously destroyed inside a host drawing callback.
-      this.unsubscribeRegistry = registry?.subscribe(() =>
+      this.unsubscribeRegistry = entityRegistry?.subscribe(() =>
         this.scene.setTheme({}),
       );
     });

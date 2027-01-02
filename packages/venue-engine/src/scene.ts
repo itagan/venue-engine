@@ -21,6 +21,7 @@ export {
   createAssemblyIndex,
   toSpatialVolumes,
   checkEntitySightlines,
+  type SpatialVolumeOptions,
   type AssemblyTarget,
   type AssemblyCollision,
   type AssemblyMove,

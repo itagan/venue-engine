@@ -208,6 +208,12 @@ export function applyMove(
   e: PointerInput,
   ctx: {
     snap: boolean;
+    snapping: readonly [
+      alignPx: number,
+      joinPx: number,
+      joinMaxUnits: number,
+      joinStartPx: number,
+    ];
     scale: number;
     metersPerUnit: number;
     screenAt: (x: number, y: number) => PointXY;
@@ -218,6 +224,7 @@ export function applyMove(
   distances?: { x: number; y: number; value: string }[];
   tooltip?: string;
 } {
+  const [alignPx, joinPx, joinMaxUnits, joinStartPx] = ctx.snapping;
   if (!d.moving || !d.targets) return { stop: false };
   d.last = e;
   const delta = constrainDrag(dx, dy, e.shiftKey);
@@ -225,8 +232,14 @@ export function applyMove(
   if (d.join) {
     const { b, x, y, rotation } = d.poses[0];
     const joint =
-      ctx.snap && !e.altKey && !delta.axis && Math.hypot(dx, dy) * ctx.scale > 3
-        ? d.join({ x: x + dx, y: y + dy }, Math.min(48, 14 / ctx.scale))
+      ctx.snap &&
+      !e.altKey &&
+      !delta.axis &&
+      Math.hypot(dx, dy) * ctx.scale > joinStartPx
+        ? d.join(
+            { x: x + dx, y: y + dy },
+            Math.min(joinMaxUnits, joinPx / ctx.scale),
+          )
         : null;
     tooltip = "";
     if (joint) {
@@ -250,7 +263,7 @@ export function applyMove(
           d.moving,
           d.targets,
           { x: delta.x, y: delta.y },
-          6 / ctx.scale,
+          alignPx / ctx.scale,
           delta.axis,
         )
       : { delta, guides: [] };
