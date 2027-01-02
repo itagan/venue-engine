@@ -8,6 +8,11 @@
 
 ## 0.50 开发中
 
+- `@itagan/venue-three` 现按楼层渲染 `doc.features` 闭合多边形与矩形参考区（支持 `fillAlpha: 0`、`dashed`、`stroke`/`strokeWidth` 与 `showLabel`，不拦截拾取并在 `dispose()` 时释放全部几何与材质）。注意部分 WebGL 驱动会将 `LineBasicMaterial`/`LineDashedMaterial` 的线宽钳制为 1 px。
+- 活跃事务（`beginTransaction`）期间调用 `editor.add()` 或 `editor.switchArea()` 将抛出 `CONFLICT`，避免绕过事务回滚。
+- 宽扇区（`cols > 150` 的导入或定制块）在调用 `fitFanArc` / `reshapeFan` 调整扇角时不再强制截断到 150 列，保留过道、禁用槽与稳定 `seatId`，仍受 15,000 席上限与座距约束保护。
+- `@itagan/venue-seating` 改为单文件 ESM 打包（声明文件不变），`/geometry`、`/layout`、`/interaction` 改为显式具名导出，无破坏性 API 变更。
+
 升级前检查单席覆盖数据。可选的 `note`、`rowLabel`、`band` 应为字符串，无值时省略字段。将数字排号显式转为字符串。布尔标记使用真正的布尔值，坐标及拟合角使用有限数值。命令、补丁与结构校验共用这些规则，历史脏数据可能导致写入失败。
 
 若宿主依赖首次拖动自动纠正导入尺寸，请在导入环节显式规范化。手柄现在保留原始尺寸的小数部分，详见[编辑交互](./editing.md)。

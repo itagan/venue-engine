@@ -146,3 +146,35 @@ Apple M4、Node 22.22.1，运行 `node scripts/registry-cost.mjs <旧版绝对�
 后两类没有明显收益。后续若宿主采样显示这两类占主导，再评估可选路由摘要。单独运行 editor-cost，1 万席和 10 万席 execute 中位数分别为 0.534、3.051 ms，仅记录当前值。
 
 verify:release 通过，29 组脚本、549 项 Vitest、覆盖率、离线包、Chrome、默认场景及文档检查通过。另测 Webpack 5 + Vue 2.7 通过。gzip 字节数 Editor 62555/62615，Seating 20438/20494。预算余量仅 60 和 56 字节，后续新增能力需复核入口依赖。原始数据见联合工作空间 .sdk-local/0.50-dev/7444b3b。未跑两个宿主 UI、真机、数据库或并发验收。
+
+### I 第五轮推进（feat/0.50-dev）
+
+基线为本地 main 52d2074，三包元数据仍为 0.49.0（未发版、未推送）。
+
+1. **入口体积与契约治理（034、036）**：
+   - `@itagan/venue-seating` 由 `tsc` 散文件输出改为与 `@itagan/venue-three` 一致的 `vite build && tsc --emitDeclarationOnly` 单文件 ESM 打包，保留全部 `.d.ts` 声明不变。gzip 体积由 **20,438 → 11,573 B**（释放 **8,865 B**，余量由 56 B 升至 8,921 B）。
+   - `packages/venue-engine/src/geometry.ts`、`packages/venue-placement/src/index.ts`、`packages/venue-interaction/src/index.ts` 全面移除 `export *` 通配导出，改为显式具名值与类型导出，14 个公开入口实现零通配导出，防止内部辅助函数意外泄漏；`api-surface`（14 入口 / 332 运行时导出）与 `api-contracts`（27 份声明）零破坏变更。
+   - 收敛 `venue-renderer/src/index.ts` 重复的缩放倒数与圆形手柄绘制逻辑，Editor gzip 由 62,555 → 62,551 B（不放宽预算、未将体积转移至 Geometry，Geometry 维持 6,758 / 6,806 B）。实测将 `ruler.ts`/`rotation.ts` 强行拆出 `geometry-tools` 会令 Geometry 增加分块头开销达 6,924 B（超限 118 B），且 Editor 仍通过 `editor-drag` 依赖 `rotation.ts`，故保持现有分块边界。
+
+2. **数据所有权与事务一致性（031、034）**：
+   - 修复 `createEditor` 在活跃事务期间调用 `add()`（在 `avoid` 失败时静默 `notify`）及外部调用 `switchArea()` 绕过事务锁的问题；内部 `moveArea`/`newArea`/`dropArea` 在 `writing` 态继续正常切换。
+   - 补齐消费者负类型测试（`tests/fixtures/public-contracts.ts`：`future`、`editBase`、`SavePointToken`、`session.view.document.seats/features`、`createEditorProjection().view`、`querySeats(view, { predicate })`）及运行时反例测试（`tests/vitest/ownership-transactions.test.ts`：跨 `open` 同 ID 旧令牌/旧 `editBase`、失败 `edit`/`execute` 回滚与通知次数、预览异常/提交校验失败、Vue 式 `plan.value` 身份保持、会话 `validate` 拒签/抛错回滚）。
+
+3. **通用几何复用与宽扇区拟合（032、033、030）**：
+   - 以两份匿名样本（`tests/vitest/floor-overview.test.ts`）验证 `projectFloorOverview`：镜像+旋转凹多边形带孔洞单次投影至米制 XZ（无双重镜像），以及旋转 3 件式 U 形桌保留中央空隙与独立 `partId`。确认无需重复新增几何投影 API。
+   - 修复 `fitFanArc` 150 列硬截断：改用 `Math.max(150, base.cols)`，默认交互扇区仍维持 150 列上限，导入/定制宽扇区（如 180 列含过道、禁用席与稳定 `seatId`）在调角预览、提交、撤销中不再塌缩，同时保留 15,000 席安全上限与 16～200 座距保护。
+
+4. **生命周期与大规模实测（035、036）**：
+   - 新增 `tests/vitest/lifecycle-resilience.test.ts`，覆盖 Viewer / Plan Editor / Projection / Three / EntityRegistry 的并行实例隔离、初始化失败、注册表回滚与防重入、重复销毁幂等及 `onListenerError` 隔离。
+   - `scripts/editor-cost.mjs` 新增 `--all` / `--custom-ids` 模式。Apple M4、Node v22.22.1、11 轮中位数如下：
+     - 自动 ID（1 万 / 10 万席）：`execute` **0.528 / 3.110 ms**、`dirty` **0.057 / 0.561 ms**、`beginPreview` **0.318 / 3.183 ms**、`cancel` **0.198 / 1.818 ms**、`identity` **0.053 / 0.097 ms**，历史 44,123 / 439,818 UTF-16 单元。
+     - 自定义 `seatIds`（1 万 / 10 万席）：`execute` **2.110 / 29.869 ms**、`identity` **1.665 / 23.063 ms**、`dirty` **0.058 / 0.619 ms**、`beginPreview` **0.353 / 3.336 ms**、`cancel` **0.226 / 2.093 ms**。
+     - 结论：自动 ID 10 万席已足够快（3.1 ms），暂不引入逆向补丁或跨修订缓存，避免破坏旧响应式宿主直接改写 `plan.value` 的安全性。
+   - Vite 打包后 `scripts/registry-cost.mjs` 中位数：`standard` **1.62 ms**、`four` **2.01 ms**、`blocks` **4.80 ms**、`nested` **12.79 ms**，无退化。
+
+5. **Three 闭合参考区（REQ-021）与开放线评审（REQ-029）**：
+   - **REQ-021 已实现**：`@itagan/venue-three` 新增 `src/features.ts`，按楼层（兼容 `lazyFloors` 与 `switchFloor`）绘制 `doc.features` 闭合多边形与矩形回退，支持 `fillAlpha: 0`（跳过填充网格）、透明填充、描边色/宽、虚线（`LineDashedMaterial` + `computeLineDistances`）及 `showLabel` 屏幕投影，禁用射线拾取不遮挡座椅，全部几何与材质纳入 `owned` 在 `dispose()` 时确定性释放。`@itagan/venue-three` gzip 体积 17,229 / 22,722 B（余 5,493 B）。注：WebGL 驱动可能将 `gl.lineWidth` 限制为 1 px。
+   - **REQ-029 开放线评审结论（暂缓实现，不放宽闭合多边形校验）**：
+     - 数据判别：建议采用显式判别字段（如 `closed?: false` 或独立 `kind: "polyline"`），要求 ≥ 2 有限点、总长度 > 0，不复用有面积假设的 `polygonBounds` / `featurePolygon` 校验。
+     - 旧读者降级：0.48/0.49 旧读者假定 `outline` 为闭合多边形（≥ 3 点、非退化面积），含 2 点开放线的文档会被旧校验拒绝；需在独立 schema 能力或宿主迁移期显式门控，避免污染现有持久化图。
+     - 命中与事务：需基于点到线段距离的屏幕容差拾取（`edgeOnly` 语义，跳过填充与自交校验）及独立端点拖动事务，跨 2D/3D/序列化联调后再排期。
