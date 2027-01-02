@@ -8,6 +8,10 @@
 
 ## 0.50 开发中
 
+升级前检查单席覆盖数据。可选的 `note`、`rowLabel`、`band` 应为字符串，无值时省略字段。将数字排号显式转为字符串。布尔标记使用真正的布尔值，坐标及拟合角使用有限数值。命令、补丁与结构校验共用这些规则，历史脏数据可能导致写入失败。
+
+若宿主依赖首次拖动自动纠正导入尺寸，请在导入环节显式规范化。手柄现在保留原始尺寸的小数部分，详见[编辑交互](./editing.md)。
+
 - [命令锁定与历史状态](./commands)覆盖整件替换、删除、恢复和嵌套分组。Three 编辑器返回的接口声明为只读，仍可通过其方法更新。
 - [编辑吸附](./editing)和参考区手柄阈值支持按实例配置。空间检测的 toSpatialVolumes、checkEntitySightlines 可传 label(entity) 定制标签，空字符串保留，undefined 回退到实体名和内置文案。footprint 返回独立轮廓，修改结果不会再写回实体。
 - createViewer、validateVenueDocument、createAssemblyIndex 和空间检测可读取深只读数据。Viewer、注册表、Three 和场景扩展的检查、标签及过滤回调请按只读声明接收数据。参数化自定义生成器与 createSeatId 使用冻结副本，传入普通可克隆数据并自行解包代理。
