@@ -5,7 +5,7 @@ import {
   type Plan,
 } from "@itagan/venue-model";
 
-function byId<T extends { id: string }>(items: readonly T[]) {
+export function byId<T extends { id: string }>(items: readonly T[]) {
   const result = new Map<string, T>();
   for (const item of items) result.set(item.id, item);
   return result;
@@ -82,7 +82,7 @@ export function refreshGeometryInputs(
 const POSE_KEYS = new Set(["x", "y", "z", "rotation"]);
 const STYLE_KEYS = new Set(["band", "color", "rowBands"]);
 
-function fields(a: object, b: object) {
+export function fields(a: object, b: object) {
   return new Set([...Object.keys(a), ...Object.keys(b)]);
 }
 

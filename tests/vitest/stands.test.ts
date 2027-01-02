@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fitFanArc } from "../../packages/venue-placement/src/stands";
 import {
   block,
   geometry,
@@ -247,4 +248,28 @@ describe("createStandActions via createEditor", () => {
       /15,000/,
     );
   });
+});
+
+it("fits only the writable draft and leaves it intact on invalid spacing", () => {
+  const base = Object.freeze(
+    block("rows", "F", 0, 0, "b", {
+      layout: "fan",
+      rows: 1,
+      cols: 10,
+      gap: 20,
+      fanAngle: 90,
+      aisles: "",
+    }),
+  );
+  const next = { ...base, fanAngle: 45 };
+  expect(fitFanArc(base, next)).toBeUndefined();
+  expect(next.cols).toBe(5);
+  expect(next.gap).toBeCloseTo(20);
+  expect(base.cols).toBe(10);
+  for (const fanAngle of [1, NaN, Infinity]) {
+    const draft = { ...base, fanAngle };
+    const before = { ...draft };
+    expect(() => fitFanArc(base, draft)).toThrow(VenueError);
+    expect(draft).toEqual(before);
+  }
 });

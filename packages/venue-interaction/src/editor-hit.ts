@@ -29,7 +29,7 @@ export function hitTest(p: PointXY, ctx: HitContext): HitResult | undefined {
   const stack = [...ctx.shapes].reverse();
   // Handles stay reachable even where two groups overlap.
   for (const o of stack) {
-    if (!ctx.chosen.has(o.b.id)) continue;
+    if (o.geometryLocked || o.b.locked || !ctx.chosen.has(o.b.id)) continue;
     const q = local(o.b, p);
     if (o.b.ellipse) {
       if (
@@ -112,6 +112,13 @@ export function hoverFeedback(
   h: HitResult | undefined,
   ctx: HoverFeedbackContext,
 ): { tip: string; cursor: string } {
+  if (
+    h?.o.geometryLocked &&
+    ctx.tool === "select" &&
+    !ctx.preview &&
+    !ctx.space
+  )
+    return { tip: "对象几何已锁定", cursor: "pointer" };
   const s = h?.seat;
   const tip = h?.grip
     ? fanTips[h.grip]

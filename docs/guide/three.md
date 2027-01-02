@@ -150,3 +150,21 @@ venue3d.patchMarkers([["mine", null]])
 `patchSeatStates` 可按席设置 `alpha`。首次淡化会为相关实例批次创建独立的透明度属性和材质，首次绘制可能编译着色器。普通不透明场景无需预热。恢复到全不透明时复用原材质，再次淡化复用已有资源。仅修改透明度时保留原颜色字段，以免完整状态替换清除原颜色。连续更新优先提交同一批次。
 
 `alpha: 0` 的席位不输出颜色或深度，几何拾取仍然有效。业务是否允许选择由宿主判断。透明度按实例绘制，同批次不按席位深度重新排序。评估时分别测量同步调用、首次淡化、连续更新和清除后重启，记录 `getRendererInfo().software`。到 `onRender` 的耗时包含调度，实际 GPU 完成时间需要设备侧测量。
+
+## 挂载后查询标签与切层（0.51.0 开发中）
+
+```ts
+const mount = mountThreeVenue(host, doc, {
+  lazyFloors: true,
+  onRender() {
+    drawZoneNames(mount.labels(40, "feature"))
+  },
+})
+mount.switchFloor(doc.floors[0].id)
+```
+
+`drawZoneNames` 由宿主实现。每个结果包含 id、text 和相对容器左上角的 CSS 像素 x、y。挂载器使用当前相机与容器尺寸。容器无面积、已销毁或适配器未实现查询时返回空数组。使用文本节点显示名称。不要在 onRender 中无条件请求重绘。
+
+省略类别时先投影座位，再投影参考区，两者共享默认 200 个名额与 48 × 20 CSS 像素避让网格。`"feature"` 只查询参考区，排除 showLabel 为 false 或名称为空的项。`"seat"` 只查询座位。分别查询时由宿主处理两组间的重叠。底层场景和三维编辑器使用 `labels(camera, width, height, limit, kind)`，已有四参数调用不变。业务标记仍用 projectMarkers。
+
+`switchFloor(id)` 成功后安排重绘，省略 ID 显示全部楼层。未知楼层抛出 UNKNOWN_FLOOR 并保留原显示。已销毁或自定义适配器不支持时返回 false。update 成功换图后按创建选项重新选层，懒加载时优先 initialFloor，缺失则取首层。需要延续用户选层时先确认新图包含该 ID 再切换。

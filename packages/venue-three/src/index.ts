@@ -74,8 +74,8 @@ export function createThreeVenue(
   doc: VenueDocument,
   options: ThreeOptions = {},
 ) {
-  const model = build(doc, options).api;
-  let floor: string | undefined;
+  const { api: model, initialFloor } = build(doc, options);
+  let floor = initialFloor;
   const annotations = createAnnotations(
     model.group,
     () => doc,
@@ -435,12 +435,14 @@ function buildOwned(
     }
     floorBatches.delete(floorId);
   }
+  let initialFloor: string | undefined;
   if (options.lazyFloors && doc.floors.length > 0) {
     const initial =
       options.initialFloor !== undefined &&
       visibleFloors.has(options.initialFloor)
         ? options.initialFloor
         : doc.floors[0].id;
+    initialFloor = initial;
     ensureFloorBuilt(initial);
     visibleFloors.forEach((layer, key) => (layer.visible = key === initial));
   } else {
@@ -476,13 +478,22 @@ function buildOwned(
     },
     identify,
     /** 仅投影可见分块，屏幕标签由宿主绘制，不为每个座位创建 Text 或 DOM。 */
-    labels(camera: Camera, width: number, height: number, limit = 200) {
+    labels(
+      camera: Camera,
+      width: number,
+      height: number,
+      limit = 200,
+      kind?: "seat" | "feature",
+    ) {
       if (
         ![width, height].every((v) => Number.isFinite(v) && v > 0) ||
         !Number.isSafeInteger(limit) ||
         limit < 0
       )
         throw new VenueError("INVALID_ARGUMENT", "标签视口无效");
+      if (kind !== undefined && kind !== "seat" && kind !== "feature")
+        throw new VenueError("INVALID_ARGUMENT", "标签种类无效");
+      if (!limit) return [];
       const sight = new Raycaster(),
         ndc = new Vector2(),
         target = new Vector3();
@@ -501,55 +512,58 @@ function buildOwned(
       );
       const sphere = new Sphere(),
         occupied = new Set<string>();
-      for (const [object, items] of identities) {
-        const mesh = object as InstancedMesh;
-        if (
-          !items[0].seatId ||
-          !mesh.parent?.visible ||
-          !mesh.boundingSphere ||
-          !frustum.intersectsSphere(
-            sphere.copy(mesh.boundingSphere).applyMatrix4(mesh.matrixWorld),
-          )
-        )
-          continue;
-        for (const item of items) {
-          if (result.length >= limit) return result;
-          if (!item.label) continue;
-          const p = item.position;
-          marker
-            .set(p.x, p.y + item.height, p.z)
-            .applyMatrix4(mesh.matrixWorld)
-            .applyMatrix4(vp);
+      if (kind !== "feature") {
+        for (const [object, items] of identities) {
+          const mesh = object as InstancedMesh;
           if (
-            Math.max(
-              Math.abs(marker.x),
-              Math.abs(marker.y),
-              Math.abs(marker.z),
-            ) > 1
+            !items[0].seatId ||
+            !mesh.parent?.visible ||
+            !mesh.boundingSphere ||
+            !frustum.intersectsSphere(
+              sphere.copy(mesh.boundingSphere).applyMatrix4(mesh.matrixWorld),
+            )
           )
             continue;
-          const x = ((marker.x + 1) * width) / 2,
-            y = ((1 - marker.y) * height) / 2;
-          const cell = Math.floor(x / 48) + "," + Math.floor(y / 20);
-          if (occupied.has(cell)) continue;
-          if (options.occlusion) {
-            if (!budget--) return result;
-            target
+          for (const item of items) {
+            if (result.length >= limit) return result;
+            if (!item.label) continue;
+            const p = item.position;
+            marker
               .set(p.x, p.y + item.height, p.z)
-              .applyMatrix4(mesh.matrixWorld);
-            sight.setFromCamera(ndc.set(marker.x, marker.y), camera);
-            sight.far = sight.ray.origin.distanceTo(target) - 1e-5;
+              .applyMatrix4(mesh.matrixWorld)
+              .applyMatrix4(vp);
             if (
-              sight
-                .intersectObjects(layers, true)
-                .some((h) => identify(h)?.seatId !== item.seatId)
+              Math.max(
+                Math.abs(marker.x),
+                Math.abs(marker.y),
+                Math.abs(marker.z),
+              ) > 1
             )
               continue;
+            const x = ((marker.x + 1) * width) / 2,
+              y = ((1 - marker.y) * height) / 2;
+            const cell = Math.floor(x / 48) + "," + Math.floor(y / 20);
+            if (occupied.has(cell)) continue;
+            if (options.occlusion) {
+              if (!budget--) return result;
+              target
+                .set(p.x, p.y + item.height, p.z)
+                .applyMatrix4(mesh.matrixWorld);
+              sight.setFromCamera(ndc.set(marker.x, marker.y), camera);
+              sight.far = sight.ray.origin.distanceTo(target) - 1e-5;
+              if (
+                sight
+                  .intersectObjects(layers, true)
+                  .some((h) => identify(h)?.seatId !== item.seatId)
+              )
+                continue;
+            }
+            occupied.add(cell);
+            result.push({ id: item.seatId!, text: item.label, x, y });
           }
-          occupied.add(cell);
-          result.push({ id: item.seatId!, text: item.label, x, y });
         }
       }
+      if (kind === "seat") return result;
       for (const anchor of featureLabels) {
         if (result.length >= limit) return result;
         const layer = visibleFloors.get(anchor.floorId);
@@ -731,7 +745,7 @@ function buildOwned(
     }
     previous = next;
   }
-  return { api, sync };
+  return { api, sync, initialFloor };
 }
 
 export function createThreeEditor(
@@ -780,6 +794,8 @@ export function mountThreeVenue(
       const v = createThreeVenue(d, o);
       return {
         root: v.group,
+        labels: v.labels,
+        switchFloor: v.switchFloor,
         patch: (changes) => v.patch(changes),
         focus: (id) => {
           try {

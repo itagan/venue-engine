@@ -31,7 +31,7 @@ writeFileSync(
 );
 writeFileSync(
   join(tmp, "main.js"),
-  `import {Graphics} from "pixi.js";
+  `import {Graphics,BitmapText} from "pixi.js";
 import { createPixiViewer } from ${JSON.stringify("/@fs" + viewerEntry)};
 import {createSceneViewer,resolveSceneConfig} from ${JSON.stringify("/@fs" + resolve("packages/venue-engine/dist/profiles.js"))};
 const doc = {
@@ -87,7 +87,7 @@ if (viewer.getSeat("s1")?.disabled !== true || viewer.getSeat("s1")?.tags?.[0] !
 const waitRaf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 await waitRaf();
 window.__custom = {
-  Graphics,doc,createPixiViewer,createSceneViewer,resolveSceneConfig,
+  Graphics,BitmapText,doc,createPixiViewer,createSceneViewer,resolveSceneConfig,
   viewer, picked, dblHits, ctxHits,
   getCustomSeatCalls: () => customSeatCalls,
   setBlockPick: (v) => { blockPick = v; },
@@ -1060,6 +1060,7 @@ try {
         green = 0,
         note = 0,
         pale = 0,
+        lockInk = 0,
         strikeInk = 0;
       for (let i = 0; i < pixels.length; i += 4) {
         if (pixels[i] > 180 && pixels[i + 1] < 90 && pixels[i + 2] < 90) red++;
@@ -1071,10 +1072,12 @@ try {
           note++;
         if (pixels[i] === 170 && pixels[i + 1] === 204 && pixels[i + 2] === 238)
           pale++;
+        if (pixels[i] === 51 && pixels[i + 1] === 65 && pixels[i + 2] === 85)
+          lockInk++;
         if (pixels[i] < 95 && pixels[i + 1] < 110 && pixels[i + 2] < 125)
           strikeInk++;
       }
-      return { red, redTint, blue, green, note, pale, strikeInk };
+      return { red, redTint, blue, green, note, pale, strikeInk, lockInk };
     }, shot.toString("base64"));
   };
   // Capture the real canvas sampling density, including the budget fallback.
@@ -1096,7 +1099,9 @@ try {
     const surfaces = new Map();
     proto.fillText = function (text, ...args) {
       const { a, b } = this.getTransform();
-      if (["Q", "K", "A8", "H5-001", "伴", "左区"].includes(text)) {
+      if (
+        ["Q", "K", "东1", "2-2", "A8", "H5-001", "伴", "左区"].includes(text)
+      ) {
         samples.push([text, Math.hypot(a, b)]);
         const c = this.canvas;
         surfaces.set(c, Math.max(surfaces.get(c) ?? 0, c.width * c.height * 4));
@@ -1120,7 +1125,7 @@ try {
               autoRow: "Q",
               companion: companion && i === 1,
               rowLabel: !companion && !budget && i === 1 ? "K" : "Q",
-              seatLabel: i === 1 ? "A8" : i === 2 ? "H5-001" : String(i),
+              seatLabel: ["东1", "2-2", "H5-001", "A8"][i],
               position: { x: i - 1, y: 0, z: 0 },
             }));
             const v = createSceneViewer(
@@ -1157,6 +1162,17 @@ try {
               v.focusSeat("sharp1", { minScale: 8, durationMs: 0 });
               await waitRaf();
               await waitRaf();
+              const atlas = new Set();
+              const visit = (node) => {
+                if (node instanceof window.__custom.BitmapText)
+                  atlas.add(node.text);
+                node.children?.forEach(visit);
+              };
+              visit(v.getCustomLayer().parent);
+              if (!atlas.has("2-2"))
+                throw Error(
+                  "missing zoomed seat glyphs " + JSON.stringify([...atlas]),
+                );
               for (const value of ["K", "左区"])
                 if (!samples.some(([t, n]) => t === value && n === 8))
                   throw Error(
@@ -1212,7 +1228,7 @@ try {
       continue;
     }
     if (!budget)
-      for (const label of ["K", "A8", "H5-001"])
+      for (const label of ["K", "东1"])
         assert.ok(
           samples.some(([text, scale]) => text === label && scale === 4),
         );
@@ -1870,6 +1886,15 @@ try {
       entry: "/@fs" + resolve("packages/venue-engine/dist/editor.js"),
     },
   );
+  await page.evaluate(async () => {
+    const ed = window.testEditor;
+    const id = ed.exportPlan().areas[0].blocks[0].id;
+    ed.setBlockLocked(id, true);
+    if (!ed.exportPlan().areas[0].blocks[0].locked)
+      throw Error("wrapper did not apply lock");
+    ed.undo();
+    await window.__custom.waitRaf();
+  });
   const editorBaseline = await countInk();
   assert.ok(editorBaseline.note > 0 && editorBaseline.green > 0);
   assert.equal(editorBaseline.pale, 0);
@@ -1912,6 +1937,23 @@ try {
     "/@fs" + resolve("packages/venue-engine/dist/editor.js"),
   );
   assert.ok((await countInk()).pale > 0, "editor atlas uses disabled color");
+  const beforeLock = (await countInk()).lockInk;
+  await page.evaluate(async () => {
+    const { core, id } = window.overviewEditor;
+    core.execute([{ blockId: id, op: "lock", value: true }]);
+    await window.__custom.waitRaf();
+  });
+  assert.ok(
+    (await countInk()).lockInk > beforeLock + 12,
+    "draws a lock on the overview",
+  );
+  await page.evaluate(async () => {
+    const { core } = window.overviewEditor;
+    core.undo();
+    await window.__custom.waitRaf();
+  });
+  assert.equal((await countInk()).lockInk, beforeLock, "undo removes the lock");
+
   await page.evaluate(async () => {
     const { core, scene, id } = window.overviewEditor;
     core.select([id]);
@@ -1934,7 +1976,13 @@ try {
     core.add(zone);
     core.select([]);
     scene.setTheme({
-      boundaryStyle: () => ({ color: "#ff0000", strokeWidth: 6, fillAlpha: 0 }),
+      boundaryStyle: () => ({
+        color: "#0000ff",
+        strokeColor: "#ff0000",
+        strokeAlpha: 0.96,
+        strokeWidth: 6,
+        fillAlpha: 0,
+      }),
     });
     scene.fit();
     await window.__custom.waitRaf();
@@ -1944,7 +1992,12 @@ try {
     const { core, scene } = window.overviewEditor;
     core.select([core.area.value.blocks[0].id]);
     scene.setTheme({
-      boundaryStyle: () => ({ color: "#ff00ff", strokeWidth: 6, fillAlpha: 0 }),
+      boundaryStyle: () => ({
+        color: "#0000ff",
+        strokeColor: "#ff00ff",
+        strokeWidth: 6,
+        fillAlpha: 0,
+      }),
     });
     await window.__custom.waitRaf();
   });

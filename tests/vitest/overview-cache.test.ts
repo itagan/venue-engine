@@ -101,5 +101,25 @@ it("opts boundaries into the overview with the same stroke and zero fill", () =>
   });
   expect(ctx.stroke).toHaveBeenCalledOnce();
   expect(ctx).toMatchObject({ strokeStyle: "#ff0000", lineWidth: 2.6 });
+  atlas.draw([shape], [], new Set(), "independent", {
+    boundaryStyle: () => ({
+      color: "#ff0000",
+      strokeColor: "#0088ff",
+      strokeAlpha: 0.96,
+    }),
+  });
+  expect(ctx).toMatchObject({
+    fillStyle: "#ff0000",
+    strokeStyle: "#0088ff",
+    globalAlpha: 0.96,
+  });
+  atlas.draw([shape], [], new Set(), "transparent", {
+    boundaryStyle: () => ({ strokeAlpha: 0 }),
+  });
+  expect(ctx).toMatchObject({ globalAlpha: 0 });
+  atlas.draw([shape], [], new Set(), "invalid", {
+    boundaryStyle: () => ({ strokeAlpha: NaN }),
+  });
+  expect(ctx).toMatchObject({ globalAlpha: 1 });
   atlas.destroy();
 });

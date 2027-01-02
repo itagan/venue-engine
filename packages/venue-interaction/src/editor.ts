@@ -1,3 +1,4 @@
+import { lockedIds, linkedIds } from "@itagan/venue-placement/locks";
 import {
   type Shape,
   type Seat,
@@ -260,35 +261,20 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
     }
     if (!chosen.value.has(b.id)) ed.select([...base.base, b.id]);
 
-    let moving = ed.selected.value;
-    if (found.bend) {
-      const poses = moving
-        .filter((o) => found.grip || o === b)
-        .map(capturePose);
-      return { ...base, mode: "bend", grip: found.grip, poses };
+    const locks = lockedIds(ed.area.value.blocks);
+    if (locks.has(b.id)) {
+      ed.notify("对象几何已锁定");
+      return null;
     }
-    if (found.vertex !== undefined) {
-      const poses = moving.filter((o) => o === b).map(capturePose);
+    let moving = ed.selected.value.filter((o) => !locks.has(o.id));
+    const poses = found.grip ? moving.map(capturePose) : [capturePose(b)];
+    if (found.bend) return { ...base, mode: "bend", grip: found.grip, poses };
+    if (found.vertex !== undefined)
       return { ...base, mode: "vertex", vertex: found.vertex, poses };
-    }
-    if (found.rotate) {
-      const poses = moving.filter((o) => o === b).map(capturePose);
-      return { ...base, mode: "rotate", poses };
-    }
-    if (found.corner) {
-      const poses = moving.filter((o) => o === b).map(capturePose);
+    if (found.rotate) return { ...base, mode: "rotate", poses };
+    if (found.corner)
       return { ...base, mode: "resize", corner: found.corner, poses };
-    }
-
-    const group = new Set(chosen.value);
-    for (const grid of ed.area.value.blocks)
-      if (
-        grid.boundaryId &&
-        (group.has(grid.id) || group.has(grid.boundaryId))
-      ) {
-        group.add(grid.id);
-        group.add(grid.boundaryId);
-      }
+    const group = linkedIds(ed.area.value.blocks, moving);
     moving = ed.area.value.blocks.filter((o) => group.has(o.id));
     const d: MoveGesture = {
       ...base,
@@ -305,10 +291,19 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
       d.blocked = obstacles(shapes.value, group);
     return d;
   }
-  function downSeat(base: GestureBase, e: PointerInput, id: string): Gesture {
+  function downSeat(
+    base: GestureBase,
+    e: PointerInput,
+    id: string,
+  ): Gesture | null {
     if (ed.seatMove.value && !ed.toggleSeats && !e.shiftKey) {
       if (!chosen.value.has(id)) ed.select([id]);
       const picks = ed.picks.value;
+      const locks = lockedIds(ed.area.value.blocks);
+      if (picks.some(({ b }) => locks.has(b.id))) {
+        ed.notify("对象几何已锁定");
+        return null;
+      }
       const originals = new Map(picks.map(({ b }) => [b, b.overrides]));
       const blocked = obstacles(shapes.value, chosen.value);
       return {

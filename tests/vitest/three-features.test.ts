@@ -183,3 +183,29 @@ describe("Three.js closed polygon reference areas (REQ-021)", () => {
     expect(disposedCount).toBe(6);
   });
 });
+
+it("filters before the shared label limit and collision grid", () => {
+  const v = createThreeVenue(makeFeatureDoc(), {
+    lazyFloors: true,
+    label: () => "A1",
+  });
+  const c = new PerspectiveCamera(50, 1, 0.1, 100);
+  c.position.set(0, 15, 0.01);
+  c.lookAt(0, 0, 0);
+  try {
+    expect(v.labels(c, 800, 800, 1)[0].id).toBe("s1");
+    expect(v.labels(c, 800, 800, 1, "feature")[0].id).toBe(
+      "feat-dashed-transparent",
+    );
+    expect(v.labels(c, 800, 800, 0, "feature")).toEqual([]);
+    expect(v.labels(c, 800, 800, 10, "seat").map((l) => l.id)).toEqual(["s1"]);
+    expect(() => v.switchFloor("bad")).toThrow();
+    expect(v.labels(c, 800, 800, 1, "feature")).toHaveLength(1);
+    v.switchFloor("f2");
+    expect(v.labels(c, 800, 800, 10, "feature")).toEqual([]);
+    v.switchFloor();
+    expect(v.labels(c, 800, 800, 10, "feature")).toHaveLength(1);
+  } finally {
+    v.dispose();
+  }
+});

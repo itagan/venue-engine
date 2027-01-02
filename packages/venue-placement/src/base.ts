@@ -35,6 +35,8 @@ export type Override = {
   tags?: readonly string[];
 };
 export interface Block {
+  /** Plan geometry lock. A linked fill and its boundary move as a unit. */
+  locked?: boolean;
   id: string;
   kind: Kind;
   name: string;
@@ -342,7 +344,7 @@ export function fanHandle(b: Block) {
     y: (outer + 19) * Math.cos(angle / 2) - (radius + outer) / 2,
   };
 }
-export type Shape = ReturnType<typeof geometry>;
+export type Shape = ReturnType<typeof geometry> & { geometryLocked?: boolean };
 // Rotation is clockwise from the downward axis in canvas coordinates.
 export function fanCenter(b: Block) {
   const { radius, outer } = fanMetrics(b);

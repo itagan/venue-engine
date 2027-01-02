@@ -506,6 +506,27 @@ try {
  if(validateVenueDocument(raw))throw Error("valid document rejected");
  if(!validateVenueDocument({...raw,room:{width:0,depth:10}}))throw Error("invalid room accepted");
  if(!validateVenueDocument({...raw,features:[...features,features[0]]}))throw Error("duplicate feature accepted");
+ const labelDoc={...raw,schemaVersion:2 as const,floors:[...raw.floors,{id:"upper",name:"Upper",elevation:5}],
+  features:[{...features[0],showLabel:true},{...features[0],id:"hidden",position:{x:15,y:0,z:12},showLabel:false}]};
+ let renderCount=0;
+ const mountedLabels=mountThreeVenue(container,labelDoc,{lazyFloors:true,onRender:()=>renderCount++});
+ const drawFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+ mountedLabels.fit(false);
+ await drawFrame();
+ const zones=()=>mountedLabels.labels(20,"feature");
+ if(zones().length!==1||zones()[0].text!=="Pillar")throw Error("mounted feature labels missing");
+ const beforeFloor=renderCount;
+ mountedLabels.switchFloor("upper");
+ await drawFrame();
+ if(zones().length||renderCount<=beforeFloor)throw Error("floor visibility or redraw failed");
+ let rejectedFloor=false;
+ try{mountedLabels.switchFloor("unknown")}catch{rejectedFloor=true}
+ if(!rejectedFloor||zones().length)throw Error("invalid floor changed visibility");
+ mountedLabels.update(labelDoc);
+ if(zones().length!==1)throw Error("new document did not restore initial floor");
+ mountedLabels.switchFloor();
+ mountedLabels.dispose();
+ if(zones().length||mountedLabels.switchFloor())throw Error("disposed mount retained projections");
  const adapter=createThreeVenue({...raw,underlays:[{floorId:"f",url:"memory",width:10,depth:10}],
    entities:[...raw.entities,{...raw.entities[0],id:"sign",kind:"text",name:"Entry"}]});
  const plan=document.createElement("canvas");

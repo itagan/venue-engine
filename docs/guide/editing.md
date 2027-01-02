@@ -167,13 +167,15 @@ const scene = createScene(editor, {
   theme: {
     boundaryStyle: (id, objectType, entityColor) =>
       objectType === "guide"
-        ? { color: entityColor, strokeWidth: 2.6, fillAlpha: 0 }
+        ? { strokeColor: entityColor, strokeWidth: 2.6, strokeAlpha: 0.96 }
         : undefined,
   },
 });
 ```
 
 VenueEditor 也接收 blockDefaults。make 生成独立草稿，仍由 SDK 分配身份和位置。行列必须是正整数，单块交互生成上限 15,000 席。其他类型支持正有限宽高，单位为 Plan 绘图单位。非法配置在创建对应类型时抛出 INVALID_ARGUMENT。拖动定尺寸及显式工具参数仍可覆盖初值。add 校验整图身份和输入后执行避让，拒绝重复 ID。
+
+从 0.51.0 开发版起，上例只为引导区改描边，保留原来的填充和名称颜色。`color` 继续同时决定填充、名称与默认描边色，`strokeColor` 单独覆盖描边色，`strokeAlpha` 范围 0 到 1，缺省或越界回退到 1。外环和孔洞使用同一描边。概览与细节都应用此配置。迁移旧叠加层时，比较价位填充、描边、禁用席主题刷新和缩放效果，再移除重复绘制。
 
 boundaryStyle 只接收标量。返回 undefined 保留原矢量样式和概览省略行为。返回样式时概览也显示该边界。颜色默认取原样式色，填充透明度为 0 到 1，描边宽度为 0 到 24 绘图单位，0 可关闭对应部分。越界分别回退到 0.07 和 2。上限由概览贴图单侧 12 单位留白决定。边界实体与 features 的 role 样式独立。回调应保持纯函数，外部样式变化后通过 setTheme 或 Viewer 的 patchAppearance 刷新。切换时移除相应的自绘边框，避免叠加。该配置不改变命中与持久化。
 
@@ -197,3 +199,31 @@ boundaryStyle 只接收标量。返回 undefined 保留原矢量样式和概览�
 编辑器以手势开始时的尺寸为基准，对拖动增量取整。宽度 12.5 的矩形向外拖动 4 个单位后宽度为 16.5，对角点保持原位。拖回起点恢复 12.5。排块按列距、行距折算增量。
 
 常规手柄范围仍为排块 1～150 列、1～100 行，圆桌直径 32～500，矩形宽高 24～5000。若原值超界，本次手势允许回到原值，但不能继续向外越界。例如已有 200 列可以缩到 199 列，不能增加到 201 列。单块 15,000 席限制仍然适用。扇区内外径手柄也保留超界起点，弧度调整时的列数拟合规则保持原样。独立的参考区工具仍按自身的最小尺寸配置执行。
+
+## 扇区拟合的读写边界
+
+`fitFanArc` 可从 core 或 layout 入口导入。第一个参数提供原弧半径、过道和座距，第二个参数是调用方的可写草稿。成功后只更新草稿的 cols 和 gap，返回 void。不要把当前块同时用作两个参数。
+
+```ts
+import { fitFanArc } from "@itagan/venue-engine/core"
+
+const next = { ...original, fanAngle: proposedAngle }
+fitFanArc(original, next)
+```
+
+拟合只写标量，所以这一步浅复制足够。若还要编辑嵌套覆盖数据，请先独立复制。座距无效时抛出 INVALID_ARGUMENT，保留调用前的 cols 和 gap。拟合不检查宿主的外部席位引用，也不会触发历史、保存或事件。核对冲突和容量后再在编辑事务中应用结果。
+
+## 锁定已完成的几何（0.51.0 开发中）
+
+在宿主菜单调用无画布编辑核心的命令。传入当前编辑基线可检测过期修改。
+
+```ts
+editor.execute([{ op: "lock", blockId, value: true }], editor.editBase)
+editor.selectAll()
+```
+
+解锁时传入 `false`，另起一次编辑再调整几何。画布实例可用 `VenueEditor.setBlockLocked(blockId, true)`，它会先取消活动手势。宿主自行绑定快捷键和菜单。对象全选跳过锁定项，座位工具仍可选席。显式 `select(ids)` 保留指定对象，便于检查和解锁。
+
+`Block.locked` 随 Plan 保存，缺省解锁。边界与关联填充共同受保护，读 `shape.geometryLocked` 可判断当前实际状态。复制产生的副本默认解锁。锁定、解锁均可撤销重做。混选移动和删除跳过受保护对象，颜色与备注仍可调整。
+
+命令、草稿和事务以修改前的锁为准。锁定几何遭修改时整批拒绝并报 `ENTITY_LOCKED`，包括单席偏移、移除、改楼层高度或全局比例。避免直接写入实时 Plan。此锁用于防误操作，权限、并发及保存校验仍由宿主负责。

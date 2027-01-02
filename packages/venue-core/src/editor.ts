@@ -1,3 +1,4 @@
+import { lockedIds } from "@itagan/venue-placement/locks";
 import { applyCommands, type EditorCommand } from "./commands";
 import { createGeometryCache } from "./editor-geometry-cache";
 import { diffPlanChanges, type EditorChangeSet } from "./changeset";
@@ -171,7 +172,11 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     band = ref(plan.value.bands[1]?.id || plan.value.bands[0].id);
   const preview = ref(false);
   const shapeFor = createGeometryCache();
-  const shapes = computed(() => area.value.blocks.map(shapeFor));
+  const shapes = computed(() => {
+    const blocks = area.value.blocks,
+      locked = lockedIds(blocks);
+    return blocks.map((b) => shapeFor(b, locked.has(b.id)));
+  });
   // The selection is replaced atomically. Reuse the set even without computed caching.
   let lastIds: readonly string[] | undefined;
   let selection: ReadonlySet<string>;
@@ -241,7 +246,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
       let n = 0;
       for (const { list, b } of i === index.value
         ? shapes.value
-        : a.blocks.map(shapeFor)) {
+        : a.blocks.map((b) => shapeFor(b))) {
         if (b.kind === "standing") standing += b.capacity;
         n += list.length;
         for (const s of list) counts[s.band] = (counts[s.band] || 0) + 1;
@@ -432,6 +437,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
       );
       const ids = new Map(a.blocks.map((b) => [b.id, uid()]));
       for (const b of a.blocks) {
+        delete b.locked;
         b.id = ids.get(b.id)!;
         resetSeatIds(b);
         if (b.boundaryId) b.boundaryId = ids.get(b.boundaryId);
@@ -524,15 +530,25 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
         }
     });
   }
+  function editable() {
+    const locked = lockedIds(area.value.blocks);
+    if (ids.value.some((id) => locked.has(id))) notify("已跳过锁定对象");
+    return (b: Block) => !locked.has(b.id);
+  }
   function remove() {
     if (!ids.value.length) return;
     edit(() => {
+      const allow = editable();
       if (tool.value === "seat") {
-        patchSeats({ removed: true });
-      } else
-        area.value.blocks = area.value.blocks.filter(
-          (b) => !chosen.value.has(b.id),
+        patchPickedSeats(
+          picks.value.filter(({ b }) => allow(b)),
+          { removed: true },
         );
+      } else {
+        area.value.blocks = area.value.blocks.filter(
+          (b) => !chosen.value.has(b.id) || !allow(b),
+        );
+      }
       select([]);
     });
   }
@@ -545,6 +561,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
         const n = clone(b);
         n.id = uid();
         resetSeatIds(n);
+        delete n.locked;
         delete n.stadiumId;
         delete n.boundaryId;
         if (mirror) {
@@ -687,14 +704,20 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     });
   function nudge(x: number, y: number) {
     edit(() =>
-      selected.value.forEach((b) => {
+      selected.value.filter(editable()).forEach((b) => {
         b.x += x;
         b.y += y;
       }),
     );
   }
   function align(axis: "x" | "y", edge: "min" | "center" | "max" = "center") {
-    const shifts = computeAlignShifts(shapes.value, chosen.value, axis, edge);
+    const allow = editable();
+    const shifts = computeAlignShifts(
+      shapes.value.filter((o) => allow(o.b)),
+      chosen.value,
+      axis,
+      edge,
+    );
     if (!shifts.length) return;
     edit(() => {
       for (const { blocks, shift } of shifts)
@@ -725,6 +748,13 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     state,
     on,
     select,
+    selectAll() {
+      select(
+        tool.value === "seat"
+          ? shapes.value.flatMap((o) => o.list.map((s) => s.id))
+          : area.value.blocks.filter(editable()).map((b) => b.id),
+      );
+    },
     exportPlan,
     captureSavePoint,
     markSaved,

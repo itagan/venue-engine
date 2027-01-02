@@ -1,6 +1,6 @@
-import { geometry, type Block } from "@itagan/venue-model";
+import { geometry, type Block, type Shape } from "@itagan/venue-model";
 
-export type CachedShape = ReturnType<typeof geometry>;
+export type CachedShape = Shape;
 
 interface CacheEntry {
   deps: readonly unknown[];
@@ -69,7 +69,7 @@ function extractDeps(b: Block): readonly unknown[] {
  */
 export function createGeometryCache() {
   const cache = new WeakMap<Block, CacheEntry>();
-  return function shapeFor(b: Block): CachedShape {
+  return function shapeFor(b: Block, locked = false): CachedShape {
     const deps = extractDeps(b);
     const previous = cache.get(b);
     if (
@@ -77,9 +77,14 @@ export function createGeometryCache() {
       sameItems(previous.deps, deps) &&
       sameItems(previous.rowOffsets, b.rowOffsets) &&
       sameItems(previous.rowWidths, b.rowWidths)
-    )
+    ) {
+      // A lock only invalidates selection chrome. Keep expanded seat geometry.
+      if (!!previous.shape.geometryLocked !== locked)
+        previous.shape = { ...previous.shape, geometryLocked: locked };
       return previous.shape;
-    const shape = geometry(b);
+    }
+    const shape: Shape = geometry(b);
+    if (locked) shape.geometryLocked = true;
     cache.set(b, {
       deps,
       rowOffsets: b.rowOffsets?.slice(),

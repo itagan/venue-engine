@@ -47,6 +47,10 @@ const spacing: SeatPitchStats | undefined = getSeatPitchStats(doc, {
 });
 void spacing;
 const editor = createEditor(plan);
+editor.execute([{ op: "lock", blockId: "b", value: true }], editor.editBase);
+editor.selectAll();
+// @ts-expect-error Lock commands require a boolean, even for imported geometry.
+editor.execute([{ op: "lock", blockId: "b", value: 1 }]);
 const scene = createScene(editor);
 scene.toolkit.register(
   "move-feature",

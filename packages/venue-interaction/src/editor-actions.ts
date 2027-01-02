@@ -67,10 +67,10 @@ export function selectIdsInBox(
   base: readonly string[],
 ): string[] {
   const rect = box(from, to);
-  const hits = shapes.flatMap(({ b, list }) =>
+  const hits = shapes.flatMap(({ b, list, geometryLocked }) =>
     tool === "seat"
       ? list.filter((s) => rect.contains(world(b, s))).map((s) => s.id)
-      : rect.contains(b)
+      : !geometryLocked && !b.locked && rect.contains(b)
         ? [b.id]
         : [],
   );

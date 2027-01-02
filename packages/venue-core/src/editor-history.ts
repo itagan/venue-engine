@@ -1,3 +1,4 @@
+import { assertLocks } from "./locks";
 import { synchronizeFills } from "@itagan/venue-placement";
 import { checkPlanInputs, VenueError, type Plan } from "@itagan/venue-model";
 import { remember, restore } from "./history";
@@ -165,6 +166,8 @@ export function createEditorHistory(deps: EditorHistoryDeps) {
     }
     if (!beforeShallow || previous) checkPlanInputs(plan.value);
     if (before === serializeState()) return undefined;
+    if (!beforeShallow) previous ??= JSON.parse(before) as HistoryState;
+    assertLocks(previous?.plan ?? beforeShallow!, plan.value);
     // SDK commands replace nested inputs, but arbitrary host callbacks can
     // combine a scalar change with an in-place mutation on another block.
     let change =
@@ -252,6 +255,7 @@ export function createEditorHistory(deps: EditorHistoryDeps) {
           // Parse once per gesture. Keep the previous dirty blocks in the invalidation
           // set when a pointer returns to its origin, including nested in-place writes.
           baseFull ??= (JSON.parse(beforeSnapshot) as HistoryState).plan;
+          assertLocks(baseFull, plan.value);
           const change = diffPlanChanges(
             baseFull,
             plan.value,

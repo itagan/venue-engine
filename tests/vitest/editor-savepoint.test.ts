@@ -488,3 +488,34 @@ it("keeps generated and enumerated identity checks equivalent on irregular layou
   );
   expect(identityError(p)).toContain("超限");
 });
+
+it("checks sparse mapped and hidden IDs against objects and generated IDs in either order", () => {
+  const p = makePlan();
+  const a = p.areas[0].blocks[0];
+  const other = block("rows", "B", 0, 0, "b1", {
+    id: "other",
+    seatNamespace: "other",
+    rows: 1,
+    cols: 2,
+    seatIds: { "0-1": "custom" },
+  });
+  a.seatNamespace = "ns";
+  a.overrides["0-0"] = { removed: true };
+  for (const blocks of [
+    [a, other],
+    [other, a],
+  ]) {
+    p.areas[0].blocks = blocks;
+    for (const id of ["custom", "other", "other/0-0", "ns/0-1", " "]) {
+      a.seatIds = { "0-0": id };
+      expect(identityError(p), id).toBeTruthy();
+    }
+    a.seatIds = { "0-0": "valid", "99999-0": "custom" };
+    expect(identityError(p)).toBeUndefined();
+    Object.defineProperty(a.seatIds, "0-0", {
+      value: "other/0-0",
+      enumerable: false,
+    });
+    expect(identityError(p)).toBeTruthy();
+  }
+});

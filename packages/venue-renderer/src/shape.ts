@@ -3,6 +3,7 @@ import type { PointXY } from "@itagan/venue-geometry";
 // Structural contract shared by the live editor and the read-only projection.
 export type Palette = readonly { id: string; color: string; name?: string }[];
 export interface DrawShape {
+  geometryLocked?: boolean;
   chunk?: {
     key: symbol;
     bounds: import("@itagan/venue-geometry").SpatialBounds;

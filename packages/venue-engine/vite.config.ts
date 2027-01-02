@@ -31,7 +31,7 @@ const EDITOR_ONLY_RE =
   /\/venue-core\/src\/editor\.ts|\/venue-interaction\/src\/editor(-hit|-drag)?\.ts$/;
 const RENDERER_RE = /pixi|venue-renderer/;
 const CORE_PLACEMENT_DOC_RE =
-  /venue-placement|venue-core|venue-model\/src\/(document|index)\.ts/;
+  /venue-placement|venue-core|venue-model\/src\/(document|projection|incremental|index)\.ts/;
 const SPACE_ALLOWED_RE =
   /\/(venue-geometry\/src\/|venue-engine\/src\/(space|solid)\.ts$)/;
 
@@ -41,6 +41,11 @@ const BOUNDARY_RULES: {
   allowOnly?: RegExp;
   reason: string;
 }[] = [
+  {
+    entries: CHECKED_ENTRIES.filter((name) => name !== "index"),
+    forbid: /\/venue-model\/src\/incremental\.ts$/,
+    reason: "should not load incremental document synchronization",
+  },
   {
     entries: CHECKED_ENTRIES.filter((name) => name !== "geometry"),
     forbid: /\/venue-geometry\/src\/(alignment|minimap|underlay|viewport)\.ts$/,
@@ -149,7 +154,7 @@ export default defineConfig({
               const compact = await minify(result.code, {
                 module: true,
                 ecma: 2020,
-                compress: { passes: 3 },
+                compress: { passes: 3, hoist_funs: true },
               });
               return compact.code ?? result.code;
             },
