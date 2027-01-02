@@ -222,8 +222,12 @@ import {
   validateVenueDocument,
   createSceneSession,
   sceneSnapshot,
+  projectFloorOverview,
 } from "@itagan/venue-engine/scene";
-import { createPlanProjection } from "@itagan/venue-engine/core";
+import {
+  createEditorProjection,
+  createPlanProjection,
+} from "@itagan/venue-engine/core";
 export function readContracts(source: Plan) {
   const projection = createPlanProjection(source);
   const session = createSceneSession(sceneSnapshot(projection.document, 0), {
@@ -263,8 +267,31 @@ export function readContracts(source: Plan) {
   viewer.getSeat("id")!.position.x = 1;
   // @ts-expect-error read query preserves the view
   querySeats(session.view.document)[0].position.z = 2;
+  querySeats(projection.view, {
+    predicate(seat) {
+      // @ts-expect-error predicate receives readonly seat from view
+      seat.position.x = 1;
+      return true;
+    },
+  });
+  // @ts-expect-error nested seat position on session view
+  session.view.document.seats[0].position.x = 1;
+  // @ts-expect-error nested feature outline on session view
+  session.view.document.features![0].outline![0].x = 1;
+  const edProj = createEditorProjection(createEditor(source));
+  // @ts-expect-error editor projection view is deeply readonly
+  edProj.view.entities[0].position.x = 1;
+  edProj.dispose();
+  projectFloorOverview(session.view.document, { floorId: "f" });
+  const ed = createEditor(source);
   // @ts-expect-error private history
-  createEditor(source).past.value.pop();
+  ed.past.value.pop();
+  // @ts-expect-error private redo history
+  ed.future.value.pop();
+  // @ts-expect-error editBase is a frozen revision token
+  ed.editBase.revision = 1;
+  // @ts-expect-error save point token is readonly
+  ed.captureSavePoint().snapshot = "";
   viewer.destroy();
 }
 

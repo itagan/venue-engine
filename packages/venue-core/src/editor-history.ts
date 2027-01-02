@@ -330,6 +330,13 @@ export function createEditorHistory(deps: EditorHistoryDeps) {
     get base() {
       return base;
     },
+    assertIdle(allowWriting = false) {
+      if (activeTransaction || (!allowWriting && executing))
+        throw new VenueError(
+          "CONFLICT",
+          "An active editor transaction is already in progress",
+        );
+    },
     assertSaveAllowed(acknowledging = false) {
       if (writing || (activeTransaction && !acknowledging))
         throw new VenueError("CONFLICT", "未提交的编辑不能作为保存点");
