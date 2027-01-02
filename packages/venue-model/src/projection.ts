@@ -69,6 +69,11 @@ function inspectIdentity(
       )
         return "单块行数超限 · " + b.id;
       let blockSlots = 0;
+      const sparseIds =
+        disjoint && b.seatIds && typeof b.seatIds === "object"
+          ? b.seatIds
+          : undefined;
+      const rowCounts: number[] | undefined = sparseIds ? [] : undefined;
       for (let r = 0; r < (b.kind === "table" ? 1 : b.rows); r++) {
         const count = rowCount(b, r);
         if (!Number.isSafeInteger(count) || count < 1)
@@ -77,12 +82,49 @@ function inspectIdentity(
         blockSlots += count;
         if (blockSlots > BLOCK_SLOT_LIMIT || slots > DOCUMENT_SLOT_LIMIT)
           return "座位槽位超限 · " + b.id;
-        if (disjoint && !b.seatIds) continue;
+        if (disjoint) {
+          rowCounts?.push(count);
+          continue;
+        }
         for (let c = 0; c < count; c++) {
           const key = r + "-" + c;
-          const id = disjoint ? b.seatIds?.[key] : seatId(b, key);
+          const id = seatId(b, key);
           if (id == null) continue;
-          if (disjoint && typeof id === "string" && id.includes("/"))
+          if (!reserve(id))
+            return (
+              "座位 ID 无效或重复 · " +
+              id +
+              " / " +
+              a.name +
+              " / " +
+              b.id +
+              " / " +
+              key
+            );
+        }
+      }
+      if (sparseIds && rowCounts) {
+        const proto = Object.getPrototypeOf(sparseIds);
+        if (proto !== Object.prototype && proto !== null)
+          return inspectIdentity(plan, strict, true);
+        for (const key of Object.getOwnPropertyNames(sparseIds)) {
+          const dash = key.indexOf("-");
+          if (dash <= 0 || dash === key.length - 1) continue;
+          const r = Number(key.slice(0, dash));
+          const c = Number(key.slice(dash + 1));
+          if (
+            !Number.isInteger(r) ||
+            !Number.isInteger(c) ||
+            r < 0 ||
+            c < 0 ||
+            r >= rowCounts.length ||
+            c >= rowCounts[r] ||
+            r + "-" + c !== key
+          )
+            continue;
+          const id = sparseIds[key];
+          if (id == null) continue;
+          if (typeof id === "string" && id.includes("/"))
             return inspectIdentity(plan, strict, true);
           if (!reserve(id))
             return (
@@ -93,9 +135,7 @@ function inspectIdentity(
               " / " +
               b.id +
               " / " +
-              r +
-              "-" +
-              c
+              key
             );
         }
       }
