@@ -178,3 +178,23 @@ verify:release 通过，29 组脚本、549 项 Vitest、覆盖率、离线包、
      - 数据判别：建议采用显式判别字段（如 `closed?: false` 或独立 `kind: "polyline"`），要求 ≥ 2 有限点、总长度 > 0，不复用有面积假设的 `polygonBounds` / `featurePolygon` 校验。
      - 旧读者降级：0.48/0.49 旧读者假定 `outline` 为闭合多边形（≥ 3 点、非退化面积），含 2 点开放线的文档会被旧校验拒绝；需在独立 schema 能力或宿主迁移期显式门控，避免污染现有持久化图。
      - 命中与事务：需基于点到线段距离的屏幕容差拾取（`edgeOnly` 语义，跳过填充与自交校验）及独立端点拖动事务，跨 2D/3D/序列化联调后再排期。
+
+## 0.50.1 开发验证（9eecbac，未发版）
+
+### 1. 参考区投影与切层（REQ-021、035、037）
+
+Smart Seating 3e7de25 的 venue-sdk-three-engine.ts 和 H5Canvas3D.vue 都在 onRender 后处理 projectMarkers。标记、区域名是不同的数据，沿用各自的入口。挂载器从当前相机和容器读取参数，复用底层投影。只要区域名时可跳过座位遍历，不争用同一名额和网格。已有默认顺序及返回结构不变。隐藏区域仍由宿主通过 showZones 过滤，标签 DOM 由宿主管理。
+
+先复现 limit=1 仅得到座位和挂载实例缺少方法，再验证单类查询、未知楼层、延迟加载、初始标记过滤及释放。真实离线包在 Chrome 验证 showLabel 开关、切层重绘、换图恢复初始楼层、销毁。切层不改变相机目标。WebGL 线宽限制、凹区锚点的视觉质量和真机仍需按场景核对。
+
+### 2. 边界样式与编辑契约（REQ-031、033、034）
+
+EasyEvents 0b95215 的 scene.ts 已使用 color、fillAlpha、strokeWidth，根据 objectType 为三种引导区分色。保留该行为。仅需覆盖外框时可改用 strokeColor 和 strokeAlpha。新增回归覆盖零值、非法透明度、孔洞、概览、选中后的矢量细节。无需重建应用旧叠加层。
+
+App.vue 复制 original 生成 next，调用 fitFanArc 后再验证同圈关系。保留同步写草稿的契约。复现过小角度抛错前 cols 和 gap 被改写，现先校验再赋值。公开基准参数标记只读，core 和 layout 声明同步。没有新增顶层导出。
+
+### 3. 验证范围与后续
+
+- 对照 cfd6c31，verify:release 通过，29 组脚本、564 项 Vitest、覆盖率、14 入口、离线包、浏览器、默认场景、文档及示例。Webpack 5 与 Vue 2.7 实际包通过。Editor gzip 62,591 / 62,615 B，Geometry 6,758 / 6,806 B，Three 17,402 B。原预算未调整。
+- Git 快照隔离替换实际开发包。EasyEvents 类型、核心、场景及 PC/H5 构建通过。Smart Seating 管理端 341 项、H5 30 项、两端检查与构建、管理端 Sites 打包测试通过。宿主现有路径兼容不代表已采用新 API。证据在联合工作空间 .sdk-local/0.50.1-dev/9eecbac。未跑宿主业务 E2E、真机、持久化或并发。
+- 新增 REQ-038 另立迭代。Plan 几何锁需覆盖 editor.remove、nudge、align、命令、拖动预览及提交，统一处理 boundaryId 联动和混选，保持可选中与可解锁。建议先定义几何锁与非几何写入、复制、旧图、历史的关系，补齐约束及体积余量后再开放字段。客户端锁不能替代宿主权限。
