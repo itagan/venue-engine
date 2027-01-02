@@ -42,6 +42,11 @@ const BOUNDARY_RULES: {
   reason: string;
 }[] = [
   {
+    entries: ["editor", "objects"],
+    forbid: /\/venue-renderer\/src\/(upload|overview-patch)\.ts$/,
+    reason: "should not load viewer-only overview tile patching",
+  },
+  {
     entries: CHECKED_ENTRIES.filter((name) => name !== "index"),
     forbid: /\/venue-model\/src\/incremental\.ts$/,
     reason: "should not load incremental document synchronization",

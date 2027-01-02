@@ -65,19 +65,15 @@ export function createAlignmentIndex<T = unknown>(
   cellSize = 8,
 ): AlignmentIndex<T> {
   const step = Number.isFinite(cellSize) && cellSize > 0 ? cellSize : 8;
-
   const { queryRect } = createSpatialIndex(items, step);
   const cell = (n: number) => Math.floor(n / step);
+  const bounded = (a: number, b: number) =>
+    Number.isSafeInteger(a) && Number.isSafeInteger(b) && b - a <= 256;
   // Reuse the ID table across drag frames. Opaque tokens never retain result
   // arrays and cannot wrap around, even in long-lived editors.
   const seen = new Map<string, object>();
   function axisIndex(start: "minX" | "minY", end: "maxX" | "maxY") {
     const buckets = new Map<number, AlignmentItem<T>[]>();
-    // Avoid unbounded bucket walks for very wide items and coordinates where
-    // adding one no longer advances the cell number.
-    const bounded = (a: number, b: number) =>
-      Number.isSafeInteger(a) && Number.isSafeInteger(b) && b - a <= 256;
-
     for (const item of items) {
       const a = cell(item.bounds[start]),
         b = cell(item.bounds[end]);
@@ -86,9 +82,9 @@ export function createAlignmentIndex<T = unknown>(
         break;
       }
       for (let i = a; i <= b; i++) {
-        const bucket = buckets.get(i);
-        if (bucket) bucket.push(item);
-        else buckets.set(i, [item]);
+        let bucket = buckets.get(i);
+        if (!bucket) buckets.set(i, (bucket = []));
+        bucket.push(item);
       }
     }
     return (min: number, max: number) => {
@@ -99,23 +95,28 @@ export function createAlignmentIndex<T = unknown>(
         item.bounds[end] >= min && item.bounds[start] <= max;
       const token = {};
       const result: AlignmentItem<T>[] = [];
-      function collect(list: readonly AlignmentItem<T>[]) {
+      const collect = (list: readonly AlignmentItem<T>[] | undefined) => {
+        if (!list) return;
         for (const item of list) {
-          if (seen.get(item.id) === token || !overlaps(item)) continue;
-          seen.set(item.id, token);
-          result.push(item);
+          if (seen.get(item.id) !== token && overlaps(item)) {
+            seen.set(item.id, token);
+            result.push(item);
+          }
         }
-      }
+      };
       if (buckets.size && bounded(a, b)) {
-        for (let i = a; i <= b; i++) {
-          const bucket = buckets.get(i);
-          if (bucket) collect(bucket);
-        }
+        for (let i = a; i <= b; i++) collect(buckets.get(i));
       } else {
         // Same order as visiting buckets from left to right, stable on ties.
-        const first = (item: AlignmentItem<T>) =>
-          Math.max(a, cell(item.bounds[start]));
-        collect(items.filter(overlaps).sort((l, r) => first(l) - first(r)));
+        collect(
+          items
+            .filter(overlaps)
+            .sort(
+              (l, r) =>
+                Math.max(a, cell(l.bounds[start])) -
+                Math.max(a, cell(r.bounds[start])),
+            ),
+        );
       }
       return result;
     };

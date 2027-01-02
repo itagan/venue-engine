@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { createOverview } from "../../packages/venue-renderer/src/overview";
+import { createPatchableOverview as createOverview } from "../../packages/venue-renderer/src/overview-patch";
 import type { DrawShape } from "../../packages/venue-renderer/src/shape";
 vi.mock("pixi.js", () => {
   const Texture = {
