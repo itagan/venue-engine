@@ -7,6 +7,7 @@
 - 新增场景与投影的深只读 view，保护历史栈，拒绝场景策略回调重入。add 和 select 复制输入，重复块身份会被拒绝。见[迁移](docs/guide/migration.md)。
 - /scene 新增按楼层、类型、图层可见性及范围投影的 projectFloorOverview。toSpatialVolumes 的轮廓、孔洞和中心与输入分离。
 - 编辑器支持 blockDefaults，二维主题支持按实体解析 boundaryStyle。默认表现不变。
+- VenueEditor 订阅挂载后的注册表变化并在销毁时注销。二维绘制钩子的嵌套数据声明为只读。
 
 ## [0.49.0]
 

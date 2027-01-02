@@ -11,6 +11,10 @@
 - 编辑器 add、select 复制输入。添加后按 id 重新读取编辑器中的块，后续修改使用 execute 或同步 edit。past.value、future.value 变为冻结的只读数组，读取 length 判断可撤销性，使用 undo、redo 操作。不要改写内部历史。
 - session.view.document、createPlanProjection 和 createEditorProjection 的 view 提供深只读文档。旧 snapshot、document 保留兼容，运行时同样冻结。querySeats 借用席位，传 view 可获得只读席位。getSeat 返回值及 predicate 入参的 position 只读。策略回调内嵌套 preview、commit、undo、redo 抛出 CONFLICT。
 
+- VenueEditor 在 ready 成功后订阅构造时传入的 entityRegistry，注册、替换、注销会令外观缓存失效，destroy 取消订阅。此处仅覆盖原有 drawEntity 路径。createScene 直接使用 renderHooks 时，宿主仍负责动态变更后的刷新。
+- 2D 绘制钩子的实体、座位、孔洞与轮廓按深只读借用声明。不要保留或修改嵌套引用，Graphics 和 Canvas 绘图上下文仍可用。此约束由 TypeScript 检查，JavaScript 回调不会收到额外的深拷贝。
+- Plan 画布通过 detailLabelMinScale 控制详情。VenueEditor 旧类型容许 seatLabelPitch，但渲染路径没有消费它。需要按座距显示座号时用 Viewer。
+
 ## 0.48 → 0.49.0
 
 [将使用的 npm 包同步升级到 0.49.0](./getting-started)。保留旧锁文件即可回退。无需迁移合法场馆图。RC.4 用户无需调整 API。排号过滤与格式化回调仍接收原始座位，请在更换场馆数据时重建 Viewer。

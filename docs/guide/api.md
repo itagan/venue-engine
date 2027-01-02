@@ -471,7 +471,7 @@ viewer.patchSeatStates(changes);
 - **`./layout`**：`block`、`seats`、`splitRows`、`mergeGrids`、`mergeCurved`、`placeFan`、`buildStands`。
 - **`./core`**：`createEditor`（含 `beginTransaction` / `lastChange`）、`createInteraction`、`validate`、`numberConflict`、`clone`、`TOOL_DESCRIPTORS`、`resolveToolDescriptors`、`diffPlanChanges`、`reconcilePlanBlocks`（及类型 `EditorChangeKind`、`EditorChangeSource`、`EditorChangeSet`、`EditorTransaction`）。
 - **`./profiles`**：`createSceneViewer`、`resolveSceneConfig`、`createSceneProfiles`、`createEntityRegistry`（及类型 `ScaleProfile`、`EntityRegistry`、`EntitySpec`）。
-- **`./editor`**：`VenueEditor`（含 `beginTransaction` / `lastChange` / `toolDescriptors` / `entityRegistry` / `on("change", change)`）、`createScene`、`createEntityRegistry`（同时转导出 `./core` 全部函数、工具元数据与变更集/事务辅助函数）。
+- **`./editor`**：`VenueEditor`（含 `beginTransaction` / `lastChange` / `toolDescriptors` / `entityRegistry` / `on("change", change)`）、`createScene`、`createEntityRegistry`（转导出部分编辑函数、工具元数据与变更集/事务辅助函数，完整列表见声明页）。
 
 > **单位差异提示（`Plan` 绘图单位 vs `VenueDocument` 米制）**：`Plan`（及 `./layout` 下的 `seats()` / `block()`）使用编辑器绘图单位，经 `toVenueDocument(plan)` 或 `syncVenueDocumentFromPlan(prev, plan, changedBlockIds)` 按 `plan.metersPerUnit` 单向换算为 `VenueDocument` 的世界米制坐标；`rebuildEntityFromParametric`（含 `buildRows` 的 `extra`、间距 `gap`/`step` 与尺寸参数）直接在世界米制下重算，不做反向 `Plan` 写回。
 

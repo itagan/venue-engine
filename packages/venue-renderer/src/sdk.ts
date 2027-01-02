@@ -98,6 +98,7 @@ export class VenueEditor {
   declare private readonly resolvedTools: ToolDescriptor[];
   declare readonly ready: Promise<void>;
   declare private disposed: boolean;
+  declare private unsubscribeRegistry?: () => void;
 
   constructor(options: {
     container: HTMLElement;
@@ -153,8 +154,14 @@ export class VenueEditor {
     });
     this.registerLayer = this.scene.registerLayer;
     this.ready = this.scene.mount(options.container).then(() => {
-      if (!this.disposed && !this.scene.ready.value)
+      if (this.disposed) return;
+      if (!this.scene.ready.value)
         throw new VenueError("CONFLICT", this.scene.tooltip.value);
+      // Reuse appearance invalidation so cached vectors are replaced next frame,
+      // never synchronously destroyed inside a host drawing callback.
+      this.unsubscribeRegistry = options.entityRegistry?.subscribe(() =>
+        this.scene.setTheme({}),
+      );
     });
   }
   on(
@@ -311,6 +318,8 @@ export class VenueEditor {
   destroy() {
     if (this.disposed) return;
     this.disposed = true;
+    this.unsubscribeRegistry?.();
+    this.unsubscribeRegistry = undefined;
     this.scene.destroy();
     this.core.destroy();
   }

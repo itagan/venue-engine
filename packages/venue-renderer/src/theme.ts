@@ -4,7 +4,7 @@ import type { DrawShape } from "./shape";
 
 export const DEFAULT_FONT_FAMILY = "system-ui, -apple-system, sans-serif";
 
-import type { SpatialFeatureStyle } from "@itagan/venue-model";
+import type { ReadView, SpatialFeatureStyle } from "@itagan/venue-model";
 export type { SpatialFeatureStyle };
 export interface ViewerTheme {
   /** 画布背景颜色 */
@@ -139,7 +139,7 @@ export interface ViewerGestureOptions {
 }
 
 export interface SeatRenderContext {
-  seat: Readonly<DrawShape["list"][number]>;
+  seat: ReadView<DrawShape["list"][number]>;
   selected: boolean;
   color: string;
   alpha: number;
@@ -148,7 +148,7 @@ export interface SeatRenderContext {
 }
 
 export interface SeatCanvasContext {
-  seat: Readonly<DrawShape["list"][number]>;
+  seat: ReadView<DrawShape["list"][number]>;
   color: string;
   alpha: number;
   showNumber: boolean;
@@ -156,12 +156,14 @@ export interface SeatCanvasContext {
 }
 
 export interface EntityRenderContext {
-  entity: Readonly<DrawShape["b"]>;
+  entity: ReadView<DrawShape["b"]>;
   color: string;
   width: number;
   height: number;
-  outline?: ReadonlyArray<{ x: number; y: number }>;
-  holes?: ReadonlyArray<ReadonlyArray<{ x: number; y: number }>>;
+  outline?: ReadonlyArray<{ readonly x: number; readonly y: number }>;
+  holes?: ReadonlyArray<
+    ReadonlyArray<{ readonly x: number; readonly y: number }>
+  >;
   graphics: Graphics;
 }
 

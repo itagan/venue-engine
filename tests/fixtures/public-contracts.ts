@@ -187,6 +187,13 @@ profiled.focusSeat("id", { targetScale: 2 });
 profiled.focusSeat("id", { maxScale: 2 });
 
 const seatHooks: ViewerRenderHooks = {
+  drawEntity({ entity, holes, graphics }) {
+    // @ts-expect-error borrowed part
+    entity.parts?.pop();
+    // @ts-expect-error borrowed point
+    holes![0][0].x = 1;
+    graphics.clear();
+  },
   drawSeat({ graphics, seat }) {
     graphics.circle(seat.x, seat.y, 5);
     return true;
@@ -213,6 +220,7 @@ import { createPlanProjection } from "@itagan/venue-engine/core";
 export function readContracts(source: Plan) {
   const projection = createPlanProjection(source);
   const session = createSceneSession(sceneSnapshot(projection.document, 0));
+  projection.replace(projection.view, []);
   const viewer = createViewer(projection.document);
   // @ts-expect-error nested snapshot position
   session.view.document.entities[0].position.x = 3;

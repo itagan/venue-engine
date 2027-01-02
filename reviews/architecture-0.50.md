@@ -28,7 +28,7 @@
 | 刷新 | 相机和视觉增量 | change 与重绘 | update 与修订 | 场景更新与释放 |
 | 限制 | 可见不等于可命中 | 无 Viewer 过渡恢复调度 | 保存和权限在宿主 | 尚缺 features 通路 |
 
-Three 的实体 outline 不能替代 features。先独立实现按楼层显示的闭合参考区，验透明填充、线宽单位、虚线、showLabel 与销毁。开放线另建有判别字段的模型，先约定旧读者降级、无面积命中容差和端点事务，再贯通序列化和多端。registry 有订阅、异常回滚与防重入。viewer.ts 已订阅并验证、清缓存，objects.ts 已订阅并重新 update。缺口在 sdk.ts 的 VenueEditor，它只组合钩子，缺少动态重绘。x-* 可展示不代表 Plan 工具能创建和往返。避免给 Plan 暴露无效的 Viewer LOD 选项。
+Three 的实体 outline 不能替代 features。先独立实现按楼层显示的闭合参考区，验透明填充、线宽单位、虚线、showLabel 与销毁。开放线另建有判别字段的模型，先约定旧读者降级、无面积命中容差和端点事务，再贯通序列化和多端。registry 有订阅、异常回滚与防重入。viewer.ts 已订阅并验证、清缓存，objects.ts 已订阅并重新 update。Chrome 复现 sdk.ts 的 VenueEditor 只组合钩子，挂载后注册舞台未重绘。D 阶段补齐挂载成功后的订阅、外观失效与销毁注销。Plan 包装类仍接受未消费的 seatLabelPitch，保留旧类型并明确说明。x-* 可展示不代表 Plan 工具能创建和往返。避免给 Plan 暴露无效的 Viewer LOD 选项。
 
 ## E　性能与失败路径（036）
 

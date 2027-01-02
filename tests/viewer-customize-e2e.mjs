@@ -1959,6 +1959,52 @@ try {
     window.overviewEditor.core.destroy();
   });
 
+  const registryRefresh = await page.evaluate(
+    async ({ entry, layout }) => {
+      const { createEntityRegistry, VenueEditor } = await import(entry);
+      const { block } = await import(layout);
+      const data = window.testEditor.exportPlan();
+      data.areas[0].blocks = [block("stage", "Stage", 0, 0, "a")];
+      const registry = createEntityRegistry();
+      const subscribe = registry.subscribe;
+      let active = 0,
+        draws = 0;
+      registry.subscribe = (fn) => {
+        const off = subscribe(fn);
+        active++;
+        return () => {
+          active--;
+          off();
+        };
+      };
+      const editor = new VenueEditor({
+        container: document.getElementById("host"),
+        data,
+        entityRegistry: registry,
+      });
+      await editor.ready;
+      await window.__custom.waitRaf();
+      registry.register("stage", {
+        draw2D() {
+          draws++;
+          return true;
+        },
+      });
+      await window.__custom.waitRaf();
+      const updated = draws > 0;
+      registry.unregister("stage");
+      await window.__custom.waitRaf();
+      const clean = !editor.dirty;
+      editor.destroy();
+      editor.destroy();
+      return { updated, active, clean };
+    },
+    {
+      entry: "/@fs" + resolve("packages/venue-engine/dist/editor.js"),
+      layout: "/@fs" + resolve("packages/venue-engine/dist/layout.js"),
+    },
+  );
+  assert.deepEqual(registryRefresh, { updated: true, active: 0, clean: true });
   assert.deepEqual(errors, []);
 
   console.log("viewer-customize-e2e tests passed", {
