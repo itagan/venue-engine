@@ -14,9 +14,16 @@ vi.mock("pixi.js", () => {
     context = { batchMode: "auto" };
     fillCalls: unknown[] = [];
     strokeCalls: unknown[] = [];
+    circleCalls: unknown[] = [];
+    moveToCalls: unknown[] = [];
+    lineToCalls: unknown[] = [];
     rectCalls: unknown[] = [];
     roundRectCalls: unknown[] = [];
     clear() {
+      return this;
+    }
+    circle(...args: unknown[]) {
+      this.circleCalls.push(args);
       return this;
     }
     rect(...args: unknown[]) {
@@ -33,10 +40,12 @@ vi.mock("pixi.js", () => {
     cut() {
       return this;
     }
-    moveTo() {
+    moveTo(...args: unknown[]) {
+      this.moveToCalls.push(args);
       return this;
     }
-    lineTo() {
+    lineTo(...args: unknown[]) {
+      this.lineToCalls.push(args);
       return this;
     }
     quadraticCurveTo() {
@@ -71,6 +80,7 @@ vi.mock("pixi.js", () => {
 
 import { BitmapText, Text } from "pixi.js";
 import { paintShape } from "../../packages/venue-renderer/src/render";
+import { mergeViewerTheme } from "../../packages/venue-renderer/src/theme";
 import type { DrawShape } from "../../packages/venue-renderer/src/shape";
 
 function makeCustomShape(kind: string): DrawShape {
@@ -354,5 +364,130 @@ it("styles a boundary including its holes without exposing the block", () => {
   expect(group.children[0]).toMatchObject({
     fillCalls: [{ color: "#ff0000", alpha: 0 }],
     strokeCalls: Array(2).fill({ color: "#0088ff", alpha: 0.96, width: 2.6 }),
+  });
+});
+
+describe("seat selection modes (BUG-005)", () => {
+  function seatShape(angle = 0) {
+    const o = makeCustomShape("rows");
+    o.list = [
+      {
+        id: "s1",
+        key: "0-0",
+        angle,
+        autoRow: "",
+        columnIndex: 0,
+        x: 0,
+        y: 0,
+        num: "1",
+        band: "default",
+      },
+    ];
+    return o;
+  }
+
+  it("keeps default outline expanded at size + 1.2", () => {
+    const group = paintShape(seatShape(), [], new Set(["s1"]), false);
+    expect(group.children[0]).toMatchObject({
+      roundRectCalls: [
+        [-7.4, -7.4, 14.8, 14.8, 3.6],
+        [-8, -8, 16, 16, 3.6],
+      ],
+      strokeCalls: [
+        { color: "#132c37", width: 2 },
+        { color: "#ffffff", width: 2 },
+      ],
+    });
+  });
+
+  it("renders same-size fill mode without underlying body fill and rotates checkmark", () => {
+    const merged = mergeViewerTheme(
+      {
+        seat: {
+          shape: "circle",
+          size: 16,
+          selection: { mode: "fill", fill: "#10b981" },
+        },
+      },
+      { seat: { selection: { iconColor: "#fefefe" } } },
+    );
+    expect(merged.seat?.selection).toEqual({
+      mode: "fill",
+      fill: "#10b981",
+      iconColor: "#fefefe",
+    });
+    const rectGroup = paintShape(
+      seatShape(90),
+      [],
+      new Set(["s1"]),
+      false,
+      false,
+      undefined,
+      false,
+      undefined,
+      { seat: { size: 14.8, selection: { mode: "fill", fill: "#10b981" } } },
+    );
+    // Single fill, no outer stroke, rounded checkmark rotated by 90 deg.
+    const g = rectGroup.children[0] as unknown as {
+      fillCalls: unknown[];
+      strokeCalls: unknown[];
+      moveToCalls: [number, number][];
+    };
+    expect(g.fillCalls).toEqual([{ color: "#10b981", alpha: 1 }]);
+    expect(g.strokeCalls).toEqual([
+      { color: "#ffffff", width: 2, cap: "round", join: "round" },
+    ]);
+    // (-3.5, 0.2) rotated +90 deg -> (-0.2, -3.5)
+    expect(g.moveToCalls[0][0]).toBeCloseTo(-0.2, 4);
+    expect(g.moveToCalls[0][1]).toBeCloseTo(-3.5, 4);
+
+    // drawSelection hook still overrides native fill mode.
+    const drawSelection = vi.fn(() => true);
+    const hooked = paintShape(
+      seatShape(),
+      [],
+      new Set(["s1"]),
+      false,
+      false,
+      undefined,
+      false,
+      undefined,
+      { seat: { selection: { mode: "fill", fill: "#10b981" } } },
+      undefined,
+      { drawSelection },
+    );
+    expect(drawSelection).toHaveBeenCalledTimes(1);
+    expect(hooked.children[0]).toMatchObject({ strokeCalls: [] });
+  });
+
+  it("renders inset stroke strictly inside seatSize for circle and rounded-rect", () => {
+    const circleGroup = paintShape(
+      seatShape(),
+      [],
+      new Set(["s1"]),
+      false,
+      false,
+      undefined,
+      false,
+      undefined,
+      {
+        seat: {
+          shape: "circle",
+          size: 16,
+          selection: { mode: "inset", stroke: "#0088ff", strokeWidth: 2 },
+        },
+      },
+    );
+    expect(circleGroup.children[0]).toMatchObject({
+      // body radius = 8, inset radius = (16 - 2) / 2 = 7 so outer edge stays at 8
+      circleCalls: [
+        [0, 0, 8],
+        [0, 0, 7],
+      ],
+      strokeCalls: [
+        { color: "#0088ff", width: 2 },
+        { color: "#ffffff", width: 2, cap: "round", join: "round" },
+      ],
+    });
   });
 });

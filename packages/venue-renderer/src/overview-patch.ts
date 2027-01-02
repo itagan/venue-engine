@@ -286,18 +286,5 @@ export function createPatchableOverview(
     return true;
   }
 
-  return {
-    sprite: base.sprite,
-    get pixels() {
-      return base.pixels;
-    },
-    get stampPixels() {
-      return stampPixels;
-    },
-    draw: base.draw,
-    patch,
-    invalidate: base.invalidate,
-    release: base.release,
-    destroy: base.destroy,
-  };
+  return Object.assign(base, { patch });
 }

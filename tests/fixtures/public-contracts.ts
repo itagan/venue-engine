@@ -229,7 +229,10 @@ void ve.pickTarget({
   shiftKey: false,
   altKey: false,
 })?.locked;
-createSceneViewer(doc, { renderHooks: seatHooks });
+createSceneViewer(doc, {
+  renderHooks: seatHooks,
+  theme: { seat: { selection: { mode: "fill", fill: "#10b981" } } },
+});
 
 import { querySeats, createViewer } from "@itagan/venue-engine";
 import {

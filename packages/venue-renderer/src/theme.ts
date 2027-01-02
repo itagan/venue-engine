@@ -65,6 +65,14 @@ export interface ViewerTheme {
       /** Draw the built-in note dot. Defaults to true. */
       showNote?: boolean;
     };
+    /** Optional selection style. "fill" and "inset" stay within `size` on the native fast path. */
+    selection?: {
+      mode?: "outline" | "fill" | "inset";
+      fill?: string;
+      stroke?: string;
+      iconColor?: string;
+      strokeWidth?: number;
+    };
   };
 }
 
@@ -90,6 +98,8 @@ export function mergeViewerTheme(
     const seat = { ...base?.seat, ...next?.seat };
     if (seat.disabled || base?.seat?.disabled)
       seat.disabled = { ...base?.seat?.disabled, ...next?.seat?.disabled };
+    if (seat.selection || base?.seat?.selection)
+      seat.selection = { ...base?.seat?.selection, ...next?.seat?.selection };
     merged.seat = seat;
   }
   return merged;

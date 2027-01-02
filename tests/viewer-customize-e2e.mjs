@@ -2066,16 +2066,276 @@ try {
       registry.unregister("stage");
       await window.__custom.waitRaf();
       const clean = !editor.dirty;
+      const target = editor.pickTarget({
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+        button: 0,
+        shiftKey: false,
+        altKey: false,
+      });
+      const validPick =
+        target === undefined || typeof target.blockId === "string";
       editor.destroy();
       editor.destroy();
-      return { updated, active, clean };
+      return { updated, active, clean, validPick };
     },
     {
       entry: "/@fs" + resolve("packages/venue-engine/dist/editor.js"),
       layout: "/@fs" + resolve("packages/venue-engine/dist/layout.js"),
     },
   );
-  assert.deepEqual(registryRefresh, { updated: true, active: 0, clean: true });
+  assert.deepEqual(registryRefresh, {
+    updated: true,
+    active: 0,
+    clean: true,
+    validPick: true,
+  });
+
+  // BUG-005: same-size seat selection modes preserve bounding box and native fast path.
+  const measureBox = async (theme, selected) => {
+    await page.evaluate(
+      async ({ theme, selected }) => {
+        const { createSceneViewer, waitRaf } = window.__custom;
+        const host = document.getElementById("host");
+        window.__selViewer?.destroy();
+        host.innerHTML = "";
+        const doc = {
+          schemaVersion: 1,
+          id: "sel-e2e-box",
+          name: "Sel",
+          coordinates: {
+            unit: "m",
+            up: "Y",
+            plane: "XZ",
+            rotation: "clockwise-degrees",
+          },
+          presentation: {
+            metersPerUnit: 0.05,
+            palette: [{ id: "a", color: "#0088ff" }],
+          },
+          floors: [{ id: "f1", name: "F1", elevation: 0 }],
+          entities: [
+            {
+              id: "r1",
+              floorId: "f1",
+              kind: "rows",
+              name: "R1",
+              position: { x: 0, y: 0, z: 0 },
+              rotation: 0,
+              width: 2,
+              depth: 2,
+              height: 0.5,
+            },
+          ],
+          seats: [
+            {
+              id: "s0",
+              floorId: "f1",
+              entityId: "r1",
+              position: { x: 0, y: 0, z: 0 },
+              rotation: 0,
+              rowLabel: "",
+              seatLabel: "",
+              rowIndex: 0,
+              columnIndex: 0,
+              styleId: "a",
+              accessible: false,
+              companion: false,
+              aisleBefore: false,
+            },
+          ],
+        };
+        const v = createSceneViewer(doc, {
+          theme: { background: "#ffffff", ...theme },
+          maxResolution: 1,
+        });
+        window.__selViewer = v;
+        await v.mount(host);
+        v.focusSeat("s0", { minScale: 4, durationMs: 0 });
+        if (selected) v.select(["s0"]);
+        await waitRaf();
+        await waitRaf();
+      },
+      { theme, selected },
+    );
+    const shot = await page.screenshot({
+      clip: { x: 0, y: 0, width: 300, height: 300 },
+    });
+    return page.evaluate(async (b64) => {
+      const img = new Image();
+      img.src = "data:image/png;base64," + b64;
+      await img.decode();
+      const snap = document.createElement("canvas");
+      snap.width = img.width;
+      snap.height = img.height;
+      const ctx = snap.getContext("2d");
+      ctx.drawImage(img, 0, 0);
+      const { data, width, height } = ctx.getImageData(
+        0,
+        0,
+        img.width,
+        img.height,
+      );
+      let minX = width,
+        maxX = -1,
+        minY = height,
+        maxY = -1;
+      for (let y = 0; y < height; y++)
+        for (let x = 0; x < width; x++) {
+          const i = (y * width + x) * 4;
+          if (
+            data[i + 3] > 20 &&
+            (data[i] < 245 || data[i + 1] < 245 || data[i + 2] < 245)
+          ) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      window.__selViewer?.destroy();
+      window.__selViewer = undefined;
+      return { w: maxX - minX + 1, h: maxY - minY + 1 };
+    }, shot.toString("base64"));
+  };
+  const outlineTheme = { seat: { shape: "circle", size: 14.8 } };
+  const fillTheme = {
+    seat: {
+      shape: "circle",
+      size: 14.8,
+      selection: { mode: "fill", fill: "#10b981" },
+    },
+  };
+  const insetTheme = {
+    seat: {
+      shape: "rounded-rect",
+      size: 14.8,
+      selection: { mode: "inset", stroke: "#10b981" },
+    },
+  };
+  const selResult = {
+    outlineBase: await measureBox(outlineTheme, false),
+    outlineSel: await measureBox(outlineTheme, true),
+    fillBase: await measureBox(fillTheme, false),
+    fillSel: await measureBox(fillTheme, true),
+    insetBase: await measureBox(insetTheme, false),
+    insetSel: await measureBox(insetTheme, true),
+    ...(await page.evaluate(async () => {
+      const { createSceneViewer, waitRaf } = window.__custom;
+      const host = document.getElementById("host");
+      const doc = {
+        schemaVersion: 1,
+        id: "sel-e2e-fast",
+        name: "SelFast",
+        coordinates: {
+          unit: "m",
+          up: "Y",
+          plane: "XZ",
+          rotation: "clockwise-degrees",
+        },
+        presentation: {
+          metersPerUnit: 0.05,
+          palette: [{ id: "a", color: "#0088ff" }],
+        },
+        floors: [{ id: "f1", name: "F1", elevation: 0 }],
+        entities: [
+          {
+            id: "r1",
+            floorId: "f1",
+            kind: "rows",
+            name: "R1",
+            position: { x: 0, y: 0, z: 0 },
+            rotation: 0,
+            width: 4,
+            depth: 4,
+            height: 0.5,
+          },
+        ],
+        seats: Array.from({ length: 8 }, (_, i) => ({
+          id: "s" + i,
+          floorId: "f1",
+          entityId: "r1",
+          position: { x: (i % 4) * 1.2, y: 0, z: Math.floor(i / 4) * 1.2 },
+          rotation: 0,
+          rowLabel: i < 4 ? "A" : "B",
+          autoRow: i < 4 ? "A" : "B",
+          seatLabel: String((i % 4) + 1),
+          rowIndex: Math.floor(i / 4),
+          columnIndex: i % 4,
+          styleId: "a",
+          accessible: false,
+          companion: false,
+          aisleBefore: false,
+        })),
+      };
+      const runFast = async (theme, renderHooks) => {
+        host.innerHTML = "";
+        const v = createSceneViewer(doc, {
+          profile: "compact",
+          chunkSize: 2,
+          lod: { seatLabelPolicy: "settle" },
+          theme: { background: "#ffffff", ...theme },
+          renderHooks,
+          diagnostics: true,
+        });
+        await v.mount(host);
+        v.focusSeat("s0", { minScale: 2, durationMs: 0 });
+        v.select(["s7"]);
+        for (let i = 0; i < 4; i++) await waitRaf();
+        const diag = v.getRenderDiagnostics();
+        v.destroy();
+        return { mode: diag?.detailMode, raster: diag?.rowRasterChunks };
+      };
+      return {
+        fillFast: await runFast({
+          seat: {
+            shape: "circle",
+            selection: { mode: "fill", fill: "#10b981" },
+          },
+        }),
+        hookFast: await runFast(
+          { seat: { shape: "circle" } },
+          {
+            drawSelection({ graphics, seat }) {
+              graphics.circle(seat.x, seat.y, 7.4).fill("#10b981");
+              return true;
+            },
+          },
+        ),
+      };
+    })),
+  };
+  assert.ok(
+    selResult.outlineSel.w > selResult.outlineBase.w + 4,
+    "default outline selection expands outer bounds: " +
+      JSON.stringify(selResult),
+  );
+  assert.ok(
+    Math.abs(selResult.fillSel.w - selResult.fillBase.w) <= 1 &&
+      Math.abs(selResult.fillSel.h - selResult.fillBase.h) <= 1,
+    "fill selection keeps exact seat bounds: " + JSON.stringify(selResult),
+  );
+  assert.ok(
+    Math.abs(selResult.insetSel.w - selResult.insetBase.w) <= 1 &&
+      Math.abs(selResult.insetSel.h - selResult.insetBase.h) <= 1,
+    "inset selection keeps exact seat bounds: " + JSON.stringify(selResult),
+  );
+  assert.ok(
+    selResult.fillFast.raster > 0 &&
+      (selResult.fillFast.mode === "rowRaster" ||
+        selResult.fillFast.mode === "mixed"),
+    "fill selection preserves rowRaster fast path: " +
+      JSON.stringify(selResult.fillFast),
+  );
+  assert.ok(
+    selResult.hookFast.raster > 0 &&
+      (selResult.hookFast.mode === "rowRaster" ||
+        selResult.hookFast.mode === "mixed"),
+    "drawSelection-only hook preserves rowRaster fast path: " +
+      JSON.stringify(selResult.hookFast),
+  );
+
   assert.deepEqual(errors, []);
 
   console.log("viewer-customize-e2e tests passed", {
@@ -2083,6 +2343,7 @@ try {
     centerPixel: res.centerPixel,
     customSeatCalls: res.customSeatCalls,
     ariaLabel: res.ariaLabel,
+    selResult,
   });
 } finally {
   await browser?.close();

@@ -122,7 +122,8 @@ export function renderViewerFrame(ctx: ViewerFrameContext) {
     ctx.holdOverview &&
     ctx.compact &&
     ctx.deferNumbers &&
-    !ctx.renderHooks &&
+    !ctx.renderHooks?.drawSeat &&
+    !ctx.renderHooks?.drawSeatCanvas &&
     scale >= ctx.lodDetailLabelMinScale * 0.65
   )
     cache.prepareDigits(theme, floor);

@@ -122,10 +122,7 @@ export function createLayer(
             : 12;
     // Only budget new work. Cached nodes retain document order on every pass.
     const splitNumbers =
-      settleNumbers &&
-      !hooks?.drawSeat &&
-      !hooks?.drawSeatCanvas &&
-      !hooks?.drawSelection;
+      settleNumbers && !hooks?.drawSeat && !hooks?.drawSeatCanvas;
     // A direct zoom across the threshold may have no preceding motion frame.
     if (dense && splitNumbers && detail && !hadDetail && cache.size)
       refining = true;

@@ -110,6 +110,8 @@ export function drawViewerRoutes(
   routeLayer.visible = true;
   routeLayer.clear();
   const px = 1 / scaleX;
+  const pt = (p: { x: number; z: number }) =>
+    [p.x / metersPerUnit, p.z / metersPerUnit] as const;
   for (const r of routes) {
     if (r.points.length < 2) continue;
     const color = r.color ?? defaultColor;
@@ -118,12 +120,8 @@ export function drawViewerRoutes(
       const dash = 8 * px;
       const gap = 5 * px;
       for (let i = 1; i < r.points.length; i++) {
-        const a = r.points[i - 1]!;
-        const b = r.points[i]!;
-        const ax = a.x / metersPerUnit;
-        const ay = a.z / metersPerUnit;
-        const bx = b.x / metersPerUnit;
-        const by = b.z / metersPerUnit;
+        const [ax, ay] = pt(r.points[i - 1]!);
+        const [bx, by] = pt(r.points[i]!);
         const len = Math.hypot(bx - ax, by - ay);
         if (len <= 0) continue;
         const ux = (bx - ax) / len;
@@ -136,31 +134,18 @@ export function drawViewerRoutes(
         }
       }
     } else {
-      routeLayer.moveTo(
-        r.points[0]!.x / metersPerUnit,
-        r.points[0]!.z / metersPerUnit,
-      );
+      routeLayer.moveTo(...pt(r.points[0]!));
       for (let i = 1; i < r.points.length; i++) {
-        routeLayer.lineTo(
-          r.points[i]!.x / metersPerUnit,
-          r.points[i]!.z / metersPerUnit,
-        );
+        routeLayer.lineTo(...pt(r.points[i]!));
       }
     }
     routeLayer.stroke({ color, width, cap: "round", join: "round" });
     if (r.startMarker) {
-      routeLayer
-        .circle(
-          r.points[0]!.x / metersPerUnit,
-          r.points[0]!.z / metersPerUnit,
-          5 * px,
-        )
-        .fill(color);
+      routeLayer.circle(...pt(r.points[0]!), 5 * px).fill(color);
     }
     if (r.endMarker) {
-      const last = r.points[r.points.length - 1]!;
       routeLayer
-        .circle(last.x / metersPerUnit, last.z / metersPerUnit, 5.5 * px)
+        .circle(...pt(r.points[r.points.length - 1]!), 5.5 * px)
         .fill("#ffffff")
         .stroke({ color, width: 2 * px });
     }
