@@ -399,6 +399,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     return clone(plan.value);
   }
   function switchArea(i: number) {
+    historyController.assertIdle(true);
     if (!plan.value.areas[i]) return;
     index.value = i;
     choose();
@@ -631,6 +632,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     return true;
   }
   function add(input: Block) {
+    historyController.assertIdle();
     const b = clone(input);
     // Host input may contain duplicate IDs or excessive slots. Validate before
     // avoid expands seats and before selection/tool listeners see the change.

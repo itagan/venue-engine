@@ -188,14 +188,16 @@ export function uniformRing(blocks: Block[]) {
 }
 
 // Keep the first row on its original circle while fitting whole seats and aisles.
+// Preserve imported blocks wider than the 150-column interactive default.
 export function fitFanArc(base: Block, next: Block) {
   const length =
     (fanMetrics(base).radius * (next.fanAngle ?? 90) * Math.PI) / 180;
   const cuts = new Set(aisleCuts(base.aisles));
   const ideal = Math.min(length / 16, length / base.gap + 0.5);
+  const maxCols = Math.max(150, base.cols);
   let slots = 1,
     cols = 1;
-  while (cols < 150) {
+  while (cols < maxCols) {
     const count = slots + 1 + Number(cuts.has(cols));
     if (count > ideal) break;
     slots = count;
