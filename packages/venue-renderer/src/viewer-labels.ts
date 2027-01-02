@@ -1,4 +1,4 @@
-import type { VenueDocument, VenueSeat } from "@itagan/venue-model";
+import type { VenueDocumentView, VenueSeat } from "@itagan/venue-model";
 import type {
   FocusEntityOptions,
   ProjectedLabel2D,
@@ -37,8 +37,8 @@ export interface LabelProjectionContext extends ProjectLabelsOptions {
   visibleSeatOverlays: Iterable<readonly [string, SeatOverlay]>;
   getSeat: (id: string) => VenueSeat | undefined;
   placeOwner: { has(id: string): boolean };
-  features: VenueDocument["features"];
-  entities: VenueDocument["entities"];
+  features: VenueDocumentView["features"];
+  entities: VenueDocumentView["entities"];
   entityIndex: ReadonlyMap<string, unknown>;
   toGlobal: (p: { x: number; y: number }) => { x: number; y: number };
 }

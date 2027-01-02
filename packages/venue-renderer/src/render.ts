@@ -72,6 +72,27 @@ function caption(points: PointXY[], height: number, holes?: PointXY[][]) {
     if (!pad || best.w >= 14) return best;
   }
 }
+function drawCheck(
+  g: Graphics,
+  x: number,
+  y: number,
+  deg: number,
+  color: string,
+  round: boolean,
+) {
+  const p = round ? [-3.5, 0.2, -1, 2.7, 3.7, -2.5] : [-4, 0, -1, 3, 4, -3];
+  const r = round && deg ? (deg * Math.PI) / 180 : 0;
+  const c = Math.cos(r),
+    t = Math.sin(r);
+  g.moveTo(x + p[0] * c - p[1] * t, y + p[0] * t + p[1] * c)
+    .lineTo(x + p[2] * c - p[3] * t, y + p[2] * t + p[3] * c)
+    .lineTo(x + p[4] * c - p[5] * t, y + p[4] * t + p[5] * c)
+    .stroke({
+      color,
+      width: 2,
+      ...(round && { cap: "round", join: "round" }),
+    });
+}
 export function seatPath(
   g: Graphics,
   x: number,
@@ -268,8 +289,14 @@ export function paintShape(
   const seatShape = theme?.seat?.shape ?? "rounded-rect";
   const fontFamily = theme?.fontFamily ?? DEFAULT_FONT_FAMILY;
   const fallbackColor = theme?.fallbackColor ?? "#70817c";
-  const selStroke = theme?.selectionStroke ?? "#132c37";
-  const selIcon = theme?.selectionIconColor ?? "#ffffff";
+  const sel = theme?.seat?.selection;
+  const selMode = sel?.mode ?? "outline";
+  const selStroke = sel?.stroke ?? theme?.selectionStroke ?? "#132c37";
+  const selFill = sel?.fill ?? selStroke;
+  const selIcon = sel?.iconColor ?? theme?.selectionIconColor ?? "#ffffff";
+  const selWidth = Number.isFinite(sel?.strokeWidth)
+    ? Math.max(0.5, Math.min(6, sel!.strokeWidth!))
+    : 2;
   const disabledStyle = theme?.seat?.disabled;
   const noteFill = theme?.noteFill ?? "#ffeb99";
   const noteStroke = theme?.noteStroke ?? "#5b4f29";
@@ -298,6 +325,17 @@ export function paintShape(
   const color = b.tint ?? colors.get(b.band) ?? fallbackColor;
   const x = -b.w / 2,
     y = -b.h / 2;
+  const drawCutouts = (
+    pts: PointXY[] | undefined,
+    holes: PointXY[][] | undefined,
+    strokeStyle: { color: string; width: number; alpha: number },
+  ) => {
+    if (pts && holes) for (const h of holes) g.poly(h).cut();
+    if (!strokeStyle.width) return;
+    if (pts) g.poly(pts).stroke(strokeStyle);
+    else g.stroke(strokeStyle);
+    if (pts && holes) for (const h of holes) g.poly(h).stroke(strokeStyle);
+  };
   if (isObjectLikeKind(b.kind)) {
     const outline = polygonPoints(b);
     const holes = polygonHolePoints(b);
@@ -350,18 +388,12 @@ export function paintShape(
     if (pts) g.poly(pts);
     else g.rect(x, y, b.w, b.h);
     const style = boundaryStyle(theme, b, color);
-    const stroke = {
+    g.fill({ color: style?.color ?? color, alpha: style?.alpha ?? 0.07 });
+    drawCutouts(pts, holes, {
       color: style?.strokeColor ?? color,
       width: style?.width ?? 2,
       alpha: style?.strokeAlpha ?? 1,
-    };
-    g.fill({ color: style?.color ?? color, alpha: style?.alpha ?? 0.07 });
-    if (pts && holes) for (const h of holes) g.poly(h).cut();
-    if (stroke.width) {
-      if (pts) g.poly(pts).stroke(stroke);
-      else g.stroke(stroke);
-      if (pts && holes) for (const h of holes) g.poly(h).stroke(stroke);
-    }
+    });
     label(b.name, 0, y - 10, style?.color ?? color, 12, b.w);
   } else if (b.kind === "standing") {
     const isSelected = selection.has(b.id);
@@ -370,15 +402,11 @@ export function paintShape(
     if (pts) g.poly(pts);
     else g.roundRect(x, y, b.w, b.h, 6);
     g.fill({ color, alpha: (isSelected ? 0.28 : 0.17) * (b.opacity ?? 1) });
-    if (pts && holes) for (const h of holes) g.poly(h).cut();
-    const strokeStyle = {
+    drawCutouts(pts, holes, {
       color: isSelected ? selStroke : color,
       alpha: b.opacity ?? 1,
       width: isSelected ? 3 : 2,
-    };
-    if (pts) g.poly(pts).stroke(strokeStyle);
-    else g.stroke(strokeStyle);
-    if (pts && holes) for (const h of holes) g.poly(h).stroke(strokeStyle);
+    });
     const pos = pts
       ? caption(pts, b.h, holes)
       : { x: 0, y: 0, w: b.w, size: 14 };
@@ -458,8 +486,15 @@ export function paintShape(
             graphics: g,
           }
         : undefined;
-    const customSeat = ctx && hooks?.drawSeat?.(ctx);
-    if (!customSeat) {
+    const nativeFill =
+      marked && selMode === "fill" && !hooks?.drawSeat && !hooks?.drawSelection;
+    const customSeat = nativeFill || (ctx && hooks?.drawSeat?.(ctx));
+    if (nativeFill) {
+      seatPath(g, s.x, s.y, s.angle, seatSize, seatRadius, seatShape).fill({
+        color: selFill,
+        alpha: Math.max(seatAlpha, 0.98),
+      });
+    } else if (!customSeat) {
       seatPath(g, s.x, s.y, s.angle, seatSize, seatRadius, seatShape).fill({
         color: seatColor,
         alpha: seatAlpha,
@@ -476,24 +511,22 @@ export function paintShape(
       }
     }
     if (marked) {
-      const customSel = ctx && hooks?.drawSelection?.(ctx);
+      const customSel = !nativeFill && ctx && hooks?.drawSelection?.(ctx);
       if (!customSel) {
-        seatPath(
-          g,
-          s.x,
-          s.y,
-          s.angle,
-          seatSize + 1.2,
-          seatRadius,
-          seatShape,
-        ).stroke({
-          color: selStroke,
-          width: 2,
-        });
-        g.moveTo(s.x - 4, s.y)
-          .lineTo(s.x - 1, s.y + 3)
-          .lineTo(s.x + 4, s.y - 3)
-          .stroke({ color: selIcon, width: 2 });
+        const inset = selMode === "inset";
+        if (!nativeFill) {
+          const w = inset ? Math.min(selWidth, seatSize / 3) : selWidth;
+          seatPath(
+            g,
+            s.x,
+            s.y,
+            s.angle,
+            inset ? seatSize - w : seatSize + 1.2,
+            inset ? Math.max(0, seatRadius - w / 2) : seatRadius,
+            seatShape,
+          ).stroke({ color: selStroke, width: w });
+        }
+        drawCheck(g, s.x, s.y, s.angle, selIcon, nativeFill || inset);
       }
     } else if (!customSeat) {
       if (s.companion)

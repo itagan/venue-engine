@@ -5,6 +5,7 @@ import {
   type Override,
   type Plan,
   type Block,
+  type PointXY,
 } from "@itagan/venue-model";
 
 type RowParameters = Pick<
@@ -21,15 +22,153 @@ type RowParameters = Pick<
   | "aisles"
   | "mirrored"
   | "reverse"
+  | "curve"
+  | "fanAngle"
+  | "layout"
+  | "letters"
+  | "rowMode"
 >;
+
+type BlockParameters = {
+  name?: string;
+  section?: string | null;
+  color?: string | null;
+  band?: string;
+  objectType?: string | null;
+  tableShape?: string | null;
+  w?: number;
+  h?: number;
+  height?: number;
+  capacity?: number;
+  fontSize?: number | null;
+  rowBands?: Readonly<Record<string, string>> | null;
+  path?: readonly PointXY[] | null;
+  polygon?: readonly PointXY[] | null;
+  holes?: readonly (readonly PointXY[])[] | null;
+};
 
 export type EditorCommand = { blockId: string } & (
   | { op: "lock"; value: boolean }
   | { op: "pose"; value: Partial<Pick<Block, "x" | "y" | "z" | "rotation">> }
   | { op: "rows"; value: Partial<RowParameters> }
+  | { op: "block"; value: BlockParameters }
   | { op: "area"; areaId: string }
   | { op: "overrides"; changes: Readonly<Record<string, Override | null>> }
 );
+
+const NUMBERING_MODES = new Set([
+  "continuous",
+  "odd",
+  "even",
+  "skip",
+  "serial",
+  "center-parity",
+  "split-center",
+]);
+const ROW_MODES = new Set(["letter", "letter-no-io", "number", "none"]);
+const LAYOUT_MODES = new Set(["linear", "arc", "fan", "ellipse"]);
+
+const isPoint = (p: unknown): p is PointXY =>
+  !!p &&
+  typeof p === "object" &&
+  Number.isFinite((p as PointXY).x) &&
+  Number.isFinite((p as PointXY).y);
+
+const clonePoints = (pts: unknown) => {
+  if (!Array.isArray(pts) || !pts.every(isPoint)) return null;
+  return pts.map(({ x, y }) => ({ x, y }));
+};
+
+function applyBlockPatch(plan: Plan, b: Block, value: BlockParameters) {
+  const bands = new Set(plan.bands.map((g) => g.id));
+  for (const [k, v] of Object.entries(value)) {
+    if (v === undefined) continue;
+    switch (k) {
+      case "name":
+        if (typeof v !== "string")
+          throw new VenueError("INVALID_ARGUMENT", "命令字段无效", { key: k });
+        b.name = v;
+        break;
+      case "section":
+      case "color":
+      case "objectType":
+      case "tableShape":
+        if (v === null) delete b[k];
+        else if (typeof v === "string") b[k] = v;
+        else
+          throw new VenueError("INVALID_ARGUMENT", "命令字段无效", { key: k });
+        break;
+      case "band":
+        if (typeof v !== "string" || !bands.has(v))
+          throw new VenueError("INVALID_ARGUMENT", "命令字段无效", { key: k });
+        b.band = v;
+        break;
+      case "w":
+      case "h":
+        if (typeof v !== "number" || !Number.isFinite(v) || v <= 0)
+          throw new VenueError("INVALID_ARGUMENT", "命令字段无效", { key: k });
+        b[k] = v;
+        break;
+      case "height":
+        if (typeof v !== "number" || !Number.isFinite(v) || v < 0)
+          throw new VenueError("INVALID_ARGUMENT", "命令字段无效", { key: k });
+        b.height = v;
+        break;
+      case "fontSize":
+        if (v === null) delete b.fontSize;
+        else if (typeof v === "number" && Number.isFinite(v) && v >= 0)
+          b.fontSize = v;
+        else
+          throw new VenueError("INVALID_ARGUMENT", "命令字段无效", { key: k });
+        break;
+      case "capacity":
+        if (typeof v !== "number" || !Number.isSafeInteger(v) || v < 1)
+          throw new VenueError("INVALID_ARGUMENT", "命令字段无效", { key: k });
+        b.capacity = v;
+        break;
+      case "rowBands":
+        if (v === null) delete b.rowBands;
+        else if (
+          typeof v === "object" &&
+          !Array.isArray(v) &&
+          Object.values(v).every(
+            (id) => typeof id === "string" && (id === "" || bands.has(id)),
+          )
+        )
+          b.rowBands = { ...(v as Record<string, string>) };
+        else
+          throw new VenueError("INVALID_ARGUMENT", "命令字段无效", { key: k });
+        break;
+      case "path":
+      case "polygon": {
+        if (v === null) {
+          delete b[k];
+          break;
+        }
+        const pts = clonePoints(v);
+        if (!pts)
+          throw new VenueError("INVALID_ARGUMENT", "命令字段无效", { key: k });
+        b[k] = pts;
+        break;
+      }
+      case "holes": {
+        if (v === null) {
+          delete b.holes;
+          break;
+        }
+        if (!Array.isArray(v))
+          throw new VenueError("INVALID_ARGUMENT", "命令字段无效", { key: k });
+        const rings = v.map(clonePoints);
+        if (rings.some((r) => !r))
+          throw new VenueError("INVALID_ARGUMENT", "命令字段无效", { key: k });
+        b.holes = rings as PointXY[][];
+        break;
+      }
+      default:
+        throw new VenueError("INVALID_ARGUMENT", "命令字段无效", { key: k });
+    }
+  }
+}
 
 /** Commands write only declared fields. Each override is a replacement, null deletes the entry. */
 export function applyCommands(plan: Plan, commands: readonly EditorCommand[]) {
@@ -93,6 +232,9 @@ export function applyCommands(plan: Plan, commands: readonly EditorCommand[]) {
         b.overrides = overrides;
         break;
       }
+      case "block":
+        applyBlockPatch(plan, b, cmd.value);
+        break;
       case "pose":
       case "rows": {
         if (cmd.op === "rows" && b.kind !== "rows")
@@ -113,16 +255,33 @@ export function applyCommands(plan: Plan, commands: readonly EditorCommand[]) {
                 "aisles",
                 "mirrored",
                 "reverse",
+                "curve",
+                "fanAngle",
+                "layout",
+                "letters",
+                "rowMode",
               ];
         for (const [k, v] of Object.entries(cmd.value)) {
-          if (
+          if (v === undefined) continue;
+          const bad =
             !keys.includes(k) ||
-            (["aisles", "numbering"].includes(k)
+            (k === "aisles"
               ? typeof v !== "string"
-              : ["mirrored", "reverse"].includes(k)
-                ? typeof v !== "boolean"
-                : !Number.isFinite(v))
-          )
+              : k === "numbering"
+                ? typeof v !== "string" || !NUMBERING_MODES.has(v)
+                : k === "rowMode"
+                  ? typeof v !== "string" || !ROW_MODES.has(v)
+                  : k === "layout"
+                    ? typeof v !== "string" || !LAYOUT_MODES.has(v)
+                    : k === "mirrored" || k === "reverse" || k === "letters"
+                      ? typeof v !== "boolean"
+                      : k === "fanAngle"
+                        ? typeof v !== "number" ||
+                          !Number.isFinite(v) ||
+                          v <= 0 ||
+                          v >= 360
+                        : !Number.isFinite(v));
+          if (bad)
             throw new VenueError("INVALID_ARGUMENT", "命令字段无效", {
               key: k,
             });

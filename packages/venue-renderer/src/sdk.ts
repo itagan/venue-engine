@@ -191,6 +191,13 @@ export class VenueEditor {
     this.scene.cancel();
     this.core.execute([{ blockId, op: "lock", value }]);
   }
+  isBlockLocked(blockId: string): boolean {
+    return this.core.isLocked(blockId);
+  }
+  selectAll() {
+    this.scene.cancel();
+    this.core.selectAll();
+  }
   setFeature(
     id: string,
     value: Omit<import("@itagan/venue-model").VenueSpatialFeature, "id"> | null,
@@ -231,6 +238,9 @@ export class VenueEditor {
   }
   get toolkit() {
     return this.scene.toolkit;
+  }
+  pickTarget(event: import("@itagan/venue-core").PointerInput) {
+    return this.scene.pickTarget(event);
   }
   declare readonly registerLayer: import("./viewer-layers").RegisterLayer;
   setLayerVisible(id: string, visible: boolean) {

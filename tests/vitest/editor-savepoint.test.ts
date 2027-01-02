@@ -519,3 +519,51 @@ it("checks sparse mapped and hidden IDs against objects and generated IDs in eit
     expect(identityError(p)).toBeTruthy();
   }
 });
+
+it("handles sparse, dense, malformed keys, slash fallback and inherited seatIds identically", () => {
+  const p = makePlan();
+  const a = p.areas[0].blocks[0];
+  const other = block("rows", "B", 0, 0, "b1", {
+    id: "other",
+    seatNamespace: "other",
+    rows: 2,
+    cols: 3,
+    seatIds: {},
+  });
+  p.areas[0].blocks = [a, other];
+  a.seatIds = {
+    "01-0": "other",
+    "0-01": "other",
+    "0- 0": "other",
+    "-0-0": "other",
+    "99-0": "other",
+    "0-99": "other",
+    bad: "other",
+    "0-0": "valid-a",
+  };
+  expect(identityError(p)).toBeUndefined();
+  // Dense mapping
+  a.seatIds = {};
+  for (let r = 0; r < a.rows; r++)
+    for (let c = 0; c < a.cols; c++) a.seatIds[`${r}-${c}`] = `d-${r}-${c}`;
+  expect(identityError(p)).toBeUndefined();
+  // Cross-block duplicate
+  other.seatIds = { "1-2": "d-1-3" };
+  expect(identityError(p)).toContain("d-1-3");
+  // Slash collision fallback (conflicts with other/0-1)
+  other.seatIds = {};
+  a.seatIds["0-0"] = "other/0-1";
+  expect(identityError(p)).toContain("other/0-1");
+  // Block ID collision
+  a.seatIds["0-0"] = "other";
+  expect(identityError(p)).toContain("other");
+  // Blank and non-string IDs
+  a.seatIds["0-0"] = "   ";
+  expect(identityError(p)).toBeTruthy();
+  (a.seatIds as Record<string, unknown>)["0-0"] = 42;
+  expect(identityError(p)).toBeTruthy();
+  // Inherited property via prototype fallback
+  const inherited = Object.create({ "0-0": "other/0-0" });
+  a.seatIds = inherited;
+  expect(identityError(p)).toContain("other/0-0");
+});

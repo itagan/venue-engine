@@ -1,4 +1,4 @@
-import { lockedIds } from "@itagan/venue-placement/locks";
+import { lockedIds, linkedIds } from "@itagan/venue-placement/locks";
 import { applyCommands, type EditorCommand } from "./commands";
 import { createGeometryCache } from "./editor-geometry-cache";
 import { diffPlanChanges, type EditorChangeSet } from "./changeset";
@@ -15,6 +15,7 @@ import {
 import { computeAlignShifts, createStandActions } from "./stands";
 import { clearPosition, obstacles, uniformRing } from "@itagan/venue-placement";
 import {
+  immutable,
   uid,
   resetSeatIds,
   seats,
@@ -28,6 +29,7 @@ import {
   type Layout,
   type Kind,
   type Plan,
+  type ReadView,
   type VenueSpatialFeature,
   type Block,
   type PointXY,
@@ -413,11 +415,13 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
   function moveArea(id: string) {
     const dest = plan.value.areas.findIndex((a) => a.id === id);
     if (dest < 0 || dest === index.value || !selected.value.length) return;
-    const moving = selected.value.slice();
+    const allow = editable();
+    const initial = selected.value.filter(allow);
+    if (!initial.length) return;
+    const group = linkedIds(area.value.blocks, initial);
+    const moving = area.value.blocks.filter((b) => group.has(b.id));
     edit(() => {
-      area.value.blocks = area.value.blocks.filter(
-        (b) => !chosen.value.has(b.id),
-      );
+      area.value.blocks = area.value.blocks.filter((b) => !group.has(b.id));
       plan.value.areas[dest].blocks.push(...moving);
       switchArea(dest);
       select(moving.map((b) => b.id));
@@ -530,9 +534,27 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
         }
     });
   }
+  function getBlock(blockId: string): ReadView<Block> | undefined {
+    for (const a of plan.value.areas) {
+      const found = a.blocks.find((b) => b.id === blockId);
+      if (found) return immutable(clone(found));
+    }
+    return undefined;
+  }
+  function isLocked(blockId: string): boolean {
+    for (const a of plan.value.areas) {
+      if (a.blocks.some((b) => b.id === blockId))
+        return lockedIds(a.blocks).has(blockId);
+    }
+    return false;
+  }
   function editable() {
     const locked = lockedIds(area.value.blocks);
-    if (ids.value.some((id) => locked.has(id))) notify("已跳过锁定对象");
+    const hasLocked =
+      tool.value === "seat"
+        ? picks.value.some(({ b }) => locked.has(b.id))
+        : ids.value.some((id) => locked.has(id));
+    if (hasLocked) notify("已跳过锁定对象");
     return (b: Block) => !locked.has(b.id);
   }
   function remove() {
@@ -748,6 +770,8 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     state,
     on,
     select,
+    getBlock,
+    isLocked,
     selectAll() {
       select(
         tool.value === "seat"

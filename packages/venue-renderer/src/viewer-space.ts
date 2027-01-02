@@ -11,7 +11,7 @@ import {
   type SpatialIndex,
 } from "@itagan/venue-geometry";
 import type {
-  VenueDocument,
+  VenueDocumentView,
   VenueSeat,
   VenueSpatialFeature,
 } from "@itagan/venue-model";
@@ -47,7 +47,7 @@ export function shapeWorldBounds(shape: DrawShape) {
  * World-unit point `p` is converted to meters via `metersPerUnit`.
  */
 export function hitSpatialFeature(
-  features: readonly VenueSpatialFeature[] | undefined,
+  features: readonly ReadView<VenueSpatialFeature>[] | undefined,
   floor: string,
   p: { x: number; y: number },
   metersPerUnit: number,
@@ -108,13 +108,13 @@ export function hitSpatialFeature(
 
 /** Immutable spatial membership is shared by painting, pointer queries and keyboard navigation. */
 export function createViewerSpace(
-  data: VenueDocument,
+  data: VenueDocumentView,
   floors: Map<string, DrawShape[]>,
   size: number,
   model: { getSeat(id: string): VenueSeat | undefined },
   options: {
     isSelectableArea?: (
-      entity: ReadView<VenueDocument["entities"][number]>,
+      entity: ReadView<VenueDocumentView["entities"][number]>,
     ) => boolean;
     label?: (seat: ReadView<VenueSeat>) => string | undefined;
   },

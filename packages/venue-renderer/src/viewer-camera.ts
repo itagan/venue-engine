@@ -25,50 +25,28 @@ export function sanitizeFitOptions(
   ) {
     return undefined;
   }
+  const num = (v: unknown) =>
+    typeof v === "number" && Number.isFinite(v) ? v : undefined;
   const out: FitOptions = {};
-  if (
-    typeof fitOptions.padding === "number" &&
-    Number.isFinite(fitOptions.padding)
-  ) {
-    out.padding = Math.max(0, fitOptions.padding);
-  }
-  if (
-    typeof fitOptions.bottomInset === "number" &&
-    Number.isFinite(fitOptions.bottomInset)
-  ) {
-    out.bottomInset = Math.max(0, fitOptions.bottomInset);
-  }
-  if (
-    typeof fitOptions.maxZoom === "number" &&
-    Number.isFinite(fitOptions.maxZoom) &&
-    fitOptions.maxZoom > 0
-  ) {
-    out.maxZoom = fitOptions.maxZoom;
-  }
-  if (
-    typeof fitOptions.durationMs === "number" &&
-    Number.isFinite(fitOptions.durationMs)
-  ) {
-    out.durationMs = Math.max(0, fitOptions.durationMs);
-  }
+  const padding = num(fitOptions.padding);
+  if (padding !== undefined) out.padding = Math.max(0, padding);
+  const bottomInset = num(fitOptions.bottomInset);
+  if (bottomInset !== undefined) out.bottomInset = Math.max(0, bottomInset);
+  const maxZoom = num(fitOptions.maxZoom);
+  if (maxZoom !== undefined && maxZoom > 0) out.maxZoom = maxZoom;
+  const durationMs = num(fitOptions.durationMs);
+  if (durationMs !== undefined) out.durationMs = Math.max(0, durationMs);
   if (fitOptions.easing !== undefined) {
     out.easing = fitOptions.easing;
   }
+  const b = fitOptions.bounds;
   if (
-    fitOptions.bounds &&
-    Number.isFinite(fitOptions.bounds.minX) &&
-    Number.isFinite(fitOptions.bounds.maxX) &&
-    Number.isFinite(fitOptions.bounds.minZ) &&
-    Number.isFinite(fitOptions.bounds.maxZ) &&
-    fitOptions.bounds.minX <= fitOptions.bounds.maxX &&
-    fitOptions.bounds.minZ <= fitOptions.bounds.maxZ
+    b &&
+    [b.minX, b.maxX, b.minZ, b.maxZ].every(Number.isFinite) &&
+    b.minX <= b.maxX &&
+    b.minZ <= b.maxZ
   ) {
-    out.bounds = {
-      minX: fitOptions.bounds.minX,
-      maxX: fitOptions.bounds.maxX,
-      minZ: fitOptions.bounds.minZ,
-      maxZ: fitOptions.bounds.maxZ,
-    };
+    out.bounds = { minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ };
   }
   return out;
 }

@@ -51,9 +51,14 @@ import {
   createSeatStateStore,
   type SeatVisualState,
 } from "@itagan/venue-model/seat-state";
-import type { VenueDocument, VenueSpatialFeature } from "@itagan/venue-model";
+import type {
+  VenueDocument,
+  VenueDocumentView,
+  VenueSpatialFeature,
+} from "@itagan/venue-model";
 export type {
   VenueDocument,
+  VenueDocumentView,
   VenueSeat,
   VenueEntity,
 } from "@itagan/venue-model";
@@ -152,7 +157,7 @@ import { createViewerCache } from "./viewer-cache";
 
 // This adapter has no editing tools, command history or document mutation API.
 export function createPixiViewer(
-  data: VenueDocument,
+  data: VenueDocumentView,
   options: PixiViewerOptions = {},
 ) {
   const device = globalThis.navigator as Navigator & { deviceMemory?: number };

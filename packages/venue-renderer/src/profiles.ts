@@ -50,7 +50,8 @@ import {
   type EntitySpec,
 } from "./entity-registry";
 export { createEntityRegistry, type EntityRegistry, type EntitySpec };
-import { createPixiViewer, type VenueDocument } from "./viewer";
+import type { VenueDocumentView } from "@itagan/venue-model";
+import { createPixiViewer } from "./viewer";
 // Keep the facade's viewer types in sync without re-exporting runtime factories.
 export type {
   AdapterInitOptions,
@@ -78,6 +79,7 @@ export type {
   SeatVisualState,
   SpatialFeatureStyle,
   VenueDocument,
+  VenueDocumentView,
   VenueEntity,
   VenueSeat,
   VenueSpatialFeature,
@@ -413,7 +415,7 @@ export type SceneViewerOptions = Omit<ViewerOptions, "screenOverlay"> & {
  * images, entity registries, and unified pointer/keyboard interaction.
  */
 export function createSceneViewer(
-  doc: VenueDocument,
+  doc: VenueDocumentView,
   options: SceneViewerOptions = {},
 ) {
   const {

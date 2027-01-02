@@ -27,13 +27,16 @@ import {
   visibleEntities,
   type MarkerOptions,
   type VenueMarker,
-  type VenueDocument,
+  type VenueDocumentView,
 } from "@itagan/venue-engine/scene";
 
 type Images = ReadonlyMap<string, HTMLImageElement | HTMLCanvasElement>;
 
 /** Attach only host-approved images. Planes never participate in picking or label occlusion. */
-export function createPlans(doc: VenueDocument, floors: Map<string, Group>) {
+export function createPlans(
+  doc: VenueDocumentView,
+  floors: Map<string, Group>,
+) {
   const meshes: Mesh<PlaneGeometry, MeshBasicMaterial>[] = [];
   function clear() {
     for (const mesh of meshes) {
@@ -86,7 +89,7 @@ export function createPlans(doc: VenueDocument, floors: Map<string, Group>) {
 /** The editor can swap its internal model. Keep sparse marker requests outside that model. */
 export function createAnnotations(
   group: Group,
-  current: () => VenueDocument,
+  current: () => VenueDocumentView,
   activeFloor: () => string | undefined,
   check: () => void,
   pick: (
@@ -94,12 +97,12 @@ export function createAnnotations(
   ) => { seatId?: string; entityId: string; partId?: string } | undefined,
   editable = false,
 ) {
-  let doc: VenueDocument | undefined;
+  let doc: VenueDocumentView | undefined;
   let store: ReturnType<typeof createMarkerStore> | undefined;
   const requests = new Map<string, VenueMarker>();
   // Editors maintain reverse references only for anchors that have markers.
   const attached = editable ? new Map<string, Set<string>>() : undefined;
-  let entities: Map<string, VenueDocument["entities"][number]> | undefined;
+  let entities: Map<string, VenueDocumentView["entities"][number]> | undefined;
   function link(id: string, m: VenueMarker | null) {
     if (!attached) return;
     const a = requests.get(id)?.anchor;
@@ -115,7 +118,7 @@ export function createAnnotations(
       set.add(id);
     }
   }
-  let captions: VenueDocument["entities"] = [];
+  let captions: VenueDocumentView["entities"] = [];
   const input = createSceneInput<SceneTarget>(check);
   let focusPins: ProjectedMarker[] = [];
   function invalidate() {
@@ -258,7 +261,7 @@ export function createAnnotations(
     invalidate,
     // A pose change keeps topology and visibility. Structural changes still
     // reconstruct the index lazily, so deletion and undo restore dormant pins.
-    poses(previous: VenueDocument, next: VenueDocument) {
+    poses(previous: VenueDocumentView, next: VenueDocumentView) {
       if (doc !== previous) return;
       doc = next;
       const changes = new Map<string, VenueMarker>();
@@ -267,7 +270,7 @@ export function createAnnotations(
           ?.get(id)
           ?.forEach((key) => changes.set(key, requests.get(key)!));
       return {
-        moved(id: string, e?: VenueDocument["entities"][number]) {
+        moved(id: string, e?: VenueDocumentView["entities"][number]) {
           if (e) entities?.set(id, e);
           mark(id);
         },

@@ -1,7 +1,8 @@
 import { drawDashedPolygon } from "./dashes";
 import type { Graphics } from "pixi.js";
 import type {
-  VenueDocument,
+  ReadView,
+  VenueDocumentView,
   VenueRoomBounds,
   VenueSpatialFeature,
 } from "@itagan/venue-model";
@@ -137,7 +138,7 @@ export function roomRectPx(room: VenueRoomBounds, metersPerUnit: number) {
 }
 
 export function featureCornersPx(
-  f: VenueSpatialFeature,
+  f: ReadView<VenueSpatialFeature>,
   metersPerUnit: number,
 ): { x: number; y: number }[] {
   if (f.outline)
@@ -161,7 +162,7 @@ export function featureCornersPx(
 
 export function drawRoomBounds(
   roomLayer: Graphics,
-  room: VenueRoomBounds | undefined,
+  room: ReadView<VenueRoomBounds> | undefined,
   visible: boolean,
   metersPerUnit: number,
   scaleX: number,
@@ -188,7 +189,7 @@ export function drawRoomBounds(
 
 export function drawSpatialFeatures(
   featuresLayer: Graphics,
-  features: readonly VenueSpatialFeature[] | undefined,
+  features: readonly ReadView<VenueSpatialFeature>[] | undefined,
   floorId: string,
   visible: boolean,
   metersPerUnit: number,
@@ -229,7 +230,7 @@ export function drawSpatialFeatures(
 export function drawDocumentSpatialLayers(
   roomLayer: Graphics,
   featuresLayer: Graphics,
-  doc: Pick<VenueDocument, "room" | "features">,
+  doc: Pick<VenueDocumentView, "room" | "features">,
   floorId: string,
   metersPerUnit: number,
   scaleX: number,

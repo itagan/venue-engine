@@ -12,7 +12,7 @@ import type { SceneInputOptions } from "@itagan/venue-engine/interaction";
 import type {
   SceneTarget,
   SeatVisualState,
-  VenueDocument,
+  VenueDocumentView,
   VenueMarker,
 } from "@itagan/venue-engine/scene";
 import { stepCameraTween3D, type Vec3 } from "./camera-tween.js";
@@ -187,7 +187,7 @@ export interface ThreeVenueMount {
   readonly venue: ThreeVenueInstance;
   /** Dedicated host-managed 3D overlay group (e.g. dynamic screens). Removed on `dispose()`. */
   readonly overlayGroup: Group;
-  update(doc: VenueDocument): void;
+  update(doc: VenueDocumentView): void;
   setLighting(preset: LightingPreset | LightingPalette): void;
   setRoomShellOptions(next: RoomShellOptions): void;
   setHideNearWall(enabled: boolean): void;
@@ -222,9 +222,12 @@ export interface ThreeVenueMount {
  * Low-level `createThreeVenue` remains available for custom render loops.
  */
 export function mountThreeVenueWith(
-  createVenue: (doc: VenueDocument, opts?: ThreeOptions) => ThreeVenueInstance,
+  createVenue: (
+    doc: VenueDocumentView,
+    opts?: ThreeOptions,
+  ) => ThreeVenueInstance,
   host: HTMLElement,
-  initialDoc: VenueDocument,
+  initialDoc: VenueDocumentView,
   options: MountThreeVenueOptions = {},
 ): ThreeVenueMount {
   const scene = new Scene();
@@ -323,7 +326,7 @@ export function mountThreeVenueWith(
     keyLight.intensity = p.keyIntensity;
   }
 
-  function rebuildRoom(bounds: VenueDocument["room"]) {
+  function rebuildRoom(bounds: VenueDocumentView["room"]) {
     const show = (options.showRoom ?? true) && !!bounds;
     const width = bounds?.width ?? 0;
     const depth = bounds?.depth ?? 0;
@@ -354,7 +357,7 @@ export function mountThreeVenueWith(
     }
   }
 
-  function defaultView(bounds: VenueDocument["room"]): {
+  function defaultView(bounds: VenueDocumentView["room"]): {
     pos: Vec3;
     target: Vec3;
   } {

@@ -1,12 +1,12 @@
 import { local, shapeBounds } from "@itagan/venue-geometry";
-import type { VenueDocument, Position3 } from "@itagan/venue-model";
+import type { VenueDocumentView, Position3 } from "@itagan/venue-model";
 import { VenueError, visibleEntities } from "@itagan/venue-model/viewer";
 import type { DrawShape } from "./shape";
 import type { EntityRegistry } from "./entity-registry";
 
 // Positions are authoritative. No row generation, ID allocation or editor state.
 export function projectDocument(
-  doc: VenueDocument,
+  doc: VenueDocumentView,
   entityRegistry?: EntityRegistry,
   showRowLabels = true,
 ) {
@@ -135,7 +135,7 @@ export function projectDocument(
 }
 
 export function validateRegistration(
-  e: VenueDocument["entities"][number],
+  e: VenueDocumentView["entities"][number],
   registry?: EntityRegistry,
 ) {
   const spec = registry?.get(e.kind);

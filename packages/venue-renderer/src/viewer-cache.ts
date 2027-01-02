@@ -5,7 +5,7 @@ import type { Application, Container } from "pixi.js";
 import { world } from "@itagan/venue-geometry";
 import { createLayer } from "./layer";
 import { cacheLimits, cacheUsage, type CacheBudget } from "./cache-budget";
-import { createOverview } from "./overview";
+import { createPatchableOverview } from "./overview-patch";
 import type { createViewerSpace } from "./viewer-space";
 import type { DrawShape, Palette } from "./shape";
 import type { ViewerTheme } from "./theme";
@@ -37,7 +37,7 @@ export function createViewerCache(
     overscan,
     createViewerRecovery(),
   );
-  const overview = createOverview(
+  const overview = createPatchableOverview(
     Math.sqrt(limits.overviewBytes / 4),
     compact,
     limits.stampBytes / 4,

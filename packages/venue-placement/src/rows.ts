@@ -62,7 +62,15 @@ function gridIds(b: Block, from: number, to: number, shift: number) {
       ids[r + "-" + (c + shift)] = seatId(b, r + "-" + c);
   return ids;
 }
+function assertUnlocked(...blocks: Block[]) {
+  for (const b of blocks)
+    if (b.locked)
+      throw new VenueError("ENTITY_LOCKED", "对象几何已锁定", {
+        blockId: b.id,
+      });
+}
 export function splitGrid(b: Block, after: number): Block[] {
+  assertUnlocked(b);
   if (
     !canSplitGrid(b) ||
     !Number.isInteger(after) ||
@@ -97,6 +105,7 @@ export function splitGrid(b: Block, after: number): Block[] {
   });
 }
 export function mergeGrids(a: Block, b: Block): Block {
+  assertUnlocked(a, b);
   if (
     !canSplitGrid(a) ||
     !canSplitGrid(b) ||
@@ -182,6 +191,7 @@ export function mergeGrids(a: Block, b: Block): Block {
 
 // Explicit reflow for separately drawn blocks. Anchor the first block in local column order.
 export function joinWithAisle(a: Block, b: Block) {
+  assertUnlocked(a, b);
   const [left, right] =
     local(a, b).x * (a.mirrored ? -1 : 1) > 0 ? [a, b] : [b, a];
   const distance = (span(left) + span(right)) / 2 + 2 * left.gap;
@@ -215,6 +225,7 @@ export function canSplitRows(b: Block) {
   );
 }
 export function splitRows(b: Block, after: number): Block[] {
+  assertUnlocked(b);
   if (canSplitGrid(b)) return splitGrid(b, after);
   if (
     !canSplitRows(b) ||
@@ -324,6 +335,7 @@ export function splitRows(b: Block, after: number): Block[] {
 
 // Rebuild from both current segments, including changes made since the original split.
 export function mergeCurved(a: Block, b: Block): Block {
+  assertUnlocked(a, b);
   const [left, right] = a.first < b.first !== a.reverse ? [a, b] : [b, a];
   const fan = left.layout === "fan";
   if (
