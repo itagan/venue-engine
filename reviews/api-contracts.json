@@ -3,7 +3,7 @@
     "packages/venue-engine/dist/core.d.ts": "c62b40faa57c29197906ca48fd945c49c1bb7f93c976daaa05b0c44166719eeb",
     "packages/venue-engine/dist/editor.d.ts": "2f50ef0ad930844aa90114977a7257e9ee2991948d6f1a4610e88019e0b2c051",
     "packages/venue-engine/dist/geometry.d.ts": "1a44d01f52badb4527282df4deab4d21bc5c09247b374215efa4bd8a538f1f77",
-    "packages/venue-engine/dist/index.d.ts": "23a6414b8be36919098e54e40849472300890ecc1062203c4e8aeb9ac8db9ff9",
+    "packages/venue-engine/dist/index.d.ts": "51ae417e6a4a4f8f2ad444e3b5d950a13026dd778d0fa3ced48f80b75ba68c79",
     "packages/venue-engine/dist/interaction.d.ts": "b80589bd4be583a4d499bef755c01a3e39572ce194ae0cb8af8ec6dd6bae7d54",
     "packages/venue-engine/dist/layout.d.ts": "84ed3ffc2cb37a7bf9343e5370f95c5ee00d95ffa064739849579ae93abba9d9",
     "packages/venue-engine/dist/objects.d.ts": "413abad37dd22dc6d0b4fb8c3a644ff9e92457ba845339b1cde0a1718806089e",
