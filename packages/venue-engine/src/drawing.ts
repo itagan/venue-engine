@@ -1,3 +1,4 @@
+import { immutable } from "./immutable";
 import {
   VenueError,
   isObjectLikeKind,
@@ -24,8 +25,10 @@ export interface ObjectTool {
 export function polygonDraft(tool: ObjectTool, active: () => void) {
   const vertices: { x: number; z: number }[] = [];
   let closed = false;
+  let describing = false;
   function check() {
     active();
+    if (describing) throw new VenueError("CONFLICT", "正在生成对象外观");
     if (closed) throw new VenueError("DISPOSED", "绘制已结束");
   }
   return {
@@ -66,25 +69,14 @@ export function polygonDraft(tool: ObjectTool, active: () => void) {
         !floorId.trim()
       )
         throw new VenueError("INVALID_ARGUMENT", "对象轮廓无效");
-      if (!isValidExtensionFields(fields))
-        throw new VenueError("INVALID_ARGUMENT", "对象字段无效");
-      const deepFreeze = <T>(val: T): T => {
-        if (val && typeof val === "object" && !Object.isFrozen(val)) {
-          Object.freeze(val);
-          for (const v of Object.values(val as Record<string, unknown>))
-            deepFreeze(v);
-        }
-        return val;
-      };
-      const data = deepFreeze(structuredClone(fields));
-      const { height, color, name } = tool.describe(data);
-      if (
-        !Number.isFinite(height) ||
-        height < 0 ||
-        !/^#[0-9a-f]{6}$/i.test(color) ||
-        typeof name !== "string"
-      )
-        throw new VenueError("INVALID_ARGUMENT", "对象外观无效");
+      describing = true;
+      let result;
+      try {
+        result = describeObject(tool, fields);
+      } finally {
+        describing = false;
+      }
+      const { height, color, name, data } = result;
       const kind = tool.kind ?? "object";
       if (!isObjectLikeKind(kind))
         throw new VenueError("INVALID_ARGUMENT", "对象类型无效");
@@ -106,4 +98,20 @@ export function polygonDraft(tool: ObjectTool, active: () => void) {
       };
     },
   };
+}
+
+export function describeObject(tool: ObjectTool, fields: Fields) {
+  if (!isValidExtensionFields(fields))
+    throw new VenueError("INVALID_ARGUMENT", "对象字段无效");
+  const data = immutable(structuredClone(fields));
+  const { height, color, name } = tool.describe(data);
+  if (
+    !Number.isFinite(height) ||
+    height < 0 ||
+    typeof color !== "string" ||
+    !/^#[0-9a-f]{6}$/i.test(color) ||
+    typeof name !== "string"
+  )
+    throw new VenueError("INVALID_ARGUMENT", "对象外观无效");
+  return { height, color, name, data };
 }

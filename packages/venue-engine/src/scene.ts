@@ -129,7 +129,7 @@ export {
   type SceneSyncPatch,
 } from "@itagan/venue-model/scene-sync";
 
-import { polygonDraft, type ObjectTool } from "./drawing";
+import { describeObject, polygonDraft, type ObjectTool } from "./drawing";
 export type { ObjectTool };
 export interface SceneExtension {
   tools?: readonly ObjectTool[];
@@ -151,6 +151,8 @@ export function createExtensions(plugins: readonly SceneExtension[]) {
   for (const p of list)
     for (const tool of p.tools ?? []) {
       if (
+        typeof tool.type !== "string" ||
+        typeof tool.describe !== "function" ||
         !tool.type.trim() ||
         tools.has(tool.type) ||
         !Number.isSafeInteger(tool.version) ||
@@ -213,7 +215,7 @@ export function createExtensions(plugins: readonly SceneExtension[]) {
           continue;
         }
         try {
-          tool.describe(Object.freeze({ ...ext.fields }));
+          describeObject(tool, ext.fields);
         } catch {
           errors.push(e.id + " 对象字段无效");
         }

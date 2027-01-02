@@ -1,3 +1,4 @@
+import { immutable as freeze } from "./immutable";
 import type { VenueDocumentView } from "@itagan/venue-model";
 import { clone, type Editor, type EditorChangeSet } from "@itagan/venue-core";
 import {
@@ -30,15 +31,6 @@ function snapshot<T>(value: T): T {
       "投影需要可克隆数据，请先解包 Proxy",
     );
   }
-}
-
-// The public document can be passed to existing readers, but is immutable at runtime.
-function freeze<T>(value: T): T {
-  if (value && typeof value === "object" && !Object.isFrozen(value)) {
-    for (const child of Object.values(value)) freeze(child);
-    Object.freeze(value);
-  }
-  return value;
 }
 
 // Run only after the model has checked slot counts, including hidden slots.

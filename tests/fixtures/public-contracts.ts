@@ -214,13 +214,25 @@ new VenueEditor({
 });
 createSceneViewer(doc, { renderHooks: seatHooks });
 
-import { querySeats, createViewer } from "@itagan/venue-engine";
-import { createSceneSession, sceneSnapshot } from "@itagan/venue-engine/scene";
+import {
+  getSeatPitchStats,
+  querySeats,
+  createViewer,
+} from "@itagan/venue-engine";
+import {
+  visibleEntities,
+  createSceneSession,
+  sceneSnapshot,
+} from "@itagan/venue-engine/scene";
 import { createPlanProjection } from "@itagan/venue-engine/core";
 export function readContracts(source: Plan) {
   const projection = createPlanProjection(source);
   const session = createSceneSession(sceneSnapshot(projection.document, 0));
   projection.replace(projection.view, []);
+  getSeatPitchStats(projection.view);
+  visibleEntities(doc)[0].position.x = 1;
+  // @ts-expect-error layer filtering preserves readonly entities
+  visibleEntities(projection.view)[0].position.x = 1;
   const viewer = createViewer(projection.document);
   // @ts-expect-error nested snapshot position
   session.view.document.entities[0].position.x = 3;

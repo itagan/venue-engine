@@ -1,3 +1,4 @@
+import { immutable } from "./immutable";
 import type { ReadView } from "@itagan/venue-model";
 import type {
   Position3,
@@ -83,22 +84,6 @@ export type SceneSessionPolicy = {
   validate?: (document: SceneSnapshot["document"]) => readonly string[];
   historyLimit?: number;
 };
-
-function immutable<T>(input: T): T {
-  if (!input || typeof input !== "object" || Object.isFrozen(input))
-    return input;
-  Object.freeze(input);
-  if (Array.isArray(input)) {
-    for (let i = 0; i < input.length; i++) immutable(input[i]);
-  } else {
-    const record = input as Record<string, unknown>;
-    for (const key in record) {
-      if (Object.prototype.hasOwnProperty.call(record, key))
-        immutable(record[key]);
-    }
-  }
-  return input;
-}
 
 /** 面向已展开空间文档。命令只写绝对世界位姿，座位和轮廓跟随所属实体。 */
 export function createSceneSession(

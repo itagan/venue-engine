@@ -4,6 +4,7 @@ import { validSeatAnnotations } from "./seat-annotations";
 import type {
   ReadView,
   VenueDocumentView,
+  VenueEntity,
   Position3,
   VenueDocument,
   VenueSeat,
@@ -568,7 +569,11 @@ export function migrateVenueDocument(document: VenueDocument): VenueDocument {
 }
 
 /** Visual projections share layer visibility. Logical queries keep the complete document. */
-export function visibleEntities(doc: VenueDocument) {
+export function visibleEntities(doc: VenueDocument): VenueEntity[];
+export function visibleEntities(
+  doc: VenueDocumentView,
+): ReadView<VenueEntity>[];
+export function visibleEntities(doc: VenueDocumentView) {
   const layers = new Map(doc.layers?.map((l) => [l.id, l]));
   return doc.entities.filter(
     (e) => !e.layerId || layers.get(e.layerId)?.visible !== false,
