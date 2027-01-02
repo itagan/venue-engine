@@ -2,6 +2,17 @@
 
 所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
 
+## [0.51.0]
+
+三个包同步升级。保留 14 个公开入口与零通配导出、现有体积与性能预算。合法场馆图无需转换。
+
+- Plan 增加可选 `Block.locked`、lock 命令、`isLocked` / `isBlockLocked` / `selectAll`，保护混选、关联填充、拆合排、扇区手柄、事务与历史；修复已偏移锁定关联排块导致无关编辑误报 `ENTITY_LOCKED`（BUG-006）。
+- `ViewerTheme.seat.selection` 新增 `"outline"`（默认）/ `"fill"` / `"inset"` 同尺寸选中态与旋转圆角对勾，且保留原生 `rowRaster` 快路径；仅传 `drawSelection` 钩子时亦保留快路径（BUG-005）。
+- 短 ASCII 字母/数字/连字符座号（最多 12 字符，如 `2-2`、`A1`、`B5`）复用清晰 `BitmapText` 图集，中文与长文本保留回退路径（BUG-002）。
+- `@itagan/venue-three` 挂载实例新增 `labels(limit?, kind?)` 与 `switchFloor(floorId?)`，懒加载首层同步过滤标记与文字（REQ-037 / REQ-021）。
+- 新增受控 `op: "block"` 与扩展 `op: "rows"` 命令、深冻结 `getBlock()`、`VenueEditor.pickTarget()`；只读文档入参统一放宽至 `VenueDocumentView`；`boundaryStyle` 支持独立 `strokeColor` / `strokeAlpha`；`fitFanArc` 明确只读基准并在非法座距时保留草稿原值。
+- 解耦 Viewer 专用的 `overview-patch.ts` 并加入依赖边界检查；稀疏自定义 `seatIds` 改为直接遍历自有键（含非枚举键，异常原型回退全量扫描），10 万席自定义 ID 校验与移动耗时显著下降（REQ-036）。
+
 ## [0.50.0]
 
 三个包同步升级。保留 14 个公开入口与零通配导出、现有体积与性能预算。合法场馆图无需转换。
