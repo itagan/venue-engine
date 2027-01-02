@@ -1,3 +1,4 @@
+import type { ReadView } from "@itagan/venue-model";
 import { splitDrawShape } from "./chunks";
 import {
   createSeatLookup,
@@ -113,9 +114,9 @@ export function createViewerSpace(
   model: { getSeat(id: string): VenueSeat | undefined },
   options: {
     isSelectableArea?: (
-      entity: Readonly<VenueDocument["entities"][number]>,
+      entity: ReadView<VenueDocument["entities"][number]>,
     ) => boolean;
-    label?: (seat: Readonly<VenueSeat>) => string | undefined;
+    label?: (seat: ReadView<VenueSeat>) => string | undefined;
   },
   metersPerUnit = data.presentation?.metersPerUnit ?? 0.03,
   dense = false,

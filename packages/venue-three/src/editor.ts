@@ -105,7 +105,7 @@ export function createThreeEditorWith<T extends ThreeBuiltModel>(
   }
   const session = createSceneSession(initial, {
     ...options,
-    validate(next) {
+    validate(next: VenueDocument) {
       const errors = options.validate?.(next) ?? [];
       if (!errors.length) prepare(next);
       return errors;

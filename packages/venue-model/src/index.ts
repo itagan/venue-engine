@@ -1,3 +1,4 @@
+export { immutable } from "./immutable";
 export * from "@itagan/venue-geometry";
 import type { Block } from "@itagan/venue-placement";
 export * from "@itagan/venue-placement";

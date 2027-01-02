@@ -1,3 +1,4 @@
+import type { ReadView } from "@itagan/venue-model";
 import { Container, Graphics, Sprite, Text } from "pixi.js";
 import { gridStep } from "@itagan/venue-geometry";
 import { copyOverlay, sameOverlay } from "@itagan/venue-model/seat-state";
@@ -180,7 +181,7 @@ const tileSize = 512;
 export function createOverlayTiles(
   layer: Container,
   metersPerUnit: number,
-  getSeat: (id: string) => Readonly<VenueSeat> | undefined,
+  getSeat: (id: string) => ReadView<VenueSeat> | undefined,
   iconCache?: OverlayIconCache,
 ) {
   const floors = new Map<string, Map<string, Tile>>();

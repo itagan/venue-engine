@@ -1,4 +1,4 @@
-import { immutable } from "./immutable";
+import { immutable } from "@itagan/venue-model";
 import type { ReadView } from "@itagan/venue-model";
 import type {
   Position3,
@@ -81,7 +81,8 @@ type Delta = {
 export type SceneSessionPolicy = {
   lockedPart?: (entityId: string, partId: string) => boolean;
   locked?: (id: string) => boolean;
-  validate?: (document: SceneSnapshot["document"]) => readonly string[];
+  /** Called after freezing. Existing explicitly typed document validators remain usable. */
+  validate?(document: ReadView<VenueDocument>): readonly string[];
   historyLimit?: number;
 };
 

@@ -1,4 +1,4 @@
-import { immutable } from "./immutable";
+import { immutable } from "@itagan/venue-model";
 import {
   VenueError,
   isObjectLikeKind,

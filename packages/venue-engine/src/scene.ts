@@ -43,7 +43,8 @@ export {
 
 import { VenueError as _VenueError } from "@itagan/venue-model/viewer";
 import type {
-  VenueDocument,
+  ReadView,
+  VenueDocumentView,
   VenueSeat,
   SeatVisualState,
 } from "@itagan/venue-model";
@@ -136,9 +137,9 @@ export interface SceneExtension {
   tools?: readonly ObjectTool[];
   setup?: () => void | (() => void);
   key: string;
-  validate?: (document: VenueDocument) => readonly string[];
+  validate?: (document: VenueDocumentView) => readonly string[];
   style?: (id: string, state: Readonly<SeatVisualState>) => SeatVisualState;
-  label?: (seat: VenueSeat) => string | undefined;
+  label?: (seat: ReadView<VenueSeat>) => string | undefined;
   dispose?: () => void;
 }
 export function createExtensions(plugins: readonly SceneExtension[]) {
@@ -205,7 +206,7 @@ export function createExtensions(plugins: readonly SceneExtension[]) {
       if (!tool) throw new _VenueError("INVALID_ARGUMENT", "未知绘制工具");
       return polygonDraft(tool, active);
     },
-    validate(doc: VenueDocument) {
+    validate(doc: VenueDocumentView) {
       const errors = active().flatMap((p) => p.validate?.(doc) ?? []);
       for (const e of doc.entities) {
         const ext = e.extension;
@@ -225,7 +226,7 @@ export function createExtensions(plugins: readonly SceneExtension[]) {
     },
     style: (id: string, state: Readonly<SeatVisualState>) =>
       active().reduce((s, p) => ({ ...s, ...p.style?.(id, s) }), state),
-    label: (seat: VenueSeat) =>
+    label: (seat: ReadView<VenueSeat>) =>
       active().reduce<string | undefined>(
         (s, p) => p.label?.(seat) ?? s,
         undefined,

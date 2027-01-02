@@ -226,7 +226,13 @@ import {
 import { createPlanProjection } from "@itagan/venue-engine/core";
 export function readContracts(source: Plan) {
   const projection = createPlanProjection(source);
-  const session = createSceneSession(sceneSnapshot(projection.document, 0));
+  const session = createSceneSession(sceneSnapshot(projection.document, 0), {
+    validate(next) {
+      // @ts-expect-error validated candidate has already been frozen
+      next.entities[0].position.x = 10;
+      return [];
+    },
+  });
   projection.replace(projection.view, []);
   getSeatPitchStats(projection.view);
   visibleEntities(doc)[0].position.x = 1;

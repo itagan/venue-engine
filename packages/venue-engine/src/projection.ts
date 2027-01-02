@@ -1,4 +1,4 @@
-import { immutable as freeze } from "./immutable";
+import { immutable as freeze } from "@itagan/venue-model";
 import type { VenueDocumentView } from "@itagan/venue-model";
 import { clone, type Editor, type EditorChangeSet } from "@itagan/venue-core";
 import {

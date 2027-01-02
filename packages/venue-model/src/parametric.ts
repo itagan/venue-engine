@@ -1,3 +1,4 @@
+import { immutable } from "./immutable";
 import { MAX_PARAMETRIC_SEATS } from "@itagan/venue-geometry/rows";
 import {
   rowX,
@@ -7,6 +8,7 @@ import {
   aisleCuts,
 } from "@itagan/venue-geometry/rows";
 import type {
+  ReadView,
   CustomParametricGenerator,
   ParametricSpec,
   VenueEntity,
@@ -26,8 +28,8 @@ export type ParametricSeatDraft = Omit<
 };
 
 export type ParametricSeatBuilder = (
-  entity: Readonly<VenueEntity>,
-  spec: Readonly<ParametricSpec>,
+  entity: ReadView<VenueEntity>,
+  spec: ReadView<ParametricSpec>,
 ) => ParametricSeatDraft[];
 
 export interface RebuildParametricOptions {
@@ -39,8 +41,8 @@ export interface RebuildParametricOptions {
   reservedIds?: ReadonlySet<string>;
   /** Optional deterministic ID generator for newly added seats. */
   createSeatId?: (
-    entity: Readonly<VenueEntity>,
-    draft: Readonly<ParametricSeatDraft>,
+    entity: ReadView<VenueEntity>,
+    draft: ReadView<ParametricSeatDraft>,
     index: number,
   ) => string;
   /**
@@ -148,7 +150,7 @@ function formatRowLabel(
 }
 
 function localToWorld(
-  entity: Readonly<VenueEntity>,
+  entity: ReadView<VenueEntity>,
   lx: number,
   ly: number,
   lz: number,
@@ -168,7 +170,7 @@ function localToWorld(
 }
 
 function makeDraft(
-  entity: Readonly<VenueEntity>,
+  entity: ReadView<VenueEntity>,
   r: number,
   c: number,
   lx: number,
@@ -199,7 +201,7 @@ function makeDraft(
 }
 
 function buildRows(
-  entity: Readonly<VenueEntity>,
+  entity: ReadView<VenueEntity>,
   p: Record<string, unknown>,
   stadium: boolean,
 ): ParametricSeatDraft[] {
@@ -314,7 +316,7 @@ function buildRows(
 }
 
 function buildTable(
-  entity: Readonly<VenueEntity>,
+  entity: ReadView<VenueEntity>,
   p: Record<string, unknown>,
 ): ParametricSeatDraft[] {
   const cols = nonNegInt(p.cols, 6, entity.id, "table", "cols");
@@ -341,7 +343,7 @@ function buildTable(
 }
 
 function buildFan(
-  entity: Readonly<VenueEntity>,
+  entity: ReadView<VenueEntity>,
   p: Record<string, unknown>,
 ): ParametricSeatDraft[] {
   const rows = nonNegInt(p.rows, 1, entity.id, "fan", "rows");
@@ -395,7 +397,7 @@ function buildFan(
 }
 
 function buildEllipse(
-  entity: Readonly<VenueEntity>,
+  entity: ReadView<VenueEntity>,
   p: Record<string, unknown>,
 ): ParametricSeatDraft[] {
   const rows = nonNegInt(p.rows, 1, entity.id, "ellipse", "rows");
@@ -472,10 +474,13 @@ function buildEllipse(
  * while preventing silent reuse of retired seat IDs.
  */
 export function rebuildEntityFromParametric(
-  entity: Readonly<VenueEntity>,
+  entity: ReadView<VenueEntity>,
   existingSeats: readonly VenueSeat[] = [],
   options?: RebuildParametricOptions,
 ): RebuildParametricResult {
+  const idFactory = options?.createSeatId?.bind(options);
+  if (idFactory || isCustomParametricGenerator(entity.parametric?.generator))
+    entity = immutable(structuredClone(entity));
   const spec = entity.parametric;
   if (!spec || !isValidParametricSpec(spec)) {
     throw new VenueError("INVALID_ARGUMENT", "实体 parametric 定义无效或缺失", {
@@ -545,6 +550,15 @@ export function rebuildEntityFromParametric(
       if (!Array.isArray(drafts) || !drafts.length)
         throw new VenueError("INVALID_ARGUMENT", "自定义生成器未返回座位");
       assertSeatLimit(entity.id, spec.generator, drafts.length);
+      // Each seat owns its position even if the builder reused a point.
+      drafts = drafts.map(
+        (d) =>
+          d && {
+            ...d,
+            position: { ...d.position },
+            ...(Array.isArray(d.tags) && { tags: d.tags.slice() }),
+          },
+      );
       break;
     }
   }
@@ -685,7 +699,8 @@ export function rebuildEntityFromParametric(
       });
     } else {
       const fallbackId = `${entity.id}:${draft.anchorId ?? `${draft.rowIndex ?? 0}-${draft.columnIndex ?? i}`}`;
-      const explicitId = options?.createSeatId?.(entity, draft, i) ?? draft.id;
+      const explicitId =
+        idFactory?.(entity, immutable(structuredClone(draft)), i) ?? draft.id;
       let id: string;
       if (explicitId !== undefined) {
         if (typeof explicitId !== "string" || !explicitId.trim())
