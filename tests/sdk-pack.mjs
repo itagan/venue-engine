@@ -522,7 +522,7 @@ try {
  if(renderer.info.render.calls<2)throw Error("3D scene blank");
  adapter.dispose();
  // Read real WebGL output for an alpha-only patch and its reset.
- const chairs=createThreeVenue({...raw,entities:[{...raw.entities[0],kind:"rows",rotation:0}],
+ const chairs=createThreeVenue({...raw,features:undefined,entities:[{...raw.entities[0],kind:"rows",rotation:0}],
    seats:[{...doc.seats[0],id:"chair",floorId:"f",entityId:"zone",position:origin,rotation:0,disabled:true}]},
    {theme:{seat:{disabled:{color:"#ff0000"}}}});
  scene.add(chairs.group);

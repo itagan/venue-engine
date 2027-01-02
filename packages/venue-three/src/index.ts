@@ -1,5 +1,6 @@
 import { createPlans, createAnnotations } from "./annotations.js";
 import { createThreeEditorWith, type ThreeEditorOptions } from "./editor.js";
+import { buildFloorFeatures, type FeatureLabelAnchor } from "./features.js";
 import {
   chairGeometry,
   extrudeEntitySolid,
@@ -141,8 +142,14 @@ function buildOwned(
     assets.set(key, { geometry, material }),
   );
   const visibleFloors = new Map<string, Group>();
+  const floorElevations = new Map<string, number>();
+  const floorFeatures = new Map<
+    string,
+    NonNullable<VenueDocument["features"]>
+  >();
   const builtFloors = new Set<string>();
   const floorBatches = new Map<string, Instance[][]>();
+  const featureLabels: FeatureLabelAnchor[] = [];
   const pendingItems = new Map<string, Instance[]>();
   const pendingColors = new Map<string, SeatVisualState>();
   let disposed = false;
@@ -178,6 +185,16 @@ function buildOwned(
     layer.name = f.id;
     group.add(layer);
     visibleFloors.set(f.id, layer);
+    floorElevations.set(f.id, f.elevation);
+  }
+  for (const feature of doc.features ?? []) {
+    if (!visibleFloors.has(feature.floorId)) continue;
+    let bucket = floorFeatures.get(feature.floorId);
+    if (!bucket) {
+      bucket = [];
+      floorFeatures.set(feature.floorId, bucket);
+    }
+    bucket.push(feature);
   }
   const visible = new Map<string, VenueEntity>();
   for (const e of visibleEntities(doc)) visible.set(e.id, e);
@@ -369,9 +386,21 @@ function buildOwned(
   function ensureFloorBuilt(floorId: string) {
     if (builtFloors.has(floorId)) return;
     builtFloors.add(floorId);
+    const layer = visibleFloors.get(floorId)!;
+    const features = floorFeatures.get(floorId);
+    if (features?.length) {
+      featureLabels.push(
+        ...buildFloorFeatures(
+          features,
+          floorElevations.get(floorId) ?? 0,
+          layer,
+          owned,
+        ),
+      );
+      floorFeatures.delete(floorId);
+    }
     const queued = floorBatches.get(floorId);
     if (!queued) return;
-    const layer = visibleFloors.get(floorId)!;
     for (const items of queued) {
       const first = items[0];
       const asset =
@@ -521,6 +550,26 @@ function buildOwned(
           result.push({ id: item.seatId!, text: item.label, x, y });
         }
       }
+      for (const anchor of featureLabels) {
+        if (result.length >= limit) return result;
+        const layer = visibleFloors.get(anchor.floorId);
+        if (!layer?.visible) continue;
+        marker
+          .set(anchor.position.x, anchor.position.y, anchor.position.z)
+          .applyMatrix4(layer.matrixWorld)
+          .applyMatrix4(vp);
+        if (
+          Math.max(Math.abs(marker.x), Math.abs(marker.y), Math.abs(marker.z)) >
+          1
+        )
+          continue;
+        const x = ((marker.x + 1) * width) / 2,
+          y = ((1 - marker.y) * height) / 2;
+        const cell = Math.floor(x / 48) + "," + Math.floor(y / 20);
+        if (occupied.has(cell)) continue;
+        occupied.add(cell);
+        result.push({ id: anchor.id, text: anchor.text, x, y });
+      }
       return result;
     },
     switchFloor(id?: string) {
@@ -597,6 +646,9 @@ function buildOwned(
       release();
       group.clear();
       visibleFloors.clear();
+      floorElevations.clear();
+      floorFeatures.clear();
+      featureLabels.length = 0;
       builtFloors.clear();
       floorBatches.clear();
       pendingItems.clear();
