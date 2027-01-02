@@ -141,11 +141,12 @@ export function labelWriter(
     format,
     (item) => recordText(group, item),
     (value, x, y, color, size, limit, role, weight, angle) => {
-      // 普通块和分块共用数字字形，避免跨过缩放阈值时逐席生成文字纹理。
-      const digits =
-        (role === "seatNumber" || role === "autoRow" || role === "rowLabel") &&
-        /^[0-9]+$/.test(value);
-      const Label = digits ? BitmapText : Text;
+      // 限制共享图集字符集，避免跨过缩放阈值时逐席生成文字纹理。
+      const atlas =
+        ((role === "seatNumber" || role === "autoRow" || role === "rowLabel") &&
+          /^[0-9]+$/.test(value)) ||
+        (role === "seatNumber" && /^[A-Za-z0-9-]{1,12}$/.test(value));
+      const Label = atlas ? BitmapText : Text;
       const t = new Label({
         text: value,
         style: {
@@ -154,14 +155,14 @@ export function labelWriter(
           fill: color,
           fontWeight: String(weight) as "400" | "500" | "600" | "700",
         },
-        ...(digits ? {} : { resolution: 2 }),
+        ...(atlas ? {} : { resolution: 2 }),
       });
       if (angle) t.angle = angle;
       t.anchor.set(0.5);
       t.position.set(x, y);
       const width = t.width;
       // Check unscaled height so fitting cannot admit very large custom fonts.
-      const height = digits ? 0 : t.height;
+      const height = atlas ? 0 : t.height;
       if (width > limit) {
         const fit = Math.max(1, limit) / width;
         // Width fitting can shrink even a tall strip below the fallback size.
@@ -176,11 +177,11 @@ export function labelWriter(
         }
         t.scale.set(fit);
       }
-      // Numeric BitmapText already shares Pixi's 100px glyph atlas. Bound
+      // BitmapText already shares Pixi's 100px glyph atlas. Bound
       // supersampling for free-form labels before fitting them to the seat.
       const wide = role === "section" || role === "title";
       if (
-        !digits &&
+        !atlas &&
         role &&
         width <= (wide ? 160 : 64) &&
         height <= (wide ? 28 : 20)

@@ -157,9 +157,18 @@ describe("renderHooks.drawEntity", () => {
 });
 
 describe("seat number rendering", () => {
-  it("shares numeric glyphs on ordinary blocks and keeps text labels intact", () => {
+  it("shares short ASCII seat glyphs and bounds fallback text", () => {
     const shape = makeCustomShape("rows");
-    shape.list = ["12", "105", "A2", "4"].map((num, i) => ({
+    shape.list = [
+      "12",
+      "105",
+      "A2",
+      "4",
+      "2-2",
+      "b5",
+      "东2",
+      "A123456789012",
+    ].map((num, i) => ({
       id: String(i),
       key: String(i),
       angle: 0,
@@ -177,6 +186,10 @@ describe("seat number rendering", () => {
     expect(labels.map((label) => label.constructor)).toEqual([
       BitmapText,
       BitmapText,
+      BitmapText,
+      BitmapText,
+      BitmapText,
+      Text,
       Text,
     ]);
   });
