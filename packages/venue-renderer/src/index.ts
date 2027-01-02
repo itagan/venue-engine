@@ -215,12 +215,24 @@ export function createScene(
   function draw() {
     if (!ready.value) return;
     const { hovered, cursor, drag, draft } = input;
+    const px = 1 / view.scale.x;
+    const dot = (
+      x: number,
+      y: number,
+      r: number,
+      fill: string,
+      stroke: string,
+      w: number,
+    ) =>
+      overlay
+        .circle(x, y, r * px)
+        .fill(fill)
+        .stroke({ color: stroke, width: w * px });
     overlay.clear();
     const line = input.measurement.value;
     measureText.visible = !!line;
     if (line) {
-      const { from, to, meters } = line,
-        px = 1 / view.scale.x;
+      const { from, to, meters } = line;
       const x = (from.x + to.x) / 2,
         y = (from.y + to.y) / 2 - 19 * px;
       overlay
@@ -231,11 +243,7 @@ export function createScene(
         .moveTo(from.x, from.y)
         .lineTo(to.x, to.y)
         .stroke({ color: "#1266b1", width: 2 * px });
-      for (const pt of [from, to])
-        overlay
-          .circle(pt.x, pt.y, 4 * px)
-          .fill("#fff")
-          .stroke({ color: "#1266b1", width: 2 * px });
+      for (const pt of [from, to]) dot(pt.x, pt.y, 4, "#fff", "#1266b1", 2);
       measureText.text = meters.toFixed(3) + " m";
       measureText.scale.set(px);
       measureText.position.set(x, y);
@@ -250,24 +258,19 @@ export function createScene(
         .fill({ color: ink, alpha: hovered ? 0.4 : 1 })
         .stroke({
           color: hovered ? "#162e38" : "#123c39",
-          width: (hovered ? 2 : 1) / view.scale.x,
+          width: (hovered ? 2 : 1) * px,
         });
     for (const { from, to, gap, seam } of guides.value) {
       if (seam) {
-        const px = 1 / view.scale.x;
         overlay
           .moveTo(from.x, from.y)
           .lineTo(to.x, to.y)
           .stroke({ color: "#e57317", width: 3 * px });
-        for (const v of [from, to])
-          overlay
-            .circle(v.x, v.y, 5 * px)
-            .fill("white")
-            .stroke({ color: "#e57317", width: 2 * px });
+        for (const v of [from, to]) dot(v.x, v.y, 5, "white", "#e57317", 2);
         continue;
       }
       const color = gap ? "#ad5712" : "#3475df",
-        tick = 4 / view.scale.x;
+        tick = 4 * px;
       overlay.moveTo(from.x, from.y).lineTo(to.x, to.y);
       if (gap)
         for (const p of [from, to]) {
@@ -275,14 +278,13 @@ export function createScene(
             v = u ? 0 : tick;
           overlay.moveTo(p.x - u, p.y - v).lineTo(p.x + u, p.y + v);
         }
-      overlay.stroke({ color, width: 1.3 / view.scale.x });
+      overlay.stroke({ color, width: 1.3 * px });
     }
 
     draftNode?.destroy({ children: true });
     draftNode = undefined;
     const vertices = corners.value;
     if (vertices.length) {
-      const size = 1 / view.scale.x;
       const line = cursor ? [...vertices, cursor] : vertices;
       if (line.length > 2)
         overlay
@@ -290,12 +292,9 @@ export function createScene(
           .fill({ color: "#168677", alpha: 0.12 });
       overlay.moveTo(vertices[0].x, vertices[0].y);
       for (const p of line.slice(1)) overlay.lineTo(p.x, p.y);
-      overlay.stroke({ color: "#08776d", width: 2 * size });
+      overlay.stroke({ color: "#08776d", width: 2 * px });
       vertices.forEach((p, i) =>
-        overlay
-          .circle(p.x, p.y, (i ? 4 : 6) * size)
-          .fill(i ? "#fff" : "#08776d")
-          .stroke({ color: "#08776d", width: 1.5 * size }),
+        dot(p.x, p.y, i ? 4 : 6, i ? "#fff" : "#08776d", "#08776d", 1.5),
       );
     }
     const selection = preview.value ? new Set<string>() : chosen.value;
@@ -304,14 +303,13 @@ export function createScene(
         drawFan(
           overlay,
           b,
-          1 / view.scale.x,
+          px,
           selection.size === 1 ||
             (ed.ringSelection.value && ed.selected.value[0] === b),
           selection.size > 1,
         );
       if (b.ellipse && selection.has(b.id)) {
-        const unit = 1 / view.scale.x,
-          depth = (b.rows - 1) * b.step;
+        const depth = (b.rows - 1) * b.step;
         const path: number[] = [];
         for (const offset of [-9, depth + 9]) {
           const row = ovalRow(b.ellipse, offset);
@@ -321,13 +319,17 @@ export function createScene(
             path.push(p.x, p.y);
           }
         }
-        overlay.poly(path).stroke({ color: "#08776d", width: 1.6 * unit });
-        for (const y of [-26 * unit, depth + 14 * unit]) {
+        overlay.poly(path).stroke({ color: "#08776d", width: 1.6 * px });
+        for (const y of [-26 * px, depth + 14 * px]) {
           const p = world(b, { x: 0, y });
-          overlay
-            .circle(p.x, p.y, 6 * unit)
-            .fill(y < 0 ? "white" : "#08776d")
-            .stroke({ color: y < 0 ? "#08776d" : "white", width: 2 * unit });
+          dot(
+            p.x,
+            p.y,
+            6,
+            y < 0 ? "white" : "#08776d",
+            y < 0 ? "#08776d" : "white",
+            2,
+          );
         }
       }
     }
@@ -450,10 +452,7 @@ export function createScene(
     if (features.renderable) {
       const m = plan.value.metersPerUnit;
       for (const p of toolsPort.handles() ?? [])
-        overlay
-          .circle(p.x / m, p.z / m, 5 / view.scale.x)
-          .fill("#ffffff")
-          .stroke({ width: 1.5 / view.scale.x, color: "#08776d" });
+        dot(p.x / m, p.z / m, 5, "#ffffff", "#08776d", 1.5);
     }
     layers.draw(ed.area.value.id, app.screen);
     app.render();
