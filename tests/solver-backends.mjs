@@ -124,4 +124,60 @@ registry.unregister("low");
 const fallback = await registry.solve(base);
 assert.equal(fallback.cost, 2);
 
+const restricted = { ...base, locked: [{ personId: "p1", seatId: "s1" }] };
+const forged = async (input) => {
+  input.locked = [];
+  return {
+    revision: input.revision,
+    assignments: [
+      { personId: "p1", seatId: "s2" },
+      { personId: "p2", seatId: "s1" },
+    ],
+    cost: 4,
+    unassigned: [],
+  };
+};
+const isolated = createSolverRegistry();
+const plugin = { id: "external", supports: () => true, solve: forged };
+isolated.register(plugin);
+await assert.rejects(isolated.solve(restricted), (e) =>
+  isVenueError(e, "INVALID_ARGUMENT"),
+);
+await assert.rejects(solveWithDiagnostics(restricted, undefined, forged), (e) =>
+  isVenueError(e, "INVALID_ARGUMENT"),
+);
+await assert.rejects(
+  solveWithDiagnostics(base, undefined, async () => ({
+    ...res2,
+    revision: "other",
+  })),
+  (e) => isVenueError(e, "REVISION_MISMATCH"),
+);
+plugin.id = "other";
+plugin.solve = async () => res2;
+assert.equal(isolated.select(base).id, "external");
+assert.throws(() => {
+  isolated.select(base).priority = 100;
+}, TypeError);
+assert.throws(() => isolated.register({ ...plugin, id: "builtin:default" }));
+assert.throws(() => isolated.register({ ...plugin, priority: NaN }));
+assert.equal(isolated.unregister("external"), true);
+isolated.register({
+  id: "mutating",
+  supports(input) {
+    input.candidates[0].cost = 99;
+    return false;
+  },
+  solve: forged,
+});
+assert.equal(isolated.select(base).id, "builtin:default");
+assert.equal(base.candidates[0].cost, 1);
+assert.equal((await isolated.solve(base)).cost, 2);
+assert.equal(restricted.locked.length, 1);
+const returned = await solveWithDiagnostics(base, undefined, async () => res2);
+assert.notEqual(returned.preview.assignments, res2.assignments);
+await assert.rejects(
+  createSolverRegistry(forged).select(restricted).solve(restricted),
+  (e) => isVenueError(e, "INVALID_ARGUMENT"),
+);
 console.log("solver-backends tests passed");

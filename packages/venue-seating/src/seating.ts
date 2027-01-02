@@ -13,6 +13,7 @@ import {
 } from "./rules.js";
 import { workerSolver, solveJob, type WorkerSolverOptions } from "./worker.js";
 import {
+  checkedSolve,
   createSolverRegistry as createRegistry,
   type SolverBackend,
   type SolverRegistry,
@@ -507,8 +508,9 @@ export function createRemoteSolver(
         interrupted,
       ]);
       controller.signal.throwIfAborted();
-      validatePreview(snapshot, result);
-      return result;
+      const preview = structuredClone(result);
+      validatePreview(snapshot, preview);
+      return preview;
     } finally {
       clearTimeout(timer);
       signal?.removeEventListener("abort", abort);
@@ -633,7 +635,10 @@ export async function solveWithDiagnostics(
   solver: Solver = solveAllocation,
 ) {
   const input = structuredClone(request);
-  const preview = await solver(input, options);
+  const preview =
+    solver === solveAllocation
+      ? await solver(input, options)
+      : await checkedSolve(input, options, solver, validatePreview);
   if (!preview.unassigned.length)
     return { complete: true, preview, witnesses: [] as AllocationWitness[] };
   const witnesses = diagnoseAllocation(input);
