@@ -180,4 +180,42 @@ await assert.rejects(
   createSolverRegistry(forged).select(restricted).solve(restricted),
   (e) => isVenueError(e, "INVALID_ARGUMENT"),
 );
+// Registry probes and asynchronous work buffers cannot share caller-owned data.
+const extended = structuredClone(restricted);
+extended.candidates[0].metadata = { tags: ["initial"] };
+const multi = createSolverRegistry();
+const mutate = (input) => {
+  input.candidates[0].metadata.tags.push("changed");
+  input.candidates[1].cost = 100;
+  input.locked.length = 0;
+};
+multi.register({
+  id: "skip",
+  supports(input) {
+    mutate(input);
+    return false;
+  },
+  solve: forged,
+});
+multi.register({
+  id: "next",
+  supports(input) {
+    assert.deepEqual(input, extended);
+    return true;
+  },
+  async solve(input) {
+    await Promise.resolve();
+    assert.equal(input.candidates[0].cost, 1);
+    assert.deepEqual(input.candidates[0].metadata.tags, ["initial"]);
+    mutate(input);
+    return res2;
+  },
+});
+const pending = multi.solve(extended);
+extended.candidates[0].cost = 42;
+const validated = await pending;
+assert.equal(validated.cost, 2);
+assert.equal(extended.locked.length, 1);
+assert.equal(extended.candidates[1].cost, 2);
+assert.deepEqual(extended.candidates[0].metadata.tags, ["initial"]);
 console.log("solver-backends tests passed");

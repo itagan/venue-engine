@@ -21,23 +21,14 @@ export interface SolverRegistry {
   solve: Solver;
 }
 
-// Keep the validation basis private even when a plugin mutates its work buffer.
-export async function checkedSolve(
-  snapshot: AllocationRequest,
-  options: Parameters<Solver>[1],
-  solve: Solver,
-  validate: (input: AllocationRequest, result: AllocationPreview) => void,
-) {
-  const result = structuredClone(
-    await solve(structuredClone(snapshot), options),
-  );
-  validate(snapshot, result);
-  return result;
-}
-
 export function createSolverRegistry(
   fallback: Solver,
-  validate: (input: AllocationRequest, result: AllocationPreview) => void,
+  copyRequest: (input: AllocationRequest) => AllocationRequest,
+  checkedSolve: (
+    snapshot: AllocationRequest,
+    options: Parameters<Solver>[1],
+    solve: Solver,
+  ) => Promise<AllocationPreview>,
 ): SolverRegistry {
   const entries: SolverBackend[] = [];
   function capture(backend: SolverBackend): Readonly<SolverBackend> {
@@ -47,9 +38,9 @@ export function createSolverRegistry(
       id,
       priority,
       supports: (input: AllocationRequest) =>
-        supports.call(backend, structuredClone(input)),
+        supports.call(backend, copyRequest(input)),
       solve: (input: AllocationRequest, options?: Parameters<Solver>[1]) =>
-        checkedSolve(structuredClone(input), options, run, validate),
+        checkedSolve(copyRequest(input), options, run),
     });
   }
   const defaultBackend = capture({

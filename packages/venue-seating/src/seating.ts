@@ -13,14 +13,13 @@ import {
 } from "./rules.js";
 import { workerSolver, solveJob, type WorkerSolverOptions } from "./worker.js";
 import {
-  checkedSolve,
   createSolverRegistry as createRegistry,
   type SolverBackend,
   type SolverRegistry,
 } from "./backends.js";
 export type { SolverBackend, SolverRegistry };
 export function createSolverRegistry(fallback: Solver = solveAllocation) {
-  return createRegistry(fallback, validatePreview);
+  return createRegistry(fallback, copyRequest, checkedSolve);
 }
 export type { SeatingRules, TableRule } from "./rules.js";
 export function createWorkerSolver(
@@ -178,6 +177,37 @@ export type Solver = (
   input: AllocationRequest,
   options?: { signal?: AbortSignal; timeoutMs?: number },
 ) => Promise<AllocationPreview>;
+
+// Candidate lists dominate dense requests. Only scalar records can be
+// copied by value. Preserve any nested plugin data with structuredClone.
+function copyRequest(input: AllocationRequest): AllocationRequest {
+  const { candidates, ...rest } = input;
+  const rows = [];
+  for (const item of candidates) {
+    const row = { ...item };
+    const { personId, seatId, cost } = row;
+    if (
+      typeof personId !== "string" ||
+      typeof seatId !== "string" ||
+      typeof cost !== "number" ||
+      Object.keys(row).length !== 3
+    )
+      return structuredClone(input);
+    rows.push({ personId, seatId, cost });
+  }
+  return { ...structuredClone(rest), candidates: rows };
+}
+
+// Keep the validation basis private even when a plugin mutates its work buffer.
+async function checkedSolve(
+  snapshot: AllocationRequest,
+  options: Parameters<Solver>[1],
+  solve: Solver,
+) {
+  const result = structuredClone(await solve(copyRequest(snapshot), options));
+  validatePreview(snapshot, result);
+  return result;
+}
 
 function unique(ids: readonly string[]) {
   const set = new Set(ids);
@@ -484,7 +514,7 @@ export function createRemoteSolver(
     if (!Number.isFinite(timeoutMs) || timeoutMs < 0 || timeoutMs > 2147483647)
       throw new VenueError("INVALID_ARGUMENT", "超时时间无效");
     signal?.throwIfAborted();
-    const snapshot = structuredClone(input);
+    const snapshot = copyRequest(input);
     prepare(expandCandidates(snapshot));
     validateRules(snapshot);
     const controller = new AbortController();
@@ -504,7 +534,7 @@ export function createRemoteSolver(
         ),
       );
       const result = await Promise.race([
-        transport(structuredClone(snapshot), controller.signal),
+        transport(copyRequest(snapshot), controller.signal),
         interrupted,
       ]);
       controller.signal.throwIfAborted();
@@ -634,11 +664,11 @@ export async function solveWithDiagnostics(
   options?: Parameters<Solver>[1],
   solver: Solver = solveAllocation,
 ) {
-  const input = structuredClone(request);
+  const input = copyRequest(request);
   const preview =
     solver === solveAllocation
       ? await solver(input, options)
-      : await checkedSolve(input, options, solver, validatePreview);
+      : await checkedSolve(input, options, solver);
   if (!preview.unassigned.length)
     return { complete: true, preview, witnesses: [] as AllocationWitness[] };
   const witnesses = diagnoseAllocation(input);
