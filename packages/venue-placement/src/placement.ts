@@ -180,13 +180,33 @@ export function synchronizeFills(plan: FillScene, before: FillScene) {
         (o) => o.id === grid.boundaryId && o.kind === "boundary",
       );
       if (!b) {
-        delete grid.boundaryId;
+        if (!grid.locked) delete grid.boundaryId;
         continue;
       }
       const old = previous?.blocks.find((o) => o.id === b.id),
         prior = previous?.blocks.find((o) => o.id === grid.id);
       if (!old || !prior) continue;
       if (b.band !== old.band) grid.band = b.band;
+      const bMoved =
+        old.x !== b.x ||
+        old.y !== b.y ||
+        old.z !== b.z ||
+        old.rotation !== b.rotation;
+      const gMoved =
+        prior.x !== grid.x ||
+        prior.y !== grid.y ||
+        prior.z !== grid.z ||
+        prior.rotation !== grid.rotation;
+      const reshaped =
+        old.w !== b.w ||
+        old.h !== b.h ||
+        old.rotation !== b.rotation ||
+        old.mirrored !== b.mirrored ||
+        !samePolygon(old.polygon, b.polygon) ||
+        (old.holes?.length ?? 0) !== (b.holes?.length ?? 0) ||
+        !!old.holes?.some((ring, i) => !samePolygon(ring, b.holes?.[i])) ||
+        prior.gap !== grid.gap ||
+        prior.step !== grid.step;
       if (
         old.x === b.x &&
         old.y === b.y &&
@@ -198,19 +218,9 @@ export function synchronizeFills(plan: FillScene, before: FillScene) {
       if (old.rotation === b.rotation && prior.rotation !== grid.rotation)
         b.rotation = grid.rotation;
       if (old.z === b.z && prior.z !== grid.z) b.z = grid.z;
-      Object.assign(grid, { x: b.x, y: b.y, z: b.z, rotation: b.rotation });
-      if (
-        old.w === b.w &&
-        old.h === b.h &&
-        old.rotation === b.rotation &&
-        old.mirrored === b.mirrored &&
-        samePolygon(old.polygon, b.polygon) &&
-        (old.holes?.length ?? 0) === (b.holes?.length ?? 0) &&
-        !old.holes?.some((ring, i) => !samePolygon(ring, b.holes?.[i])) &&
-        prior.gap === grid.gap &&
-        prior.step === grid.step
-      )
-        continue;
+      if (bMoved || gMoved || reshaped)
+        Object.assign(grid, { x: b.x, y: b.y, z: b.z, rotation: b.rotation });
+      if (!reshaped) continue;
       const { grid: next, count } = fillBoundary(
         b,
         area.blocks.filter((o) => o.id !== grid.id).map(geometry),

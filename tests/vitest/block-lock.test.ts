@@ -501,3 +501,142 @@ it("exposes isLocked() for directly and indirectly locked blocks", () => {
   expect(ed.isLocked(a)).toBe(true);
   expect(ed.isLocked(c)).toBe(false);
 });
+
+it("does not block unrelated edits when a locked linked fill is offset from its boundary (BUG-006)", () => {
+  const free = block("rows", "Free", -200, 0, "b", {
+    id: "b-free",
+    rows: 2,
+    cols: 3,
+  });
+  const bound = block("boundary", "Bound", 0, 240, "b", {
+    id: "b-bound",
+    w: 300,
+    h: 160,
+  });
+  const linked = block("rows", "Linked", 0, 270, "b", {
+    id: "b-linked-locked",
+    rows: 2,
+    cols: 4,
+    boundaryId: "b-bound",
+    locked: true,
+  });
+  const plan: Plan = {
+    version: 1,
+    id: "bug-006",
+    name: "BUG-006",
+    metersPerUnit: 0.05,
+    bands: [
+      { id: "b", name: "B", color: "#0088ff" },
+      { id: "c", name: "C", color: "#10b981" },
+    ],
+    areas: [
+      {
+        id: "f1",
+        name: "F1",
+        elevation: 0,
+        blocks: [free, bound, linked],
+      },
+    ],
+  };
+  const ed = createEditor(plan);
+  const byBlockId = (id: string) =>
+    ed.area.value.blocks.find((x) => x.id === id);
+
+  // Unrelated commands, nudge, and remove all succeed without ENTITY_LOCKED.
+  ed.execute([{ op: "lock", blockId: "b-free", value: true }]);
+  expect(ed.isLocked("b-free")).toBe(true);
+  ed.execute([{ op: "lock", blockId: "b-free", value: false }]);
+  ed.execute([{ op: "block", blockId: "b-free", value: { name: "Updated" } }]);
+  expect(byBlockId("b-free")?.name).toBe("Updated");
+  ed.execute([{ op: "rows", blockId: "b-free", value: { cols: 5 } }]);
+  expect(byBlockId("b-free")?.cols).toBe(5);
+  ed.select(["b-free"]);
+  ed.nudge(10, 0);
+  expect(byBlockId("b-free")?.x).toBe(-190);
+  expect(byBlockId("b-linked-locked")?.y).toBe(270);
+
+  // Style update on boundary propagates band while keeping offset locked fill untouched.
+  ed.execute([{ op: "block", blockId: "b-bound", value: { band: "c" } }]);
+  expect(byBlockId("b-linked-locked")?.band).toBe("c");
+  expect(byBlockId("b-linked-locked")?.y).toBe(270);
+
+  // Moving or shrinking the locked boundary or linked fill is still rejected.
+  expect(() =>
+    ed.execute([{ op: "pose", blockId: "b-bound", value: { y: 260 } }]),
+  ).toThrow(expect.objectContaining({ code: "ENTITY_LOCKED" }));
+  expect(() =>
+    ed.execute([{ op: "block", blockId: "b-bound", value: { w: 120 } }]),
+  ).toThrow(expect.objectContaining({ code: "ENTITY_LOCKED" }));
+  expect(() =>
+    ed.execute([{ op: "pose", blockId: "b-linked-locked", value: { y: 240 } }]),
+  ).toThrow(expect.objectContaining({ code: "ENTITY_LOCKED" }));
+
+  // Removing unrelated free block succeeds.
+  ed.select(["b-free"]);
+  ed.remove();
+  expect(byBlockId("b-free")).toBeUndefined();
+  expect(byBlockId("b-linked-locked")?.y).toBe(270);
+
+  // Pre-existing dangling boundaryId on a locked block does not break unrelated edits.
+  const danglingPlan: Plan = {
+    ...plan,
+    id: "bug-006-dangling",
+    areas: [
+      {
+        id: "f1",
+        name: "F1",
+        elevation: 0,
+        blocks: [
+          block("rows", "Free", -200, 0, "b", {
+            id: "b-free",
+            rows: 2,
+            cols: 3,
+          }),
+          block("rows", "Dangling", 0, 270, "b", {
+            id: "b-dangling",
+            rows: 1,
+            cols: 2,
+            boundaryId: "missing-bound",
+            locked: true,
+          }),
+        ],
+      },
+    ],
+  };
+  const edDangling = createEditor(danglingPlan);
+  edDangling.execute([{ op: "lock", blockId: "b-free", value: true }]);
+  expect(
+    edDangling.area.value.blocks.find((x) => x.id === "b-dangling")?.boundaryId,
+  ).toBe("missing-bound");
+
+  // Unlocked linked boundary move still syncs its unlocked grid to boundary pose.
+  const unlockedPlan: Plan = {
+    ...plan,
+    id: "bug-006-unlocked",
+    areas: [
+      {
+        id: "f1",
+        name: "F1",
+        elevation: 0,
+        blocks: [
+          block("boundary", "Bound", 0, 240, "b", {
+            id: "b-bound",
+            w: 300,
+            h: 160,
+          }),
+          block("rows", "Linked", 0, 270, "b", {
+            id: "b-linked",
+            rows: 2,
+            cols: 4,
+            boundaryId: "b-bound",
+          }),
+        ],
+      },
+    ],
+  };
+  const edUnlocked = createEditor(unlockedPlan);
+  edUnlocked.execute([{ op: "pose", blockId: "b-bound", value: { y: 300 } }]);
+  expect(edUnlocked.area.value.blocks.find((x) => x.id === "b-linked")?.y).toBe(
+    300,
+  );
+});
