@@ -1,7 +1,12 @@
 import { it, expect } from "vitest";
 import { projectFloorOverview } from "../../packages/venue-engine/src/scene";
 import { contains } from "../../packages/venue-engine/src/space";
-import type { VenueEntity } from "@itagan/venue-model";
+import {
+  block,
+  toVenueDocument,
+  type Plan,
+  type VenueEntity,
+} from "@itagan/venue-model";
 const center = { x: 0, y: 0, z: 0 };
 const base: VenueEntity = {
   id: "booth",
@@ -83,4 +88,92 @@ it("rotates local table parts once, filters by intersecting bounds and keeps ana
       range: { minX: 2, minZ: 0, maxX: 1, maxZ: 1 },
     }),
   ).toThrow();
+});
+
+it("projects mirrored concave Plan polygons with holes once in metric XZ and preserves U-shape table voids", () => {
+  // Anonymous Sample 1: mirrored, rotated concave L-shape standing zone with an interior cutout.
+  const concaveStanding = block("standing", "Concave Zone", 100, 0, "b1", {
+    w: 200,
+    h: 200,
+    rotation: 90,
+    mirrored: true,
+    polygon: [
+      { x: -0.5, y: -0.5 },
+      { x: 0.5, y: -0.5 },
+      { x: 0.5, y: 0 },
+      { x: 0, y: 0 },
+      { x: 0, y: 0.5 },
+      { x: -0.5, y: 0.5 },
+    ],
+    holes: [
+      [
+        { x: -0.4, y: -0.4 },
+        { x: -0.1, y: -0.4 },
+        { x: -0.1, y: -0.1 },
+        { x: -0.4, y: -0.1 },
+      ],
+    ],
+  });
+  const plan: Plan = {
+    version: 1,
+    id: "mirror-sample",
+    name: "Mirror Sample",
+    metersPerUnit: 0.05,
+    bands: [{ id: "b1", name: "B1", color: "#123456" }],
+    areas: [
+      { id: "f1", name: "F1", elevation: 0, blocks: [concaveStanding] },
+      { id: "f2", name: "Empty", elevation: 4, blocks: [] },
+    ],
+  };
+  const projected = toVenueDocument(plan);
+  const overview = projectFloorOverview(projected, { floorId: "f1" });
+  expect(overview.items).toHaveLength(1);
+  // Center is at (100 * 0.05, 0) = (5, 0), size 10m x 10m -> viewBox [0..10, -5..5].
+  expect(overview.viewBox?.x).toBeCloseTo(0);
+  expect(overview.viewBox?.z).toBeCloseTo(-5);
+  expect(overview.viewBox?.width).toBeCloseTo(10);
+  expect(overview.viewBox?.depth).toBeCloseTo(10);
+  const { polygon, holes } = overview.items[0].shape;
+  // Local (-0.25, -0.25) -> mirrored (+50, -50) -> rot 90 deg (+50, +50) -> world (150, 50) -> metric (7.5, 2.5): inside hole.
+  expect(contains(polygon, { x: 7.5, z: 2.5 }, holes)).toBe(false);
+  // Local (+0.25, +0.25) is the concave cutout -> mirrored (-50, +50) -> rot 90 (-50, -50) -> world (50, -50) -> metric (2.5, -2.5).
+  expect(contains(polygon, { x: 2.5, z: -2.5 }, holes)).toBe(false);
+  // Empty floor returns null viewBox and empty items.
+  expect(projectFloorOverview(projected, { floorId: "f2" })).toEqual({
+    items: [],
+    viewBox: null,
+  });
+
+  // Anonymous Sample 2: 3-part rotated U-shape meeting table preserves its hollow center.
+  const uTable: VenueEntity = {
+    id: "u-1",
+    floorId: "f1",
+    name: "U Table",
+    kind: "table",
+    position: { x: 0, y: 0, z: 0 },
+    width: 2.65,
+    depth: 1.2,
+    height: 0.75,
+    rotation: 90,
+    appearance: {
+      color: "#445566",
+      parts: [
+        { id: "left", x: -1.2, z: 0, width: 0.25, depth: 1.2 },
+        { id: "right", x: 1.2, z: 0, width: 0.25, depth: 1.2 },
+        { id: "base", x: 0, z: 0.475, width: 2.65, depth: 0.25 },
+      ],
+    },
+  };
+  const uOverview = projectFloorOverview(
+    { entities: [uTable] },
+    { floorId: "f1" },
+  );
+  expect(uOverview.items.map((item) => item.shape.partId)).toEqual([
+    "left",
+    "right",
+    "base",
+  ]);
+  for (const item of uOverview.items) {
+    expect(contains(item.shape.polygon, { x: 0, z: 0 })).toBe(false);
+  }
 });

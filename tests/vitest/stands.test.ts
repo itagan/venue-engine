@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { block, geometry, VenueError, type Plan } from "@itagan/venue-model";
+import {
+  block,
+  geometry,
+  reshapeFan,
+  fanCenter,
+  fanMetrics,
+  seatId,
+  seats,
+  VenueError,
+  type Plan,
+} from "@itagan/venue-model";
 import { createEditor } from "../../packages/venue-core/src/editor";
 import {
   computeAlignShifts,
@@ -164,6 +174,77 @@ describe("createStandActions via createEditor", () => {
     ed.createStadium(stadiumOpts, { x: -1000, y: -1000 });
     expect(ed.plan.value.areas.some((a) => /2 层楼座 1/.test(a.name))).toBe(
       true,
+    );
+  });
+
+  it("preserves wide imported fan columns (>150), aisles, disabled slots, and seatIds across angle fit, preview, commit, and undo", () => {
+    const fan = block("rows", "Wide Fan", 0, 0, "b1", {
+      layout: "fan",
+      rows: 2,
+      cols: 180,
+      gap: 20,
+      step: 24,
+      fanAngle: 90,
+      aisles: "60,120,165",
+      overrides: {
+        "0-170": { disabled: true, tags: ["blocked"] },
+      },
+    });
+    const doc: Plan = {
+      id: "wide-fan-plan",
+      version: 1,
+      name: "Wide Fan",
+      metersPerUnit: 0.05,
+      bands: [{ id: "b1", name: "Standard", color: "#0f766e" }],
+      areas: [{ id: "a1", name: "Main", elevation: 0, blocks: [fan] }],
+    };
+    const ed = createEditor(doc);
+    const live = () => ed.plan.value.areas[0].blocks[0];
+    const targetSeatId = seatId(live(), "0-170");
+
+    // Drag the left angle grip by ~2 degrees outward (+2 deg widens fanAngle from 90 -> 92).
+    const center = fanCenter(live());
+    const radius = fanMetrics(live()).radius;
+    const from = { x: center.x, y: center.y - radius };
+    const rad = (2 * Math.PI) / 180;
+    const to = {
+      x: center.x + radius * Math.sin(rad),
+      y: center.y - radius * Math.cos(rad),
+    };
+
+    const tx = ed.beginTransaction("fan-angle");
+    tx.preview(() => {
+      const next = reshapeFan(live(), "left", from, to, false);
+      Object.assign(live(), next);
+    });
+    // Must not collapse 180 cols down to 150.
+    expect(live().cols).toBeGreaterThan(170);
+    expect(live().aisles).toBe("60,120,165");
+    expect(live().overrides["0-170"]?.disabled).toBe(true);
+    expect(seats(live()).some((s) => s.id === targetSeatId)).toBe(true);
+
+    tx.commit();
+    expect(ed.past.value.length).toBe(1);
+    expect(live().fanAngle).toBeGreaterThan(90);
+
+    ed.undo();
+    expect(live().cols).toBe(180);
+    expect(live().fanAngle).toBe(90);
+    expect(live().overrides["0-170"]?.disabled).toBe(true);
+
+    // 15,000-seat safety cap still rejects oversized wide fans on angle/row expansion.
+    const huge = block("rows", "Huge Fan", 0, 0, "b1", {
+      layout: "fan",
+      rows: 85,
+      cols: 176,
+      gap: 20,
+      step: 24,
+      fanAngle: 90,
+    });
+    const outerFrom = { x: 0, y: 0 };
+    const outerTo = { x: 0, y: 240 };
+    expect(() => reshapeFan(huge, "outer", outerFrom, outerTo, false)).toThrow(
+      /15,000/,
     );
   });
 });
