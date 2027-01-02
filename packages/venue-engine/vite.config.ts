@@ -154,7 +154,7 @@ export default defineConfig({
               const compact = await minify(result.code, {
                 module: true,
                 ecma: 2020,
-                compress: { passes: 3 },
+                compress: { passes: 3, hoist_funs: true },
               });
               return compact.code ?? result.code;
             },
