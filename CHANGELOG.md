@@ -2,7 +2,15 @@
 
 本文档记录 `@itagan/venue-engine` 与 `@itagan/venue-three` 各轮迭代的核心变更。历史评审与验证报告保留在 `reviews/` 目录中，原始性能采样见 `reviews/sdk-*-metrics.json`。`*-local.0` 版本均为本地验证版本，未发布至 npm；`0.11.0-alpha.0` 为已发布的首个预发布版本（dist-tag `alpha`）。
 
-## 未发布（0.50 开发中）
+## [0.50.0]
+
+三个包同步升级。保留 14 个公开入口与零通配导出、现有体积与性能预算。合法场馆图无需转换。
+
+- `@itagan/venue-three` 新增按楼层渲染 `doc.features` 闭合多边形与矩形参考区（支持 `fillAlpha: 0`、透明填充、虚线、描边色/宽、`showLabel` 屏幕投影，不拦截拾取并在 `dispose()` 时释放全部几何与材质）。
+- `@itagan/venue-seating` 改为 Vite 单文件 ESM 打包（gzip `20,438 → 11,573 B`，声明文件不变）。`/geometry`、`/layout`、`/interaction` 全面消除 `export *` 通配导出。
+- 活跃事务（`beginTransaction`）期间调用 `editor.add()` 或 `editor.switchArea()` 抛出 `CONFLICT`，避免绕过事务回滚。
+- 宽扇区（`cols > 150` 的导入或定制块）在 `fitFanArc` / `reshapeFan` 调角拟合时不再截断到 150 列，保留过道、禁用槽与稳定 `seatId`，仍受 15,000 席上限与座距约束保护。
+- 补充跨入口并行实例、初始化失败、注册表回滚与重复销毁回归测试，新增 `editor-cost.mjs --all` 自定义 ID 成本采样。
 
 - 修复手柄缩放导致自定义排块、桌台、矩形和扇区尺寸跳变的问题。统一单席覆盖字段校验，非法数据会被拒绝。
 - 降低排座注册表复制标准候选的开销，保留插件间输入隔离和结果校验。
