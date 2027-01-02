@@ -74,3 +74,17 @@ export function seatNumber(
       return b.first + i + (b.rowOffsets?.[r] ?? 0);
   }
 }
+
+// Use whole-unit drag increments. An imported extent outside the interactive
+// range can move toward that range without jumping or growing further away.
+export function resizeExtent(
+  start: number,
+  delta: number,
+  min: number,
+  max: number,
+) {
+  return Math.max(
+    Math.min(start, min),
+    Math.min(Math.max(start, max), start + Math.round(delta)),
+  );
+}

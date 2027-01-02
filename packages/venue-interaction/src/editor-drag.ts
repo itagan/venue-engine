@@ -1,4 +1,7 @@
-import { MAX_PARAMETRIC_SEATS } from "@itagan/venue-geometry/rows";
+import {
+  MAX_PARAMETRIC_SEATS,
+  resizeExtent,
+} from "@itagan/venue-geometry/rows";
 import {
   capacity,
   fanCenter,
@@ -144,14 +147,8 @@ export function applyResize(
   const sx = d.corner.x,
     sy = d.corner.y;
   if (b.kind === "rows") {
-    const n = Math.min(
-      150,
-      Math.max(1, cols + Math.round((delta.x * sx) / b.gap)),
-    );
-    const r = Math.min(
-      100,
-      Math.max(1, rows + Math.round((delta.y * sy) / b.step)),
-    );
+    const n = resizeExtent(cols, (delta.x * sx) / b.gap, 1, 150);
+    const r = resizeExtent(rows, (delta.y * sy) / b.step, 1, 100);
     if (capacity({ ...b, cols: n, rows: r }) > MAX_PARAMETRIC_SEATS) {
       return {
         stop: true,
@@ -184,14 +181,11 @@ export function applyResize(
     return { stop: false, redraw: false, tooltip };
   }
   if (b.kind === "table" && b.tableShape !== "rect") {
-    b.w = Math.min(
-      500,
-      Math.max(32, Math.round(w + delta.x * sx + delta.y * sy)),
-    );
+    b.w = resizeExtent(w, delta.x * sx + delta.y * sy, 32, 500);
     return { stop: false, redraw: false };
   }
-  b.w = Math.min(5000, Math.max(24, Math.round(w + delta.x * sx)));
-  b.h = Math.min(5000, Math.max(24, Math.round(h + delta.y * sy)));
+  b.w = resizeExtent(w, delta.x * sx, 24, 5000);
+  b.h = resizeExtent(h, delta.y * sy, 24, 5000);
   const offset = transform(
     { x: ((b.w - w) * sx) / 2, y: ((b.h - h) * sy) / 2 },
     b.rotation,
