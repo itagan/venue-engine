@@ -8,6 +8,7 @@ import {
 } from "@itagan/venue-placement";
 import {
   capacity,
+  MAX_PARAMETRIC_SEATS,
   fanCenter,
   placeFan,
   transform,
@@ -69,7 +70,7 @@ export function computeTierUpdates(
     }
     return next;
   });
-  if (updates.some((b) => capacity(b) > 15000))
+  if (updates.some((b) => capacity(b) > MAX_PARAMETRIC_SEATS))
     return { error: "单区超过 15,000 座，请减少排数" };
   return { updates };
 }
@@ -139,7 +140,7 @@ export function createStandActions(deps: StandActionDeps) {
     b.fanAngle = angle;
     b.rows = rows;
     b.cols = firstRowSeats;
-    if (capacity(b) > 15000)
+    if (capacity(b) > MAX_PARAMETRIC_SEATS)
       throw new VenueError("INVALID_ARGUMENT", "单组最多 15,000 座");
     deps.add(b);
     return b.id;

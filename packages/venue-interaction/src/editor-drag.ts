@@ -1,3 +1,4 @@
+import { MAX_PARAMETRIC_SEATS } from "@itagan/venue-geometry/rows";
 import {
   capacity,
   fanCenter,
@@ -151,7 +152,7 @@ export function applyResize(
       100,
       Math.max(1, rows + Math.round((delta.y * sy) / b.step)),
     );
-    if (capacity({ ...b, cols: n, rows: r }) > 15000) {
+    if (capacity({ ...b, cols: n, rows: r }) > MAX_PARAMETRIC_SEATS) {
       return {
         stop: true,
         redraw: false,
@@ -321,7 +322,7 @@ export function applyDraftShape(
   if (b.kind === "rows") {
     b.cols = Math.min(150, 1 + Math.floor(rect.w / b.gap));
     b.rows = Math.min(100, 1 + Math.floor(rect.h / b.step));
-    if (b.layout === "fan") while (capacity(b) > 15000) b.rows--;
+    if (b.layout === "fan") while (capacity(b) > MAX_PARAMETRIC_SEATS) b.rows--;
     // Snap the opposite edge to the pitch, keeping the pressed seat fixed.
     else if (!b.curve) {
       b.x = d.from.x + (Math.sign(dx) * (b.cols - 1) * b.gap) / 2;

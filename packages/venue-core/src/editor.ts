@@ -20,6 +20,7 @@ import {
   world,
   block,
   capacity,
+  MAX_PARAMETRIC_SEATS,
   VenueError,
   checkPlanInputs,
   sameValue,
@@ -46,6 +47,10 @@ export interface EditorOptions {
   toggleSeats?: boolean;
   state?: StateFactory;
   notify?: (message: string) => void;
+  /** Sizing only, in drawing units. Identity and position are always assigned by make. */
+  blockDefaults?: { rows?: { rows?: number; cols?: number } } & Partial<
+    Record<Exclude<Kind, "rows">, { w?: number; h?: number }>
+  >;
   /** Optional per-kind default name prefixes used by `make()` (defaults to neutral English names). */
   defaultBlockNames?: Partial<Record<Kind, string>>;
 }
@@ -578,7 +583,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
       standing: { w: 170, h: 100 },
       text: { w: 120, h: 30, color: "#387265" },
     };
-    return block(
+    const b = block(
       kind,
       unique(blockNames[kind], area.value.blocks),
       p.x,
@@ -586,6 +591,25 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
       band.value,
       defaults[kind],
     );
+    const sizing = options.blockDefaults;
+    if (sizing) {
+      if (kind === "rows") {
+        b.rows = sizing.rows?.rows ?? b.rows;
+        b.cols = sizing.rows?.cols ?? b.cols;
+        if (
+          ![b.rows, b.cols].every((n) => Number.isSafeInteger(n) && n > 0) ||
+          b.rows * b.cols > MAX_PARAMETRIC_SEATS ||
+          capacity(b) > MAX_PARAMETRIC_SEATS
+        )
+          throw new VenueError("INVALID_ARGUMENT", "默认行列数无效");
+      } else {
+        b.w = sizing[kind]?.w ?? b.w;
+        b.h = sizing[kind]?.h ?? b.h;
+        if (![b.w, b.h].every((n) => Number.isFinite(n) && n > 0))
+          throw new VenueError("INVALID_ARGUMENT", "默认尺寸无效");
+      }
+    }
+    return b;
   }
   function safePlacement(blocks: Block[], upper: Block[][] = []) {
     if (!avoid.value) return true;
@@ -603,6 +627,14 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
   }
   function add(input: Block) {
     const b = clone(input);
+    // Host input may contain duplicate IDs or excessive slots. Validate before
+    // avoid expands seats and before selection/tool listeners see the change.
+    checkPlanInputs({
+      ...plan.value,
+      areas: plan.value.areas.map((a, i) =>
+        i === index.value ? { ...a, blocks: [...a.blocks, b] } : a,
+      ),
+    });
     if (b.kind === "rows" && !b.boundaryId && !safePlacement([b]))
       return notify("周围空间不足，请更换位置");
     edit(() => {
@@ -618,7 +650,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     if (b?.kind !== "rows") {
       return;
     }
-    if (capacity({ ...b, layout: l }) > 15000)
+    if (capacity({ ...b, layout: l }) > MAX_PARAMETRIC_SEATS)
       return notify("超过 15,000 座，请减小排数");
     edit(() => {
       if (l !== "ellipse") delete b.ellipse;

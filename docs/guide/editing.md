@@ -154,3 +154,25 @@ editor.toolkit.activate("room.probe")
 进入时触发 `enter`。一次手势从 `start` 开始，经过零或多次 `move`，以 `end` 或 `cancel` 结束。坐标为楼层平面上的米，另含指针 ID、类型与修饰键。宿主在 `end` 校验权限、提交命令并管理历史。取消时应移除自己的预览。失焦、丢失捕获或手势中按 Esc、撤销、重做会取消预览。切换时调用 `leave`，注销或销毁时调用 `dispose`。
 
 `toolkit.current` 和画布的 `data-venue-tool` 表示当前工具，`toolkit.busy` 仅表示扩展手势正在进行。`toolkit.cancel()` 保留当前工具，`toolkit.sync()` 取消并返回内置工具。演出编辑器选择工具自动同步，会务宿主在切换绘制、测距等模式时调用同步方法。
+
+## 创建与边界外观（0.50 开发中）
+
+```ts
+import { createEditor, createScene } from "@itagan/venue-engine/editor";
+
+const editor = createEditor(plan, {
+  blockDefaults: { rows: { rows: 4, cols: 10 }, stage: { w: 180, h: 48 } },
+});
+const scene = createScene(editor, {
+  theme: {
+    boundaryStyle: (id, objectType, entityColor) =>
+      objectType === "guide"
+        ? { color: entityColor, strokeWidth: 2.6, fillAlpha: 0 }
+        : undefined,
+  },
+});
+```
+
+VenueEditor 也接收 blockDefaults。make 生成独立草稿，仍由 SDK 分配身份和位置。行列必须是正整数，单块交互生成上限 15,000 席。其他类型支持正有限宽高，单位为 Plan 绘图单位。非法配置在创建对应类型时抛出 INVALID_ARGUMENT。拖动定尺寸及显式工具参数仍可覆盖初值。add 校验整图身份和输入后执行避让，拒绝重复 ID。
+
+boundaryStyle 只接收标量。返回 undefined 保留原矢量样式和概览省略行为。返回样式时概览也显示该边界。颜色默认取原样式色，填充透明度为 0 到 1，描边宽度为 0 到 24 绘图单位，0 可关闭对应部分。越界分别回退到 0.07 和 2。上限由概览贴图单侧 12 单位留白决定。边界实体与 features 的 role 样式独立。回调应保持纯函数，外部样式变化后通过 setTheme 或 Viewer 的 patchAppearance 刷新。切换时移除相应的自绘边框，避免叠加。该配置不改变命中与持久化。

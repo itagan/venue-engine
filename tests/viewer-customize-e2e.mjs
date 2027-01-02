@@ -1928,6 +1928,32 @@ try {
     await window.__custom.waitRaf();
   });
   assert.ok((await countInk()).blue > 0, "restored atlas uses patched theme");
+  await page.evaluate(async () => {
+    const { core, scene } = window.overviewEditor;
+    const zone = core.make("boundary", { x: 0, y: 0 });
+    core.add(zone);
+    core.select([]);
+    scene.setTheme({
+      boundaryStyle: () => ({ color: "#ff0000", strokeWidth: 6, fillAlpha: 0 }),
+    });
+    scene.fit();
+    await window.__custom.waitRaf();
+  });
+  assert.ok((await countInk()).red > 0, "configured boundary in overview");
+  await page.evaluate(async () => {
+    const { core, scene } = window.overviewEditor;
+    core.select([core.area.value.blocks[0].id]);
+    scene.setTheme({
+      boundaryStyle: () => ({ color: "#ff00ff", strokeWidth: 6, fillAlpha: 0 }),
+    });
+    await window.__custom.waitRaf();
+  });
+  const boundaryInk = await countInk();
+  assert.ok(
+    boundaryInk.note > 0 && boundaryInk.red === 0,
+    "boundary switches to vector after theme patch",
+  );
+
   await page.evaluate(() => {
     window.overviewEditor.scene.destroy();
     window.overviewEditor.core.destroy();

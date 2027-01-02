@@ -29,6 +29,21 @@
 
 ---
 
+## 0.50 开发期契约分级
+
+三包 exports 和上表声明页列出的名称默认按 public 管理。0.x 升级仍要核对迁移说明。下表标出的 experimental 项可随 0.x 次版本调整，请锁定验证版本。其余源码模块、声明文件中未导出的辅助名以及渲染缓存均为 internal，不能深路径导入。分级适用于本开发分支，当前 npm 版本没有新增接口。
+
+| 操作 | 分级 | 类别与所有权 | 生命周期和单位 |
+|---|---|---|---|
+| querySeats、querySeatIds | public | query，数组归调用者，席位借用输入 | 与输入一致，XZ 米 |
+| viewer.getSeat | public | query，冻结席位 | 当前文档快照，XZ 米 |
+| session.view、投影 view | public | query，冻结只读视图 | 每次重新读取取得当前版本，旧对象仍可读 |
+| projectFloorOverview | experimental | query，独立组件与轮廓 | 单次计算，XZ 米，详见[楼层投影](./scene) |
+| editor.execute、edit、undo、redo | public | command，编辑器拥有源图和历史 | 同步，Plan 绘图单位，角度为度 |
+| session.preview、commit | public | query 与 command，按文档和修订检查 | 预览不写历史，提交使用绝对米制位姿 |
+| blockDefaults、boundaryStyle | experimental | 创建配置与 extension，回调只收标量 | 实例级，[单位与刷新](./editing) |
+| registerLayer、drawEntity | public | extension，图层容器或绘制上下文可写，实体借用只读 | 回调中使用，注销或销毁后释放 |
+
 ## 跨入口选择与迁移
 
 H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 createSceneSync。使用动态 import 加载 profiles 下的 createSceneViewer。若将 profiles 同时作为静态入口，打包器可能把渲染依赖带入首屏。

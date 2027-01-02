@@ -119,6 +119,7 @@ export class VenueEditor {
     gesture?: ViewerGestureOptions;
     /** 编辑器内置图层显隐配置（features / overlays） */
     layers?: LayerVisibility;
+    blockDefaults?: import("@itagan/venue-core").EditorOptions["blockDefaults"];
     /** 自定义默认块名前缀，覆盖 `make()` 的中性英文默认名 */
     defaultBlockNames?: Partial<Record<Kind, string>>;
     /** 自定义工具栏裁剪、排序与元数据覆写配置 */
@@ -131,6 +132,7 @@ export class VenueEditor {
     this.disposed = false;
     this.core = createEditor(options.data, {
       notify: options.notify,
+      blockDefaults: options.blockDefaults,
       defaultBlockNames: options.defaultBlockNames,
     });
     this.resolvedTools = resolveToolDescriptors(options.tools);

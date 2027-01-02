@@ -34,6 +34,8 @@ function fixture() {
     translate() {},
     rotate() {},
     rect() {},
+    fill: vi.fn(),
+    stroke: vi.fn(),
     clip() {},
     beginPath() {},
     fillRect() {
@@ -86,3 +88,18 @@ it.each([65535, 65536])(
     atlas.destroy();
   },
 );
+
+it("opts boundaries into the overview with the same stroke and zero fill", () => {
+  const { image, atlas } = fixture();
+  const shape = row("zone", 0);
+  Object.assign(shape.b, { kind: "boundary", w: 40, h: 20, color: "#123456" });
+  atlas.draw([shape], [], new Set(), "default");
+  const ctx = image.getContext();
+  expect(ctx.stroke).not.toHaveBeenCalled();
+  atlas.draw([shape], [], new Set(), "configured", {
+    boundaryStyle: () => ({ fillAlpha: 0, strokeWidth: 2.6, color: "#ff0000" }),
+  });
+  expect(ctx.stroke).toHaveBeenCalledOnce();
+  expect(ctx).toMatchObject({ strokeStyle: "#ff0000", lineWidth: 2.6 });
+  atlas.destroy();
+});

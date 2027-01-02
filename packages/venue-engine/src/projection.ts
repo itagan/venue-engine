@@ -90,10 +90,11 @@ function ownProjection(
 ) {
   let state = build(plan);
   function replace(
-    base: VenueDocument,
+    expected: VenueDocumentView,
     blocks: readonly Block[],
   ): VenueDocument {
-    if (base !== state.doc) throw new VenueError("CONFLICT", "投影冲突");
+    const base = state.doc;
+    if (expected !== base) throw new VenueError("CONFLICT", "投影冲突");
     const changes = copyBlocks(blocks);
     if (!changes.length) return base;
     const { segments, owners } = state;

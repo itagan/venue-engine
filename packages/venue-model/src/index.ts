@@ -16,3 +16,4 @@ export interface Plan {
   bands: { id: string; name: string; color: string }[];
 }
 export { sameValue } from "./plain-data";
+export { MAX_PARAMETRIC_SEATS } from "@itagan/venue-geometry/rows";

@@ -1,3 +1,5 @@
+/** Interactive generation limit per block. Imported document slot limits are separate. */
+export const MAX_PARAMETRIC_SEATS = 15_000;
 /** Shared unit-independent row primitives. The caller supplies one consistent length unit. */
 export function rowX(
   c: number,

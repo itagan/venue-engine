@@ -16,6 +16,12 @@ export interface ViewerTheme {
   fallbackColor?: string;
   selectionStroke?: string;
   selectionIconColor?: string;
+  /** Return a style to include this boundary in overview too. Width in drawing units. */
+  boundaryStyle?: (
+    id: string,
+    objectType: string | undefined,
+    entityColor: string,
+  ) => { color?: string; fillAlpha?: number; strokeWidth?: number } | undefined;
   tableFill?: string;
   tableStroke?: string;
   /** Automatic row labels only. Defaults to #536c70. */
@@ -174,4 +180,22 @@ export interface ViewerRenderHooks {
    * 返回 false/void 时在默认绘制前可叠加装饰，或继续走默认绘制。
    */
   drawEntity?: (ctx: EntityRenderContext) => boolean | void;
+}
+
+/** Atlas margins must accommodate half the maximum supported stroke. */
+export const BOUNDARY_MARGIN = 12;
+export function boundaryStyle(
+  theme: ViewerTheme | undefined,
+  b: DrawShape["b"],
+  fallback: string,
+) {
+  const style = theme?.boundaryStyle?.(b.id, b.objectType, b.color);
+  if (!style) return;
+  const { fillAlpha = 0.07, strokeWidth = 2 } = style;
+  return {
+    color: style.color ?? fallback,
+    alpha: fillAlpha >= 0 && fillAlpha <= 1 ? fillAlpha : 0.07,
+    width:
+      strokeWidth >= 0 && strokeWidth <= 2 * BOUNDARY_MARGIN ? strokeWidth : 2,
+  };
 }

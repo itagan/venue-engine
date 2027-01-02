@@ -475,3 +475,41 @@ it("owns inserted blocks, selection inputs and history stacks", () => {
   ed.redo();
   expect(ed.area.value.blocks.at(-1)?.name).not.toBe("leaked");
 });
+
+it("limits creation defaults to sizing and keeps identity and existing data", () => {
+  const plan = makePlan();
+  const ed = createEditor(plan, {
+    blockDefaults: {
+      rows: { rows: 2, cols: 4 },
+      stage: { w: 180, h: 32, ...{ id: "forged" } },
+    },
+  });
+  expect(ed.make("rows", { x: 0, y: 0 })).toMatchObject({ rows: 2, cols: 4 });
+  const stage = ed.make("stage", { x: 1, y: 2 });
+  expect(stage).toMatchObject({ x: 1, y: 2, w: 180, h: 32 });
+  expect(stage.id).not.toBe("forged");
+  expect(ed.exportPlan()).toEqual(plan);
+  expect(() =>
+    createEditor(plan, { blockDefaults: { rows: { rows: 1e8 } } }).make(
+      "rows",
+      { x: 0, y: 0 },
+    ),
+  ).toThrow();
+  expect(() =>
+    createEditor(plan, { blockDefaults: { text: { h: 0 } } }).make("text", {
+      x: 0,
+      y: 0,
+    }),
+  ).toThrow();
+});
+
+it("rejects duplicate block identity before placement or editor events", () => {
+  const ed = createEditor(makePlan());
+  const before = ed.exportPlan();
+  const selection = vi.fn();
+  ed.on("selectionChange", selection);
+  expect(() => ed.add(before.areas[0].blocks[0])).toThrow();
+  expect(ed.exportPlan()).toEqual(before);
+  expect(selection).not.toHaveBeenCalled();
+  expect(ed.past.value).toHaveLength(0);
+});

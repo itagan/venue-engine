@@ -1,3 +1,4 @@
+import { MAX_PARAMETRIC_SEATS } from "@itagan/venue-geometry/rows";
 import {
   rowX,
   rowY,
@@ -15,8 +16,7 @@ import { VenueError } from "./errors";
 import { validSeatAnnotations } from "./seat-annotations";
 import { isCustomParametricGenerator, isValidParametricSpec } from "./viewer";
 
-/** Maximum number of seats allowed for a single parametric entity rebuild. */
-export const MAX_PARAMETRIC_SEATS = 15_000;
+export { MAX_PARAMETRIC_SEATS };
 
 export type ParametricSeatDraft = Omit<
   VenueSeat,

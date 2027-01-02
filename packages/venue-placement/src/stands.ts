@@ -1,3 +1,4 @@
+import { MAX_PARAMETRIC_SEATS } from "@itagan/venue-geometry/rows";
 import { local, VenueError, type PointXY } from "@itagan/venue-geometry";
 import {
   type FanGrip,
@@ -44,7 +45,7 @@ export function ringTemplate(o: RingOptions, band: string) {
     cols,
     fanAngle: angle,
   });
-  if (capacity(b) > 15000)
+  if (capacity(b) > MAX_PARAMETRIC_SEATS)
     throw new VenueError("INVALID_ARGUMENT", "每区最多 15,000 座");
   const rotations = Array.from(
     { length: count },
@@ -159,7 +160,7 @@ export function reshapeFan(
       }
     }
   }
-  if (capacity(next) > 15000)
+  if (capacity(next) > MAX_PARAMETRIC_SEATS)
     throw new VenueError("INVALID_ARGUMENT", "单组最多 15,000 座");
   if (
     rotation !== base.rotation ||

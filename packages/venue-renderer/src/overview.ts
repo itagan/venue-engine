@@ -11,7 +11,7 @@ import { uploadTiles, type PixelRect } from "./upload";
 import { Sprite, Texture, type Renderer } from "pixi.js";
 import type { DrawShape, Palette } from "./shape";
 import { seatFill } from "./seat-appearance";
-import type { ViewerTheme } from "./theme";
+import { BOUNDARY_MARGIN, boundaryStyle, type ViewerTheme } from "./theme";
 
 /**
  * Compute overview canvas scale and integer pixel dimensions.
@@ -103,15 +103,21 @@ export function createOverview(
     }[] = [];
     for (const shape of entries) {
       const { b, list } = shape;
-      if (b.kind === "stage" || b.kind === "table" || b.kind === "standing") {
-        let radius = Math.hypot(b.w, b.h) / 2 + 3 / k;
+      if (
+        (b.kind === "boundary" && currentTheme?.boundaryStyle) ||
+        b.kind === "stage" ||
+        b.kind === "table" ||
+        b.kind === "standing"
+      ) {
+        const extra = 3 / k + (b.kind === "boundary" ? BOUNDARY_MARGIN : 0);
+        let radius = Math.hypot(b.w, b.h) / 2 + extra;
         for (const p of b.parts ?? [])
           radius = Math.max(
             radius,
             Math.hypot(p.x, p.y) + Math.hypot(p.w, p.h) / 2,
           );
         for (const p of polygonPoints(b) ?? [])
-          radius = Math.max(radius, Math.hypot(p.x, p.y) + 3 / k);
+          radius = Math.max(radius, Math.hypot(p.x, p.y) + extra);
         const left = Math.floor((b.x - x - radius) * k),
           top = Math.floor((b.y - y - radius) * k);
         const side = Math.ceil(radius * 2 * k) + 2;
@@ -247,7 +253,7 @@ export function createOverview(
       r = -Infinity,
       bottom = -Infinity;
     for (const { b, w, h, cy } of entries) {
-      const radius = Math.hypot(w, h) / 2 + Math.abs(cy) + 12;
+      const radius = Math.hypot(w, h) / 2 + Math.abs(cy) + BOUNDARY_MARGIN;
       x = Math.min(x, b.x - radius);
       y = Math.min(y, b.y - radius);
       r = Math.max(r, b.x + radius);
@@ -303,6 +309,17 @@ export function createOverview(
       }
       ctx.translate(b.x, b.y);
       ctx.rotate((b.rotation * Math.PI) / 180);
+      const boundary =
+        !stamp && b.kind === "boundary"
+          ? boundaryStyle(
+              currentTheme,
+              b,
+              b.tint ??
+                colors.get(b.band) ??
+                currentTheme?.fallbackColor ??
+                "#70817c",
+            )
+          : undefined;
       if (!stamp && isObjectLikeKind(b.kind)) {
         ctx.fillStyle = b.color || currentTheme?.fallbackColor || "#1f2937";
         const points = polygonPoints(b);
@@ -319,9 +336,14 @@ export function createOverview(
           }
           ctx.fill(holes?.length ? "evenodd" : "nonzero");
         } else ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
-      } else if (!stamp && b.kind === "standing") {
-        ctx.fillStyle = b.tint ?? colors.get(b.band) ?? b.color ?? "#f59e0b";
-        ctx.globalAlpha = 0.35 * (b.opacity ?? 1);
+      } else if (!stamp && (b.kind === "standing" || boundary)) {
+        ctx.fillStyle =
+          boundary?.color ??
+          b.tint ??
+          colors.get(b.band) ??
+          b.color ??
+          "#f59e0b";
+        ctx.globalAlpha = boundary?.alpha ?? 0.35 * (b.opacity ?? 1);
         const polygon = polygonPoints(b);
         const holes = polygonHolePoints(b);
         ctx.beginPath();
@@ -336,10 +358,12 @@ export function createOverview(
           }
         } else ctx.rect(-b.w / 2, -b.h / 2, b.w, b.h);
         ctx.fill(polygon && holes?.length ? "evenodd" : "nonzero");
-        ctx.globalAlpha = b.opacity ?? 1;
-        ctx.strokeStyle = b.tint ?? colors.get(b.band) ?? b.color ?? "#f59e0b";
-        ctx.lineWidth = Math.max(2, 1.5 / k);
-        ctx.stroke();
+        ctx.globalAlpha = boundary ? 1 : (b.opacity ?? 1);
+        if (boundary?.width !== 0) {
+          ctx.strokeStyle = ctx.fillStyle;
+          ctx.lineWidth = boundary?.width ?? Math.max(2, 1.5 / k);
+          ctx.stroke();
+        }
       } else if (!stamp && b.kind === "table") {
         ctx.fillStyle = currentTheme?.tableFill ?? "#c7d9de";
         if (b.parts?.length)
