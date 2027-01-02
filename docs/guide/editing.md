@@ -222,8 +222,14 @@ editor.execute([{ op: "lock", blockId, value: true }], editor.editBase)
 editor.selectAll()
 ```
 
-解锁时传入 `false`，另起一次编辑再调整几何。画布实例可用 `VenueEditor.setBlockLocked(blockId, true)`，它会先取消活动手势。宿主自行绑定快捷键和菜单。对象全选跳过锁定项，座位工具仍可选席。显式 `select(ids)` 保留指定对象，便于检查和解锁。
+解锁时传入 `false`，另起一次编辑再调整几何。画布实例可用 `VenueEditor.setBlockLocked(blockId, true)` 与 `isBlockLocked(blockId)`，无画布核心提供 `isLocked(blockId)`；`setBlockLocked` 会先取消活动手势。宿主自行绑定快捷键和菜单。对象全选跳过锁定项，座位工具仍可选席。显式 `select(ids)` 保留指定对象，便于检查和解锁。画布右键菜单等交互可调用 `VenueEditor.pickTarget(event)` 返回 `{ blockId, seatId?, kind, locked } | undefined`。
 
-`Block.locked` 随 Plan 保存，缺省解锁。边界与关联填充共同受保护，读 `shape.geometryLocked` 可判断当前实际状态。复制产生的副本默认解锁。锁定、解锁均可撤销重做。混选移动和删除跳过受保护对象，颜色与备注仍可调整。
+`Block.locked` 随 Plan 保存，缺省解锁。边界与关联填充共同受保护，读 `shape.geometryLocked` 可判断当前实际状态。复制产生的副本默认解锁。锁定、解锁均可撤销重做。混选移动跳过锁定块并保留未锁定关联组移动，关联边界缩小在 `synchronizeFills` 前即拦截并抛出 `ENTITY_LOCKED`，拆排、合排、过道拼接与扇区角手柄均受锁约束；颜色与备注仍可调整。
+
+### 受控块命令与只读快照（0.51.0 开发中）
+
+- `editor.execute([{ op: "block", blockId, patch }])`：受控更新块属性并执行校验与深复制（传 `null` 清除可选字段：`name`、`section`、`color`、`band`、`objectType`、`tableShape`、`w`、`h`、`height`、`capacity`、`fontSize`、`rowBands`、`path`、`polygon`、`holes`）。
+- `editor.execute([{ op: "rows", blockId, value }])`：支持 `curve`、`fanAngle`（`(0, 360)`）、`layout`（`linear` / `arc` / `fan` / `ellipse`）、`letters`、`rowMode`（`letter` / `letter-no-io` / `number` / `none`）及 `numbering`（`continuous` / `odd` / `even` / `skip` / `serial` / `center-parity` / `split-center`）校验。
+- `editor.getBlock(blockId)`：返回克隆并深冻结的 `ReadView<Block> | undefined`，避免持有内部可变引用。
 
 命令、草稿和事务以修改前的锁为准。锁定几何遭修改时整批拒绝并报 `ENTITY_LOCKED`，包括单席偏移、移除、改楼层高度或全局比例。避免直接写入实时 Plan。此锁用于防误操作，权限、并发及保存校验仍由宿主负责。

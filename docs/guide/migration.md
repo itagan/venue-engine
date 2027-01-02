@@ -13,6 +13,9 @@
 - [三维挂载](./three)新增 labels 和 switchFloor。只需要区域名时用 `mount.labels(40, "feature")`，标记仍走 projectMarkers。旧自定义适配器可按需实现这两种能力。手写 ThreeVenueMount 模拟对象需要补齐方法。懒加载初始楼层现在也过滤文字和标记。
 - [边界样式](./editing)新增 strokeColor 和 strokeAlpha，已有 color、fillAlpha、strokeWidth 配置保持原效果。无需迁移已保存的场馆图。
 - fitFanArc 仍原地写入第二个参数。非法座距（含非有限值）现在在写入前抛出 INVALID_ARGUMENT。请在捕获错误后放弃本次编辑。
+- 只读查询与渲染入口（`spatial`、`markers`、`routing`、`projectFloorOverview`、`createPixiViewer`、`createSceneViewer`、`@itagan/venue-three`）的文档入参已放宽为 `VenueDocumentView`，兼容深只读快照与普通 `VenueDocument`，无需改动调用方；`/viewer` 与 `/profiles` 同步导出 `VenueDocumentView` 类型。
+- `ViewerTheme.seat.selection` 默认仍为 `"outline"`（保持原外扩描边视觉）；需要选中态不放大座位时可设为 `{ mode: "fill", fill: "#10b981" }` 或 `{ mode: "inset", stroke: "#10b981" }`，且仅配置 `renderHooks.drawSelection` 时仍保留原生 `rowRaster` 快路径。
+- 受控编辑器新增 `op: "block"`、`op: "rows"` 参数扩展、`getBlock(blockId)`、`isLocked(blockId)`、`isBlockLocked(blockId)`、`VenueEditor.pickTarget(event)`，均为向后兼容增量能力；稀疏自定义 `seatIds` 校验改为直接遍历自有键（含非枚举键，异常原型回退全量扫描）。
 
 ## 0.49.0 → 0.50.0
 

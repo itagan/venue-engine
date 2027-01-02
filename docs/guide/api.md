@@ -40,6 +40,10 @@
 | session.view、投影 view | public | query，冻结只读视图 | 每次重新读取取得当前版本，旧对象仍可读 |
 | projectFloorOverview | experimental | query，独立组件与轮廓 | 单次计算，XZ 米，详见[楼层投影](./scene) |
 | editor.selectAll、editor.execute([{ op: "lock", blockId, value }]) | public | command，选择按工具过滤，几何锁写入 Plan | 同步，读取 shape.geometryLocked 判断关联锁 |
+| editor.getBlock、editor.isLocked / isBlockLocked、VenueEditor.pickTarget | public | query，返回深冻结 `ReadView<Block>`、锁布尔值或命中摘要 | 同步，不暴露内部可变引用 |
+| editor.execute([{ op: "block" \| "rows", ... }]) | public | command，受控校验并写入 Plan | 同步，Plan 绘图单位，支持 `null` 清除可选字段 |
+| VenueDocumentView（model / engine / viewer / profiles / three 只读入参） | public | query，兼容深只读与普通 `VenueDocument` | 只读借用，不修改调用方输入 |
+| ViewerTheme.seat.selection（`"outline" \| "fill" \| "inset"`） | public | theme，控制默认选中绘制方式 | `fill`/`inset` 保持 `seatSize` 外径并保留 `rowRaster` 快路径 |
 | editor.execute、edit、undo、redo | public | command，编辑器拥有源图和历史 | 同步，Plan 绘图单位，角度为度 |
 | session.preview、commit | public | query 与 command，按文档和修订检查 | 预览不写历史，提交使用绝对米制位姿 |
 | fitFanArc | public，草稿写入 | 只读 base，原地写 next.cols 和 next.gap，不提交历史 | 角度为度，座距为绘图单位，[使用示例](./editing) |

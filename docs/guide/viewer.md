@@ -192,7 +192,13 @@ const viewer = createPixiViewer(doc, {
     gridColor: "#1e293b",
     fontFamily: "Inter, system-ui, sans-serif",
     selectionStroke: "#38bdf8",
-    seat: { shape: "circle", size: 15 },
+    seat: {
+      shape: "circle",
+      size: 15,
+      // 0.51.0 开发中：可选同尺寸选中态，避免选中后座位视觉变大
+      // mode: "outline"（默认外扩描边） | "fill"（同尺寸填充+旋转对勾） | "inset"（内嵌描边+旋转对勾）
+      selection: { mode: "fill", fill: "#10b981", iconColor: "#ffffff" },
+    },
   },
   labels: {
     canvasAriaLabel: "Arena Seat Map",

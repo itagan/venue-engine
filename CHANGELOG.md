@@ -4,6 +4,12 @@
 
 ## 未发布（0.51.0 开发中）
 
+- 解耦 Viewer 专用的总览增量修补模块（`overview-patch.ts`）并在构建配置中加入依赖边界检查，`./editor` 与 `./objects` 包体余量显著释放。
+- 强化块级几何锁保护：混选移动跳过锁定项、关联边界收缩在重算前拦截 `ENTITY_LOCKED`、扇区手柄与拆合排补齐锁校验，并新增 `isLocked` / `isBlockLocked` / `selectAll`。
+- 新增受控 `op: "block"` 命令与扩展 `op: "rows"` 参数（`curve`、`fanAngle`、`layout`、`letters`、`rowMode`），新增只读 `getBlock(blockId)`、`VenueEditor.pickTarget(event)`，并将只读函数参数放宽至 `VenueDocumentView`。
+- `ViewerTheme.seat.selection` 新增 `"outline"`（默认）/ `"fill"` / `"inset"` 同尺寸选中态配置，保留旋转圆角对勾与原生 `rowRaster` 快路径；仅传 `drawSelection` 钩子时同样保留 `rowRaster` 快路径（BUG-005）。
+- 命名空间互异的稀疏自定义 `seatIds` 改为直接遍历自有属性键（含非枚举键，异常原型回退全量扫描），大幅降低 10 万席单块校验与移动耗时（REQ-036）。
+
 - Plan 增加可选 Block.locked、lock 命令和按工具全选，保护编辑几何及关联填充。锁随撤销重做与导出保留。
 - 修复高倍缩放时短英文数字及连字符座号模糊。纯数字座号和排号继续共享字形。
 - 分离增量投影依赖，减少编辑器入口负担。命名空间互异且对象和映射 ID 均无斜杠时，校验省去默认座位字符串构造。
