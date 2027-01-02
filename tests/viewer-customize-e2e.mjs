@@ -1934,7 +1934,13 @@ try {
     core.add(zone);
     core.select([]);
     scene.setTheme({
-      boundaryStyle: () => ({ color: "#ff0000", strokeWidth: 6, fillAlpha: 0 }),
+      boundaryStyle: () => ({
+        color: "#0000ff",
+        strokeColor: "#ff0000",
+        strokeAlpha: 0.96,
+        strokeWidth: 6,
+        fillAlpha: 0,
+      }),
     });
     scene.fit();
     await window.__custom.waitRaf();
@@ -1944,7 +1950,12 @@ try {
     const { core, scene } = window.overviewEditor;
     core.select([core.area.value.blocks[0].id]);
     scene.setTheme({
-      boundaryStyle: () => ({ color: "#ff00ff", strokeWidth: 6, fillAlpha: 0 }),
+      boundaryStyle: () => ({
+        color: "#0000ff",
+        strokeColor: "#ff00ff",
+        strokeWidth: 6,
+        fillAlpha: 0,
+      }),
     });
     await window.__custom.waitRaf();
   });

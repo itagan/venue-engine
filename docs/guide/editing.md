@@ -167,13 +167,15 @@ const scene = createScene(editor, {
   theme: {
     boundaryStyle: (id, objectType, entityColor) =>
       objectType === "guide"
-        ? { color: entityColor, strokeWidth: 2.6, fillAlpha: 0 }
+        ? { strokeColor: entityColor, strokeWidth: 2.6, strokeAlpha: 0.96 }
         : undefined,
   },
 });
 ```
 
 VenueEditor 也接收 blockDefaults。make 生成独立草稿，仍由 SDK 分配身份和位置。行列必须是正整数，单块交互生成上限 15,000 席。其他类型支持正有限宽高，单位为 Plan 绘图单位。非法配置在创建对应类型时抛出 INVALID_ARGUMENT。拖动定尺寸及显式工具参数仍可覆盖初值。add 校验整图身份和输入后执行避让，拒绝重复 ID。
+
+从 0.50.1 开发版起，上例只为引导区改描边，保留原来的填充和名称颜色。`color` 继续同时决定填充、名称与默认描边色，`strokeColor` 单独覆盖描边色，`strokeAlpha` 范围 0 到 1，缺省或越界回退到 1。外环和孔洞使用同一描边。概览与细节都应用此配置。迁移旧叠加层时，比较价位填充、描边、禁用席主题刷新和缩放效果，再移除重复绘制。
 
 boundaryStyle 只接收标量。返回 undefined 保留原矢量样式和概览省略行为。返回样式时概览也显示该边界。颜色默认取原样式色，填充透明度为 0 到 1，描边宽度为 0 到 24 绘图单位，0 可关闭对应部分。越界分别回退到 0.07 和 2。上限由概览贴图单侧 12 单位留白决定。边界实体与 features 的 role 样式独立。回调应保持纯函数，外部样式变化后通过 setTheme 或 Viewer 的 patchAppearance 刷新。切换时移除相应的自绘边框，避免叠加。该配置不改变命中与持久化。
 

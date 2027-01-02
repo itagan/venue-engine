@@ -358,9 +358,9 @@ export function createOverview(
           }
         } else ctx.rect(-b.w / 2, -b.h / 2, b.w, b.h);
         ctx.fill(polygon && holes?.length ? "evenodd" : "nonzero");
-        ctx.globalAlpha = boundary ? 1 : (b.opacity ?? 1);
+        ctx.globalAlpha = boundary?.strokeAlpha ?? b.opacity ?? 1;
         if (boundary?.width !== 0) {
-          ctx.strokeStyle = ctx.fillStyle;
+          ctx.strokeStyle = boundary?.strokeColor ?? ctx.fillStyle;
           ctx.lineWidth = boundary?.width ?? Math.max(2, 1.5 / k);
           ctx.stroke();
         }

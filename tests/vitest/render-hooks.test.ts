@@ -321,6 +321,8 @@ it("styles a boundary including its holes without exposing the block", () => {
   ];
   const boundaryStyle = vi.fn(() => ({
     color: "#ff0000",
+    strokeColor: "#0088ff",
+    strokeAlpha: 0.96,
     strokeWidth: 2.6,
     fillAlpha: 0,
   }));
@@ -338,6 +340,6 @@ it("styles a boundary including its holes without exposing the block", () => {
   expect(boundaryStyle).toHaveBeenCalledWith("ent-1", undefined, "#334155");
   expect(group.children[0]).toMatchObject({
     fillCalls: [{ color: "#ff0000", alpha: 0 }],
-    strokeCalls: Array(2).fill({ color: "#ff0000", width: 2.6 }),
+    strokeCalls: Array(2).fill({ color: "#0088ff", alpha: 0.96, width: 2.6 }),
   });
 });

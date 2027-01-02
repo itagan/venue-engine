@@ -349,15 +349,19 @@ export function paintShape(
     if (pts) g.poly(pts);
     else g.rect(x, y, b.w, b.h);
     const style = boundaryStyle(theme, b, color);
-    const stroke = { color: style?.color ?? color, width: style?.width ?? 2 };
-    g.fill({ color: stroke.color, alpha: style?.alpha ?? 0.07 });
+    const stroke = {
+      color: style?.strokeColor ?? color,
+      width: style?.width ?? 2,
+      alpha: style?.strokeAlpha ?? 1,
+    };
+    g.fill({ color: style?.color ?? color, alpha: style?.alpha ?? 0.07 });
     if (pts && holes) for (const h of holes) g.poly(h).cut();
     if (stroke.width) {
       if (pts) g.poly(pts).stroke(stroke);
       else g.stroke(stroke);
       if (pts && holes) for (const h of holes) g.poly(h).stroke(stroke);
     }
-    label(b.name, 0, y - 10, stroke.color, 12, b.w);
+    label(b.name, 0, y - 10, style?.color ?? color, 12, b.w);
   } else if (b.kind === "standing") {
     const isSelected = selection.has(b.id);
     const pts = polygonPoints(b);

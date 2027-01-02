@@ -21,7 +21,15 @@ export interface ViewerTheme {
     id: string,
     objectType: string | undefined,
     entityColor: string,
-  ) => { color?: string; fillAlpha?: number; strokeWidth?: number } | undefined;
+  ) =>
+    | {
+        color?: string;
+        fillAlpha?: number;
+        strokeWidth?: number;
+        strokeColor?: string;
+        strokeAlpha?: number;
+      }
+    | undefined;
   tableFill?: string;
   tableStroke?: string;
   /** Automatic row labels only. Defaults to #536c70. */
@@ -193,9 +201,16 @@ export function boundaryStyle(
 ) {
   const style = theme?.boundaryStyle?.(b.id, b.objectType, b.color);
   if (!style) return;
-  const { fillAlpha = 0.07, strokeWidth = 2 } = style;
+  const {
+    color = fallback,
+    fillAlpha = 0.07,
+    strokeWidth = 2,
+    strokeAlpha = 1,
+  } = style;
   return {
-    color: style.color ?? fallback,
+    color,
+    strokeColor: style.strokeColor ?? color,
+    strokeAlpha: strokeAlpha >= 0 && strokeAlpha <= 1 ? strokeAlpha : 1,
     alpha: fillAlpha >= 0 && fillAlpha <= 1 ? fillAlpha : 0.07,
     width:
       strokeWidth >= 0 && strokeWidth <= 2 * BOUNDARY_MARGIN ? strokeWidth : 2,
