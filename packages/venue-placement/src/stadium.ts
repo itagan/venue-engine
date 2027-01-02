@@ -1,3 +1,4 @@
+import { MAX_PARAMETRIC_SEATS } from "@itagan/venue-geometry/rows";
 import {
   ovalRow,
   ovalPoint,
@@ -187,7 +188,7 @@ export function stadiumLayers(
       }
     }
     for (const item of blocks) {
-      if (capacity(item) > 15000)
+      if (capacity(item) > MAX_PARAMETRIC_SEATS)
         throw new VenueError(
           "INVALID_ARGUMENT",
           "单区超过 15,000 座，请减少排数",

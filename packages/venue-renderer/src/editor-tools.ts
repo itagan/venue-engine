@@ -26,6 +26,7 @@ export interface EditorTool {
 }
 
 export function createEditorTools(host: {
+  onError?(error: unknown): void;
   native(): string;
   project(e: PointerEvent): { x: number; y: number; metersPerPixel?: number };
   redraw?(): void;
@@ -42,12 +43,39 @@ export function createEditorTools(host: {
   const show = () => {
     if (canvas) canvas.dataset.venueTool = current();
   };
+  function cleanup(
+    tool: EditorTool | undefined,
+    key: "cancel" | "leave" | "dispose",
+  ) {
+    try {
+      tool?.[key]?.();
+    } catch (error) {
+      try {
+        host.onError?.(error);
+      } catch {
+        /* continue releasing tools */
+      }
+    }
+  }
+  function dispatch(
+    tool: EditorTool,
+    key: "start" | "move" | "end",
+    event: PointerEvent,
+  ) {
+    try {
+      tool[key]?.(point(event));
+    } catch (error) {
+      if (key === "end") cleanup(tool, "cancel");
+      else if (pointer === event.pointerId) cancel();
+      throw error;
+    }
+  }
   function cancel() {
     if (pointer === undefined) return;
     const id = pointer;
     pointer = undefined;
     if (canvas?.hasPointerCapture(id)) canvas.releasePointerCapture(id);
-    if (selected) tools.get(selected)?.cancel?.();
+    if (selected) cleanup(tools.get(selected), "cancel");
   }
   function change(id?: string) {
     if (closed) return;
@@ -59,7 +87,7 @@ export function createEditorTools(host: {
     selected = id;
     show();
     if (old !== id) {
-      if (old) tools.get(old)?.leave?.();
+      if (old) cleanup(tools.get(old), "leave");
       if (id) tools.get(id)?.enter?.();
       host.redraw?.();
     }
@@ -103,7 +131,7 @@ export function createEditorTools(host: {
           removed = true;
           if (selected === id) change();
           tools.delete(id);
-          tool.dispose?.();
+          cleanup(tool, "dispose");
         };
       },
       activate(id: string) {
@@ -142,7 +170,7 @@ export function createEditorTools(host: {
       if (!selected || e.button !== 0) return false;
       if (host.enabled?.() !== false && pointer === undefined) {
         pointer = e.pointerId;
-        tools.get(selected)?.start?.(point(e));
+        dispatch(tools.get(selected)!, "start", e);
       }
       return true;
     },
@@ -151,11 +179,8 @@ export function createEditorTools(host: {
       if (pointer !== e.pointerId) return true;
       if (host.enabled?.() === false) cancel();
       else if (selected) {
-        const tool = tools.get(selected);
-        if (end) {
-          pointer = undefined;
-          tool?.end(point(e));
-        } else tool?.move?.(point(e));
+        if (end) pointer = undefined;
+        dispatch(tools.get(selected)!, end ? "end" : "move", e);
       }
       return true;
     },
@@ -168,10 +193,10 @@ export function createEditorTools(host: {
       closed = true;
       events.abort();
       cancel();
-      if (selected) tools.get(selected)?.leave?.();
+      if (selected) cleanup(tools.get(selected), "leave");
       selected = undefined;
       canvas = undefined;
-      for (const tool of tools.values()) tool.dispose?.();
+      for (const tool of tools.values()) cleanup(tool, "dispose");
       tools.clear();
     },
   };

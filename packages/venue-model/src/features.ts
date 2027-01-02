@@ -1,5 +1,9 @@
 import { polygonBounds, VenueError } from "@itagan/venue-geometry";
-import type { VenueSpatialFeature, SpatialFeatureStyle } from "./scene";
+import type {
+  ReadView,
+  VenueSpatialFeature,
+  SpatialFeatureStyle,
+} from "./scene";
 const roles = new Set([
   "boundary",
   "zone",
@@ -29,7 +33,7 @@ function validStyle(s: SpatialFeatureStyle) {
 // Keep the public string validators non-throwing. Construction and editing
 // additionally identify the invalid object without echoing its contents.
 export function invalidFeature(
-  features: VenueSpatialFeature[],
+  features: readonly ReadView<VenueSpatialFeature>[],
   floors: Set<string>,
   strict = false,
 ) {

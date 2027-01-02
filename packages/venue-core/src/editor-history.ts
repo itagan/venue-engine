@@ -340,6 +340,12 @@ export function createEditorHistory(deps: EditorHistoryDeps) {
       return value;
     },
     commit,
+    // Join an existing edit/preview or legacy snapshot + commit pair.
+    patch: (fn: () => void) =>
+      writing ||
+      (issuedSnapshot !== undefined && !executing && !activeTransaction)
+        ? fn()
+        : runEdit(fn, false),
     edit: (fn: () => void) => runEdit(fn, false),
     editKnown: (fn: () => void) => runEdit(fn, true),
     beginTransaction,

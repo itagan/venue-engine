@@ -39,7 +39,7 @@ import { createSceneSync } from "@itagan/venue-engine/scene";
 import { footprintBounds, type PointXZ } from "@itagan/venue-engine/space";
 import { findRoute } from "@itagan/venue-engine/routing";
 import { solveAllocation } from "@itagan/venue-seating";
-import { createThreeVenue } from "@itagan/venue-three";
+import { createThreeEditor, createThreeVenue } from "@itagan/venue-three";
 declare const plan: Plan;
 const doc = toVenueDocument(plan);
 const spacing: SeatPitchStats | undefined = getSeatPitchStats(doc, {
@@ -187,6 +187,13 @@ profiled.focusSeat("id", { targetScale: 2 });
 profiled.focusSeat("id", { maxScale: 2 });
 
 const seatHooks: ViewerRenderHooks = {
+  drawEntity({ entity, holes, graphics }) {
+    // @ts-expect-error borrowed part
+    entity.parts?.pop();
+    // @ts-expect-error borrowed point
+    holes![0][0].x = 1;
+    graphics.clear();
+  },
   drawSeat({ graphics, seat }) {
     graphics.circle(seat.x, seat.y, 5);
     return true;
@@ -206,3 +213,62 @@ new VenueEditor({
   renderHooks: seatHooks,
 });
 createSceneViewer(doc, { renderHooks: seatHooks });
+
+import { querySeats, createViewer } from "@itagan/venue-engine";
+import {
+  visibleEntities,
+  createAssemblyIndex,
+  toSpatialVolumes,
+  validateVenueDocument,
+  createSceneSession,
+  sceneSnapshot,
+} from "@itagan/venue-engine/scene";
+import { createPlanProjection } from "@itagan/venue-engine/core";
+export function readContracts(source: Plan) {
+  const projection = createPlanProjection(source);
+  const session = createSceneSession(sceneSnapshot(projection.document, 0), {
+    validate(next) {
+      // @ts-expect-error validated candidate has already been frozen
+      next.entities[0].position.x = 10;
+      return [];
+    },
+  });
+  projection.replace(projection.view, []);
+  getSeatPitchStats(projection.view);
+  visibleEntities(doc)[0].position.x = 1;
+  // @ts-expect-error layer filtering preserves readonly entities
+  visibleEntities(projection.view)[0].position.x = 1;
+  const three = createThreeEditor(session.snapshot);
+  // @ts-expect-error three mirrors session history without writable controls
+  three.hasRedo = false;
+  createAssemblyIndex(three.view);
+  three.dispose();
+  createAssemblyIndex(session.view);
+  validateVenueDocument(projection.view);
+  toSpatialVolumes(projection.view.entities, {
+    label(entity) {
+      // @ts-expect-error label formatters borrow nested positions
+      entity.position.z = 2;
+      return entity.id;
+    },
+  });
+  // @ts-expect-error stack state is queried, not assigned
+  session.hasUndo = true;
+  const viewer = createViewer(projection.view);
+  // @ts-expect-error nested snapshot position
+  session.view.document.entities[0].position.x = 3;
+  // @ts-expect-error nested array
+  projection.view.entities[0].holes?.pop();
+  // @ts-expect-error frozen seat
+  viewer.getSeat("id")!.position.x = 1;
+  // @ts-expect-error read query preserves the view
+  querySeats(session.view.document)[0].position.z = 2;
+  // @ts-expect-error private history
+  createEditor(source).past.value.pop();
+  viewer.destroy();
+}
+
+// @ts-expect-error selection is changed through select()
+editor.ids.value.pop();
+// @ts-expect-error derived membership must stay consistent with ids
+editor.chosen.value.clear();

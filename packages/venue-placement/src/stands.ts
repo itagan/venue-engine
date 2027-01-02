@@ -1,3 +1,8 @@
+import {
+  MAX_PARAMETRIC_SEATS,
+  resizeExtent,
+  aisleCuts,
+} from "@itagan/venue-geometry/rows";
 import { local, VenueError, type PointXY } from "@itagan/venue-geometry";
 import {
   type FanGrip,
@@ -44,7 +49,7 @@ export function ringTemplate(o: RingOptions, band: string) {
     cols,
     fanAngle: angle,
   });
-  if (capacity(b) > 15000)
+  if (capacity(b) > MAX_PARAMETRIC_SEATS)
     throw new VenueError("INVALID_ARGUMENT", "每区最多 15,000 座");
   const rotations = Array.from(
     { length: count },
@@ -130,15 +135,9 @@ export function reshapeFan(
   let rotation = base.rotation;
   const delta = local(base, to).y - local(base, from).y;
   if (grip === "outer") {
-    next.rows = Math.min(
-      100,
-      Math.max(1, base.rows + Math.round(delta / base.step)),
-    );
+    next.rows = resizeExtent(base.rows, delta / base.step, 1, 100);
   } else if (grip === "inner") {
-    next.cols = Math.min(
-      150,
-      Math.max(1, base.cols + Math.round((delta * m.angle) / base.gap)),
-    );
+    next.cols = resizeExtent(base.cols, (delta * m.angle) / base.gap, 1, 150);
   } else {
     const bearing = (p: PointXY) =>
       (Math.atan2(p.y - center.y, p.x - center.x) * 180) / Math.PI;
@@ -159,7 +158,7 @@ export function reshapeFan(
       }
     }
   }
-  if (capacity(next) > 15000)
+  if (capacity(next) > MAX_PARAMETRIC_SEATS)
     throw new VenueError("INVALID_ARGUMENT", "单组最多 15,000 座");
   if (
     rotation !== base.rotation ||
@@ -192,12 +191,7 @@ export function uniformRing(blocks: Block[]) {
 export function fitFanArc(base: Block, next: Block) {
   const length =
     (fanMetrics(base).radius * (next.fanAngle ?? 90) * Math.PI) / 180;
-  const cuts = new Set(
-    base.aisles
-      .split(/[,，]/)
-      .map(Number)
-      .filter((i) => i > 0),
-  );
+  const cuts = new Set(aisleCuts(base.aisles));
   const ideal = Math.min(length / 16, length / base.gap + 0.5);
   let slots = 1,
     cols = 1;

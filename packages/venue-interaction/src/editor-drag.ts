@@ -1,4 +1,8 @@
 import {
+  MAX_PARAMETRIC_SEATS,
+  resizeExtent,
+} from "@itagan/venue-geometry/rows";
+import {
   capacity,
   fanCenter,
   placeFan,
@@ -50,7 +54,7 @@ export function applyBend(
   dy: number,
   shiftKey: boolean,
   blocks: Block[],
-  chosen: Set<string>,
+  chosen: ReadonlySet<string>,
 ): { tooltip: string; redraw: boolean } {
   const { b, ...start } = d.poses[0];
   const { curve } = start;
@@ -143,15 +147,9 @@ export function applyResize(
   const sx = d.corner.x,
     sy = d.corner.y;
   if (b.kind === "rows") {
-    const n = Math.min(
-      150,
-      Math.max(1, cols + Math.round((delta.x * sx) / b.gap)),
-    );
-    const r = Math.min(
-      100,
-      Math.max(1, rows + Math.round((delta.y * sy) / b.step)),
-    );
-    if (capacity({ ...b, cols: n, rows: r }) > 15000) {
+    const n = resizeExtent(cols, (delta.x * sx) / b.gap, 1, 150);
+    const r = resizeExtent(rows, (delta.y * sy) / b.step, 1, 100);
+    if (capacity({ ...b, cols: n, rows: r }) > MAX_PARAMETRIC_SEATS) {
       return {
         stop: true,
         redraw: false,
@@ -183,14 +181,11 @@ export function applyResize(
     return { stop: false, redraw: false, tooltip };
   }
   if (b.kind === "table" && b.tableShape !== "rect") {
-    b.w = Math.min(
-      500,
-      Math.max(32, Math.round(w + delta.x * sx + delta.y * sy)),
-    );
+    b.w = resizeExtent(w, delta.x * sx + delta.y * sy, 32, 500);
     return { stop: false, redraw: false };
   }
-  b.w = Math.min(5000, Math.max(24, Math.round(w + delta.x * sx)));
-  b.h = Math.min(5000, Math.max(24, Math.round(h + delta.y * sy)));
+  b.w = resizeExtent(w, delta.x * sx, 24, 5000);
+  b.h = resizeExtent(h, delta.y * sy, 24, 5000);
   const offset = transform(
     { x: ((b.w - w) * sx) / 2, y: ((b.h - h) * sy) / 2 },
     b.rotation,
@@ -207,6 +202,12 @@ export function applyMove(
   e: PointerInput,
   ctx: {
     snap: boolean;
+    snapping: readonly [
+      alignPx: number,
+      joinPx: number,
+      joinMaxUnits: number,
+      joinStartPx: number,
+    ];
     scale: number;
     metersPerUnit: number;
     screenAt: (x: number, y: number) => PointXY;
@@ -217,6 +218,7 @@ export function applyMove(
   distances?: { x: number; y: number; value: string }[];
   tooltip?: string;
 } {
+  const [alignPx, joinPx, joinMaxUnits, joinStartPx] = ctx.snapping;
   if (!d.moving || !d.targets) return { stop: false };
   d.last = e;
   const delta = constrainDrag(dx, dy, e.shiftKey);
@@ -224,8 +226,14 @@ export function applyMove(
   if (d.join) {
     const { b, x, y, rotation } = d.poses[0];
     const joint =
-      ctx.snap && !e.altKey && !delta.axis && Math.hypot(dx, dy) * ctx.scale > 3
-        ? d.join({ x: x + dx, y: y + dy }, Math.min(48, 14 / ctx.scale))
+      ctx.snap &&
+      !e.altKey &&
+      !delta.axis &&
+      Math.hypot(dx, dy) * ctx.scale > joinStartPx
+        ? d.join(
+            { x: x + dx, y: y + dy },
+            Math.min(joinMaxUnits, joinPx / ctx.scale),
+          )
         : null;
     tooltip = "";
     if (joint) {
@@ -249,7 +257,7 @@ export function applyMove(
           d.moving,
           d.targets,
           { x: delta.x, y: delta.y },
-          6 / ctx.scale,
+          alignPx / ctx.scale,
           delta.axis,
         )
       : { delta, guides: [] };
@@ -321,7 +329,7 @@ export function applyDraftShape(
   if (b.kind === "rows") {
     b.cols = Math.min(150, 1 + Math.floor(rect.w / b.gap));
     b.rows = Math.min(100, 1 + Math.floor(rect.h / b.step));
-    if (b.layout === "fan") while (capacity(b) > 15000) b.rows--;
+    if (b.layout === "fan") while (capacity(b) > MAX_PARAMETRIC_SEATS) b.rows--;
     // Snap the opposite edge to the pitch, keeping the pressed seat fixed.
     else if (!b.curve) {
       b.x = d.from.x + (Math.sign(dx) * (b.cols - 1) * b.gap) / 2;

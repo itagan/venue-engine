@@ -458,3 +458,143 @@ it("defers resubscribed listeners until the next editor event", () => {
   expect(listener).toHaveBeenCalledTimes(2);
   ed.destroy();
 });
+
+it("owns inserted blocks, selection inputs and history stacks", () => {
+  const ed = createEditor(makePlan());
+  const b = ed.make("stage", { x: 1, y: 2 });
+  ed.add(b);
+  const ids = [b.id];
+  ed.select(ids);
+  ids.pop();
+  b.name = "leaked";
+  expect(ed.ids.value).toEqual([b.id]);
+  expect(ed.current.value?.name).not.toBe("leaked");
+  expect(Object.isFrozen(ed.past.value)).toBe(true);
+  ed.undo();
+  expect(Object.isFrozen(ed.future.value)).toBe(true);
+  ed.redo();
+  expect(ed.area.value.blocks.at(-1)?.name).not.toBe("leaked");
+});
+
+it("limits creation defaults to sizing and keeps identity and existing data", () => {
+  const plan = makePlan();
+  const rows = { rows: 2, cols: 4 };
+  const ed = createEditor(plan, {
+    blockDefaults: {
+      rows,
+      stage: { w: 180, h: 32, ...{ id: "forged" } },
+    },
+  });
+  rows.cols = 40;
+  expect(ed.make("rows", { x: 0, y: 0 })).toMatchObject({ rows: 2, cols: 4 });
+  const stage = ed.make("stage", { x: 1, y: 2 });
+  expect(stage).toMatchObject({ x: 1, y: 2, w: 180, h: 32 });
+  expect(stage.id).not.toBe("forged");
+  expect(ed.exportPlan()).toEqual(plan);
+  expect(() =>
+    createEditor(plan, { blockDefaults: { rows: { rows: 1e8 } } }).make(
+      "rows",
+      { x: 0, y: 0 },
+    ),
+  ).toThrow();
+  expect(() =>
+    createEditor(plan, { blockDefaults: { text: { h: 0 } } }).make("text", {
+      x: 0,
+      y: 0,
+    }),
+  ).toThrow();
+});
+
+it("rejects duplicate block identity before placement or editor events", () => {
+  const ed = createEditor(makePlan());
+  const before = ed.exportPlan();
+  const selection = vi.fn();
+  ed.on("selectionChange", selection);
+  expect(() => ed.add(before.areas[0].blocks[0])).toThrow();
+  expect(ed.exportPlan()).toEqual(before);
+  expect(selection).not.toHaveBeenCalled();
+  expect(ed.past.value).toHaveLength(0);
+});
+
+it("keeps selection and derived membership consistent when consumers try to write", () => {
+  const ed = createEditor(makePlan());
+  const [a, b] = ed.area.value.blocks;
+  ed.select([a.id]);
+  expect(() => Reflect.set(ed.ids.value, 0, b.id)).not.toThrow();
+  expect(ed.ids.value[0]).toBe(a.id);
+  expect(() => (ed.chosen.value as Set<string>).clear()).toThrow();
+  expect(ed.current.value).toBe(a);
+  ed.select([b.id]);
+  expect(ed.current.value).toBe(b);
+});
+
+it("owns nested seat patches, preserving explicit clears and one history entry per transaction", () => {
+  const ed = createEditor(makePlan());
+  ed.choose("seat");
+  ed.select([ed.shapes.value[0].list[0].id, ed.shapes.value[0].list[1].id]);
+  const offset = { x: 2, y: 3 },
+    fit = { x: 4, y: 5, angle: 6 };
+  ed.edit(() => ed.patchSeats({ offset, fit, tags: ["one"] }));
+  const row = ed.area.value.blocks[0];
+  const first = row.overrides["0-0"];
+  offset.x = 99;
+  fit.angle = 90;
+  expect(first.offset!.x).toBe(2);
+  expect(first.fit!.angle).toBe(6);
+  expect(first.fit).not.toBe(row.overrides["0-1"].fit);
+  expect(ed.past.value.length).toBe(1);
+  ed.patchSeats({ offset: undefined });
+  expect(first).not.toBe(row.overrides["0-0"]);
+  expect(row.overrides["0-0"].offset).toBeUndefined();
+  expect(ed.past.value.length).toBe(2);
+  ed.undo();
+  expect(ed.area.value.blocks[0].overrides["0-0"].offset?.x).toBe(2);
+});
+
+it("supports preview, rollback and legacy snapshot seat writes without double commits", () => {
+  const ed = createEditor(makePlan());
+  ed.choose("seat");
+  ed.select([ed.shapes.value[0].list[0].id]);
+  const tx = ed.beginTransaction();
+  tx.preview(() => ed.patchSeats({ offset: { x: 1, y: 2 } }));
+  tx.cancel();
+  expect(ed.past.value).toHaveLength(0);
+  const original = ed.snapshot();
+  ed.patchSeats({ disabled: true });
+  ed.commit(original);
+  expect(ed.past.value).toHaveLength(1);
+  expect(() =>
+    ed.patchSeats({ fit: { x: 0, y: 0, angle: Infinity } }),
+  ).toThrow();
+  expect(ed.past.value).toHaveLength(1);
+  expect(ed.area.value.blocks[0].overrides["0-0"]).toEqual({ disabled: true });
+});
+
+it("validates the same override fields before import, edit and command serialization", () => {
+  for (const invalid of [
+    { note: 7 },
+    { rowLabel: false },
+    { removed: 1 },
+    { fit: { x: 0, y: 1, angle: 0, aisleBefore: "yes" } },
+    { offset: null },
+  ]) {
+    const p = makePlan();
+    const ed = createEditor(p);
+    const b = p.areas[0].blocks[0];
+    const change = invalid as unknown as (typeof b.overrides)[string];
+    b.overrides["0-0"] = change;
+    expect(() => createEditor(p)).toThrow();
+    ed.choose("seat");
+    ed.select([ed.shapes.value[0].list[0].id]);
+    const before = ed.exportPlan();
+    expect(() => ed.patchSeats(change)).toThrow();
+    expect(() =>
+      ed.execute(
+        [{ op: "overrides", blockId: b.id, changes: { "0-0": change } }],
+        ed.editBase,
+      ),
+    ).toThrow();
+    expect(ed.exportPlan()).toEqual(before);
+    expect(ed.past.value).toHaveLength(0);
+  }
+});

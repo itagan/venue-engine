@@ -33,6 +33,7 @@ import {
   visibleEntities,
   validateVenueDocument,
   VenueError,
+  type ReadView,
   type SceneSnapshot,
   type VenueSeat,
   type VenueEntity,
@@ -60,8 +61,8 @@ export interface ThreeOptions {
   entityGeometry?: (entity: VenueEntity) => BufferGeometry | undefined;
   /** Per-entity custom material hook (host owns disposal). */
   entityMaterial?: (entity: VenueEntity) => Material | undefined;
-  label?: (seat: VenueSeat) => string | undefined;
-  validate?: (doc: VenueDocument) => readonly string[];
+  label?: (seat: ReadView<VenueSeat>) => string | undefined;
+  validate?: (doc: ReadView<VenueDocument>) => readonly string[];
   style?: (id: string, state: Readonly<SeatVisualState>) => SeatVisualState;
 }
 type Instance = ThreeInstance;

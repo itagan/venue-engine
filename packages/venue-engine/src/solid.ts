@@ -13,9 +13,9 @@ function footprint(e: {
   rotation: number;
   width: number;
   depth: number;
-  outline?: Position3[];
+  outline?: readonly Position3[];
 }): Point[] {
-  if (e.outline?.length) return e.outline;
+  if (e.outline?.length) return e.outline.map((p) => ({ ...p }));
   return [
     [-1, -1],
     [1, -1],
@@ -32,7 +32,7 @@ function footprint(e: {
     ),
   );
 }
-function bounds(points: Point[]) {
+function bounds(points: readonly Point[]) {
   let minX = Infinity,
     maxX = -Infinity,
     minY = Infinity,
@@ -45,8 +45,12 @@ function bounds(points: Point[]) {
   }
   return { minX, maxX, minY, maxY };
 }
-function contains(poly: Point[], p: Point, holes?: Point[][]) {
-  const inRing = (ring: Point[]) => {
+function contains(
+  poly: readonly Point[],
+  p: Point,
+  holes?: readonly (readonly Point[])[],
+) {
+  const inRing = (ring: readonly Point[]) => {
     let inside = false;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
       const a = ring[i],

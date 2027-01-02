@@ -77,3 +77,38 @@ assert.deepEqual(log, [
   "leave",
   "dispose",
 ]);
+
+for (const phase of ["start", "move", "end"]) {
+  const errors = [];
+  const broken = createEditorTools({
+    native: () => "select",
+    project: () => ({ x: 0, y: 0 }),
+    cancel: () => broken.cancel(),
+    onError: (error) => errors.push(error.message),
+  });
+  const fail = (name) => () => {
+    throw new Error(name);
+  };
+  let released = 0;
+  broken.api.register("a", {
+    end() {},
+    [phase]: fail(phase),
+    cancel: fail("cancel"),
+    leave: fail("leave"),
+    dispose: fail("dispose"),
+  });
+  broken.api.register("b", { end() {}, dispose: () => released++ });
+  broken.api.activate("a");
+  assert.throws(
+    () => {
+      broken.down(e);
+      broken.route(e, phase === "end");
+    },
+    { message: phase },
+  );
+  assert.equal(broken.api.busy, false);
+  broken.destroy();
+  broken.destroy();
+  assert.deepEqual(errors, ["cancel", "leave", "dispose"]);
+  assert.equal(released, 1);
+}

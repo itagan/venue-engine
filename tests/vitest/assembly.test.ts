@@ -201,3 +201,28 @@ describe("createAssemblyIndex", () => {
     expect(occlusions[0].blockerId).toBe("pillar-1");
   });
 });
+
+it("localizes volumes once per included entity and keeps footprint outputs independent", async () => {
+  const { footprint } = await import("../../packages/venue-engine/src/space");
+  const doc = makeDoc();
+  const e = doc.entities[0];
+  e.outline = [
+    { x: 1, y: 0, z: 0 },
+    { x: 0, y: 0, z: 1 },
+    { x: 0, y: 0, z: 0 },
+  ];
+  const poly = footprint(e);
+  poly[0].x = 8;
+  expect(e.outline[0].x).toBe(1);
+  let calls = 0;
+  const volumes = toSpatialVolumes([e, { ...e, floorId: "f2" }], {
+    floorId: "f1",
+    label: (item) => {
+      calls++;
+      return "Label " + item.id;
+    },
+  });
+  expect(calls).toBe(1);
+  expect(volumes[0].label).toBe("Label " + e.id);
+  expect(toSpatialVolumes([e], { label: () => "" })[0].label).toBe("");
+});

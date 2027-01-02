@@ -4,7 +4,7 @@ import type { DrawShape } from "./shape";
 
 export const DEFAULT_FONT_FAMILY = "system-ui, -apple-system, sans-serif";
 
-import type { SpatialFeatureStyle } from "@itagan/venue-model";
+import type { ReadView, SpatialFeatureStyle } from "@itagan/venue-model";
 export type { SpatialFeatureStyle };
 export interface ViewerTheme {
   /** 画布背景颜色 */
@@ -16,6 +16,12 @@ export interface ViewerTheme {
   fallbackColor?: string;
   selectionStroke?: string;
   selectionIconColor?: string;
+  /** Return a style to include this boundary in overview too. Width in drawing units. */
+  boundaryStyle?: (
+    id: string,
+    objectType: string | undefined,
+    entityColor: string,
+  ) => { color?: string; fillAlpha?: number; strokeWidth?: number } | undefined;
   tableFill?: string;
   tableStroke?: string;
   /** Automatic row labels only. Defaults to #536c70. */
@@ -133,7 +139,7 @@ export interface ViewerGestureOptions {
 }
 
 export interface SeatRenderContext {
-  seat: Readonly<DrawShape["list"][number]>;
+  seat: ReadView<DrawShape["list"][number]>;
   selected: boolean;
   color: string;
   alpha: number;
@@ -142,7 +148,7 @@ export interface SeatRenderContext {
 }
 
 export interface SeatCanvasContext {
-  seat: Readonly<DrawShape["list"][number]>;
+  seat: ReadView<DrawShape["list"][number]>;
   color: string;
   alpha: number;
   showNumber: boolean;
@@ -150,12 +156,14 @@ export interface SeatCanvasContext {
 }
 
 export interface EntityRenderContext {
-  entity: Readonly<DrawShape["b"]>;
+  entity: ReadView<DrawShape["b"]>;
   color: string;
   width: number;
   height: number;
-  outline?: ReadonlyArray<{ x: number; y: number }>;
-  holes?: ReadonlyArray<ReadonlyArray<{ x: number; y: number }>>;
+  outline?: ReadonlyArray<{ readonly x: number; readonly y: number }>;
+  holes?: ReadonlyArray<
+    ReadonlyArray<{ readonly x: number; readonly y: number }>
+  >;
   graphics: Graphics;
 }
 
@@ -174,4 +182,22 @@ export interface ViewerRenderHooks {
    * 返回 false/void 时在默认绘制前可叠加装饰，或继续走默认绘制。
    */
   drawEntity?: (ctx: EntityRenderContext) => boolean | void;
+}
+
+/** Atlas margins must accommodate half the maximum supported stroke. */
+export const BOUNDARY_MARGIN = 12;
+export function boundaryStyle(
+  theme: ViewerTheme | undefined,
+  b: DrawShape["b"],
+  fallback: string,
+) {
+  const style = theme?.boundaryStyle?.(b.id, b.objectType, b.color);
+  if (!style) return;
+  const { fillAlpha = 0.07, strokeWidth = 2 } = style;
+  return {
+    color: style.color ?? fallback,
+    alpha: fillAlpha >= 0 && fillAlpha <= 1 ? fillAlpha : 0.07,
+    width:
+      strokeWidth >= 0 && strokeWidth <= 2 * BOUNDARY_MARGIN ? strokeWidth : 2,
+  };
 }

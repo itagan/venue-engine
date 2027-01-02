@@ -1,5 +1,8 @@
+import { immutable as freeze } from "@itagan/venue-model";
+import type { VenueDocumentView } from "@itagan/venue-model";
 import { clone, type Editor, type EditorChangeSet } from "@itagan/venue-core";
 import {
+  DOCUMENT_SLOT_LIMIT,
   VenueError,
   sameValue,
   toVenueDocument,
@@ -28,15 +31,6 @@ function snapshot<T>(value: T): T {
       "投影需要可克隆数据，请先解包 Proxy",
     );
   }
-}
-
-// The public document can be passed to existing readers, but is immutable at runtime.
-function freeze<T>(value: T): T {
-  if (value && typeof value === "object" && !Object.isFrozen(value)) {
-    for (const child of Object.values(value)) freeze(child);
-    Object.freeze(value);
-  }
-  return value;
 }
 
 // Run only after the model has checked slot counts, including hidden slots.
@@ -73,6 +67,9 @@ function build(plan: Plan) {
 export function createPlanProjection(input: Plan) {
   const owned = ownProjection(snapshot(input), snapshot);
   return {
+    get view(): VenueDocumentView {
+      return owned.document;
+    },
     get document() {
       return owned.document;
     },
@@ -86,10 +83,11 @@ function ownProjection(
 ) {
   let state = build(plan);
   function replace(
-    base: VenueDocument,
+    expected: VenueDocumentView,
     blocks: readonly Block[],
   ): VenueDocument {
-    if (base !== state.doc) throw new VenueError("CONFLICT", "投影冲突");
+    const base = state.doc;
+    if (expected !== base) throw new VenueError("CONFLICT", "投影冲突");
     const changes = copyBlocks(blocks);
     if (!changes.length) return base;
     const { segments, owners } = state;
@@ -135,7 +133,7 @@ function ownProjection(
       }
       staged.set(block.id, { ids, doc });
     }
-    if (total > 1000000)
+    if (total > DOCUMENT_SLOT_LIMIT)
       throw new VenueError("INVALID_DOCUMENT", "座位槽位超限");
     const entities: VenueDocument["entities"] = [];
     const seats: VenueDocument["seats"] = [];
@@ -243,6 +241,9 @@ export function createEditorProjection(
 
   const unsubscribe = editor.on("change", track);
   return {
+    get view(): VenueDocumentView {
+      return this.document;
+    },
     get document(): VenueDocument {
       if (disposed) return projection.document;
 

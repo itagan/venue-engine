@@ -1,3 +1,4 @@
+export type { VenueDocumentView, ReadView } from "@itagan/venue-model";
 // Pure entry. Do not re-export either browser adapter here.
 export {
   readPlan,

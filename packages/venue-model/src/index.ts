@@ -1,3 +1,4 @@
+export { immutable } from "./immutable";
 export * from "@itagan/venue-geometry";
 import type { Block } from "@itagan/venue-placement";
 export * from "@itagan/venue-placement";
@@ -16,3 +17,4 @@ export interface Plan {
   bands: { id: string; name: string; color: string }[];
 }
 export { sameValue } from "./plain-data";
+export { MAX_PARAMETRIC_SEATS } from "@itagan/venue-geometry/rows";

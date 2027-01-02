@@ -1,10 +1,11 @@
+import type { ReadView } from "@itagan/venue-model";
 import { VenueError, isKnownEntityKind } from "@itagan/venue-model/viewer";
 import type { EntityRenderContext, ViewerRenderHooks } from "./theme";
 
 export interface EntitySpec {
   version?: number;
   validate?: (
-    entity: Readonly<import("@itagan/venue-model").VenueEntity>,
+    entity: ReadView<import("@itagan/venue-model").VenueEntity>,
   ) => string | undefined;
   /** Custom 2D Pixi draw hook for this entity kind. Return `true` to replace built-in rendering. */
   draw2D?: (ctx: EntityRenderContext) => boolean | void;

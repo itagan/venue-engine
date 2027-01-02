@@ -304,3 +304,40 @@ it("uses the digit atlas for numeric row labels and keeps non-digits as text", (
     Text,
   ]);
 });
+
+it("styles a boundary including its holes without exposing the block", () => {
+  const shape = makeCustomShape("boundary");
+  shape.b.polygon = [
+    { x: 0, y: 0 },
+    { x: 0.5, y: 0 },
+    { x: 0.5, y: 0.5 },
+  ];
+  shape.b.holes = [
+    [
+      { x: 0.1, y: 0.05 },
+      { x: 0.2, y: 0.05 },
+      { x: 0.2, y: 0.1 },
+    ],
+  ];
+  const boundaryStyle = vi.fn(() => ({
+    color: "#ff0000",
+    strokeWidth: 2.6,
+    fillAlpha: 0,
+  }));
+  const group = paintShape(
+    shape,
+    [],
+    new Set(),
+    false,
+    false,
+    undefined,
+    true,
+    undefined,
+    { boundaryStyle },
+  );
+  expect(boundaryStyle).toHaveBeenCalledWith("ent-1", undefined, "#334155");
+  expect(group.children[0]).toMatchObject({
+    fillCalls: [{ color: "#ff0000", alpha: 0 }],
+    strokeCalls: Array(2).fill({ color: "#ff0000", width: 2.6 }),
+  });
+});

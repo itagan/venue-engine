@@ -17,33 +17,59 @@ export interface SolverRegistry {
   register(backend: SolverBackend): void;
   unregister(id: string): boolean;
   list(): string[];
-  select(input: AllocationRequest): SolverBackend;
+  select(input: AllocationRequest): Readonly<SolverBackend>;
   solve: Solver;
 }
 
 export function createSolverRegistry(
   fallback: Solver,
-  validate: (input: AllocationRequest, result: AllocationPreview) => void,
+  copyRequest: (input: AllocationRequest) => AllocationRequest,
+  checkedSolve: (
+    snapshot: AllocationRequest,
+    options: Parameters<Solver>[1],
+    solve: Solver,
+  ) => Promise<AllocationPreview>,
 ): SolverRegistry {
   const entries: SolverBackend[] = [];
-  const defaultBackend: SolverBackend = {
+  function capture(backend: SolverBackend): Readonly<SolverBackend> {
+    const { id, priority, supports, solve } = backend;
+    const run = solve.bind(backend);
+    return Object.freeze({
+      id,
+      priority,
+      supports: (input: AllocationRequest) =>
+        supports.call(backend, copyRequest(input)),
+      solve: (input: AllocationRequest, options?: Parameters<Solver>[1]) =>
+        checkedSolve(copyRequest(input), options, run),
+    });
+  }
+  const defaultBackend = capture({
     id: "builtin:default",
     priority: -Infinity,
     supports: () => true,
     solve: fallback,
-  };
+  });
   const select = (input: AllocationRequest): SolverBackend => {
-    for (const backend of entries) if (backend.supports(input)) return backend;
+    for (const backend of entries.slice())
+      if (backend.supports(input)) return backend;
     return defaultBackend;
   };
   return {
     register(backend) {
-      if (!backend.id?.trim())
-        throw new VenueError("INVALID_ARGUMENT", "求解后端 ID 无效");
+      if (
+        typeof backend?.id !== "string" ||
+        !backend.id.trim() ||
+        backend.id === defaultBackend.id ||
+        !Number.isFinite(backend.priority ?? 0) ||
+        typeof backend.solve !== "function" ||
+        typeof backend.supports !== "function"
+      )
+        throw new VenueError("INVALID_ARGUMENT", "求解后端配置无效");
       if (entries.some((b) => b.id === backend.id))
         throw new VenueError("INVALID_ARGUMENT", "求解后端 ID 重复", {
           id: backend.id,
         });
+      backend = capture(backend);
       const priority = backend.priority ?? 0;
       const idx = entries.findIndex((b) => (b.priority ?? 0) < priority);
       if (idx === -1) entries.push(backend);
@@ -58,11 +84,7 @@ export function createSolverRegistry(
     list: () => [...entries.map((b) => b.id), defaultBackend.id],
     select,
     async solve(input, options) {
-      const snapshot = structuredClone(input);
-      const backend = select(snapshot);
-      const result = await backend.solve(snapshot, options);
-      validate(snapshot, result);
-      return result;
+      return select(input).solve(input, options);
     },
   };
 }

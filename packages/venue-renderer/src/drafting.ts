@@ -65,7 +65,7 @@ export function draftingLayer(
   function paint(
     tools: DraftTools,
     shapes: DrawShape[],
-    chosen: Set<string>,
+    chosen: ReadonlySet<string>,
     view: PointXY,
     zoom: number,
     unit: number,

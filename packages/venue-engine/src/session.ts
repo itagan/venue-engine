@@ -1,3 +1,5 @@
+import { immutable } from "@itagan/venue-model";
+import type { ReadView } from "@itagan/venue-model";
 import type {
   Position3,
   VenueEntity,
@@ -12,8 +14,8 @@ import {
 import { polygonBounds } from "@itagan/venue-geometry";
 import type { VenueDocument } from "@itagan/venue-model";
 export interface SceneSnapshot {
-  document: VenueDocument;
-  geometryRevision: number;
+  readonly document: VenueDocument;
+  readonly geometryRevision: number;
   readonly change?: Readonly<{
     documentId: string;
     baseRevision: number;
@@ -79,25 +81,10 @@ type Delta = {
 export type SceneSessionPolicy = {
   lockedPart?: (entityId: string, partId: string) => boolean;
   locked?: (id: string) => boolean;
-  validate?: (document: SceneSnapshot["document"]) => readonly string[];
+  /** Called after freezing. Existing explicitly typed document validators remain usable. */
+  validate?(document: ReadView<VenueDocument>): readonly string[];
   historyLimit?: number;
 };
-
-function immutable<T>(input: T): T {
-  if (!input || typeof input !== "object" || Object.isFrozen(input))
-    return input;
-  Object.freeze(input);
-  if (Array.isArray(input)) {
-    for (let i = 0; i < input.length; i++) immutable(input[i]);
-  } else {
-    const record = input as Record<string, unknown>;
-    for (const key in record) {
-      if (Object.prototype.hasOwnProperty.call(record, key))
-        immutable(record[key]);
-    }
-  }
-  return input;
-}
 
 /** 面向已展开空间文档。命令只写绝对世界位姿，座位和轮廓跟随所属实体。 */
 export function createSceneSession(
@@ -319,6 +306,17 @@ export function createSceneSession(
             { entityId: id },
           );
         changed.add(id);
+        // Structural edits can remove or rename a part. Retain both sides
+        // in the inverse as well so history observes the current policy.
+        const partIds = new Set<string>();
+        const trackParts = (entity?: VenueEntity) => {
+          for (const part of entity?.appearance?.parts ?? []) {
+            if (!part?.id || partIds.has(part.id)) continue;
+            partIds.add(part.id);
+            (delta.parts ??= []).push({ entityId: id, partId: part.id });
+          }
+        };
+        trackParts(old);
         if (edit.op === "remove") {
           replacements.set(id, null);
           continue;
@@ -330,6 +328,7 @@ export function createSceneSession(
         const item = structuredClone(edit.entity);
         const outline = item.outline;
         if (
+          !isObjectLikeKind(item.kind) ||
           !item.extension ||
           !outline ||
           outline.length > 512 ||
@@ -356,6 +355,7 @@ export function createSceneSession(
               });
           }
         }
+        if (Array.isArray(item.appearance?.parts)) trackParts(item);
         if (edit.op === "add") additions.push(immutable(item));
         else replacements.set(id, immutable(item));
       }
@@ -464,14 +464,18 @@ export function createSceneSession(
       const issue = validateVenueDocument(next);
       if (issue) throw new VenueError("INVALID_DOCUMENT", issue);
     }
-    if (policy.locked && (document.groups || next.groups)) {
+    if (
+      (policy.locked || (lockedLayers.size && delta.grouping)) &&
+      (document.groups || next.groups)
+    ) {
       const locked = policy.locked;
       const checkGroups = (from: VenueDocument, to: VenueDocument) => {
         const other = new Map(to.groups?.map((g) => [g.id, g]));
         const changed = new Set<string>();
         const children = new Map(from.groups?.map((g) => [g.id, g.members]));
         const protectedIds = new Set<string>();
-        for (const id of children.keys()) if (locked(id)) protectedIds.add(id);
+        for (const id of children.keys())
+          if (locked?.(id)) protectedIds.add(id);
         for (const id of protectedIds)
           for (const child of children.get(id) ?? []) protectedIds.add(child);
         if (delta.grouping) {
@@ -490,7 +494,13 @@ export function createSceneSession(
           }
         }
         for (const id of changed) {
-          if (locked(id))
+          const layerId = isLayerLocked(id);
+          if (layerId)
+            throw new VenueError("ENTITY_LOCKED", "实体已锁定", {
+              entityId: id,
+              layerId,
+            });
+          if (locked?.(id))
             throw new VenueError("INVALID_ARGUMENT", "成员已锁定");
           for (const child of children.get(id) ?? []) changed.add(child);
         }
@@ -573,20 +583,42 @@ export function createSceneSession(
     from.pop();
     return result;
   }
+  let busy = false;
+  function run<T>(operation: () => T): T {
+    if (busy) throw new VenueError("CONFLICT", "场景命令不可重入");
+    busy = true;
+    try {
+      return operation();
+    } finally {
+      busy = false;
+    }
+  }
   return {
+    // History availability only. Revision and policy are rechecked on use.
+    get hasUndo() {
+      return past.length > 0;
+    },
+    get hasRedo() {
+      return future.length > 0;
+    },
+    get view(): ReadView<SceneSnapshot> {
+      return current;
+    },
     get snapshot() {
       return current;
     },
     preview(command: SceneCommand) {
-      return project(prepare(command)).next;
+      return run(() => project(prepare(command)).next);
     },
     commit(command: SceneCommand) {
-      const result = apply(prepare(command), past);
-      future.length = 0;
-      return result;
+      return run(() => {
+        const result = apply(prepare(command), past);
+        future.length = 0;
+        return result;
+      });
     },
-    undo: (revision: number) => history(revision, past, future),
-    redo: (revision: number) => history(revision, future, past),
+    undo: (revision: number) => run(() => history(revision, past, future)),
+    redo: (revision: number) => run(() => history(revision, future, past)),
   };
 }
 

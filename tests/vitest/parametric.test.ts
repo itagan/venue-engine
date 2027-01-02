@@ -222,6 +222,38 @@ describe("rebuildEntityFromParametric (Phase B)", () => {
     },
   });
 
+  it("isolates plugin draft positions, nested entity data and ID callbacks", () => {
+    const entity = baseEntity("x-rows", { nested: { count: 2 } });
+    const point = { x: 1, y: 0, z: 1 };
+    const draft = {
+      position: point,
+      rotation: 0,
+      rowLabel: "A",
+      seatLabel: "1",
+      accessible: false,
+      companion: false,
+      aisleBefore: false,
+    };
+    const result = rebuildEntityFromParametric(entity, [], {
+      generators: {
+        "x-rows": (input, spec) => {
+          expect(Object.isFrozen(input.position)).toBe(true);
+          expect(Object.isFrozen(spec.params.nested)).toBe(true);
+          return [draft, draft];
+        },
+      },
+      createSeatId: (_, d, i) => {
+        expect(Object.isFrozen(d.position)).toBe(true);
+        point.x = 20;
+        return "seat-" + i;
+      },
+    });
+    expect(Object.isFrozen(entity.position)).toBe(false);
+    expect(result.seats[0].position.x).toBe(1);
+    result.seats[0].position.x = 7;
+    expect(result.seats[1].position.x).toBe(1);
+  });
+
   it("rebuilds all 5 built-in generators in world meters", () => {
     const rows = rebuildEntityFromParametric(
       baseEntity("rows", {

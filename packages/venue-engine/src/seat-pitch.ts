@@ -1,4 +1,8 @@
-import type { VenueDocument, VenueSeat } from "@itagan/venue-model";
+import type {
+  VenueDocumentView,
+  VenueSeat,
+  ReadView,
+} from "@itagan/venue-model";
 
 export interface SeatPitchStats {
   /** Minimum horizontal spacing in metres. */
@@ -10,14 +14,14 @@ export interface SeatPitchStats {
 
 /** Compute on demand, without mutating the document or retaining an index. */
 export function getSeatPitchStats(
-  document: Pick<VenueDocument, "seats">,
+  document: Pick<VenueDocumentView, "seats">,
   options: { floorId?: string; entityId?: string } = {},
 ): SeatPitchStats | undefined {
   // Most documents store whole rows in column order. Only sort a private
   // row when a column goes backwards; never reorder the source document.
-  type Row = { seats: VenueSeat[]; unordered: boolean };
+  type Row = { seats: ReadView<VenueSeat>[]; unordered: boolean };
   const entities = new Map<string, Map<string | number, Row>>();
-  let previous: VenueSeat | undefined;
+  let previous: ReadView<VenueSeat> | undefined;
   let row: Row | undefined;
   for (const seat of document.seats) {
     const { columnIndex: col, floorId, entityId } = seat;

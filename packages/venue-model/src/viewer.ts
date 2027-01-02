@@ -1,7 +1,16 @@
 import { invalidFeature } from "./features";
+// A readonly guard keeps readonly arrays typed instead of narrowing to any[].
+const isArray: (value: unknown) => value is readonly unknown[] = Array.isArray;
 const validId = (id: unknown) => typeof id === "string" && !!id.trim();
 import { validSeatAnnotations } from "./seat-annotations";
-import type { Position3, VenueDocument, VenueSeat } from "./scene";
+import type {
+  ReadView,
+  VenueDocumentView,
+  VenueEntity,
+  Position3,
+  VenueDocument,
+  VenueSeat,
+} from "./scene";
 import {
   isKnownEntityKind,
   isCustomEntityKind,
@@ -128,7 +137,7 @@ function issue(
  * Validate a venue document structurally without throwing.
  * Returns the first error message string, or `undefined` when the document is valid.
  */
-export function validateVenueDocument(document: VenueDocument) {
+export function validateVenueDocument(document: VenueDocumentView) {
   return inspectDocument(document)?.message;
 }
 export function parseVenueDocument(value: unknown) {
@@ -163,7 +172,7 @@ interface SeatIndex {
   seats: VenueSeat[];
 }
 function inspectDocument(
-  document: VenueDocument,
+  document: VenueDocumentView,
   output?: SeatIndex,
   groundPlane = false,
   strictFeatures = false,
@@ -186,14 +195,14 @@ function inspectDocument(
     (!display ||
       !Number.isFinite(display.metersPerUnit) ||
       display.metersPerUnit <= 0 ||
-      !Array.isArray(display.palette) ||
+      !isArray(display.palette) ||
       display.palette.some(
         (c) => !validId(c?.id) || typeof c.color !== "string",
       ))
   )
     return issue("display", "presentation", "展示比例或调色板无效");
   const floorIds = new Set<string>();
-  if (!Array.isArray(document.floors) || !document.floors.length)
+  if (!isArray(document.floors) || !document.floors.length)
     return issue("floor", "floors", "楼层无效");
   for (const f of document.floors) {
     if (
@@ -241,7 +250,7 @@ function inspectDocument(
   }
   const layerFloors = new Map<string, string | undefined>();
   if (document.layers !== undefined) {
-    if (!Array.isArray(document.layers))
+    if (!isArray(document.layers))
       return issue("layer", "layers", "图层定义无效");
     for (let i = 0; i < document.layers.length; i++) {
       const l = document.layers[i];
@@ -265,7 +274,7 @@ function inspectDocument(
   }
 
   if (document.underlays !== undefined) {
-    if (!Array.isArray(document.underlays))
+    if (!isArray(document.underlays))
       return issue("underlay", "underlays", "底图配置无效");
     for (let i = 0; i < document.underlays.length; i++) {
       const u = document.underlays[i];
@@ -288,7 +297,7 @@ function inspectDocument(
   }
 
   const entities = new Map<string, string>();
-  if (!Array.isArray(document.entities))
+  if (!isArray(document.entities))
     return issue("entity", "entities", "空间对象引用无效");
   for (const e of document.entities) {
     const partIds = new Set<string>();
@@ -341,22 +350,21 @@ function inspectDocument(
       (e.kind === "standing" &&
         (!Number.isSafeInteger(e.capacity) || e.capacity! < 1)) ||
       (e.outline !== undefined &&
-        (!Array.isArray(e.outline) ||
+        (!isArray(e.outline) ||
           e.outline.length < 3 ||
           !e.width ||
           !e.depth)) ||
       (e.holes !== undefined &&
-        (!Array.isArray(e.holes) ||
-          !Array.isArray(e.outline) ||
+        (!isArray(e.holes) ||
+          !isArray(e.outline) ||
           e.outline.length < 3 ||
           e.holes.some(
             (ring) =>
-              !Array.isArray(ring) ||
+              !isArray(ring) ||
               ring.length < 3 ||
               ring.some((p) => !validPoint(p)),
           ))) ||
-      (e.appearance?.parts !== undefined &&
-        !Array.isArray(e.appearance.parts)) ||
+      (e.appearance?.parts !== undefined && !isArray(e.appearance.parts)) ||
       e.appearance?.parts?.some(
         (r) =>
           !r ||
@@ -380,7 +388,7 @@ function inspectDocument(
 
   const anchors = new Map<string, Set<string>>();
   const seats = output?.index ?? new Set<string>();
-  if (!Array.isArray(document.seats))
+  if (!isArray(document.seats))
     return issue("seat", "seats", "座位身份、坐标或所属对象无效");
   for (let index = 0; index < document.seats.length; index++) {
     const s = document.seats[index];
@@ -432,7 +440,7 @@ function inspectDocument(
   if (document.groups !== undefined) {
     const invalid = () =>
       issue("group", "groups", "组合身份、楼层或嵌套关系无效");
-    if (!Array.isArray(document.groups)) return invalid();
+    if (!isArray(document.groups)) return invalid();
     const parent = new Map<string, string>(),
       remaining = new Map<string, number>();
     for (const g of document.groups) {
@@ -442,7 +450,7 @@ function inspectDocument(
         entities.has(g.id) ||
         seats.has(g.id) ||
         remaining.has(g.id) ||
-        !Array.isArray(g.members) ||
+        !isArray(g.members) ||
         !g.members.length
       )
         return invalid();
@@ -472,13 +480,13 @@ function inspectDocument(
 }
 
 // Keep only an isolated query index. External selections may span multiple floors.
-export function createViewer(document: VenueDocument) {
+export function createViewer(document: VenueDocumentView) {
   return createIndexedViewer(document);
 }
 
 // The renderer can share this insertion-ordered snapshot without building a second map.
 export function createIndexedViewer(
-  document: VenueDocument,
+  document: VenueDocumentView,
   railIndex?: SeatIndex,
 ) {
   const output = railIndex ?? {
@@ -512,7 +520,7 @@ export function createIndexedViewer(
     get selection() {
       return [...selection];
     },
-    getSeat(id: string): Readonly<VenueSeat> | undefined {
+    getSeat(id: string): ReadView<VenueSeat> | undefined {
       return lookup(id);
     },
     select(ids: readonly string[]) {
@@ -562,7 +570,11 @@ export function migrateVenueDocument(document: VenueDocument): VenueDocument {
 }
 
 /** Visual projections share layer visibility. Logical queries keep the complete document. */
-export function visibleEntities(doc: VenueDocument) {
+export function visibleEntities(doc: VenueDocument): VenueEntity[];
+export function visibleEntities(
+  doc: VenueDocumentView,
+): ReadView<VenueEntity>[];
+export function visibleEntities(doc: VenueDocumentView) {
   const layers = new Map(doc.layers?.map((l) => [l.id, l]));
   return doc.entities.filter(
     (e) => !e.layerId || layers.get(e.layerId)?.visible !== false,
@@ -580,13 +592,13 @@ export interface SeatQueryFilter {
   companion?: boolean;
   /** Skip seats belonging to entities on hidden layers when true. Defaults to false. */
   visibleOnly?: boolean;
-  predicate?: (seat: Readonly<VenueSeat>) => boolean;
+  predicate?: (seat: ReadView<VenueSeat>) => boolean;
 }
 
 function collectSeats<T>(
-  document: Readonly<VenueDocument>,
+  document: VenueDocumentView,
   filter: SeatQueryFilter,
-  project: (seat: VenueSeat) => T,
+  project: (seat: ReadView<VenueSeat>) => T,
 ): T[] {
   const entityIdSet = filter.entityIds ? new Set(filter.entityIds) : undefined;
   let entityLayers: Map<string, string | undefined> | undefined;
@@ -634,11 +646,19 @@ function collectSeats<T>(
   return out;
 }
 
-/** Query seats from a VenueDocument using pure, framework-agnostic structural filters. */
+/** New array, borrowed seats. Use a frozen document view for read-only results. */
 export function querySeats(
   document: Readonly<VenueDocument>,
   filter?: SeatQueryFilter,
-): VenueSeat[] {
+): VenueSeat[];
+export function querySeats(
+  document: VenueDocumentView,
+  filter?: SeatQueryFilter,
+): ReadView<VenueSeat>[];
+export function querySeats(
+  document: VenueDocumentView,
+  filter?: SeatQueryFilter,
+): ReadView<VenueSeat>[] {
   return filter
     ? collectSeats(document, filter, (seat) => seat)
     : document.seats.slice();
@@ -646,9 +666,9 @@ export function querySeats(
 
 /** Return matching seat IDs for a VenueDocument query filter. */
 export function querySeatIds(
-  document: Readonly<VenueDocument>,
+  document: VenueDocumentView,
   filter?: SeatQueryFilter,
 ): string[] {
-  const id = (seat: VenueSeat) => seat.id;
+  const id = (seat: ReadView<VenueSeat>) => seat.id;
   return filter ? collectSeats(document, filter, id) : document.seats.map(id);
 }

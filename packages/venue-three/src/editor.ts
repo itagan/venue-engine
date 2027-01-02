@@ -105,7 +105,7 @@ export function createThreeEditorWith<T extends ThreeBuiltModel>(
   }
   const session = createSceneSession(initial, {
     ...options,
-    validate(next) {
+    validate(next: VenueDocument) {
       const errors = options.validate?.(next) ?? [];
       if (!errors.length) prepare(next);
       return errors;
@@ -174,6 +174,15 @@ export function createThreeEditorWith<T extends ThreeBuiltModel>(
       for (const [id, state] of entries)
         if (state) states.set(id, { ...state });
         else states.delete(id);
+    },
+    get view() {
+      return session.view;
+    },
+    get hasUndo() {
+      return session.hasUndo;
+    },
+    get hasRedo() {
+      return session.hasRedo;
     },
     get snapshot() {
       return session.snapshot;
@@ -280,5 +289,5 @@ export function createThreeEditorWith<T extends ThreeBuiltModel>(
       states.clear();
       group.removeFromParent();
     },
-  };
+  } as const;
 }

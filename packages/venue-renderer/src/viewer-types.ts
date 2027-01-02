@@ -1,3 +1,4 @@
+import type { ReadView } from "@itagan/venue-model";
 import type { Container } from "pixi.js";
 import type { VenueDocument, VenueSpatialFeature } from "@itagan/venue-model";
 import type { SeatVisualState } from "@itagan/venue-model/seat-state";
@@ -123,10 +124,10 @@ export interface ProjectRowRailOptions {
   /** 可选仅统计指定区块/看台（entityId）内的座位排 */
   entityId?: string;
   /** 可选过滤参与排号条投影的座位 */
-  filter?: (seat: Readonly<import("@itagan/venue-model").VenueSeat>) => boolean;
+  filter?: (seat: ReadView<import("@itagan/venue-model").VenueSeat>) => boolean;
   /** 可选自定义排号提取/格式化函数（返回空值则跳过），默认读取 seat.rowLabel */
   formatRowLabel?: (
-    seat: Readonly<import("@itagan/venue-model").VenueSeat>,
+    seat: ReadView<import("@itagan/venue-model").VenueSeat>,
   ) => string | undefined;
   /** 估算单排高度所用的排距基准（米），默认 0.55 */
   seatPitchMeters?: number;
@@ -291,13 +292,13 @@ export interface PixiViewerOptions {
   onTexturePressure?: (bytes: number) => void;
   onPaint?: (entityId: string, seatCount: number) => void;
   label?: (
-    seat: Readonly<import("@itagan/venue-model").VenueSeat>,
+    seat: ReadView<import("@itagan/venue-model").VenueSeat>,
   ) => string | undefined;
-  validate?: (doc: VenueDocument) => readonly string[];
+  validate?: (doc: ReadView<VenueDocument>) => readonly string[];
   style?: (id: string, state: Readonly<SeatVisualState>) => SeatVisualState;
   /** Custom predicate for non-seat selectable areas (defaults to kind === "standing"). */
   isSelectableArea?: (
-    entity: Readonly<import("@itagan/venue-model").VenueEntity>,
+    entity: ReadView<import("@itagan/venue-model").VenueEntity>,
   ) => boolean;
   /** 显示自适应世界坐标网格（默认 false） */
   grid?: boolean;

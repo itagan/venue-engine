@@ -29,6 +29,21 @@
 
 ---
 
+## 0.50 开发期契约分级
+
+三包 exports 和上表声明页列出的名称默认按 public 管理。0.x 升级仍要核对迁移说明。下表标出的 experimental 项可随 0.x 次版本调整，请锁定验证版本。其余源码模块、声明文件中未导出的辅助名以及渲染缓存均为 internal，不能深路径导入。分级适用于本开发分支，当前 npm 版本没有新增接口。
+
+| 操作 | 分级 | 类别与所有权 | 生命周期和单位 |
+|---|---|---|---|
+| querySeats、querySeatIds | public | query，数组归调用者，席位借用输入 | 与输入一致，XZ 米 |
+| viewer.getSeat | public | query，冻结席位 | 当前文档快照，XZ 米 |
+| session.view、投影 view | public | query，冻结只读视图 | 每次重新读取取得当前版本，旧对象仍可读 |
+| projectFloorOverview | experimental | query，独立组件与轮廓 | 单次计算，XZ 米，详见[楼层投影](./scene) |
+| editor.execute、edit、undo、redo | public | command，编辑器拥有源图和历史 | 同步，Plan 绘图单位，角度为度 |
+| session.preview、commit | public | query 与 command，按文档和修订检查 | 预览不写历史，提交使用绝对米制位姿 |
+| blockDefaults、boundaryStyle | experimental | 创建配置与 extension，回调只收标量 | 实例级，[单位与刷新](./editing) |
+| registerLayer、drawEntity | public | extension，图层容器或绘制上下文可写，实体借用只读 | 回调中使用，注销或销毁后释放 |
+
 ## 跨入口选择与迁移
 
 H5 将画布按需加载时，从 `@itagan/venue-engine/scene` 静态导入 createSceneSync。使用动态 import 加载 profiles 下的 createSceneViewer。若将 profiles 同时作为静态入口，打包器可能把渲染依赖带入首屏。
@@ -178,8 +193,8 @@ viewer.patchSeatStates(changes);
       textureWarningBytes?: number;
       onTexturePressure?: (bytes: number) => void;
       onPaint?: (entityId: string, seatCount: number) => void;
-      label?: (seat: Readonly<VenueSeat>) => string | undefined;
-      validate?: (doc: VenueDocument) => readonly string[];
+      label?: (seat: ReadView<VenueSeat>) => string | undefined;
+      validate?: (doc: VenueDocumentView) => readonly string[];
       style?: (id: string, state: Readonly<SeatVisualState>) => SeatVisualState;
     }
   ): PixiViewerInstance;
@@ -239,7 +254,7 @@ viewer.patchSeatStates(changes);
     policy?: {
       locked?: (id: string) => boolean;
       lockedPart?: (entityId: string, partId: string) => boolean;
-      validate?: (document: VenueDocument) => readonly string[];
+      validate?: (document: VenueDocumentView) => readonly string[];
       historyLimit?: number;
     }
   ): {
@@ -456,7 +471,7 @@ viewer.patchSeatStates(changes);
 - **`./layout`**：`block`、`seats`、`splitRows`、`mergeGrids`、`mergeCurved`、`placeFan`、`buildStands`。
 - **`./core`**：`createEditor`（含 `beginTransaction` / `lastChange`）、`createInteraction`、`validate`、`numberConflict`、`clone`、`TOOL_DESCRIPTORS`、`resolveToolDescriptors`、`diffPlanChanges`、`reconcilePlanBlocks`（及类型 `EditorChangeKind`、`EditorChangeSource`、`EditorChangeSet`、`EditorTransaction`）。
 - **`./profiles`**：`createSceneViewer`、`resolveSceneConfig`、`createSceneProfiles`、`createEntityRegistry`（及类型 `ScaleProfile`、`EntityRegistry`、`EntitySpec`）。
-- **`./editor`**：`VenueEditor`（含 `beginTransaction` / `lastChange` / `toolDescriptors` / `entityRegistry` / `on("change", change)`）、`createScene`、`createEntityRegistry`（同时转导出 `./core` 全部函数、工具元数据与变更集/事务辅助函数）。
+- **`./editor`**：`VenueEditor`（含 `beginTransaction` / `lastChange` / `toolDescriptors` / `entityRegistry` / `on("change", change)`）、`createScene`、`createEntityRegistry`（转导出部分编辑函数、工具元数据与变更集/事务辅助函数，完整列表见声明页）。
 
 > **单位差异提示（`Plan` 绘图单位 vs `VenueDocument` 米制）**：`Plan`（及 `./layout` 下的 `seats()` / `block()`）使用编辑器绘图单位，经 `toVenueDocument(plan)` 或 `syncVenueDocumentFromPlan(prev, plan, changedBlockIds)` 按 `plan.metersPerUnit` 单向换算为 `VenueDocument` 的世界米制坐标；`rebuildEntityFromParametric`（含 `buildRows` 的 `extra`、间距 `gap`/`step` 与尺寸参数）直接在世界米制下重算，不做反向 `Plan` 写回。
 

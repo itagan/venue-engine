@@ -98,10 +98,22 @@ export class VenueEditor {
   declare private readonly resolvedTools: ToolDescriptor[];
   declare readonly ready: Promise<void>;
   declare private disposed: boolean;
+  declare private unsubscribeRegistry?: () => void;
 
-  constructor(options: {
+  constructor({
+    data,
+    container,
+    notify,
+    blockDefaults,
+    defaultBlockNames,
+    tools,
+    entityRegistry,
+    ...options
+  }: {
     container: HTMLElement;
     cacheBudget?: CacheBudget;
+    maxResolution?: number;
+    snapping?: import("@itagan/venue-core").InteractionPort["snapping"];
     data: Plan;
     notify?: (text: string) => void;
     onError?: (error: unknown) => void;
@@ -119,6 +131,7 @@ export class VenueEditor {
     gesture?: ViewerGestureOptions;
     /** 编辑器内置图层显隐配置（features / overlays） */
     layers?: LayerVisibility;
+    blockDefaults?: import("@itagan/venue-core").EditorOptions["blockDefaults"];
     /** 自定义默认块名前缀，覆盖 `make()` 的中性英文默认名 */
     defaultBlockNames?: Partial<Record<Kind, string>>;
     /** 自定义工具栏裁剪、排序与元数据覆写配置 */
@@ -129,30 +142,25 @@ export class VenueEditor {
     renderHooks?: ViewerRenderHooks;
   }) {
     this.disposed = false;
-    this.core = createEditor(options.data, {
-      notify: options.notify,
-      defaultBlockNames: options.defaultBlockNames,
+    this.core = createEditor(data, {
+      notify,
+      blockDefaults,
+      defaultBlockNames,
     });
-    this.resolvedTools = resolveToolDescriptors(options.tools);
-    const renderHooks = options.entityRegistry
-      ? options.entityRegistry.toRenderHooks(options.renderHooks)
-      : options.renderHooks;
-    this.scene = createScene(this.core, {
-      cacheBudget: options.cacheBudget,
-      theme: options.theme,
-      labels: options.labels,
-      formatText: options.formatText,
-      camera: options.camera,
-      lod: options.lod,
-      gesture: options.gesture,
-      layers: options.layers,
-      renderHooks,
-      onError: options.onError,
-    });
+    this.resolvedTools = resolveToolDescriptors(tools);
+    if (entityRegistry)
+      options.renderHooks = entityRegistry.toRenderHooks(options.renderHooks);
+    this.scene = createScene(this.core, options);
     this.registerLayer = this.scene.registerLayer;
-    this.ready = this.scene.mount(options.container).then(() => {
-      if (!this.disposed && !this.scene.ready.value)
+    this.ready = this.scene.mount(container).then(() => {
+      if (this.disposed) return;
+      if (!this.scene.ready.value)
         throw new VenueError("CONFLICT", this.scene.tooltip.value);
+      // Reuse appearance invalidation so cached vectors are replaced next frame,
+      // never synchronously destroyed inside a host drawing callback.
+      this.unsubscribeRegistry = entityRegistry?.subscribe(() =>
+        this.scene.setTheme({}),
+      );
     });
   }
   on(
@@ -214,7 +222,7 @@ export class VenueEditor {
     return this.core.tool.value;
   }
   get toolDescriptors(): readonly ToolDescriptor[] {
-    return this.resolvedTools;
+    return structuredClone(this.resolvedTools);
   }
   get toolkit() {
     return this.scene.toolkit;
@@ -309,6 +317,8 @@ export class VenueEditor {
   destroy() {
     if (this.disposed) return;
     this.disposed = true;
+    this.unsubscribeRegistry?.();
+    this.unsubscribeRegistry = undefined;
     this.scene.destroy();
     this.core.destroy();
   }

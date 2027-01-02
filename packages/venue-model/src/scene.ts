@@ -1,3 +1,8 @@
+/** Recursive read view for plain data, including array elements. */
+export type ReadView<T> = {
+  readonly [K in keyof T]: ExtensionValue extends T[K] ? T[K] : ReadView<T[K]>;
+};
+export type VenueDocumentView = ReadView<VenueDocument>;
 import type { EntityKind } from "./kinds";
 export type { EntityKind, BuiltinEntityKind, CustomEntityKind } from "./kinds";
 export interface Position3 {

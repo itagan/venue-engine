@@ -1,7 +1,10 @@
 // Run in a fresh consumer against the installed tarballs, never SDK internals.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { migrateVenueDocument } from "@itagan/venue-engine/scene";
+import {
+  migrateVenueDocument,
+  projectFloorOverview,
+} from "@itagan/venue-engine/scene";
 import {
   createViewer,
   getSeatPitchStats,
@@ -15,6 +18,9 @@ const doc = JSON.parse(
   readFileSync(new URL("./venue-0.48.json", import.meta.url), "utf8"),
 );
 const before = JSON.stringify(doc);
+const overview = projectFloorOverview(doc, { floorId: "f", kinds: ["rows"] });
+assert.equal(overview.items.length, 1);
+assert.ok(overview.viewBox.width > 0);
 assert.equal(validateVenueDocument(doc), undefined);
 const restored = JSON.parse(JSON.stringify(migrateVenueDocument(doc)));
 assert.deepEqual(restored.features, doc.features);

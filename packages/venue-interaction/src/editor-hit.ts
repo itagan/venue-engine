@@ -17,7 +17,7 @@ import type { HitResult, InteractionHost } from "./editor";
 
 export type HitContext = {
   shapes: Shape[];
-  chosen: Set<string>;
+  chosen: ReadonlySet<string>;
   selected: Block[];
   ringSelection: unknown;
   tool: InteractionHost["tool"]["value"];

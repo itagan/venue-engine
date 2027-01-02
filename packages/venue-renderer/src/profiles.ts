@@ -710,3 +710,4 @@ export function createSceneViewer(
     },
   });
 }
+export type { ReadView } from "@itagan/venue-model";

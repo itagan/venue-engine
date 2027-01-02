@@ -154,3 +154,46 @@ editor.toolkit.activate("room.probe")
 进入时触发 `enter`。一次手势从 `start` 开始，经过零或多次 `move`，以 `end` 或 `cancel` 结束。坐标为楼层平面上的米，另含指针 ID、类型与修饰键。宿主在 `end` 校验权限、提交命令并管理历史。取消时应移除自己的预览。失焦、丢失捕获或手势中按 Esc、撤销、重做会取消预览。切换时调用 `leave`，注销或销毁时调用 `dispose`。
 
 `toolkit.current` 和画布的 `data-venue-tool` 表示当前工具，`toolkit.busy` 仅表示扩展手势正在进行。`toolkit.cancel()` 保留当前工具，`toolkit.sync()` 取消并返回内置工具。演出编辑器选择工具自动同步，会务宿主在切换绘制、测距等模式时调用同步方法。
+
+## 创建与边界外观（0.50 开发中）
+
+```ts
+import { createEditor, createScene } from "@itagan/venue-engine/editor";
+
+const editor = createEditor(plan, {
+  blockDefaults: { rows: { rows: 4, cols: 10 }, stage: { w: 180, h: 48 } },
+});
+const scene = createScene(editor, {
+  theme: {
+    boundaryStyle: (id, objectType, entityColor) =>
+      objectType === "guide"
+        ? { color: entityColor, strokeWidth: 2.6, fillAlpha: 0 }
+        : undefined,
+  },
+});
+```
+
+VenueEditor 也接收 blockDefaults。make 生成独立草稿，仍由 SDK 分配身份和位置。行列必须是正整数，单块交互生成上限 15,000 席。其他类型支持正有限宽高，单位为 Plan 绘图单位。非法配置在创建对应类型时抛出 INVALID_ARGUMENT。拖动定尺寸及显式工具参数仍可覆盖初值。add 校验整图身份和输入后执行避让，拒绝重复 ID。
+
+boundaryStyle 只接收标量。返回 undefined 保留原矢量样式和概览省略行为。返回样式时概览也显示该边界。颜色默认取原样式色，填充透明度为 0 到 1，描边宽度为 0 到 24 绘图单位，0 可关闭对应部分。越界分别回退到 0.07 和 2。上限由概览贴图单侧 12 单位留白决定。边界实体与 features 的 role 样式独立。回调应保持纯函数，外部样式变化后通过 setTheme 或 Viewer 的 patchAppearance 刷新。切换时移除相应的自绘边框，避免叠加。该配置不改变命中与持久化。
+
+## 调整吸附和参考区手柄（0.50 开发中）
+
+`new VenueEditor` 与 `createScene(ed, options)` 读取同一份 `options.snapping`。独立交互适配器使用 `createInteraction(ed, port)` 的 `port.snapping`。初始化时读取，各项须为非负有限数。
+
+| 参数 | 默认 | 作用 |
+| --- | --- | --- |
+| alignPx | 6 | 屏幕对齐与等距辅助，0 关闭 |
+| joinPx | 14 | 行排拼接的屏幕半径，0 关闭 |
+| joinMaxUnits | 48 | 拼接半径的 Plan 绘图单位上限 |
+| joinStartPx | 3 | 移动距离严格大于此值才尝试拼接 |
+
+实际拼接半径为 `Math.min(joinMaxUnits, joinPx / scale)`。屏幕距离用 CSS 像素。Alt 跳过吸附，Shift 轴锁不触发拼接。拼接起点不影响单席拖动、避让或点击判定。要关闭拼接并保留对齐，可传 `{ snapping: { joinPx: 0 } }`。VenueEditor 也可设置 `maxResolution`，默认 2，范围 1 至 4，与 createScene 一致。
+
+`createFeatureTool` 在 vertex 模式下先取 `radiusMeters`，未提供时用 `radiusPixels`（默认 10）乘指针的 `metersPerPixel`（缺省 0.025）。半径可为零，表示只取精确重合的点。resize 模式的 `minSizeMeters` 必须是正有限数，默认 0.001 米，独立约束宽和深，固定对角点。该配置只作用于当前工具，不改写已有数据。选取大于原始尺寸的下限会在下次缩放时放大对象。
+
+## 自定义尺寸与手柄缩放
+
+编辑器以手势开始时的尺寸为基准，对拖动增量取整。宽度 12.5 的矩形向外拖动 4 个单位后宽度为 16.5，对角点保持原位。拖回起点恢复 12.5。排块按列距、行距折算增量。
+
+常规手柄范围仍为排块 1～150 列、1～100 行，圆桌直径 32～500，矩形宽高 24～5000。若原值超界，本次手势允许回到原值，但不能继续向外越界。例如已有 200 列可以缩到 199 列，不能增加到 201 列。单块 15,000 席限制仍然适用。扇区内外径手柄也保留超界起点，弧度调整时的列数拟合规则保持原样。独立的参考区工具仍按自身的最小尺寸配置执行。

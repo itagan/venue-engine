@@ -1928,11 +1928,101 @@ try {
     await window.__custom.waitRaf();
   });
   assert.ok((await countInk()).blue > 0, "restored atlas uses patched theme");
+  await page.evaluate(async () => {
+    const { core, scene } = window.overviewEditor;
+    const zone = core.make("boundary", { x: 0, y: 0 });
+    core.add(zone);
+    core.select([]);
+    scene.setTheme({
+      boundaryStyle: () => ({ color: "#ff0000", strokeWidth: 6, fillAlpha: 0 }),
+    });
+    scene.fit();
+    await window.__custom.waitRaf();
+  });
+  assert.ok((await countInk()).red > 0, "configured boundary in overview");
+  await page.evaluate(async () => {
+    const { core, scene } = window.overviewEditor;
+    core.select([core.area.value.blocks[0].id]);
+    scene.setTheme({
+      boundaryStyle: () => ({ color: "#ff00ff", strokeWidth: 6, fillAlpha: 0 }),
+    });
+    await window.__custom.waitRaf();
+  });
+  const boundaryInk = await countInk();
+  assert.ok(
+    boundaryInk.note > 0 && boundaryInk.red === 0,
+    "boundary switches to vector after theme patch",
+  );
+
   await page.evaluate(() => {
     window.overviewEditor.scene.destroy();
     window.overviewEditor.core.destroy();
   });
 
+  const registryRefresh = await page.evaluate(
+    async ({ entry, layout }) => {
+      const { createEntityRegistry, VenueEditor } = await import(entry);
+      const { block } = await import(layout);
+      const data = window.testEditor.exportPlan();
+      data.areas[0].blocks = [block("stage", "Stage", 0, 0, "a")];
+      const registry = createEntityRegistry();
+      const subscribe = registry.subscribe;
+      let active = 0,
+        draws = 0;
+      registry.subscribe = (fn) => {
+        const off = subscribe(fn);
+        active++;
+        return () => {
+          active--;
+          off();
+        };
+      };
+      const options = {
+        container: document.getElementById("host"),
+        data,
+        entityRegistry: registry,
+        maxResolution: 1,
+        snapping: { joinPx: 0 },
+      };
+      let rejected = false;
+      try {
+        new VenueEditor({ ...options, snapping: { alignPx: -1 } });
+      } catch (error) {
+        rejected = error.code === "INVALID_ARGUMENT";
+      }
+      if (!rejected) throw new Error("snapping option lost");
+      const editor = new VenueEditor(options);
+      options.entityRegistry = createEntityRegistry();
+      const first = editor.toolDescriptors[0];
+      first.capabilities.length = 0;
+      first.id = "changed";
+      await editor.ready;
+      await window.__custom.waitRaf();
+      registry.register("stage", {
+        draw2D() {
+          draws++;
+          return true;
+        },
+      });
+      await window.__custom.waitRaf();
+      const updated =
+        draws > 0 &&
+        active === 1 &&
+        editor.toolDescriptors[0].id === "select" &&
+        editor.toolDescriptors[0].capabilities.length > 0;
+      registry.unregister("stage");
+      await window.__custom.waitRaf();
+      const clean = !editor.dirty;
+      editor.destroy();
+      editor.destroy();
+      return { updated, active, clean };
+    },
+    {
+      entry: "/@fs" + resolve("packages/venue-engine/dist/editor.js"),
+      layout: "/@fs" + resolve("packages/venue-engine/dist/layout.js"),
+    },
+  );
+  assert.deepEqual(registryRefresh, { updated: true, active: 0, clean: true });
   assert.deepEqual(errors, []);
 
   console.log("viewer-customize-e2e tests passed", {

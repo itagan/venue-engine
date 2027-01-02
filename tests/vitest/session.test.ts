@@ -845,3 +845,128 @@ it("rejects a foreign scope without consuming recovery or mutating the target", 
   expect(feed.push(batch("A", 5))).toBe("applied");
   expect(writes).toEqual(["full", "full", "patch"]);
 });
+
+it("isolates preview and rejects writes from policy callbacks even on failure", () => {
+  const doc = makeDoc();
+  const e = doc.entities[0];
+  const command = {
+    documentId: doc.id,
+    baseRevision: 0,
+    edits: [
+      { entityId: e.id, position: { ...e.position, x: 10 }, rotation: 0 },
+    ],
+  };
+  let nested = false;
+  const session = createSceneSession(sceneSnapshot(doc, 0), {
+    validate() {
+      if (!nested) {
+        nested = true;
+        session.commit(command);
+      }
+      return [];
+    },
+  });
+  expect(() => session.preview(command)).toThrow(
+    expect.objectContaining({ code: "CONFLICT" }),
+  );
+  expect(session.snapshot.geometryRevision).toBe(0);
+  session.commit(command);
+  expect(session.undo(1).document).toEqual(doc);
+});
+
+function partFixture() {
+  const doc = makeDoc();
+  const entity = {
+    id: "stand",
+    floorId: "a1",
+    kind: "object" as const,
+    name: "Stand",
+    position: { x: 0, y: 0, z: 0 },
+    width: 1,
+    depth: 1,
+    height: 1,
+    rotation: 0,
+    outline: [
+      { x: 0, y: 0, z: 0 },
+      { x: 1, y: 0, z: 0 },
+      { x: 0, y: 0, z: 1 },
+    ],
+    appearance: {
+      color: "#123456",
+      parts: [{ id: "leg", x: 0, z: 0, width: 1, depth: 1 }],
+    },
+    extension: { type: "stand", version: 1, fields: {} },
+  };
+  doc.entities.push(entity);
+  return { doc, entity, base: { documentId: doc.id, baseRevision: 0 } };
+}
+it("checks named parts on both sides of structural commands and history", () => {
+  const { doc, entity, base } = partFixture();
+  let locked = "leg";
+  const session = createSceneSession(sceneSnapshot(doc, 0), {
+    lockedPart: (id, p) => id === entity.id && p === locked,
+  });
+  const replacement = structuredClone(entity);
+  replacement.appearance.parts[0].id = "cap";
+  const cmd = {
+    ...base,
+    objects: [{ op: "replace" as const, entity: replacement }],
+  };
+  expect(() => session.preview(cmd)).toThrow(
+    expect.objectContaining({ code: "PART_LOCKED" }),
+  );
+  expect(() =>
+    session.commit({
+      ...base,
+      objects: [{ op: "remove", entityId: entity.id }],
+    }),
+  ).toThrow(/锁定/);
+  locked = "cap";
+  expect(() => session.commit(cmd)).toThrow(/锁定/);
+  locked = "";
+  const saved = session.commit(cmd);
+  locked = "leg";
+  expect(() => session.undo(1)).toThrow(/锁定/);
+  expect(session.snapshot).toBe(saved);
+  locked = "";
+  session.undo(1);
+  locked = "cap";
+  expect(() => session.redo(2)).toThrow(/锁定/);
+  locked = "";
+  session.redo(2);
+  expect(session.view.geometryRevision).toBe(3);
+});
+it("rejects nested membership changes involving locked layers even without a host policy", () => {
+  const { doc, base, entity } = partFixture();
+  doc.layers = [{ id: "reserved", name: "Locked", locked: true }];
+  doc.entities.at(-1)!.layerId = "reserved";
+  doc.groups = [{ id: "inner", name: "I", members: [entity.id] }];
+  const session = createSceneSession(sceneSnapshot(doc, 0));
+  expect(() =>
+    session.commit({
+      ...base,
+      groups: [...doc.groups!, { id: "outer", name: "O", members: ["inner"] }],
+    }),
+  ).toThrow(expect.objectContaining({ code: "ENTITY_LOCKED" }));
+  expect(session.view.geometryRevision).toBe(0);
+});
+it("rejects non-object kinds on incoming object edits", () => {
+  const { doc, base, entity } = partFixture();
+  const session = createSceneSession(sceneSnapshot(doc, 0));
+  for (const op of ["add", "replace"] as const)
+    expect(() =>
+      session.commit({
+        ...base,
+        objects: [
+          {
+            op,
+            entity: {
+              ...entity,
+              id: op === "add" ? "new" : entity.id,
+              kind: "rows",
+            },
+          },
+        ],
+      }),
+    ).toThrow();
+});

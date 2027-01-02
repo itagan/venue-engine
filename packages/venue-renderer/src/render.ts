@@ -16,6 +16,7 @@ import {
   type Palette,
 } from "./shape";
 import {
+  boundaryStyle,
   DEFAULT_FONT_FAMILY,
   type ViewerLabels,
   type ViewerRenderHooks,
@@ -238,7 +239,7 @@ export function writeSection(
 export function paintShape(
   o: DrawShape,
   bands: Palette,
-  selection: Set<string>,
+  selection: ReadonlySet<string>,
   showNumbers: boolean,
   joined = false,
   clip?: { x: number; y: number; right: number; bottom: number },
@@ -347,13 +348,16 @@ export function paintShape(
     const holes = polygonHolePoints(b);
     if (pts) g.poly(pts);
     else g.rect(x, y, b.w, b.h);
-    g.fill({ color, alpha: 0.07 });
+    const style = boundaryStyle(theme, b, color);
+    const stroke = { color: style?.color ?? color, width: style?.width ?? 2 };
+    g.fill({ color: stroke.color, alpha: style?.alpha ?? 0.07 });
     if (pts && holes) for (const h of holes) g.poly(h).cut();
-    if (pts) g.poly(pts).stroke({ color, width: 2 });
-    else g.stroke({ color, width: 2 });
-    if (pts && holes)
-      for (const h of holes) g.poly(h).stroke({ color, width: 2 });
-    label(b.name, 0, y - 10, color, 12, b.w);
+    if (stroke.width) {
+      if (pts) g.poly(pts).stroke(stroke);
+      else g.stroke(stroke);
+      if (pts && holes) for (const h of holes) g.poly(h).stroke(stroke);
+    }
+    label(b.name, 0, y - 10, stroke.color, 12, b.w);
   } else if (b.kind === "standing") {
     const isSelected = selection.has(b.id);
     const pts = polygonPoints(b);

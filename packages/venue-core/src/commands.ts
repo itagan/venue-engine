@@ -1,11 +1,11 @@
 import {
   VenueError,
   rowCount,
+  validOverride,
   type Override,
   type Plan,
   type Block,
 } from "@itagan/venue-model";
-import { validSeatAnnotations } from "@itagan/venue-model/seat-annotations";
 
 type RowParameters = Pick<
   Block,
@@ -75,13 +75,7 @@ export function applyCommands(plan: Plan, commands: readonly EditorCommand[]) {
           if (value === null) delete overrides[key];
           else {
             if (
-              typeof value !== "object" ||
-              Array.isArray(value) ||
-              !validSeatAnnotations(value) ||
-              [value.offset, value.fit].some(
-                (p) => p && (!Number.isFinite(p.x) || !Number.isFinite(p.y)),
-              ) ||
-              (value.fit && !Number.isFinite(value.fit.angle)) ||
+              !validOverride(value) ||
               (value.band !== undefined &&
                 !plan.bands.some((group) => group.id === value.band))
             )

@@ -20,6 +20,7 @@ import {
   world,
   block,
   capacity,
+  MAX_PARAMETRIC_SEATS,
   VenueError,
   checkPlanInputs,
   sameValue,
@@ -46,6 +47,10 @@ export interface EditorOptions {
   toggleSeats?: boolean;
   state?: StateFactory;
   notify?: (message: string) => void;
+  /** Sizing only, in drawing units. Identity and position are always assigned by make. */
+  blockDefaults?: { rows?: { rows?: number; cols?: number } } & Partial<
+    Record<Exclude<Kind, "rows">, { w?: number; h?: number }>
+  >;
   /** Optional per-kind default name prefixes used by `make()` (defaults to neutral English names). */
   defaultBlockNames?: Partial<Record<Kind, string>>;
 }
@@ -131,8 +136,8 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
   function notify(message: string) {
     options.notify?.(message);
   }
-  function select(next: string[]) {
-    ids.value = next;
+  function select(next: readonly string[]) {
+    ids.value = Object.freeze(next.slice());
     emit("selectionChange");
   }
 
@@ -162,18 +167,27 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
   const index = ref(0),
     area = computed(() => plan.value.areas[index.value]);
   const tool: ToolCell = ref<Tool>("select"),
-    ids = ref<string[]>([]),
+    ids = ref<readonly string[]>(Object.freeze([])),
     band = ref(plan.value.bands[1]?.id || plan.value.bands[0].id);
   const preview = ref(false);
   const shapeFor = createGeometryCache();
   const shapes = computed(() => area.value.blocks.map(shapeFor));
   // The selection is replaced atomically. Reuse the set even without computed caching.
-  let lastIds: string[] | undefined;
-  let selection: Set<string>;
+  let lastIds: readonly string[] | undefined;
+  let selection: ReadonlySet<string>;
+  const deny = () => {
+    throw new VenueError("INVALID_ARGUMENT", "请通过 select 修改选区");
+  };
   const chosen = computed(() => {
     if (ids.value !== lastIds) {
       lastIds = ids.value;
-      selection = new Set(lastIds);
+      selection = Object.freeze(
+        Object.assign(new Set(lastIds), {
+          add: deny,
+          delete: deny,
+          clear: deny,
+        }),
+      );
     }
     return selection;
   });
@@ -493,7 +507,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     return collectBoundarySeats(b, shapes.value);
   }
   function patchSeats(change: Override) {
-    patchPickedSeats(picks.value, change);
+    historyController.patch(() => patchPickedSeats(picks.value, change));
   }
   function applyBand(id: string) {
     assertBand(id);
@@ -553,16 +567,13 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
       select(next);
     });
   }
-  const blockNames: Record<Kind, string> = {
-    ...DEFAULT_BLOCK_NAMES,
-    ...(options.defaultBlockNames
-      ? Object.fromEntries(
-          Object.entries(options.defaultBlockNames)
-            .filter(([, v]) => typeof v === "string" && v.trim().length > 0)
-            .map(([k, v]) => [k, (v as string).trim()]),
-        )
-      : {}),
-  };
+  const blockNames = { ...DEFAULT_BLOCK_NAMES };
+  const sizing = options.blockDefaults && { ...options.blockDefaults };
+  for (const kind of Object.keys(blockNames) as Kind[]) {
+    const name = options.defaultBlockNames?.[kind];
+    if (typeof name === "string" && name.trim()) blockNames[kind] = name.trim();
+    if (sizing) sizing[kind] = { ...sizing[kind] };
+  }
   function make(kind: Kind, p: PointXY) {
     const defaults = {
       rows: {
@@ -578,7 +589,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
       standing: { w: 170, h: 100 },
       text: { w: 120, h: 30, color: "#387265" },
     };
-    return block(
+    const b = block(
       kind,
       unique(blockNames[kind], area.value.blocks),
       p.x,
@@ -586,6 +597,24 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
       band.value,
       defaults[kind],
     );
+    if (sizing) {
+      if (kind === "rows") {
+        b.rows = sizing.rows?.rows ?? b.rows;
+        b.cols = sizing.rows?.cols ?? b.cols;
+        if (
+          ![b.rows, b.cols].every((n) => Number.isSafeInteger(n) && n > 0) ||
+          b.rows * b.cols > MAX_PARAMETRIC_SEATS ||
+          capacity(b) > MAX_PARAMETRIC_SEATS
+        )
+          throw new VenueError("INVALID_ARGUMENT", "默认行列数无效");
+      } else {
+        b.w = sizing[kind]?.w ?? b.w;
+        b.h = sizing[kind]?.h ?? b.h;
+        if (![b.w, b.h].every((n) => Number.isFinite(n) && n > 0))
+          throw new VenueError("INVALID_ARGUMENT", "默认尺寸无效");
+      }
+    }
+    return b;
   }
   function safePlacement(blocks: Block[], upper: Block[][] = []) {
     if (!avoid.value) return true;
@@ -601,7 +630,16 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     }
     return true;
   }
-  function add(b: Block) {
+  function add(input: Block) {
+    const b = clone(input);
+    // Host input may contain duplicate IDs or excessive slots. Validate before
+    // avoid expands seats and before selection/tool listeners see the change.
+    checkPlanInputs({
+      ...plan.value,
+      areas: plan.value.areas.map((a, i) =>
+        i === index.value ? { ...a, blocks: [...a.blocks, b] } : a,
+      ),
+    });
     if (b.kind === "rows" && !b.boundaryId && !safePlacement([b]))
       return notify("周围空间不足，请更换位置");
     edit(() => {
@@ -617,7 +655,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     if (b?.kind !== "rows") {
       return;
     }
-    if (capacity({ ...b, layout: l }) > 15000)
+    if (capacity({ ...b, layout: l }) > MAX_PARAMETRIC_SEATS)
       return notify("超过 15,000 座，请减小排数");
     edit(() => {
       if (l !== "ellipse") delete b.ellipse;
@@ -678,7 +716,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     area,
     shapes,
     tool,
-    ids,
+    ids: computed(() => ids.value),
     band,
     preview,
     toggleSeats: !!options.toggleSeats,
@@ -703,8 +741,8 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     activeBand,
     stats,
     dirty,
-    past,
-    future,
+    past: computed(() => Object.freeze(past.value.slice())),
+    future: computed(() => Object.freeze(future.value.slice())),
     snapshot,
     commit,
     edit: editHost,

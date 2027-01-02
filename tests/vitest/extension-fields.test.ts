@@ -1,3 +1,4 @@
+import { createExtensions } from "../../packages/venue-engine/src/scene";
 import { describe, expect, it } from "vitest";
 import {
   isValidExtensionFields,
@@ -90,6 +91,35 @@ describe("structured extension.fields validation", () => {
       ],
     };
     expect(validateVenueDocument(doc)).toBeUndefined();
+    const fields = doc.entities[0].extension!.fields;
+    let mode = "mutation";
+    const extensions = createExtensions([
+      {
+        key: "expo",
+        tools: [
+          {
+            type: "booth",
+            version: 1,
+            describe(data) {
+              if (mode === "mutation") (data.tags as string[]).push("changed");
+              return {
+                height: mode === "invalid" ? -1 : 1,
+                name: "B",
+                color: "#123456",
+              };
+            },
+          },
+        ],
+      },
+    ]);
+    expect(extensions.validate(doc)).toHaveLength(1);
+    expect(fields.tags).toEqual(["power", "water"]);
+    expect(Object.isFrozen(fields.tags)).toBe(false);
+    mode = "invalid";
+    expect(extensions.validate(doc)).toHaveLength(1);
+    mode = "valid";
+    expect(extensions.validate(doc)).toEqual([]);
+    extensions.dispose();
 
     const draft = polygonDraft(
       {
@@ -164,4 +194,27 @@ describe("structured extension.fields validation", () => {
       fields.nested.count = 2;
     }).toThrow(TypeError);
   });
+});
+
+it("rejects reentrant draft writes and permits retry after a failed description", () => {
+  let retry = false;
+  const draft = polygonDraft(
+    {
+      type: "booth",
+      version: 1,
+      describe() {
+        if (!retry) draft.undo();
+        return { height: 1, color: "#123456", name: "B" };
+      },
+    },
+    () => {},
+  );
+  draft.add(0, 0);
+  draft.add(3, 0);
+  draft.add(3, 3);
+  expect(() => draft.finish("b", "f", 0)).toThrow(
+    expect.objectContaining({ code: "CONFLICT" }),
+  );
+  retry = true;
+  expect(draft.finish("b", "f", 0).outline).toHaveLength(3);
 });

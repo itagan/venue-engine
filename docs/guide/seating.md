@@ -167,3 +167,9 @@ const diag = await solveWithDiagnostics(request, undefined, registry.solve);
 - [查座、搜索与空间定位指南](./lookup)
 - [会议会场及智能排座完整接入案例](./meeting-case)
 - [逐入口 API 声明：@itagan/venue-seating](/reference/presets)
+
+## 自定义求解器的读写边界（0.50 开发中）
+
+注册表保留 `builtin:default`。使用非空唯一 ID、有限优先级以及可调用的 supports 和 solve。注册时记录方法及接收者，保留类实例内部状态。若要更换方法或优先级，需先注销再注册。select 返回冻结的描述对象，通过其 solve 也会校验结果。
+
+supports 每次获得独立请求副本。自定义求解器可以在工作副本上排序或修改候选项。注册表和 solveWithDiagnostics 使用独立保存的请求核对返回值，检查修订、候选关系、锁定、分配完整性、代价和规则。返回的预览与插件对象分离。请求和返回数据须能被 structuredClone 复制。大量候选项或多级后端会增加复制成本，宜使用 candidateBlocks。结果通过校验只能证明符合所给约束，不能证明自定义求解器给出了全局最优解。实际采纳时仍须由宿主确认当前权限和修订。

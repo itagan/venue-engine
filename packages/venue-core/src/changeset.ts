@@ -5,6 +5,12 @@ import {
   type Plan,
 } from "@itagan/venue-model";
 
+function byId<T extends { id: string }>(items: readonly T[]) {
+  const result = new Map<string, T>();
+  for (const item of items) result.set(item.id, item);
+  return result;
+}
+
 export type EditorChangeKind =
   "pose" | "style" | "geometry" | "structure" | "area" | "meta" | "reset";
 
@@ -44,9 +50,7 @@ export function refreshGeometryInputs(
   after: Plan,
   previewInputs?: WeakSet<object>,
 ) {
-  const previous = new Map(
-    before.areas.flatMap((a) => a.blocks.map((b) => [b.id, b] as const)),
-  );
+  const previous = byId(before.areas.flatMap((a) => a.blocks));
   for (const area of after.areas) {
     for (const block of area.blocks) {
       const old = previous.get(block.id);
@@ -164,8 +168,8 @@ export function diffPlanChanges(
   let structureChanged = false;
   if (!deepEqual(before.bands, after.bands)) domains.add("style");
 
-  const beforeAreas = new Map(before.areas.map((a) => [a.id, a]));
-  const afterAreas = new Map(after.areas.map((a) => [a.id, a]));
+  const beforeAreas = byId(before.areas);
+  const afterAreas = byId(after.areas);
 
   for (let i = 0; i < after.areas.length; i++) {
     const nextArea = after.areas[i];
@@ -185,8 +189,8 @@ export function diffPlanChanges(
       areaIds.add(nextArea.id);
     }
 
-    const prevBlocks = new Map(prevArea.blocks.map((b) => [b.id, b]));
-    const nextBlocks = new Map(nextArea.blocks.map((b) => [b.id, b]));
+    const prevBlocks = byId(prevArea.blocks);
+    const nextBlocks = byId(nextArea.blocks);
 
     if (prevArea.blocks.length !== nextArea.blocks.length) {
       structureChanged = true;
@@ -268,11 +272,11 @@ export function reconcilePlanBlocks(
   current: Readonly<Plan>,
   restored: Plan,
 ): Plan {
-  const currentAreas = new Map(current.areas.map((a) => [a.id, a]));
+  const currentAreas = byId(current.areas);
   for (const area of restored.areas) {
     const prevArea = currentAreas.get(area.id);
     if (!prevArea) continue;
-    const prevBlocks = new Map(prevArea.blocks.map((b) => [b.id, b]));
+    const prevBlocks = byId(prevArea.blocks);
     for (let i = 0; i < area.blocks.length; i++) {
       const nextBlock = area.blocks[i];
       const prevBlock = prevBlocks.get(nextBlock.id);

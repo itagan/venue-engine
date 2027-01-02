@@ -471,3 +471,59 @@ it("cancels invalid XZ gestures", () => {
     expect(ed.plan.value.features).toEqual([zone()]);
   }
 });
+
+it("does not lend live feature vertices or retain pointer inputs", () => {
+  const p = plan();
+  const outline = [
+    { x: -2, y: 0, z: -1 },
+    { x: 2, y: 0, z: -1 },
+    { x: 2, y: 0, z: 1 },
+    { x: -2, y: 0, z: 1 },
+  ];
+  p.features = [{ ...zone(), outline }];
+  const ed = createEditor(p);
+  const vertex = createFeatureTool(ed, { mode: "vertex", id: "z" });
+  const handles = vertex.handles()!;
+  handles[0].x = 30;
+  expect(ed.exportPlan()).toEqual(p);
+  const tool = createFeatureTool(ed, { mode: "move", id: "z" });
+  const point = { x: 1, z: 1 };
+  tool.start(point);
+  point.x = 5;
+  tool.end(point);
+  expect(ed.plan.value.features![0].position.x).toBe(4);
+  ed.undo();
+  expect(ed.exportPlan()).toEqual(p);
+});
+
+it("snapshots handle settings and supports physical or screen radii and minimum resize", () => {
+  const ed = createEditor(plan());
+  ed.setFeature("z", zone());
+  const settings = { mode: "resize" as const, id: "z", minSizeMeters: 1 };
+  const tool = createFeatureTool(ed, settings);
+  settings.minSizeMeters = 5;
+  tool.start({ x: 2, z: 1 });
+  tool.end({ x: -3, z: -2 });
+  expect(ed.plan.value.features![0]).toMatchObject({ width: 1, depth: 1 });
+  ed.setFeature("z", { ...zone(), ...featurePolygon(path)! });
+  for (const [pixels, meters, hit] of [
+    [1, undefined, false],
+    [5, undefined, true],
+    [5, 0, false],
+  ] as const) {
+    const v = createFeatureTool(ed, {
+      mode: "vertex",
+      id: "z",
+      radiusPixels: pixels,
+      radiusMeters: meters,
+    });
+    const before = ed.editBase;
+    v.start({ x: 0.2, z: 0, metersPerPixel: 0.1 });
+    v.end({ x: -1, z: 0 });
+    expect(before !== ed.editBase).toBe(hit);
+    if (hit) ed.undo();
+  }
+  expect(() =>
+    createFeatureTool(ed, { mode: "resize", id: "z", minSizeMeters: 0 }),
+  ).toThrow();
+});

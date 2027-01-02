@@ -46,6 +46,7 @@ export function createScene(
     cacheBudget?: CacheBudget;
     /** Optional device pixel ratio cap (1–4). Defaults to 2. */
     maxResolution?: number;
+    snapping?: import("@itagan/venue-core").InteractionPort["snapping"];
     theme?: ViewerTheme;
     labels?: ViewerLabels;
     formatText?: import("./text").TextFormatter;
@@ -133,6 +134,7 @@ export function createScene(
   let draftNode: Container | undefined;
 
   const input = createInteraction(ed, {
+    snapping: options?.snapping,
     worldAt: position,
     screenAt: (x, y) => view.toScreen(x, y),
     origin: () => ({ x: view.x, y: view.y }),
@@ -171,6 +173,7 @@ export function createScene(
     guides,
   } = input;
   const toolsPort = createEditorTools({
+    onError: options?.onError,
     native: () => ed.tool.value,
     redraw,
     project(e) {

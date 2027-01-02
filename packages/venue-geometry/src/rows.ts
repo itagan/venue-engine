@@ -1,3 +1,5 @@
+/** Interactive generation limit per block. Imported document slot limits are separate. */
+export const MAX_PARAMETRIC_SEATS = 15_000;
 /** Shared unit-independent row primitives. The caller supplies one consistent length unit. */
 export function rowX(
   c: number,
@@ -71,4 +73,18 @@ export function seatNumber(
     default:
       return b.first + i + (b.rowOffsets?.[r] ?? 0);
   }
+}
+
+// Use whole-unit drag increments. An imported extent outside the interactive
+// range can move toward that range without jumping or growing further away.
+export function resizeExtent(
+  start: number,
+  delta: number,
+  min: number,
+  max: number,
+) {
+  return Math.max(
+    Math.min(start, min),
+    Math.min(Math.max(start, max), start + Math.round(delta)),
+  );
 }

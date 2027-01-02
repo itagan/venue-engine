@@ -6,6 +6,29 @@
 
 先保留原始场馆图、锁文件、版本号和已引用席位清单。切换 SDK 版本前，请在隔离数据上完整验证“读取 → 投影 → 编辑 → 校验 → 保存 → 查座”。
 
+## 0.50 开发中
+
+升级前检查单席覆盖数据。可选的 `note`、`rowLabel`、`band` 应为字符串，无值时省略字段。将数字排号显式转为字符串。布尔标记使用真正的布尔值，坐标及拟合角使用有限数值。命令、补丁与结构校验共用这些规则，历史脏数据可能导致写入失败。
+
+若宿主依赖首次拖动自动纠正导入尺寸，请在导入环节显式规范化。手柄现在保留原始尺寸的小数部分，详见[编辑交互](./editing.md)。
+
+- [命令锁定与历史状态](./commands)覆盖整件替换、删除、恢复和嵌套分组。Three 编辑器返回的接口声明为只读，仍可通过其方法更新。
+- [编辑吸附](./editing)和参考区手柄阈值支持按实例配置。空间检测的 toSpatialVolumes、checkEntitySightlines 可传 label(entity) 定制标签，空字符串保留，undefined 回退到实体名和内置文案。footprint 返回独立轮廓，修改结果不会再写回实体。
+- createViewer、validateVenueDocument、createAssemblyIndex 和空间检测可读取深只读数据。Viewer、注册表、Three 和场景扩展的检查、标签及过滤回调请按只读声明接收数据。参数化自定义生成器与 createSeatId 使用冻结副本，传入普通可克隆数据并自行解包代理。
+- [自定义求解器](./seating)注册描述为冻结副本，自定义诊断会拒绝非法预览。不要依赖原始注册对象身份。
+
+- visibleEntities 和 getSeatPitchStats 可直接接收 projection.view 或 session.view.document。visibleEntities 返回新的列表，列表内的实体仍来自原文档，传入 view 时按深只读使用。
+- 创建编辑器时复制 blockDefaults 尺寸。VenueEditor.toolDescriptors 每次读取返回副本。需要调整工具元数据时，在创建时传 tools.overrides。不要依赖描述对象的引用相等性。
+- 对象工具 describe 接收深冻结的字段副本。导入校验也会检查颜色、名称和高度，历史插件需确保返回六位十六进制色值、字符串名称和非负有限高度。详见[插件指南](./scene.md)。
+- ids.value、chosen.value 只供读取。请使用 select(ids) 一次替换选区。需要可变副本时使用 Array.from 或 new Set。参考区工具 handles() 返回独立顶点，拖动起点按调用时坐标保存。
+- patchSeats 复制 offset、fit 和 tags，独立调用会执行校验并记录历史。在 edit、preview 或已发起的 snapshot / commit 中仍加入原操作。单次批量修改优先使用同步 edit，避免遗留未提交的 snapshot。
+- 编辑器 add、select 复制输入。添加后按 id 重新读取编辑器中的块，后续修改使用 execute 或同步 edit。past.value、future.value 变为冻结的只读数组，读取 length 判断可撤销性，使用 undo、redo 操作。不要改写内部历史。
+- session.view.document、createPlanProjection 和 createEditorProjection 的 view 提供深只读文档。旧 snapshot、document 保留兼容，运行时同样冻结。querySeats 借用席位，传 view 可获得只读席位。getSeat 返回值及 predicate 入参的 position 只读。策略回调内嵌套 preview、commit、undo、redo 抛出 CONFLICT。
+
+- VenueEditor 在 ready 成功后订阅构造时传入的 entityRegistry，注册、替换、注销会令外观缓存失效，destroy 取消订阅。此处仅覆盖原有 drawEntity 路径。createScene 直接使用 renderHooks 时，宿主仍负责动态变更后的刷新。
+- 2D 绘制钩子的实体、座位、孔洞与轮廓按深只读借用声明。不要保留或修改嵌套引用，Graphics 和 Canvas 绘图上下文仍可用。此约束由 TypeScript 检查，JavaScript 回调不会收到额外的深拷贝。
+- Plan 画布通过 detailLabelMinScale 控制详情。VenueEditor 旧类型容许 seatLabelPitch，但渲染路径没有消费它。需要按座距显示座号时用 Viewer。
+
 ## 0.48 → 0.49.0
 
 [将使用的 npm 包同步升级到 0.49.0](./getting-started)。保留旧锁文件即可回退。无需迁移合法场馆图。RC.4 用户无需调整 API。排号过滤与格式化回调仍接收原始座位，请在更换场馆数据时重建 Viewer。

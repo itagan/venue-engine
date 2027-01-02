@@ -94,11 +94,16 @@ assert.equal(editor.pick(movedRay).seatId, "seata");
 assert.equal(editor.snapshot.geometryRevision, 2);
 editor.cancel();
 assert.equal(editor.pick(ray).seatId, "seata");
+assert.equal(editor.hasUndo, false);
 editor.commit(command);
+assert.equal(editor.view, editor.snapshot);
+assert.equal(editor.hasUndo, true);
 assert.throws(() => editor.commit(command));
 assert.equal(editor.undo(3).geometryRevision, 4);
 assert.equal(editor.pick(ray).seatId, "seata");
+assert.equal(editor.hasRedo, true);
 editor.redo(4);
+assert.equal(editor.hasRedo, false);
 assert.equal(editor.pick(movedRay).seatId, "seata");
 editor.dispose();
 const locked = createThreeEditor(sceneSnapshot(doc, 2), {

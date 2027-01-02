@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { block, geometry } from "@itagan/venue-placement";
+import { block, geometry, reshapeFan } from "@itagan/venue-placement";
 import {
   applyDraftShape,
   applyResize,
@@ -170,4 +170,60 @@ describe("editor-drag helpers", () => {
     // Keep geometry() imported and exercised on resulting block.
     expect(geometry(b).w).toBeGreaterThan(0);
   });
+});
+
+it("resize preserves imported dimensions and fractional sizes at the drag origin", () => {
+  for (const b of [
+    block("stage", "small", 20, 40, "b", { w: 12.5, h: 6500 }),
+    block("table", "big", 20, 40, "b", { w: 620, tableShape: "circle" }),
+    block("rows", "wide", 20, 40, "b", { rows: 2, cols: 200 }),
+    block("rows", "tall", 20, 40, "b", { rows: 120, cols: 5 }),
+  ]) {
+    const original = structuredClone(b);
+    const d: ResizeGesture = {
+      ...baseGesture(),
+      mode: "resize",
+      corner: { x: 1, y: 1 },
+      poses: [capturePose(b)],
+    };
+    applyResize(d, 0, 0);
+    expect(b).toEqual(original);
+    applyResize(d, 4, 0);
+    if (b.kind === "stage")
+      expect(b).toMatchObject({ w: 16.5, x: 22, h: 6500, y: 40 });
+    if (b.kind === "table") expect(b.w).toBe(620);
+    applyResize(d, 0, 0);
+    expect(b).toEqual(original);
+  }
+});
+it("keeps the original 15000-seat cap when a custom block exceeds one axis limit", () => {
+  const b = block("rows", "wide", 0, 0, "b", {
+    rows: 75,
+    cols: 200,
+    step: 20,
+    gap: 20,
+  });
+  const d: ResizeGesture = {
+    ...baseGesture(),
+    mode: "resize",
+    corner: { x: 1, y: 1 },
+    poses: [capturePose(b)],
+  };
+  expect(applyResize(d, 0, 20).stop).toBe(true);
+  expect(b).toMatchObject({ rows: 75, cols: 200 });
+  applyResize(d, -20, 0);
+  expect(b.cols).toBe(199);
+});
+
+it("preserves imported fan extents when a grip has not moved", () => {
+  const point = { x: 0, y: 0 };
+  for (const grip of ["outer", "inner"] as const) {
+    const b = block("rows", "large fan", 0, 0, "b", {
+      layout: "fan",
+      fanAngle: 90,
+      rows: grip === "outer" ? 115 : 5,
+      cols: grip === "inner" ? 168 : 6,
+    });
+    expect(reshapeFan(b, grip, point, point, false)).toEqual(b);
+  }
 });

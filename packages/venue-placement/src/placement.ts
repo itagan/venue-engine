@@ -48,7 +48,10 @@ function footprint(b: Block) {
   };
 }
 // Index physical seats once per gesture. Text and pricing boundaries do not block placement.
-export function obstacles(shapes: Shape[], ignore = new Set<string>()) {
+export function obstacles(
+  shapes: Shape[],
+  ignore: ReadonlySet<string> = new Set<string>(),
+) {
   const cells = new Map<string, PointXY[]>(),
     fixtures: ReturnType<typeof footprint>[] = [];
   for (const { b, list } of shapes) {
