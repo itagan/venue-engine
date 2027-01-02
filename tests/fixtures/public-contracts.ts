@@ -214,11 +214,7 @@ new VenueEditor({
 });
 createSceneViewer(doc, { renderHooks: seatHooks });
 
-import {
-  getSeatPitchStats,
-  querySeats,
-  createViewer,
-} from "@itagan/venue-engine";
+import { querySeats, createViewer } from "@itagan/venue-engine";
 import {
   visibleEntities,
   createSceneSession,
