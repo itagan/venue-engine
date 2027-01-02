@@ -6,8 +6,10 @@
 
 先保留原始场馆图、锁文件、版本号和已引用席位清单。切换 SDK 版本前，请在隔离数据上完整验证“读取 → 投影 → 编辑 → 校验 → 保存 → 查座”。
 
-## 0.50.1 开发中
+## 0.51.0 开发中
 
+- 本轮包含此前未发布的 0.50.1 修复。旧图缺省解锁。已有自定义 locked 字段须核对布尔含义，旧 SDK 无法保证几何锁生效。穷举编辑命令的代码需处理 lock，手写编辑器替身需补齐新增方法。全选快捷键可改用 [editor.selectAll()](./editing)。
+- 短 ASCII 座号的字形测量可能略有变化，建议用实际字体复查高倍率与截断。中文座号和混合排号路径保持原状。
 - [三维挂载](./three)新增 labels 和 switchFloor。只需要区域名时用 `mount.labels(40, "feature")`，标记仍走 projectMarkers。旧自定义适配器可按需实现这两种能力。手写 ThreeVenueMount 模拟对象需要补齐方法。懒加载初始楼层现在也过滤文字和标记。
 - [边界样式](./editing)新增 strokeColor 和 strokeAlpha，已有 color、fillAlpha、strokeWidth 配置保持原效果。无需迁移已保存的场馆图。
 - fitFanArc 仍原地写入第二个参数。非法座距（含非有限值）现在在写入前抛出 INVALID_ARGUMENT。请在捕获错误后放弃本次编辑。

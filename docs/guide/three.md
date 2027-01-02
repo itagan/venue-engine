@@ -151,7 +151,7 @@ venue3d.patchMarkers([["mine", null]])
 
 `alpha: 0` 的席位不输出颜色或深度，几何拾取仍然有效。业务是否允许选择由宿主判断。透明度按实例绘制，同批次不按席位深度重新排序。评估时分别测量同步调用、首次淡化、连续更新和清除后重启，记录 `getRendererInfo().software`。到 `onRender` 的耗时包含调度，实际 GPU 完成时间需要设备侧测量。
 
-## 挂载后查询标签与切层（0.50.1 开发中）
+## 挂载后查询标签与切层（0.51.0 开发中）
 
 ```ts
 const mount = mountThreeVenue(host, doc, {

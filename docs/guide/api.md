@@ -39,6 +39,7 @@
 | viewer.getSeat | public | query，冻结席位 | 当前文档快照，XZ 米 |
 | session.view、投影 view | public | query，冻结只读视图 | 每次重新读取取得当前版本，旧对象仍可读 |
 | projectFloorOverview | experimental | query，独立组件与轮廓 | 单次计算，XZ 米，详见[楼层投影](./scene) |
+| editor.selectAll、editor.execute([{ op: "lock", blockId, value }]) | public | command，选择按工具过滤，几何锁写入 Plan | 同步，读取 shape.geometryLocked 判断关联锁 |
 | editor.execute、edit、undo、redo | public | command，编辑器拥有源图和历史 | 同步，Plan 绘图单位，角度为度 |
 | session.preview、commit | public | query 与 command，按文档和修订检查 | 预览不写历史，提交使用绝对米制位姿 |
 | fitFanArc | public，草稿写入 | 只读 base，原地写 next.cols 和 next.gap，不提交历史 | 角度为度，座距为绘图单位，[使用示例](./editing) |
@@ -89,7 +90,7 @@ const shape = { polygon: ring(0.5), holes: [ring(0.15)] }
 
 ### 放大排号与座号
 
-短自动排号、单座排号和非纯数字座号使用 4 倍采样。长文本保留原采样，纯数字继续使用共享字形图集。紧凑模式下带排号的行纹理在目标密度为 3 倍时尝试升至 4 倍，受 `lod.rasterMaxScale`、单纹理尺寸和 `cacheBudget.rowBytes` 限制。画布分辨率与排号显隐配置保持不变。
+短自动排号、单座排号和未命中字形图集的短座号使用 4 倍采样。纯数字及最多 12 个 ASCII 字母、数字或连字符组成的座号复用图集。长文本保留原采样，纯数字继续使用共享字形图集。紧凑模式下带排号的行纹理在目标密度为 3 倍时尝试升至 4 倍，受 `lod.rasterMaxScale`、单纹理尺寸和 `cacheBudget.rowBytes` 限制。画布分辨率与排号显隐配置保持不变。
 
 ### 三维席位颜色与透明度
 
