@@ -2,6 +2,16 @@
 
 所有历史迭代详情与原始性能采样 JSON 均保留在仓库 `reviews/` 目录中。完整的逐项变更见仓库根目录 `CHANGELOG.md`。
 
+## [0.50.0]
+
+三个包同步升级。保留 14 个公开入口与零通配导出、现有体积与性能预算。合法场馆图无需转换。
+
+- `@itagan/venue-three` 新增按楼层渲染 `doc.features` 闭合多边形与矩形参考区（支持 `fillAlpha: 0`、透明填充、虚线、描边色/宽、`showLabel` 屏幕投影，不拦截拾取并在 `dispose()` 时释放全部几何与材质）。
+- `@itagan/venue-seating` 改为 Vite 单文件 ESM 打包（gzip `20,438 → 11,573 B`，声明文件不变）。`/geometry`、`/layout`、`/interaction` 全面消除 `export *` 通配导出。
+- 活跃事务（`beginTransaction`）期间调用 `editor.add()` 或 `editor.switchArea()` 抛出 `CONFLICT`，避免绕过事务回滚。
+- 宽扇区（`cols > 150`）在 `fitFanArc` / `reshapeFan` 调角拟合时不再截断到 150 列，保留过道、禁用槽与稳定 `seatId`。
+- 深化只读 `view`、受控命令/事务、组件锁/分组锁、`projectFloorOverview`、配置选项及生命周期回归测试。
+
 ## [0.49.0]
 
 三个包同步升级。保留 14 个公开入口、现有依赖范围和体积上限。合法场馆图无需转换。

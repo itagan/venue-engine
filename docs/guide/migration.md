@@ -6,7 +6,9 @@
 
 先保留原始场馆图、锁文件、版本号和已引用席位清单。切换 SDK 版本前，请在隔离数据上完整验证“读取 → 投影 → 编辑 → 校验 → 保存 → 查座”。
 
-## 0.50 开发中
+## 0.49.0 → 0.50.0
+
+[将使用的 npm 包同步升级到 0.50.0](./getting-started)。保留旧锁文件即可回退。无需迁移合法场馆图。
 
 - `@itagan/venue-three` 现按楼层渲染 `doc.features` 闭合多边形与矩形参考区（支持 `fillAlpha: 0`、`dashed`、`stroke`/`strokeWidth` 与 `showLabel`，不拦截拾取并在 `dispose()` 时释放全部几何与材质）。注意部分 WebGL 驱动会将 `LineBasicMaterial`/`LineDashedMaterial` 的线宽钳制为 1 px。
 - 活跃事务（`beginTransaction`）期间调用 `editor.add()` 或 `editor.switchArea()` 将抛出 `CONFLICT`，避免绕过事务回滚。
