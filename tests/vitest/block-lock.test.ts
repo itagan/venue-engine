@@ -1,6 +1,18 @@
 import { expect, it, vi } from "vitest";
 import { block, type Plan } from "@itagan/venue-model";
-import { createEditor, createInteraction } from "../../packages/venue-core/src";
+import {
+  createEditor,
+  createInteraction,
+  fanControls,
+  joinWithAisle,
+  mergeCurved,
+  mergeGrids,
+  splitGrid,
+  splitRows,
+} from "../../packages/venue-core/src";
+import { world } from "@itagan/venue-geometry";
+import { applyBend } from "../../packages/venue-interaction/src/editor-drag";
+import { hitTest } from "../../packages/venue-interaction/src/editor-hit";
 
 function fixture() {
   const blocks = [
@@ -251,4 +263,241 @@ it("keeps seat selection and annotations but rejects deleting or dragging a lock
   ed.patchSeats({ note: "reserved" });
   expect(current()[0].overrides[s.key].note).toBe("reserved");
   expect(() => ed.patchSeats({ removed: true })).toThrow();
+});
+
+it("throws ENTITY_LOCKED when shrinking a locked boundary instead of letting synchronizeFills swallow it", () => {
+  const { ed, plan, a, b, lock, current } = fixture();
+  const [grid, zone] = plan.areas[0].blocks;
+  zone.kind = "boundary";
+  zone.x = 0;
+  zone.w = 200;
+  zone.h = 100;
+  grid.boundaryId = b;
+  ed.open(plan);
+  lock(b);
+  const before = ed.exportPlan();
+  expect(() =>
+    ed.edit(() => {
+      current()[1].w = 5;
+      current()[1].h = 5;
+    }),
+  ).toThrow(expect.objectContaining({ code: "ENTITY_LOCKED" }));
+  expect(ed.exportPlan()).toEqual(before);
+  expect(ed.geometryRevision).toBe(1);
+  // Also protect against adding/re-linking another block onto a locked boundary.
+  const extra = block("rows", "Extra", 0, 0, "b", { rows: 1, cols: 2 });
+  extra.boundaryId = b;
+  expect(() => ed.add(extra)).toThrow(
+    expect.objectContaining({ code: "ENTITY_LOCKED" }),
+  );
+  expect(ed.exportPlan()).toEqual(before);
+  const loose = block("rows", "Loose", 300, 0, "b", { rows: 1, cols: 2 });
+  ed.add(loose);
+  const beforeRelink = ed.exportPlan();
+  expect(() =>
+    ed.edit(() => {
+      const target = current().find((x) => x.id === loose.id)!;
+      target.boundaryId = b;
+    }),
+  ).toThrow(expect.objectContaining({ code: "ENTITY_LOCKED" }));
+  expect(ed.exportPlan()).toEqual(beforeRelink);
+  expect(a).toBeTruthy();
+});
+
+it("skips locked blocks during moveArea and notifies when skipping locked seats on remove", () => {
+  const { ed, notify, plan, a, b, lock, current } = fixture();
+  plan.areas.push({ id: "f2", name: "F2", elevation: 4, blocks: [] });
+  ed.open(plan);
+  lock(a);
+  // Mixed selection moves only unlocked blocks.
+  ed.select([a, b]);
+  ed.moveArea("f2");
+  expect(notify).toHaveBeenCalledWith("已跳过锁定对象");
+  expect(ed.plan.value.areas[0].blocks.map((x) => x.id)).toContain(a);
+  expect(ed.plan.value.areas[1].blocks.map((x) => x.id)).toEqual([b]);
+  // All-locked selection stays on original floor without throwing.
+  ed.switchArea(0);
+  const rev = ed.geometryRevision;
+  notify.mockClear();
+  ed.select([a]);
+  ed.moveArea("f2");
+  expect(notify).toHaveBeenCalledWith("已跳过锁定对象");
+  expect(ed.plan.value.areas[0].blocks.map((x) => x.id)).toContain(a);
+  expect(ed.geometryRevision).toBe(rev);
+  // Seat-mode remove notifies when locked block seats are skipped.
+  notify.mockClear();
+  ed.choose("seat");
+  const lockedSeat = ed.shapes.value.find((o) => o.b.id === a)!.list[0];
+  ed.select([lockedSeat.id]);
+  ed.remove();
+  expect(notify).toHaveBeenCalledWith("已跳过锁定对象");
+  expect(current().find((x) => x.id === a)!.overrides).toEqual({});
+});
+
+it("checks overlap against locked fan neighbors in mixed selections and blocks ring grips", () => {
+  const { ed, lock } = fixture();
+  ed.createFanSection({ rows: 2, firstRowSeats: 4, angle: 40, x: 0, y: 0 });
+  const fanAId = ed.ids.value[0];
+  ed.appendFan(1, 0);
+  const fanBId = ed.ids.value[0];
+  lock(fanAId);
+  ed.select([fanAId, fanBId]);
+  const [fanA, fanB] = ed.area.value.blocks.filter(
+    (x) => x.id === fanAId || x.id === fanBId,
+  );
+  // Ensure editor-hit does not expose ring-level fan grip when a ring member is locked.
+  const hit = hitTest(
+    { x: fanB.x, y: fanB.y - 20 },
+    {
+      shapes: ed.shapes.value,
+      chosen: ed.chosen.value,
+      selected: ed.selected.value,
+      ringSelection: ed.ringSelection.value,
+      tool: "select",
+      scale: 1,
+      seatAt: () => undefined,
+    },
+  );
+  expect(hit?.grip).toBeUndefined();
+  // Calling applyBend with only unlocked fanB in poses must still collide against locked fanA in chosen.
+  const gripFrom = world(fanB, fanControls(fanB, 1).right);
+  const res = applyBend(
+    {
+      mode: "bend",
+      grip: "right",
+      from: gripFrom,
+      to: { x: fanA.x, y: fanA.y },
+      screen: { x: 0, y: 0 },
+      base: [],
+      id: 1,
+      poses: [
+        {
+          b: fanB,
+          x: fanB.x,
+          y: fanB.y,
+          rotation: fanB.rotation,
+          w: fanB.w,
+          h: fanB.h,
+          rows: fanB.rows,
+          cols: fanB.cols,
+          curve: fanB.curve,
+          gap: fanB.gap,
+          fanAngle: fanB.fanAngle,
+          layout: fanB.layout,
+        },
+      ],
+    },
+    { x: fanA.x, y: fanA.y },
+    fanA.x - gripFrom.x,
+    fanA.y - gripFrom.y,
+    false,
+    ed.area.value.blocks,
+    new Set([fanA.id, fanB.id]),
+  );
+  expect(res.redraw).toBe(false);
+  expect(res.tooltip).toBe("已到相邻看台边界");
+});
+
+it("rolls back active drag gestures cleanly via transaction without leaking stale overrides", () => {
+  const { ed, a, b, current } = fixture();
+  ed.choose("seat");
+  ed.seatMove.value = true;
+  const s = ed.shapes.value[0].list[0];
+  const initialOverrides = structuredClone(current()[0].overrides);
+  const input = createInteraction(ed, {
+    worldAt: (e) => ({ x: e.clientX, y: e.clientY }),
+    screenAt: (x, y) => ({ x, y }),
+    scale: () => 1,
+    origin: () => ({ x: 0, y: 0 }),
+    pan() {},
+    capture() {},
+    release() {},
+    hint() {},
+    redraw() {},
+  });
+  const e = {
+    clientX: s.x,
+    clientY: s.y,
+    pointerId: 1,
+    button: 0,
+    altKey: false,
+    shiftKey: false,
+  };
+  input.down(e);
+  input.move({ ...e, clientX: s.x, clientY: s.y + 24 });
+  expect(current()[0].overrides[s.key]?.offset?.y).toBe(24);
+  input.cancel();
+  expect(current()[0].overrides).toEqual(initialOverrides);
+  expect(ed.past.value).toHaveLength(0);
+  // Also verify move gesture rollback restores coordinates without advancing revision.
+  ed.choose("select");
+  const rev = ed.geometryRevision;
+  const stage = current().find((x) => x.id === b)!;
+  const m = {
+    clientX: stage.x,
+    clientY: stage.y,
+    pointerId: 2,
+    button: 0,
+    altKey: false,
+    shiftKey: false,
+  };
+  input.down(m);
+  input.move({ ...m, clientX: stage.x + 50, clientY: stage.y + 30 });
+  expect(current().find((x) => x.id === b)!.x).toBe(250);
+  input.cancel();
+  expect(current().find((x) => x.id === b)).toMatchObject({ x: 200, y: 0 });
+  expect(ed.geometryRevision).toBe(rev);
+  expect(ed.past.value).toHaveLength(0);
+  expect(ed.isLocked(a)).toBe(false);
+});
+
+it("rejects split and merge operations on locked blocks", () => {
+  const a = block("rows", "L", 0, 0, "b", { rows: 2, cols: 6 });
+  a.locked = true;
+  const b = block("rows", "R", a.gap * 6, 0, "b", { rows: 2, cols: 4 });
+  expect(() => splitGrid(a, 3)).toThrow(
+    expect.objectContaining({ code: "ENTITY_LOCKED" }),
+  );
+  expect(() => splitRows(a, 3)).toThrow(
+    expect.objectContaining({ code: "ENTITY_LOCKED" }),
+  );
+  expect(() => mergeGrids(a, b)).toThrow(
+    expect.objectContaining({ code: "ENTITY_LOCKED" }),
+  );
+  expect(() => joinWithAisle(a, b)).toThrow(
+    expect.objectContaining({ code: "ENTITY_LOCKED" }),
+  );
+  const arcA = block("rows", "ArcA", 0, 0, "b", {
+    rows: 2,
+    cols: 4,
+    curve: 20,
+    rowWidths: [4, 4],
+  });
+  const arcB = block("rows", "ArcB", 100, 0, "b", {
+    rows: 2,
+    cols: 4,
+    curve: 20,
+    first: 5,
+    rowWidths: [4, 4],
+  });
+  arcA.locked = true;
+  expect(() => mergeCurved(arcA, arcB)).toThrow(
+    expect.objectContaining({ code: "ENTITY_LOCKED" }),
+  );
+});
+
+it("exposes isLocked() for directly and indirectly locked blocks", () => {
+  const { ed, plan, a, b, c, lock } = fixture();
+  const [grid, zone] = plan.areas[0].blocks;
+  zone.kind = "boundary";
+  zone.x = 0;
+  grid.boundaryId = b;
+  ed.open(plan);
+  expect(ed.isLocked(a)).toBe(false);
+  expect(ed.isLocked(b)).toBe(false);
+  expect(ed.isLocked("missing")).toBe(false);
+  lock(b);
+  expect(ed.isLocked(b)).toBe(true);
+  expect(ed.isLocked(a)).toBe(true);
+  expect(ed.isLocked(c)).toBe(false);
 });

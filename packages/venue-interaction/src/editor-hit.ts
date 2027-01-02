@@ -45,7 +45,11 @@ export function hitTest(p: PointXY, ctx: HitContext): HitResult | undefined {
       if (
         ctx.tool === "select" &&
         (ctx.chosen.size === 1 ||
-          (ctx.ringSelection && ctx.selected[0] === o.b))
+          (ctx.ringSelection &&
+            ctx.selected[0] === o.b &&
+            !ctx.shapes.some(
+              (s) => ctx.chosen.has(s.b.id) && (s.geometryLocked || s.b.locked),
+            )))
       ) {
         const controls = fanControls(o.b, 1 / ctx.scale);
         const grip = (Object.keys(controls) as FanGrip[]).find(

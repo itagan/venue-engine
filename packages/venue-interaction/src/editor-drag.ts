@@ -77,7 +77,9 @@ export function applyBend(
         );
         return projected;
       });
-      const others = blocks.filter((other) => !chosen.has(other.id));
+      const movingIds = new Set(d.poses.map((p) => p.b.id));
+      const others = blocks.filter((other) => !movingIds.has(other.id));
+      void chosen;
       if (
         updates.some((candidate) =>
           others.some((other) => overlapsFan(candidate, other)),

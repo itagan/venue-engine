@@ -46,5 +46,11 @@ export function assertLocks(before: Plan, after: Plan) {
             blockId: b.id,
           });
       }
+    for (const b of next?.blocks ?? []) {
+      if (b.boundaryId && ids.has(b.boundaryId) && !ids.has(b.id))
+        throw new VenueError("ENTITY_LOCKED", "对象几何已锁定", {
+          blockId: b.boundaryId,
+        });
+    }
   }
 }

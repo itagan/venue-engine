@@ -156,6 +156,7 @@ export function createEditorHistory(deps: EditorHistoryDeps) {
     let previous: HistoryState | undefined;
     if (plan.value.areas.some((a) => a.blocks.some((b) => b.boundaryId))) {
       previous = JSON.parse(before) as HistoryState;
+      assertLocks(previous.plan, plan.value);
       try {
         synchronizeFills(plan.value, previous.plan);
       } catch (error) {

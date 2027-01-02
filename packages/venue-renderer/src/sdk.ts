@@ -191,6 +191,13 @@ export class VenueEditor {
     this.scene.cancel();
     this.core.execute([{ blockId, op: "lock", value }]);
   }
+  isBlockLocked(blockId: string): boolean {
+    return this.core.isLocked(blockId);
+  }
+  selectAll() {
+    this.scene.cancel();
+    this.core.selectAll();
+  }
   setFeature(
     id: string,
     value: Omit<import("@itagan/venue-model").VenueSpatialFeature, "id"> | null,
