@@ -1,6 +1,7 @@
 import type { VenueDocumentView } from "@itagan/venue-model";
 import { clone, type Editor, type EditorChangeSet } from "@itagan/venue-core";
 import {
+  DOCUMENT_SLOT_LIMIT,
   VenueError,
   sameValue,
   toVenueDocument,
@@ -140,7 +141,7 @@ function ownProjection(
       }
       staged.set(block.id, { ids, doc });
     }
-    if (total > 1000000)
+    if (total > DOCUMENT_SLOT_LIMIT)
       throw new VenueError("INVALID_DOCUMENT", "座位槽位超限");
     const entities: VenueDocument["entities"] = [];
     const seats: VenueDocument["seats"] = [];

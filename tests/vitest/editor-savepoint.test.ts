@@ -5,6 +5,7 @@ import { createVisualFeed } from "../../packages/venue-engine/src/session";
 import {
   block,
   readPlan,
+  identityError,
   toVenueDocument,
   type Plan,
 } from "@itagan/venue-model";
@@ -428,4 +429,62 @@ it("restores nested geometry during a preview that still has a pose change", () 
   editor.undo();
   check();
   projection.dispose();
+});
+
+it("checks generated identities, overrides, hidden slots and the whole plan across floors", () => {
+  const p = makePlan();
+  const a = p.areas[0].blocks[0];
+  delete a.seatIds;
+  a.seatNamespace = "prefix/part";
+  const b = block("table", "B", 200, 0, "b1", {
+    id: "b",
+    seatNamespace: "other",
+    cols: 1,
+  });
+  p.areas.push({ id: "f2", name: "Second", elevation: 3, blocks: [b] });
+  a.overrides["0-0"] = { removed: true };
+  const ed = createEditor(p);
+  const first = ed.editBase;
+  for (const change of [
+    { seatNamespace: a.seatNamespace },
+    { id: "prefix/part/0-0" },
+    { seatIds: { "0-0": "prefix/part/0-0" } },
+    { id: a.id },
+  ]) {
+    expect(() =>
+      ed.edit(() => Object.assign(ed.plan.value.areas[1].blocks[0], change)),
+    ).toThrow();
+    expect(ed.editBase).toBe(first);
+    expect(ed.exportPlan()).toEqual(p);
+  }
+  // A shared namespace is valid when the overlapping slots have explicit unique IDs.
+  b.seatNamespace = a.seatNamespace;
+  b.seatIds = { "0-0": "override" };
+  expect(() => createEditor(p)).not.toThrow();
+});
+
+it("keeps generated and enumerated identity checks equivalent on irregular layouts and safety limits", () => {
+  const p = makePlan();
+  const a = p.areas[0].blocks[0];
+  for (const [rows, cols, extra] of [
+    [3, 5, 2],
+    [2, 4, -4],
+    [1, 100001, 0],
+    [100001, 1, 0],
+    [3, 2, 0.5],
+  ]) {
+    Object.assign(a, { rows, cols, extra });
+    delete a.seatIds;
+    const result = identityError(p);
+    a.seatIds = {};
+    expect(identityError(p)).toBe(result);
+  }
+  p.areas[0].blocks = Array.from({ length: 11 }, (_, i) =>
+    block("rows", "Seats", 0, 0, "b1", {
+      id: String(i),
+      rows: 100,
+      cols: 1000,
+    }),
+  );
+  expect(identityError(p)).toContain("超限");
 });

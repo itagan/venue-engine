@@ -11,11 +11,33 @@ import {
 import type { Plan } from "./index";
 import type { Block } from "@itagan/venue-placement";
 
+export const DOCUMENT_SLOT_LIMIT = 1_000_000;
+const BLOCK_SLOT_LIMIT = 100_000;
+
 // All IDs are opaque and scoped to a document. Hidden slots still reserve an ID.
 export function identityError(plan: Plan) {
   return inspectIdentity(plan, false);
 }
 function inspectIdentity(plan: Plan, strict: boolean) {
+  // Generated IDs end with "/row-column". Unique namespaces make their
+  // slot ranges disjoint. A slash in an object ID or any explicit mapping
+  // requires exact enumeration (including hidden slots), just as before.
+  const namespaces = new Set<string>();
+  const generated = plan.areas.every((a) =>
+    a.blocks.every((b) => {
+      if (
+        typeof b.id !== "string" ||
+        b.id.includes("/") ||
+        b.seatIds !== undefined
+      )
+        return false;
+      if (b.kind !== "rows" && b.kind !== "table") return true;
+      const key = b.seatNamespace ?? b.id;
+      if (namespaces.has(key)) return false;
+      namespaces.add(key);
+      return true;
+    }),
+  );
   let slots = 0;
   const floors = new Set<string>();
   const used = new Set<string>();
@@ -39,7 +61,9 @@ function inspectIdentity(plan: Plan, strict: boolean) {
         return "座位命名空间无效 · " + a.name + " / " + b.id;
       if (
         b.kind === "rows" &&
-        (!Number.isSafeInteger(b.rows) || b.rows < 1 || b.rows > 100000)
+        (!Number.isSafeInteger(b.rows) ||
+          b.rows < 1 ||
+          b.rows > BLOCK_SLOT_LIMIT)
       )
         return "单块行数超限 · " + b.id;
       let blockSlots = 0;
@@ -49,8 +73,9 @@ function inspectIdentity(plan: Plan, strict: boolean) {
           return a.name + " / " + b.id + " 第 " + (r + 1) + " 排座位数无效";
         slots += count;
         blockSlots += count;
-        if (blockSlots > 100000 || slots > 1000000)
+        if (blockSlots > BLOCK_SLOT_LIMIT || slots > DOCUMENT_SLOT_LIMIT)
           return "座位槽位超限 · " + b.id;
+        if (generated) continue;
         for (let c = 0; c < count; c++) {
           if (!reserve(seatId(b, r + "-" + c)))
             return (
