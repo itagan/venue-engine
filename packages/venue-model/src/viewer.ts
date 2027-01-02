@@ -1,7 +1,13 @@
 import { invalidFeature } from "./features";
 const validId = (id: unknown) => typeof id === "string" && !!id.trim();
 import { validSeatAnnotations } from "./seat-annotations";
-import type { Position3, VenueDocument, VenueSeat } from "./scene";
+import type {
+  ReadView,
+  VenueDocumentView,
+  Position3,
+  VenueDocument,
+  VenueSeat,
+} from "./scene";
 import {
   isKnownEntityKind,
   isCustomEntityKind,
@@ -512,7 +518,7 @@ export function createIndexedViewer(
     get selection() {
       return [...selection];
     },
-    getSeat(id: string): Readonly<VenueSeat> | undefined {
+    getSeat(id: string): ReadView<VenueSeat> | undefined {
       return lookup(id);
     },
     select(ids: readonly string[]) {
@@ -580,13 +586,13 @@ export interface SeatQueryFilter {
   companion?: boolean;
   /** Skip seats belonging to entities on hidden layers when true. Defaults to false. */
   visibleOnly?: boolean;
-  predicate?: (seat: Readonly<VenueSeat>) => boolean;
+  predicate?: (seat: ReadView<VenueSeat>) => boolean;
 }
 
 function collectSeats<T>(
-  document: Readonly<VenueDocument>,
+  document: VenueDocumentView,
   filter: SeatQueryFilter,
-  project: (seat: VenueSeat) => T,
+  project: (seat: ReadView<VenueSeat>) => T,
 ): T[] {
   const entityIdSet = filter.entityIds ? new Set(filter.entityIds) : undefined;
   let entityLayers: Map<string, string | undefined> | undefined;
@@ -634,11 +640,19 @@ function collectSeats<T>(
   return out;
 }
 
-/** Query seats from a VenueDocument using pure, framework-agnostic structural filters. */
+/** New array, borrowed seats. Use a frozen document view for read-only results. */
 export function querySeats(
   document: Readonly<VenueDocument>,
   filter?: SeatQueryFilter,
-): VenueSeat[] {
+): VenueSeat[];
+export function querySeats(
+  document: VenueDocumentView,
+  filter?: SeatQueryFilter,
+): ReadView<VenueSeat>[];
+export function querySeats(
+  document: VenueDocumentView,
+  filter?: SeatQueryFilter,
+): ReadView<VenueSeat>[] {
   return filter
     ? collectSeats(document, filter, (seat) => seat)
     : document.seats.slice();
@@ -646,9 +660,9 @@ export function querySeats(
 
 /** Return matching seat IDs for a VenueDocument query filter. */
 export function querySeatIds(
-  document: Readonly<VenueDocument>,
+  document: VenueDocumentView,
   filter?: SeatQueryFilter,
 ): string[] {
-  const id = (seat: VenueSeat) => seat.id;
+  const id = (seat: ReadView<VenueSeat>) => seat.id;
   return filter ? collectSeats(document, filter, id) : document.seats.map(id);
 }

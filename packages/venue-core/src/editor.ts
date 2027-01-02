@@ -131,8 +131,8 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
   function notify(message: string) {
     options.notify?.(message);
   }
-  function select(next: string[]) {
-    ids.value = next;
+  function select(next: readonly string[]) {
+    ids.value = next.slice();
     emit("selectionChange");
   }
 
@@ -601,7 +601,8 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     }
     return true;
   }
-  function add(b: Block) {
+  function add(input: Block) {
+    const b = clone(input);
     if (b.kind === "rows" && !b.boundaryId && !safePlacement([b]))
       return notify("周围空间不足，请更换位置");
     edit(() => {
@@ -703,8 +704,8 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     activeBand,
     stats,
     dirty,
-    past,
-    future,
+    past: computed(() => Object.freeze(past.value.slice())),
+    future: computed(() => Object.freeze(future.value.slice())),
     snapshot,
     commit,
     edit: editHost,

@@ -134,3 +134,4 @@ export {
   createFeatureTool,
   type FeatureToolOptions,
 } from "./feature-tool";
+export type { VenueDocumentView } from "@itagan/venue-model";

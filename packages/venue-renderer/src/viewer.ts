@@ -1081,3 +1081,4 @@ export {
   type EntityRegistry,
   type EntitySpec,
 } from "./entity-registry";
+export type { ReadView } from "@itagan/venue-model";

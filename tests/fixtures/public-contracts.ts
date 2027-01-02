@@ -206,3 +206,23 @@ new VenueEditor({
   renderHooks: seatHooks,
 });
 createSceneViewer(doc, { renderHooks: seatHooks });
+
+import { querySeats, createViewer } from "@itagan/venue-engine";
+import { createSceneSession, sceneSnapshot } from "@itagan/venue-engine/scene";
+import { createPlanProjection } from "@itagan/venue-engine/core";
+export function readContracts(source: Plan) {
+  const projection = createPlanProjection(source);
+  const session = createSceneSession(sceneSnapshot(projection.document, 0));
+  const viewer = createViewer(projection.document);
+  // @ts-expect-error nested snapshot position
+  session.view.document.entities[0].position.x = 3;
+  // @ts-expect-error nested array
+  projection.view.entities[0].holes?.pop();
+  // @ts-expect-error frozen seat
+  viewer.getSeat("id")!.position.x = 1;
+  // @ts-expect-error read query preserves the view
+  querySeats(session.view.document)[0].position.z = 2;
+  // @ts-expect-error private history
+  createEditor(source).past.value.pop();
+  viewer.destroy();
+}

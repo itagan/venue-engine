@@ -845,3 +845,31 @@ it("rejects a foreign scope without consuming recovery or mutating the target", 
   expect(feed.push(batch("A", 5))).toBe("applied");
   expect(writes).toEqual(["full", "full", "patch"]);
 });
+
+it("isolates preview and rejects writes from policy callbacks even on failure", () => {
+  const doc = makeDoc();
+  const e = doc.entities[0];
+  const command = {
+    documentId: doc.id,
+    baseRevision: 0,
+    edits: [
+      { entityId: e.id, position: { ...e.position, x: 10 }, rotation: 0 },
+    ],
+  };
+  let nested = false;
+  const session = createSceneSession(sceneSnapshot(doc, 0), {
+    validate() {
+      if (!nested) {
+        nested = true;
+        session.commit(command);
+      }
+      return [];
+    },
+  });
+  expect(() => session.preview(command)).toThrow(
+    expect.objectContaining({ code: "CONFLICT" }),
+  );
+  expect(session.snapshot.geometryRevision).toBe(0);
+  session.commit(command);
+  expect(session.undo(1).document).toEqual(doc);
+});

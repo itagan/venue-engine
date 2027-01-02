@@ -1,3 +1,4 @@
+import type { ReadView } from "@itagan/venue-model";
 import type {
   Position3,
   VenueEntity,
@@ -12,8 +13,8 @@ import {
 import { polygonBounds } from "@itagan/venue-geometry";
 import type { VenueDocument } from "@itagan/venue-model";
 export interface SceneSnapshot {
-  document: VenueDocument;
-  geometryRevision: number;
+  readonly document: VenueDocument;
+  readonly geometryRevision: number;
   readonly change?: Readonly<{
     documentId: string;
     baseRevision: number;
@@ -573,20 +574,35 @@ export function createSceneSession(
     from.pop();
     return result;
   }
+  let busy = false;
+  function run<T>(operation: () => T): T {
+    if (busy) throw new VenueError("CONFLICT", "场景命令不可重入");
+    busy = true;
+    try {
+      return operation();
+    } finally {
+      busy = false;
+    }
+  }
   return {
+    get view(): ReadView<SceneSnapshot> {
+      return current;
+    },
     get snapshot() {
       return current;
     },
     preview(command: SceneCommand) {
-      return project(prepare(command)).next;
+      return run(() => project(prepare(command)).next);
     },
     commit(command: SceneCommand) {
-      const result = apply(prepare(command), past);
-      future.length = 0;
-      return result;
+      return run(() => {
+        const result = apply(prepare(command), past);
+        future.length = 0;
+        return result;
+      });
     },
-    undo: (revision: number) => history(revision, past, future),
-    redo: (revision: number) => history(revision, future, past),
+    undo: (revision: number) => run(() => history(revision, past, future)),
+    redo: (revision: number) => run(() => history(revision, future, past)),
   };
 }
 

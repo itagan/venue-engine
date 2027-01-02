@@ -274,3 +274,4 @@ export {
   type SpatialVolume,
   type OcclusionIssue,
 } from "./space";
+export type { ReadView, VenueDocumentView } from "@itagan/venue-model";

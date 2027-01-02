@@ -1,3 +1,4 @@
+import type { VenueDocumentView } from "@itagan/venue-model";
 import { clone, type Editor, type EditorChangeSet } from "@itagan/venue-core";
 import {
   VenueError,
@@ -73,6 +74,9 @@ function build(plan: Plan) {
 export function createPlanProjection(input: Plan) {
   const owned = ownProjection(snapshot(input), snapshot);
   return {
+    get view(): VenueDocumentView {
+      return owned.document;
+    },
     get document() {
       return owned.document;
     },
@@ -243,6 +247,9 @@ export function createEditorProjection(
 
   const unsubscribe = editor.on("change", track);
   return {
+    get view(): VenueDocumentView {
+      return this.document;
+    },
     get document(): VenueDocument {
       if (disposed) return projection.document;
 

@@ -293,12 +293,13 @@ describe("0.20 incremental document sync, entity registry, lazy 3D floors, and t
       areas: [{ id: "f1", name: "Floor 1", elevation: 0, blocks: [] }],
     };
     const ed = createEditor(plan);
-    const a = block("rows", "A", 0, 0, "0", {
+    const input = block("rows", "A", 0, 0, "0", {
       cols: 3,
       rotation: 90,
       mirrored: true,
     });
-    ed.add(a);
+    ed.add(input);
+    const a = ed.area.value.blocks[0];
     ed.choose("seat");
     ed.seatMove.value = true;
     const seat = ed.shapes.value[0].list[1];
@@ -339,6 +340,7 @@ describe("0.20 incremental document sync, entity registry, lazy 3D floors, and t
       altKey: false,
     });
     expect(Object.keys(a.overrides).length).toBeGreaterThan(0);
+    expect(input.overrides).toEqual({});
     interaction.cancel();
     expect(ed.area.value.blocks[0].overrides).toEqual({});
     expect(a.overrides).toEqual({});

@@ -9,7 +9,7 @@
 
 ## 类型导出
 
-`BatchOrder`、`BendGesture`、`Block`、`Caption`、`Cell`、`Contact`、`CreateGesture`、`EditObject`、`Editor`、`EditorChangeKind`、`EditorChangeSet`、`EditorChangeSource`、`EditorCommand`、`EditorOptions`、`EditorTransaction`、`FanGrip`、`FanSection`、`FeatureBox`、`FeatureToolOptions`、`Gesture`、`GestureBase`、`GesturePort`、`GesturePose`、`Guide`、`HitResult`、`InputPoint`、`InteractionHost`、`InteractionPort`、`InteractionTransaction`、`KeyboardInput`、`Kind`、`Layout`、`MeasureGesture`、`Motion`、`MoveGesture`、`NumberingOptions`、`ObjectChange`、`Override`、`PointerInput`、`ResizeGesture`、`ResolveToolDescriptorsOptions`、`RingOptions`、`SavePointToken`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`Seat`、`SeatMoveGesture`、`Shape`、`Size`、`SpaceItem`、`StadiumOptions`、`StateFactory`、`Tool`、`ToolDescriptor`、`ToolGroup`、`VertexGesture`
+`BatchOrder`、`BendGesture`、`Block`、`Caption`、`Cell`、`Contact`、`CreateGesture`、`EditObject`、`Editor`、`EditorChangeKind`、`EditorChangeSet`、`EditorChangeSource`、`EditorCommand`、`EditorOptions`、`EditorTransaction`、`FanGrip`、`FanSection`、`FeatureBox`、`FeatureToolOptions`、`Gesture`、`GestureBase`、`GesturePort`、`GesturePose`、`Guide`、`HitResult`、`InputPoint`、`InteractionHost`、`InteractionPort`、`InteractionTransaction`、`KeyboardInput`、`Kind`、`Layout`、`MeasureGesture`、`Motion`、`MoveGesture`、`NumberingOptions`、`ObjectChange`、`Override`、`PointerInput`、`ResizeGesture`、`ResolveToolDescriptorsOptions`、`RingOptions`、`SavePointToken`、`SceneInputEvent`、`SceneInputOptions`、`SceneInputType`、`Seat`、`SeatMoveGesture`、`Shape`、`Size`、`SpaceItem`、`StadiumOptions`、`StateFactory`、`Tool`、`ToolDescriptor`、`ToolGroup`、`VenueDocumentView`、`VertexGesture`
 
 ## 完整声明
 

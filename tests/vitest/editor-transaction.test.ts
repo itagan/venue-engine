@@ -458,3 +458,20 @@ it("defers resubscribed listeners until the next editor event", () => {
   expect(listener).toHaveBeenCalledTimes(2);
   ed.destroy();
 });
+
+it("owns inserted blocks, selection inputs and history stacks", () => {
+  const ed = createEditor(makePlan());
+  const b = ed.make("stage", { x: 1, y: 2 });
+  ed.add(b);
+  const ids = [b.id];
+  ed.select(ids);
+  ids.pop();
+  b.name = "leaked";
+  expect(ed.ids.value).toEqual([b.id]);
+  expect(ed.current.value?.name).not.toBe("leaked");
+  expect(Object.isFrozen(ed.past.value)).toBe(true);
+  ed.undo();
+  expect(Object.isFrozen(ed.future.value)).toBe(true);
+  ed.redo();
+  expect(ed.area.value.blocks.at(-1)?.name).not.toBe("leaked");
+});

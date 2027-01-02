@@ -6,6 +6,11 @@
 
 先保留原始场馆图、锁文件、版本号和已引用席位清单。切换 SDK 版本前，请在隔离数据上完整验证“读取 → 投影 → 编辑 → 校验 → 保存 → 查座”。
 
+## 0.50 开发中
+
+- 编辑器 add、select 复制输入。添加后按 id 重新读取编辑器中的块，后续修改使用 execute 或同步 edit。past.value、future.value 变为冻结的只读数组，读取 length 判断可撤销性，使用 undo、redo 操作。不要改写内部历史。
+- session.view.document、createPlanProjection 和 createEditorProjection 的 view 提供深只读文档。旧 snapshot、document 保留兼容，运行时同样冻结。querySeats 借用席位，传 view 可获得只读席位。getSeat 返回值及 predicate 入参的 position 只读。策略回调内嵌套 preview、commit、undo、redo 抛出 CONFLICT。
+
 ## 0.48 → 0.49.0
 
 [将使用的 npm 包同步升级到 0.49.0](./getting-started)。保留旧锁文件即可回退。无需迁移合法场馆图。RC.4 用户无需调整 API。排号过滤与格式化回调仍接收原始座位，请在更换场馆数据时重建 Viewer。
