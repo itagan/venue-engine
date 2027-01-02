@@ -567,16 +567,13 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
       select(next);
     });
   }
-  const blockNames: Record<Kind, string> = {
-    ...DEFAULT_BLOCK_NAMES,
-    ...(options.defaultBlockNames
-      ? Object.fromEntries(
-          Object.entries(options.defaultBlockNames)
-            .filter(([, v]) => typeof v === "string" && v.trim().length > 0)
-            .map(([k, v]) => [k, (v as string).trim()]),
-        )
-      : {}),
-  };
+  const blockNames = { ...DEFAULT_BLOCK_NAMES };
+  const sizing = options.blockDefaults && { ...options.blockDefaults };
+  for (const kind of Object.keys(blockNames) as Kind[]) {
+    const name = options.defaultBlockNames?.[kind];
+    if (typeof name === "string" && name.trim()) blockNames[kind] = name.trim();
+    if (sizing) sizing[kind] = { ...sizing[kind] };
+  }
   function make(kind: Kind, p: PointXY) {
     const defaults = {
       rows: {
@@ -600,7 +597,6 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
       band.value,
       defaults[kind],
     );
-    const sizing = options.blockDefaults;
     if (sizing) {
       if (kind === "rows") {
         b.rows = sizing.rows?.rows ?? b.rows;

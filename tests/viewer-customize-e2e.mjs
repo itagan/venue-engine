@@ -1977,11 +1977,16 @@ try {
           off();
         };
       };
-      const editor = new VenueEditor({
+      const options = {
         container: document.getElementById("host"),
         data,
         entityRegistry: registry,
-      });
+      };
+      const editor = new VenueEditor(options);
+      options.entityRegistry = createEntityRegistry();
+      const first = editor.toolDescriptors[0];
+      first.capabilities.length = 0;
+      first.id = "changed";
       await editor.ready;
       await window.__custom.waitRaf();
       registry.register("stage", {
@@ -1991,7 +1996,11 @@ try {
         },
       });
       await window.__custom.waitRaf();
-      const updated = draws > 0;
+      const updated =
+        draws > 0 &&
+        active === 1 &&
+        editor.toolDescriptors[0].id === "select" &&
+        editor.toolDescriptors[0].capabilities.length > 0;
       registry.unregister("stage");
       await window.__custom.waitRaf();
       const clean = !editor.dirty;

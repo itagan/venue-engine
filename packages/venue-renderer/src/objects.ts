@@ -284,6 +284,7 @@ export async function mountObjectEditor(
     queue.request();
   }
   const toolsPort = createEditorTools({
+    onError: options?.onError,
     native() {
       const t = options.tools?.();
       return t?.measure

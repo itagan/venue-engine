@@ -478,12 +478,14 @@ it("owns inserted blocks, selection inputs and history stacks", () => {
 
 it("limits creation defaults to sizing and keeps identity and existing data", () => {
   const plan = makePlan();
+  const rows = { rows: 2, cols: 4 };
   const ed = createEditor(plan, {
     blockDefaults: {
-      rows: { rows: 2, cols: 4 },
+      rows,
       stage: { w: 180, h: 32, ...{ id: "forged" } },
     },
   });
+  rows.cols = 40;
   expect(ed.make("rows", { x: 0, y: 0 })).toMatchObject({ rows: 2, cols: 4 });
   const stage = ed.make("stage", { x: 1, y: 2 });
   expect(stage).toMatchObject({ x: 1, y: 2, w: 180, h: 32 });

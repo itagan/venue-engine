@@ -171,6 +171,7 @@ export function createScene(
     guides,
   } = input;
   const toolsPort = createEditorTools({
+    onError: options?.onError,
     native: () => ed.tool.value,
     redraw,
     project(e) {

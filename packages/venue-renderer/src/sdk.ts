@@ -137,8 +137,9 @@ export class VenueEditor {
       defaultBlockNames: options.defaultBlockNames,
     });
     this.resolvedTools = resolveToolDescriptors(options.tools);
-    const renderHooks = options.entityRegistry
-      ? options.entityRegistry.toRenderHooks(options.renderHooks)
+    const registry = options.entityRegistry;
+    const renderHooks = registry
+      ? registry.toRenderHooks(options.renderHooks)
       : options.renderHooks;
     this.scene = createScene(this.core, {
       cacheBudget: options.cacheBudget,
@@ -159,7 +160,7 @@ export class VenueEditor {
         throw new VenueError("CONFLICT", this.scene.tooltip.value);
       // Reuse appearance invalidation so cached vectors are replaced next frame,
       // never synchronously destroyed inside a host drawing callback.
-      this.unsubscribeRegistry = options.entityRegistry?.subscribe(() =>
+      this.unsubscribeRegistry = registry?.subscribe(() =>
         this.scene.setTheme({}),
       );
     });
@@ -223,7 +224,7 @@ export class VenueEditor {
     return this.core.tool.value;
   }
   get toolDescriptors(): readonly ToolDescriptor[] {
-    return this.resolvedTools;
+    return structuredClone(this.resolvedTools);
   }
   get toolkit() {
     return this.scene.toolkit;
