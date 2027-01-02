@@ -24,6 +24,7 @@ type RowParameters = Pick<
 >;
 
 export type EditorCommand = { blockId: string } & (
+  | { op: "lock"; value: boolean }
   | { op: "pose"; value: Partial<Pick<Block, "x" | "y" | "z" | "rotation">> }
   | { op: "rows"; value: Partial<RowParameters> }
   | { op: "area"; areaId: string }
@@ -44,6 +45,12 @@ export function applyCommands(plan: Plan, commands: readonly EditorCommand[]) {
       });
     const { a, b } = item;
     switch (cmd.op) {
+      case "lock":
+        if (typeof cmd.value !== "boolean")
+          throw new VenueError("INVALID_ARGUMENT", "锁定值无效");
+        if (cmd.value) b.locked = true;
+        else delete b.locked;
+        break;
       case "area": {
         const target = areas.get(cmd.areaId);
         if (

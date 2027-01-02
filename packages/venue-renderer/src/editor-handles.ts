@@ -23,6 +23,7 @@ export function drawBlockSelection(
   const curveStroke = theme?.curveStroke ?? "#c4610b";
   const curveFill = theme?.curveFill ?? "#da6813";
   const { b } = o;
+  if (o.geometryLocked) return;
   if (o.handle) {
     const { x, y } = o.handle;
     g.moveTo(x - 16, y)

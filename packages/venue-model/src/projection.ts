@@ -408,6 +408,7 @@ function checkStructure(plan: Plan) {
       if (
         !validId(b?.id) ||
         typeof b.name !== "string" ||
+        (b.locked !== undefined && typeof b.locked !== "boolean") ||
         !["rows", "table", "standing", "stage", "text", "boundary"].includes(
           b.kind,
         )

@@ -1060,6 +1060,7 @@ try {
         green = 0,
         note = 0,
         pale = 0,
+        lockInk = 0,
         strikeInk = 0;
       for (let i = 0; i < pixels.length; i += 4) {
         if (pixels[i] > 180 && pixels[i + 1] < 90 && pixels[i + 2] < 90) red++;
@@ -1071,10 +1072,12 @@ try {
           note++;
         if (pixels[i] === 170 && pixels[i + 1] === 204 && pixels[i + 2] === 238)
           pale++;
+        if (pixels[i] === 51 && pixels[i + 1] === 65 && pixels[i + 2] === 85)
+          lockInk++;
         if (pixels[i] < 95 && pixels[i + 1] < 110 && pixels[i + 2] < 125)
           strikeInk++;
       }
-      return { red, redTint, blue, green, note, pale, strikeInk };
+      return { red, redTint, blue, green, note, pale, strikeInk, lockInk };
     }, shot.toString("base64"));
   };
   // Capture the real canvas sampling density, including the budget fallback.
@@ -1870,6 +1873,15 @@ try {
       entry: "/@fs" + resolve("packages/venue-engine/dist/editor.js"),
     },
   );
+  await page.evaluate(async () => {
+    const ed = window.testEditor;
+    const id = ed.exportPlan().areas[0].blocks[0].id;
+    ed.setBlockLocked(id, true);
+    if (!ed.exportPlan().areas[0].blocks[0].locked)
+      throw Error("wrapper did not apply lock");
+    ed.undo();
+    await window.__custom.waitRaf();
+  });
   const editorBaseline = await countInk();
   assert.ok(editorBaseline.note > 0 && editorBaseline.green > 0);
   assert.equal(editorBaseline.pale, 0);
@@ -1912,6 +1924,23 @@ try {
     "/@fs" + resolve("packages/venue-engine/dist/editor.js"),
   );
   assert.ok((await countInk()).pale > 0, "editor atlas uses disabled color");
+  const beforeLock = (await countInk()).lockInk;
+  await page.evaluate(async () => {
+    const { core, id } = window.overviewEditor;
+    core.execute([{ blockId: id, op: "lock", value: true }]);
+    await window.__custom.waitRaf();
+  });
+  assert.ok(
+    (await countInk()).lockInk > beforeLock + 12,
+    "draws a lock on the overview",
+  );
+  await page.evaluate(async () => {
+    const { core } = window.overviewEditor;
+    core.undo();
+    await window.__custom.waitRaf();
+  });
+  assert.equal((await countInk()).lockInk, beforeLock, "undo removes the lock");
+
   await page.evaluate(async () => {
     const { core, scene, id } = window.overviewEditor;
     core.select([id]);

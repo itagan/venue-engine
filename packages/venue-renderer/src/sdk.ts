@@ -186,6 +186,11 @@ export class VenueEditor {
     this.scene.cancel();
     return this.core.beginTransaction(label);
   }
+  /** Cancel a live gesture before changing the lock, as for feature edits. */
+  setBlockLocked(blockId: string, value: boolean) {
+    this.scene.cancel();
+    this.core.execute([{ blockId, op: "lock", value }]);
+  }
   setFeature(
     id: string,
     value: Omit<import("@itagan/venue-model").VenueSpatialFeature, "id"> | null,

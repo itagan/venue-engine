@@ -298,7 +298,17 @@ export function createScene(
       );
     }
     const selection = preview.value ? new Set<string>() : chosen.value;
-    for (const { b } of shapes.value) {
+    for (const { b, geometryLocked } of shapes.value) {
+      if (geometryLocked && !preview.value) {
+        const x = b.x,
+          y = b.y;
+        overlay
+          .circle(x, y - 4 * px, 4 * px)
+          .stroke({ color: "#334155", width: 2 * px })
+          .roundRect(x - 6 * px, y - 3 * px, 12 * px, 9 * px, 2 * px)
+          .fill("#334155");
+        continue;
+      }
       if (b.layout === "fan" && selection.has(b.id))
         drawFan(
           overlay,
