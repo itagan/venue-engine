@@ -8,6 +8,9 @@
 - /scene 新增按楼层、类型、图层可见性及范围投影的 projectFloorOverview。toSpatialVolumes 的轮廓、孔洞和中心与输入分离。
 - 编辑器支持 blockDefaults，二维主题支持按实体解析 boundaryStyle。默认表现不变。
 - VenueEditor 订阅挂载后的注册表变化并在销毁时注销。二维绘制钩子的嵌套数据声明为只读。
+- 选区统一经 select 更新。独立 patchSeats 支持校验和撤销。默认尺寸、座位覆盖、手柄、工具描述与扩展字段隔离外部引用。
+- visibleEntities 和 getSeatPitchStats 接受只读文档。绘制与校验共用对象外观检查，自定义工具手势抛错后释放忙碌状态。
+- 对命名空间互异且无自定义映射的常规布局，身份检查可按行计数，保留槽位上限和冲突回退检查。
 
 ## [0.49.0]
 

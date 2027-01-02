@@ -8,6 +8,9 @@
 
 ## 0.50 开发中
 
+- visibleEntities 和 getSeatPitchStats 可直接接收 projection.view 或 session.view.document。visibleEntities 返回新的列表，列表内的实体仍来自原文档，传入 view 时按深只读使用。
+- 创建编辑器时复制 blockDefaults 尺寸。VenueEditor.toolDescriptors 每次读取返回副本。需要调整工具元数据时，在创建时传 tools.overrides。不要依赖描述对象的引用相等性。
+- 对象工具 describe 接收深冻结的字段副本。导入校验也会检查颜色、名称和高度，历史插件需确保返回六位十六进制色值、字符串名称和非负有限高度。详见[插件指南](./scene.md)。
 - ids.value、chosen.value 只供读取。请使用 select(ids) 一次替换选区。需要可变副本时使用 Array.from 或 new Set。参考区工具 handles() 返回独立顶点，拖动起点按调用时坐标保存。
 - patchSeats 复制 offset、fit 和 tags，独立调用会执行校验并记录历史。在 edit、preview 或已发起的 snapshot / commit 中仍加入原操作。单次批量修改优先使用同步 edit，避免遗留未提交的 snapshot。
 - 编辑器 add、select 复制输入。添加后按 id 重新读取编辑器中的块，后续修改使用 execute 或同步 edit。past.value、future.value 变为冻结的只读数组，读取 length 判断可撤销性，使用 undo、redo 操作。不要改写内部历史。
