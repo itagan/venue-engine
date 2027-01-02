@@ -569,3 +569,32 @@ it("supports preview, rollback and legacy snapshot seat writes without double co
   expect(ed.past.value).toHaveLength(1);
   expect(ed.area.value.blocks[0].overrides["0-0"]).toEqual({ disabled: true });
 });
+
+it("validates the same override fields before import, edit and command serialization", () => {
+  for (const invalid of [
+    { note: 7 },
+    { rowLabel: false },
+    { removed: 1 },
+    { fit: { x: 0, y: 1, angle: 0, aisleBefore: "yes" } },
+    { offset: null },
+  ]) {
+    const p = makePlan();
+    const ed = createEditor(p);
+    const b = p.areas[0].blocks[0];
+    const change = invalid as unknown as (typeof b.overrides)[string];
+    b.overrides["0-0"] = change;
+    expect(() => createEditor(p)).toThrow();
+    ed.choose("seat");
+    ed.select([ed.shapes.value[0].list[0].id]);
+    const before = ed.exportPlan();
+    expect(() => ed.patchSeats(change)).toThrow();
+    expect(() =>
+      ed.execute(
+        [{ op: "overrides", blockId: b.id, changes: { "0-0": change } }],
+        ed.editBase,
+      ),
+    ).toThrow();
+    expect(ed.exportPlan()).toEqual(before);
+    expect(ed.past.value).toHaveLength(0);
+  }
+});

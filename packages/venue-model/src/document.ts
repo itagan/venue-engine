@@ -9,7 +9,7 @@ import {
   polygonHolePoints,
 } from "@itagan/venue-geometry";
 import type { Plan } from "./index";
-import type { Block } from "@itagan/venue-placement";
+import type { Block, Override } from "@itagan/venue-placement";
 
 export const DOCUMENT_SLOT_LIMIT = 1_000_000;
 const BLOCK_SLOT_LIMIT = 100_000;
@@ -475,6 +475,31 @@ export function checkPlanInputs(plan: Plan) {
   return styles;
 }
 
+/** Shared by Plan validation, command replacements and partial seat edits. */
+export function validOverride(v: Override) {
+  return (
+    !!v &&
+    typeof v === "object" &&
+    !Array.isArray(v) &&
+    validSeatAnnotations(v) &&
+    [v.note, v.rowLabel, v.band].every(
+      (t) => t === undefined || typeof t === "string",
+    ) &&
+    [v.offset, v.fit].every(
+      (p) =>
+        p === undefined || (Number.isFinite(p?.x) && Number.isFinite(p?.y)),
+    ) &&
+    (v.fit === undefined || Number.isFinite(v.fit?.angle)) &&
+    [
+      v.accessible,
+      v.companion,
+      v.removed,
+      v.excluded,
+      v.fit?.aisleBefore,
+    ].every((flag) => flag === undefined || typeof flag === "boolean")
+  );
+}
+
 function checkStructure(plan: Plan) {
   const validId = (id: unknown) =>
     typeof id === "string" && id.trim().length > 0;
@@ -560,25 +585,7 @@ function checkStructure(plan: Plan) {
           Array.isArray(b.overrides) ||
           Object.values(b.overrides).some(
             (v) =>
-              !v ||
-              typeof v !== "object" ||
-              Array.isArray(v) ||
-              !validSeatAnnotations(v) ||
-              (v.band !== undefined && !bands.has(v.band)) ||
-              (v.offset !== undefined &&
-                (!Number.isFinite(v.offset?.x) ||
-                  !Number.isFinite(v.offset?.y))) ||
-              (v.fit !== undefined &&
-                (!Number.isFinite(v.fit?.x) ||
-                  !Number.isFinite(v.fit?.y) ||
-                  !Number.isFinite(v.fit?.angle))) ||
-              [
-                v.accessible,
-                v.companion,
-                v.removed,
-                v.excluded,
-                v.fit?.aisleBefore,
-              ].some((flag) => flag !== undefined && typeof flag !== "boolean"),
+              !validOverride(v) || (v.band !== undefined && !bands.has(v.band)),
           ) ||
           (b.rowBands !== undefined &&
             (!b.rowBands ||
