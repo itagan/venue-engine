@@ -9,7 +9,7 @@
     "packages/venue-engine/dist/objects.d.ts": "640c491873c0b687ae095c4993663aa808f0b067b83474ab1f317ed437659b82",
     "packages/venue-engine/dist/profiles.d.ts": "20044f15b469a07471af6c08a832ce13884c461b12894a245149779a8fc51d02",
     "packages/venue-engine/dist/routing.d.ts": "3cab75aa8a09fe0bbd59b6688b49e387b3cc0ebef2ec4874cedda9e5a0d52341",
-    "packages/venue-engine/dist/scene.d.ts": "80ed84904c2aca647a32b277aeba90659320b60a608e14e11a3007dc6e928241",
+    "packages/venue-engine/dist/scene.d.ts": "e67067342aebdba252f65ed3b7d7353b32ed5b677a7341f1856a8658feaef964",
     "packages/venue-engine/dist/space.d.ts": "4370abd7c5dbb77fb8c58fa14f08a2236466a686c7bca722a224b18722902720",
     "packages/venue-engine/dist/viewer.d.ts": "b5d348be48b24dbafb736a97ef10abb96572f389699bc01c97373554ff1a706c",
     "packages/venue-seating/dist/backends.d.ts": "ebf9bbb607a678f0baadcd0b2899290ae19a5c916112e5bada74f2d1911562e1",

@@ -275,3 +275,8 @@ export {
   type OcclusionIssue,
 } from "./space";
 export type { ReadView, VenueDocumentView } from "@itagan/venue-model";
+export {
+  projectFloorOverview,
+  type FloorOverviewOptions,
+  type FloorOverviewItem,
+} from "./floor-overview";

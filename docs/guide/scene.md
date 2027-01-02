@@ -81,3 +81,21 @@ extensions.dispose();
 - [自定义对象与组件开发指南](./custom-objects)
 - [命令系统、撤销重做及历史记录](./commands)
 - [逐入口 API 声明：./scene](/reference/scene)
+
+## 按楼层提取实体轮廓（0.50 开发中）
+
+```ts
+import { projectFloorOverview } from "@itagan/venue-engine/scene";
+
+const { items, viewBox } = projectFloorOverview(session.view.document, {
+  floorId: "main",
+  visibleOnly: true,
+  padding: 0.5,
+});
+const svgBox = viewBox &&
+  [viewBox.x, viewBox.z, viewBox.width, viewBox.depth].join(" ");
+```
+
+这是纯查询。输入为校验过的文档或其只读视图。输出按文档和组件顺序排列，单位为米，X 向右，Z 向下。结果独立可改，空结果的 viewBox 为 null。使用 entityId 关联对象，复合桌可能返回多个相同 entityId 的组件，shape.partId 可选。圆形使用 shape.center 和 radius，polygon 仅为外接正方形。其余使用 polygon 和 holes，SVG 可采用 evenodd 填充。轮廓已在世界坐标中，勿再旋转或镜像。
+
+默认包含隐藏层。kinds 过滤实体类型，range 的 minX、minZ、maxX、maxZ 对组件包围盒做含边界相交筛选，保留完整组件。精确判定多边形可用 /space 的 contains，圆用圆心距离。没有 outline 的弧排或扇排沿用实体尺寸框，不能用作精确命中。此查询不展开座位，也不含房间、底图与 features。查座位中心用 querySeats。主题、标签和筛选后的交互由宿主决定。

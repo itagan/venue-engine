@@ -1,3 +1,4 @@
+import { solids, occupiedBounds } from "./entity-solids";
 import { VenueError } from "@itagan/venue-model/viewer";
 import { createSpatialIndex } from "@itagan/venue-geometry";
 import type { VenueEntity, VenueSeat, Position3 } from "@itagan/venue-model";
@@ -5,7 +6,6 @@ import type { SceneCommand, SceneSnapshot } from "./session";
 
 import {
   rotate,
-  footprint,
   bounds,
   overlaps,
   separation,
@@ -31,49 +31,6 @@ export function entityPolicy(e: VenueEntity) {
     pickable: e.spatial?.pickable ?? true,
     blocksSight: e.spatial?.blocksSight,
   };
-}
-function solids(e: VenueEntity): Solid[] {
-  const parts = e.appearance?.parts;
-  if (parts?.length)
-    return parts.map((p) => {
-      const center = rotate(
-        { x: e.position.x + p.x, z: e.position.z + p.z },
-        e.position,
-        e.rotation,
-      );
-      const part = {
-        ...e,
-        outline: undefined,
-        position: { ...e.position, ...center },
-        width: p.width,
-        depth: p.depth,
-      };
-      return {
-        center,
-        height: p.height ?? e.height,
-        polygon: footprint(part),
-        partId: p.id,
-      };
-    });
-  const round =
-    !e.outline?.length &&
-    e.appearance?.tableShape === "circle" &&
-    e.width === e.depth;
-  return [
-    {
-      center: e.position,
-      height: e.height,
-      radius: round ? e.width / 2 : undefined,
-      polygon: footprint(round ? { ...e, rotation: 0 } : e),
-      ...(e.holes?.length ? { holes: e.holes } : {}),
-    },
-  ];
-}
-function occupiedBounds(s: Solid) {
-  if (s.radius === undefined) return bounds(s.polygon);
-  const { x, z } = s.center,
-    r = s.radius;
-  return { minX: x - r, maxX: x + r, minY: z - r, maxY: z + r };
 }
 /**
  * A midpoint is safe for the entire interval if separation exceeds the
