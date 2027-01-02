@@ -109,6 +109,14 @@ export interface ThreeRendererInfo {
 }
 
 export interface ThreeVenueInstance {
+  labels?: (
+    camera: PerspectiveCamera,
+    width: number,
+    height: number,
+    limit?: number,
+    kind?: "seat" | "feature",
+  ) => { id: string; text: string; x: number; y: number }[];
+  switchFloor?: (id?: string) => void;
   readonly root: import("three").Group;
   patch(changes: Iterable<readonly [string, SeatVisualState | null]>): void;
   focus(id: string):
@@ -186,6 +194,13 @@ export interface ThreeVenueMount {
   setMaxPixelRatio(maxPixelRatio: number): void;
   patchMarkers(changes: Iterable<readonly [string, VenueMarker | null]>): void;
   resetInput(): void;
+  /** CSS pixel coordinates relative to the host. Shares the current camera. */
+  labels(
+    limit?: number,
+    kind?: "seat" | "feature",
+  ): { id: string; text: string; x: number; y: number }[];
+  /** Omit id to show all floors. Returns false after disposal or for unsupported adapters. */
+  switchFloor(id?: string): boolean;
   projectMarkers(limit?: number): ProjectedThreeMarker[];
   getRendererInfo(): ThreeRendererInfo;
   patchSeatStates(
@@ -583,6 +598,19 @@ export function mountThreeVenueWith(
       if (disposed) return;
       cancelPick();
       venue.resetInput?.();
+    },
+    labels(limit = 200, kind) {
+      if (disposed || !venue.labels) return [];
+      const w = host.clientWidth,
+        h = host.clientHeight;
+      return w && h ? venue.labels(camera, w, h, limit, kind) : [];
+    },
+    switchFloor(id) {
+      if (disposed || !venue.switchFloor) return false;
+      venue.switchFloor(id);
+      cancelPick();
+      schedule();
+      return true;
     },
     projectMarkers(limit = 20) {
       if (disposed || !venue.projectMarkers) return [];

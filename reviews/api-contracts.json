@@ -21,11 +21,11 @@
     "packages/venue-seating/dist/seating.d.ts": "25354c204032e3c10e7bba55852e84a00cedaacb3aa1770c528baf6b9f69b75d",
     "packages/venue-seating/dist/worker.d.ts": "f5d909968b52e77b3a8bfdc83e7bd58ca14728d0a28685588d769d6866e5c6d4",
     "packages/venue-three/dist/camera-tween.d.ts": "ecb8447ca9f708c25b2715536fd08609c4a7a00affa5a6ce161215da6daa72f6",
-    "packages/venue-three/dist/editor.d.ts": "42e457610d733c0211d0df92e82688ba2c255657bfc6e12fd4db10820ff2e846",
+    "packages/venue-three/dist/editor.d.ts": "ea58d3574caf8986a11494724135f0457d2bf3ac85fac36d51fb52a77742cf78",
     "packages/venue-three/dist/geometry.d.ts": "1be9b5b921d1d338e2ef2854362352710bc9b53821c68e8e9116da63e28a054c",
     "packages/venue-three/dist/handles.d.ts": "05d66d47081f3f349d3c9ae14fb020958bd77f935457c76426b729b581360fa1",
-    "packages/venue-three/dist/index.d.ts": "af0298a0d7897d13d25f17fc18713946e1b971f1b0346722d0ab8b86f723ae98",
-    "packages/venue-three/dist/mount.d.ts": "ec2070b702f58dcac688485531ae9d71c6a938385d294115b52a7dcf1338f108",
+    "packages/venue-three/dist/index.d.ts": "51387651183ccd7f4cd15abe759ac5df08fabf757928a3245c674e58023a8361",
+    "packages/venue-three/dist/mount.d.ts": "1583e0ec8c186f4fff271d95b68920cc47ec48f13f8ca574e9025f5b5f9c023b",
     "packages/venue-three/dist/room-shell.d.ts": "c7aed078df359fd1e404ac8628b6a069b7a362f1deb8237eb29637af6811102b"
   },
   "shared": {

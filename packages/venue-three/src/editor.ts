@@ -25,6 +25,7 @@ export type ThreeEditorOptions = ThreeOptions & {
 };
 
 export interface ThreeBuiltModel {
+  initialFloor?: string;
   api: {
     group: Group;
     setUnderlayImages: (images: ReadonlyMap<string, HTMLImageElement>) => void;
@@ -36,6 +37,7 @@ export interface ThreeBuiltModel {
       width: number,
       height: number,
       limit?: number,
+      kind?: "seat" | "feature",
     ) => { id: string; text: string; x: number; y: number }[];
     pick: (ray: Raycaster) => Hit | undefined;
     focus: (id: string) => { x: number; y: number; z: number } | undefined;
@@ -113,6 +115,7 @@ export function createThreeEditorWith<T extends ThreeBuiltModel>(
   });
   displayed = session.snapshot.document;
   let model = buildModel(displayed, options);
+  floor = model.initialFloor;
   const annotations = createAnnotations(
     group,
     () => displayed,
@@ -157,8 +160,13 @@ export function createThreeEditorWith<T extends ThreeBuiltModel>(
     },
     identify: (hit: Parameters<ThreeBuiltModel["api"]["identify"]>[0]) =>
       model.api.identify(hit),
-    labels: (camera: Camera, width: number, height: number, limit?: number) =>
-      model.api.labels(camera, width, height, limit),
+    labels: (
+      camera: Camera,
+      width: number,
+      height: number,
+      limit?: number,
+      kind?: "seat" | "feature",
+    ) => model.api.labels(camera, width, height, limit, kind),
     pick: (ray: Raycaster) => model.api.pick(ray),
     focus: (id: string) => model.api.focus(id),
     switchFloor(id?: string) {

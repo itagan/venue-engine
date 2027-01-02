@@ -414,6 +414,15 @@ const pin = {
   priority: 9,
   offset: { x: 0, y: 0 },
 };
+const lazyMarkers = createThreeVenue(doc, {
+  lazyFloors: true,
+  initialFloor: "b",
+});
+lazyMarkers.setMarkers([pin]);
+assert.equal(lazyMarkers.projectMarkers(top, 500, 500).length, 0);
+lazyMarkers.switchFloor("a");
+assert.equal(lazyMarkers.projectMarkers(top, 500, 500)[0]?.id, "me");
+lazyMarkers.dispose();
 marked.setMarkers([
   pin,
   { ...pin, id: "other", anchor: { kind: "entity", id: "rowb" } },

@@ -164,3 +164,26 @@ it("still releases renderer, controls and canvas after host cleanup fails", () =
   ])
     expect(fn).toHaveBeenCalledOnce();
 });
+
+it("keeps old adapters usable and delegates to the current venue after update", () => {
+  const { mount, doc, venue, factory } = setup();
+  expect(mount.labels()).toEqual([]);
+  expect(mount.switchFloor("f")).toBe(false);
+  const labels = vi.fn(() => [{ id: "z", text: "Z", x: 0, y: 0 }]),
+    switchFloor = vi.fn();
+  factory.mockReturnValueOnce({
+    ...venue,
+    root: new Group(),
+    labels,
+    switchFloor,
+  });
+  mount.update(doc);
+  expect(mount.switchFloor("f")).toBe(true);
+  expect(switchFloor).toHaveBeenCalledWith("f");
+  expect(mount.labels(5, "feature")).toHaveLength(1);
+  expect(labels).toHaveBeenCalledWith(mount.camera, 100, 100, 5, "feature");
+  mount.dispose();
+  expect(mount.labels()).toEqual([]);
+  expect(mount.switchFloor()).toBe(false);
+  expect(switchFloor).toHaveBeenCalledOnce();
+});
