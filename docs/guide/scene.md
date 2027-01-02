@@ -6,12 +6,12 @@
 
 ```ts
 interface SceneExtension {
-  key: string; // 实例内唯一且非空，重复直接抛 RangeError
+  key: string; // 实例内唯一且非空，重复抛出 EXTENSION_INVALID
   tools?: readonly ObjectTool[]; // 可选自定义多边形工具
   setup?: () => void | (() => void); // 可返回清理函数
-  validate?: (document: VenueDocument) => readonly string[];
+  validate?: (document: VenueDocumentView) => readonly string[];
   style?: (id: string, state: Readonly<SeatVisualState>) => SeatVisualState;
-  label?: (seat: VenueSeat) => string | undefined;
+  label?: (seat: ReadView<VenueSeat>) => string | undefined;
   dispose?: () => void;
 }
 ```

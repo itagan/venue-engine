@@ -4,6 +4,10 @@
 
 ## 未发布（0.50 开发中）
 
+- 修复对象命令绕过组件锁、嵌套分组忽略图层锁以及写入非对象种类的问题。场景与 Three 支持只读历史状态。收紧生成器和渲染回调的数据边界。
+- 开放行排拼接、对齐、手柄尺寸、空间标签和 VenueEditor 渲染倍率配置。扩展只读查询，footprint 复制轮廓。
+- 求解器注册表隔离插件方法、请求及预览。自定义诊断结果按原始请求验证。
+
 - 新增场景与投影的深只读 view，保护历史栈，拒绝场景策略回调重入。add 和 select 复制输入，重复块身份会被拒绝。见[迁移](docs/guide/migration.md)。
 - /scene 新增按楼层、类型、图层可见性及范围投影的 projectFloorOverview。toSpatialVolumes 的轮廓、孔洞和中心与输入分离。
 - 编辑器支持 blockDefaults，二维主题支持按实体解析 boundaryStyle。默认表现不变。

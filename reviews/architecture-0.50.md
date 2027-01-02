@@ -80,3 +80,50 @@ Three 的实体 outline 不能替代 features。先独立实现按楼层显示�
 收益集中在常规图的提交校验。预览、取消、dirty 未见同类收益，历史长度不变。自定义 ID 大图仍有逐槽成本。本次不引入逆向补丁或缓存。Editor gzip 62,593 字节，余 22 字节，Geometry 余 48 字节。下一批扩展前优先审查入口依赖和可选模块拆分。
 
 6e11db8 的 verify:release 通过，29 组脚本、538 项 Vitest、实际三包、Chrome 和文档样例通过。另验 Webpack 5 + Vue 2.7 和两个宿主四端的隔离类型检查。M4 Metal、Chrome 159 下与 3a8b790 做五对十万席数字排号对照，挂载 70.2 → 70.4 ms，停稳 152.9 → 151.1 ms，无告警。原始记录在联合工作空间 .sdk-local/0.50-dev/6e11db8。未覆盖真机 WebView、宿主业务流程、持久化与并发。
+
+## G　第三轮复核（031～036）
+
+基线 6aa2ac6。对照三包 exports、reviews/public-api-surface.json、构建声明、实现和消费端。14 个入口有 332 个运行时导出项，按名称去重为 225 个。此次新增公开类型 SpatialVolumeOptions，运行时导出项数量不变。以下按调用者可获得的写入能力归类。同一入口可以同时提供查询和命令。
+
+| 入口和运行时项数 | 可获得的能力与边界 | 复核结论 |
+| --- | --- | --- |
+| 根 24 | 文档转换、按 ID 查询、视觉状态存储、参数化重建 | createViewer 和 validateVenueDocument 接受 view。生成器与 ID 回调不再共享可改写的坐标 |
+| core 73 | Plan 编辑、命令、投影、历史、手柄 | plan、selected、shapes 等保留活引用。只读面板传 view。不要向插件传整个 Editor |
+| editor 14 | 独立设计器、底层场景、注册表和绘图 | tools.include 只裁剪元数据。VenueEditor 补传 maxResolution 与 snapping。未开放私有 scene 或缓存 |
+| geometry 41 | 几何、索引、视口、标尺、底图 | 空间索引返回的业务载荷仍由调用者拥有。索引绑定输入版本，几何变化后重建 |
+| interaction 15 | 手势、命中、对齐与布局提示 | align 会修正传入的 delta，调用方提供临时量。Plan 的 createInteraction 从 core 或 editor 使用 |
+| layout 44 | 构造、拆合、编号、填充 | placeFan、resetSeatIds 直接写块，synchronizeFills 更新目标方案。操作草稿，持久化修改须进事务 |
+| objects 3 | 受控对象交互、注册表、虚线绘制 | enabled 与 locked 约束输入，宿主接收意图时按当前修订和权限复核 |
+| profiles 9 | 场景预设、查看器和标记同步 | 预设是显示策略。隐藏图层不移除原始文档中的数据 |
+| routing 2 | 提取路径布局与寻路 | cellSize、agentRadius、corridorWeight 和 maxCells 已可配置，楼层与业务可通行性由宿主确定 |
+| scene 50 | 场景命令、装配、同步、扩展、检查点 | 补齐结构锁和分组锁。装配索引生成的建议仍须经会话检查。parseVenueDocument 成功时借用原输入，发布快照用 sceneSnapshot |
+| space 15 | 碰撞、轮廓、视线与净距 | footprint 复制已有轮廓。contains 和 footprintBounds 可接只读点列。空间标签回调放在 scene 的实体转换层 |
+| viewer 6 | 视觉补丁、相机、选座和绘图扩展 | 可改显示与选区。筛选、标签和绘制回调按只读借用，运行时仅在已有快照或明确复制处隔离 |
+| seating 27 | 预设、求解、注册、诊断、结果校验 | adjustGroupCount 写调用者的 Map。注册表和自定义诊断隔离插件工作数据。采纳及授权仍归宿主 |
+| three 9 | 模型、相机、手柄、编辑器 | 编辑器公开 view、hasUndo、hasRedo。编辑操作复用场景策略。Group 是可写渲染对象，不应作为保存来源 |
+
+### 实证与修复
+
+- ecce3a4 前，组件锁无法拦住整件替换，嵌套组合可改变锁定图层成员的归属，ObjectEdit 可插入 rows。三个反例均已复现。结构命令同时记录新旧组件 ID，逆操作复用同一集合。分组递归检查变更的子树。由于整件替换涉及稳定身份，含锁定组件的对象即使只改名称也整体拒绝。覆盖重试、动态上锁、失败后历史保留。
+- 97f0af3 前，自定义后端清空工作请求的 locked 后，返回违反原锁定关系的分配竟能通过验证。现在按原始请求检查，select 返回冻结的方法描述，支持类方法接收者。supports、solve 与返回值各有隔离。远程结果也先复制再验证。不能把可行性检查当成最优性证明。
+- 6cead45 保护了被插件保留的草稿和扩展回调的嵌套类型。每席单独复制生成点。存在自定义生成器或 ID 工厂时冻结实体副本。校验、标签与过滤回调按深只读声明。宿主传入的任意 metadata 仅浅冻结，嵌套资源仍属宿主。旧 SceneSnapshot.document 类型保持兼容，实际已冻结。
+- EasyEvents 9557dc3 在 PC 用 createEditor + createScene，在 H5 用 profiles 和场景同步。Smart Seating e2bcc90 管理端使用 objects、几何吸附和 nudgeDelta，H5 使用 routing 与相机插值。不能让 Plan 的行排拼接参数改变对象编辑器或查座页手势。四端已在隔离副本按实际依赖安装三包并通过 vue-tsc。未修改两宿主。
+
+### 配置分级和后续次序
+
+| 处置 | 位置与默认值 | 理由 |
+| --- | --- | --- |
+| 已开放 | venue-interaction 的 editor、editor-drag。对齐 6 px，拼接 14 px、最大 48 绘图单位、起步 3 px | 分开校验和传递。覆盖非默认缩放、Alt、Shift、零半径和无效参数 |
+| 已开放 | feature-tool 的顶点 10 px、缩放最小边 0.001 m，assembly 的标签回退，VenueEditor 的倍率上限默认 2 | 米制半径优先，标签可返回空串。渲染倍率复用已有实现 |
+| 继续评估 | editor 的单席拖动 3 px、避让触发 3 px、点击 4 px、闭合 10 px。join 的端部角度 35° 和最大转向 120° | 判定时机不同。下一步先复验触摸、笔、键盘修饰键和缩放，再按动作配置。不能把角度和像素合并 |
+| 继续评估 | editor-drag 的圆桌宽 32～500、其他尺寸 24～5000，stands 的扇区拖动行列上限 100 和 150 | 创建、手柄、输入框及导入限制需一起定义。当前可出现创建尺寸合法但拖动后跳变 |
+| 继续评估 | history 的 80 步和 16M UTF-16 单元，Three 挂载相机 45°、近远裁面 0.05 和 10000 | 场景已有 historyLimit。Plan 保留压缩栈顶语义。相机需同步取景和裁剪测试 |
+| 保留限制 | 参数化 15000 席、单块 10 万及文档 100 万槽位、对象 512 顶点、扩展字段深度及键数、候选展开 500 万 | 保护输入与资源。宿主可预先收紧，不开放任意放大开关 |
+
+后续优先隔离 Editor 可选依赖，再处理尺寸一致性。Plan 原始编辑权限和 setFeature 锁不能替代服务端校验。保留几何及布局入口现有名称，新增导出必须审查声明和用途。029 开放线与 021 三维参考区不在本轮实现。
+
+### 验收与成本
+
+6cead45 的 verify:release 通过，29 组脚本、545 项 Vitest、实际包声明、Chrome 159 与默认场景、覆盖率、文档站和示例通过。Webpack 5 + Vue 2.7 单独通过。Editor 62609 字节，剩 6 字节，Seating 20259 字节，剩 235 字节。没有提高预算。未测真机 WebView、宿主 UI 流程、真实持久化或并发。
+
+M4 上 Node 22.22.1，固定 2000 人、2000 席、每人 3 个候选，注册一个直接返回预制结果的后端。对照 main 3a8b790 和 6cead45，交替运行，预热各两次后各 11 次。registry.solve 中位数 2.707 → 7.325 ms，含克隆和校验，不含真实搜索。每个 supports 探测都要复制一次请求。下轮优先测多后端和稀疏块，评估只读路由摘要。原始记录见联合工作空间 .sdk-local/0.50-dev/6cead45。

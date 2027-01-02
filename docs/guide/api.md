@@ -193,8 +193,8 @@ viewer.patchSeatStates(changes);
       textureWarningBytes?: number;
       onTexturePressure?: (bytes: number) => void;
       onPaint?: (entityId: string, seatCount: number) => void;
-      label?: (seat: Readonly<VenueSeat>) => string | undefined;
-      validate?: (doc: VenueDocument) => readonly string[];
+      label?: (seat: ReadView<VenueSeat>) => string | undefined;
+      validate?: (doc: VenueDocumentView) => readonly string[];
       style?: (id: string, state: Readonly<SeatVisualState>) => SeatVisualState;
     }
   ): PixiViewerInstance;
@@ -254,7 +254,7 @@ viewer.patchSeatStates(changes);
     policy?: {
       locked?: (id: string) => boolean;
       lockedPart?: (entityId: string, partId: string) => boolean;
-      validate?: (document: VenueDocument) => readonly string[];
+      validate?: (document: VenueDocumentView) => readonly string[];
       historyLimit?: number;
     }
   ): {

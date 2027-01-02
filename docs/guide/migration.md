@@ -8,6 +8,11 @@
 
 ## 0.50 开发中
 
+- [命令锁定与历史状态](./commands)覆盖整件替换、删除、恢复和嵌套分组。Three 编辑器返回的接口声明为只读，仍可通过其方法更新。
+- [编辑吸附](./editing)和参考区手柄阈值支持按实例配置。空间检测的 toSpatialVolumes、checkEntitySightlines 可传 label(entity) 定制标签，空字符串保留，undefined 回退到实体名和内置文案。footprint 返回独立轮廓，修改结果不会再写回实体。
+- createViewer、validateVenueDocument、createAssemblyIndex 和空间检测可读取深只读数据。Viewer、注册表、Three 和场景扩展的检查、标签及过滤回调请按只读声明接收数据。参数化自定义生成器与 createSeatId 使用冻结副本，传入普通可克隆数据并自行解包代理。
+- [自定义求解器](./seating)注册描述为冻结副本，自定义诊断会拒绝非法预览。不要依赖原始注册对象身份。
+
 - visibleEntities 和 getSeatPitchStats 可直接接收 projection.view 或 session.view.document。visibleEntities 返回新的列表，列表内的实体仍来自原文档，传入 view 时按深只读使用。
 - 创建编辑器时复制 blockDefaults 尺寸。VenueEditor.toolDescriptors 每次读取返回副本。需要调整工具元数据时，在创建时传 tools.overrides。不要依赖描述对象的引用相等性。
 - 对象工具 describe 接收深冻结的字段副本。导入校验也会检查颜色、名称和高度，历史插件需确保返回六位十六进制色值、字符串名称和非负有限高度。详见[插件指南](./scene.md)。
