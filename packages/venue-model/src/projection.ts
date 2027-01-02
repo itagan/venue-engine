@@ -18,26 +18,28 @@ const BLOCK_SLOT_LIMIT = 100_000;
 export function identityError(plan: Plan) {
   return inspectIdentity(plan, false);
 }
-function inspectIdentity(plan: Plan, strict: boolean) {
+function inspectIdentity(
+  plan: Plan,
+  strict: boolean,
+  enumerate = false,
+): string | undefined {
   // Generated IDs end with "/row-column". Unique namespaces make their
-  // slot ranges disjoint. A slash in an object ID or any explicit mapping
-  // requires exact enumeration (including hidden slots), just as before.
+  // slot ranges disjoint. A slash-free custom ID cannot collide with a
+  // generated slot. Reserve custom IDs (including hidden slots) against
+  // each other and against object IDs. Ambiguous inputs use the full scan.
   const namespaces = new Set<string>();
-  const generated = plan.areas.every((a) =>
-    a.blocks.every((b) => {
-      if (
-        typeof b.id !== "string" ||
-        b.id.includes("/") ||
-        b.seatIds !== undefined
-      )
-        return false;
-      if (b.kind !== "rows" && b.kind !== "table") return true;
-      const key = b.seatNamespace ?? b.id;
-      if (namespaces.has(key)) return false;
-      namespaces.add(key);
-      return true;
-    }),
-  );
+  const disjoint =
+    !enumerate &&
+    plan.areas.every((a) =>
+      a.blocks.every((b) => {
+        if (typeof b.id !== "string" || b.id.includes("/")) return false;
+        if (b.kind !== "rows" && b.kind !== "table") return true;
+        const key = b.seatNamespace ?? b.id;
+        if (namespaces.has(key)) return false;
+        namespaces.add(key);
+        return true;
+      }),
+    );
   let slots = 0;
   const floors = new Set<string>();
   const used = new Set<string>();
@@ -75,12 +77,17 @@ function inspectIdentity(plan: Plan, strict: boolean) {
         blockSlots += count;
         if (blockSlots > BLOCK_SLOT_LIMIT || slots > DOCUMENT_SLOT_LIMIT)
           return "座位槽位超限 · " + b.id;
-        if (generated) continue;
+        if (disjoint && !b.seatIds) continue;
         for (let c = 0; c < count; c++) {
-          if (!reserve(seatId(b, r + "-" + c)))
+          const key = r + "-" + c;
+          const id = disjoint ? b.seatIds?.[key] : seatId(b, key);
+          if (id == null) continue;
+          if (disjoint && typeof id === "string" && id.includes("/"))
+            return inspectIdentity(plan, strict, true);
+          if (!reserve(id))
             return (
               "座位 ID 无效或重复 · " +
-              seatId(b, r + "-" + c) +
+              id +
               " / " +
               a.name +
               " / " +
