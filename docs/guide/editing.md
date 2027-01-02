@@ -228,7 +228,7 @@ editor.selectAll()
 
 ### 受控块命令与只读快照（0.51.0 开发中）
 
-- `editor.execute([{ op: "block", blockId, patch }])`：受控更新块属性并执行校验与深复制（传 `null` 清除可选字段：`name`、`section`、`color`、`band`、`objectType`、`tableShape`、`w`、`h`、`height`、`capacity`、`fontSize`、`rowBands`、`path`、`polygon`、`holes`）。
+- `editor.execute([{ op: "block", blockId, value }])`：受控更新块属性并执行校验与深复制（传 `null` 清除可选字段：`name`、`section`、`color`、`band`、`objectType`、`tableShape`、`w`、`h`、`height`、`capacity`、`fontSize`、`rowBands`、`path`、`polygon`、`holes`）。
 - `editor.execute([{ op: "rows", blockId, value }])`：支持 `curve`、`fanAngle`（`(0, 360)`）、`layout`（`linear` / `arc` / `fan` / `ellipse`）、`letters`、`rowMode`（`letter` / `letter-no-io` / `number` / `none`）及 `numbering`（`continuous` / `odd` / `even` / `skip` / `serial` / `center-parity` / `split-center`）校验。
 - `editor.getBlock(blockId)`：返回克隆并深冻结的 `ReadView<Block> | undefined`，避免持有内部可变引用。
 
