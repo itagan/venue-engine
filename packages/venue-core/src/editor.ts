@@ -15,6 +15,7 @@ import {
 import { computeAlignShifts, createStandActions } from "./stands";
 import { clearPosition, obstacles, uniformRing } from "@itagan/venue-placement";
 import {
+  immutable,
   uid,
   resetSeatIds,
   seats,
@@ -28,6 +29,7 @@ import {
   type Layout,
   type Kind,
   type Plan,
+  type ReadView,
   type VenueSpatialFeature,
   type Block,
   type PointXY,
@@ -532,6 +534,13 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
         }
     });
   }
+  function getBlock(blockId: string): ReadView<Block> | undefined {
+    for (const a of plan.value.areas) {
+      const found = a.blocks.find((b) => b.id === blockId);
+      if (found) return immutable(clone(found));
+    }
+    return undefined;
+  }
   function isLocked(blockId: string): boolean {
     for (const a of plan.value.areas) {
       if (a.blocks.some((b) => b.id === blockId))
@@ -761,6 +770,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     state,
     on,
     select,
+    getBlock,
     isLocked,
     selectAll() {
       select(

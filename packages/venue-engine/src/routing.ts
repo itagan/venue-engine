@@ -1,5 +1,5 @@
 import { VenueError } from "@itagan/venue-model/viewer";
-import type { VenueDocument } from "@itagan/venue-model";
+import type { VenueDocumentView } from "@itagan/venue-model";
 import { toSpatialVolumes } from "./assembly";
 import { buildFloorGrid, runAStar, type FloorGrid } from "./routing-grid";
 import type { Point, Solid } from "./solid";
@@ -71,7 +71,7 @@ interface ResolvedPoint {
 }
 
 function resolveEndpoint(
-  doc: VenueDocument,
+  doc: VenueDocumentView,
   endpoint: RouteEndpoint,
   floorIds: Set<string>,
 ): ResolvedPoint {
@@ -153,7 +153,7 @@ function eligibleConnector(
  * from a `VenueDocument`. Useful for caching or custom pathfinding pipelines.
  */
 export function extractRoutingLayout(
-  doc: VenueDocument,
+  doc: VenueDocumentView,
   floorId: string,
   options: RoutingLayoutOptions = {},
 ): FloorRoutingLayout {
@@ -236,7 +236,7 @@ function sameSolid(a: Solid, b: Solid) {
  * start/goal entities' own solids so the endpoints are never boxed in by themselves.
  */
 function withoutEntities(
-  doc: VenueDocument,
+  doc: VenueDocumentView,
   layout: FloorRoutingLayout,
   floorId: string,
   ids: ReadonlySet<string>,
@@ -270,7 +270,7 @@ function withoutEntities(
  * Returns `undefined` when no navigable path exists.
  */
 export function findRoute(
-  doc: VenueDocument,
+  doc: VenueDocumentView,
   from: RouteEndpoint,
   to: RouteEndpoint,
   options: RouteOptions = {},

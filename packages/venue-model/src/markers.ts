@@ -13,7 +13,7 @@ import {
   type RecordAtPoint,
 } from "./marker-index";
 import { VenueError, visibleEntities } from "./viewer";
-import type { VenueDocument } from "./scene";
+import type { VenueDocumentView } from "./scene";
 
 export type MarkerAnchor =
   | { kind: "seat"; id: string }
@@ -89,11 +89,12 @@ function invalid(message: string): never {
 
 /** Sparse annotations have an independent ID space and never alter the scene or seat state. */
 export function createMarkerStore(
-  doc: VenueDocument,
-  seat: (id: string) => VenueDocument["seats"][number] | undefined,
-  entities: ReadonlyMap<string, VenueDocument["entities"][number]> = new Map(
-    doc.entities.map((e) => [e.id, e]),
-  ),
+  doc: VenueDocumentView,
+  seat: (id: string) => VenueDocumentView["seats"][number] | undefined,
+  entities: ReadonlyMap<
+    string,
+    VenueDocumentView["entities"][number]
+  > = new Map(doc.entities.map((e) => [e.id, e])),
 ) {
   const visible = new Set(visibleEntities(doc).map((e) => e.id));
   const floors = new Map(doc.floors.map((f) => [f.id, f.elevation]));

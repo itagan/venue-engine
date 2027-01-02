@@ -48,6 +48,8 @@ const spacing: SeatPitchStats | undefined = getSeatPitchStats(doc, {
 void spacing;
 const editor = createEditor(plan);
 editor.execute([{ op: "lock", blockId: "b", value: true }], editor.editBase);
+editor.execute([{ op: "block", blockId: "b", value: { name: "Stage" } }]);
+void editor.getBlock("b")?.name;
 editor.isLocked("b");
 editor.selectAll();
 // @ts-expect-error Lock commands require a boolean, even for imported geometry.
@@ -219,6 +221,14 @@ const ve = new VenueEditor({
 });
 ve.isBlockLocked("b");
 ve.selectAll();
+void ve.pickTarget({
+  pointerId: 1,
+  clientX: 0,
+  clientY: 0,
+  button: 0,
+  shiftKey: false,
+  altKey: false,
+})?.locked;
 createSceneViewer(doc, { renderHooks: seatHooks });
 
 import { querySeats, createViewer } from "@itagan/venue-engine";

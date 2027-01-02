@@ -1,6 +1,6 @@
 import { textMargin } from "./text";
 import type { Application, Container, Graphics } from "pixi.js";
-import type { VenueDocument } from "@itagan/venue-model";
+import type { VenueDocumentView } from "@itagan/venue-model";
 import type { CameraContainer } from "./camera";
 import type { DrawShape, Palette } from "./shape";
 import type { ViewerLabels, ViewerRenderHooks, ViewerTheme } from "./theme";
@@ -29,7 +29,7 @@ export interface ViewerFrameContext {
   diagnostics?: ViewerDiagnosticsState;
   app: Application;
   view: CameraContainer;
-  data: VenueDocument;
+  data: VenueDocumentView;
   floor: string;
   shapes: DrawShape[];
   colors: Palette;

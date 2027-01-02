@@ -5,7 +5,7 @@ import {
   world,
   type PointXY,
 } from "@itagan/venue-geometry";
-import type { VenueDocument, VenueSeat } from "./scene";
+import type { VenueDocumentView } from "./scene";
 
 export interface StandingOverlapIssue {
   standingEntityId: string;
@@ -45,13 +45,13 @@ function touchesEdge(points: PointXY[], p: PointXY, radius: number) {
 }
 
 export function findStandingOverlaps(
-  doc: VenueDocument,
+  doc: VenueDocumentView,
   seatRadius = 0.22,
 ): StandingOverlapIssue[] {
   if (!Number.isFinite(seatRadius) || seatRadius < 0)
     throw new VenueError("INVALID_ARGUMENT", "非法座位半径");
   const issues: StandingOverlapIssue[] = [];
-  const groups = new Map<string, VenueSeat[]>();
+  const groups = new Map<string, (typeof doc.seats)[number][]>();
   for (const e of doc.entities)
     if (e.kind === "standing") groups.set(e.floorId, []);
   if (!groups.size) return issues;
@@ -135,10 +135,10 @@ export function findStandingOverlaps(
  * for host navigation.
  */
 export function summarizeVenueEntities(
-  doc: VenueDocument,
+  doc: VenueDocumentView,
 ): VenueEntitySummary[] {
   const floorNames = new Map(doc.floors.map((f) => [f.id, f.name]));
-  const seatsByEntity = new Map<string, VenueSeat[]>();
+  const seatsByEntity = new Map<string, (typeof doc.seats)[number][]>();
   for (const s of doc.seats) {
     const list = seatsByEntity.get(s.entityId) ?? [];
     list.push(s);

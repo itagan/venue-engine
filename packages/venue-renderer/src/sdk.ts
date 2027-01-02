@@ -239,6 +239,9 @@ export class VenueEditor {
   get toolkit() {
     return this.scene.toolkit;
   }
+  pickTarget(event: import("@itagan/venue-core").PointerInput) {
+    return this.scene.pickTarget(event);
+  }
   declare readonly registerLayer: import("./viewer-layers").RegisterLayer;
   setLayerVisible(id: string, visible: boolean) {
     this.scene.setLayerVisible(id, visible);

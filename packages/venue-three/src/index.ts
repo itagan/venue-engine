@@ -39,6 +39,7 @@ import {
   type VenueSeat,
   type VenueEntity,
   type VenueDocument,
+  type VenueDocumentView,
   type Position3,
   type SeatVisualState,
 } from "@itagan/venue-engine/scene";
@@ -71,7 +72,7 @@ type Ref = { mesh: InstancedMesh; index: number; item: Instance };
 
 /** Read-only scene adapter. Host owns camera, WebGL context, render loop and fallback UI. */
 export function createThreeVenue(
-  doc: VenueDocument,
+  doc: VenueDocumentView,
   options: ThreeOptions = {},
 ) {
   const { api: model, initialFloor } = build(doc, options);
@@ -98,7 +99,7 @@ export function createThreeVenue(
     },
   };
 }
-function build(doc: VenueDocument, options: ThreeOptions) {
+function build(doc: VenueDocumentView, options: ThreeOptions) {
   const owned = new Set<{ dispose(): void }>();
   function release() {
     for (const resource of owned) resource.dispose();
@@ -113,7 +114,7 @@ function build(doc: VenueDocument, options: ThreeOptions) {
 }
 
 function buildOwned(
-  doc: VenueDocument,
+  doc: VenueDocumentView,
   options: ThreeOptions,
   owned: Set<{ dispose(): void }>,
   release: () => void,
@@ -194,10 +195,10 @@ function buildOwned(
       bucket = [];
       floorFeatures.set(feature.floorId, bucket);
     }
-    bucket.push(feature);
+    bucket.push(feature as (typeof bucket)[number]);
   }
   const visible = new Map<string, VenueEntity>();
-  for (const e of visibleEntities(doc)) visible.set(e.id, e);
+  for (const e of visibleEntities(doc)) visible.set(e.id, e as VenueEntity);
   for (const e of visible.values()) {
     centers.set(e.id, { ...e.position });
     if (e.kind === "rows" || e.kind === "text" || e.kind === "boundary")
@@ -784,7 +785,7 @@ import {
 } from "./mount.js";
 export function mountThreeVenue(
   host: HTMLElement,
-  doc: VenueDocument,
+  doc: VenueDocumentView,
   options: MountThreeVenueOptions = {},
 ): ThreeVenueMount {
   const raycaster = new Raycaster();

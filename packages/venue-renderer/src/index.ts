@@ -680,6 +680,17 @@ export function createScene(
         hit?.seat?.id ?? (hit?.o.b.kind === "standing" ? hit.o.b.id : undefined)
       );
     },
+    pickTarget(event: PointerInput) {
+      if (!ready.value) return;
+      const hit = input.hit(position(event));
+      if (!hit) return;
+      return {
+        blockId: hit.o.b.id,
+        ...(hit.seat ? { seatId: hit.seat.id } : {}),
+        kind: hit.o.b.kind,
+        locked: !!hit.o.geometryLocked,
+      };
+    },
     camera,
     moveCenter(x: number, y: number) {
       if (!ready.value || !Number.isFinite(x) || !Number.isFinite(y)) return;
