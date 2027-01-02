@@ -75,3 +75,11 @@ Apple M4，Node 22.22.1，对比已重新构建的 `3a9efb4` 与 `71883c2`（`no
 - `REQ-025`、`REQ-027`、`REQ-029`、`REQ-030` 维持延后/单独设计状态。
 - `REQ-039` ②（`boundaryStyle.strokeColor` / `strokeAlpha`）已由 `1e78541` 支持；`REQ-039` ①③（无底框文字、圆形舞台）、`REQ-040`（矩形桌仅长边排座）、`REQ-041`（`Block.showRowLabels` 透传）保持 `待 SDK 评估`，留待后续批次。
 - 移动真机、微信 WebView、宿主新 UI 接入及隔离 MySQL 并发仍待对应环境验收。
+
+## 联调反馈与 `BUG-006` 修复
+
+双应用基于 `0.51-dev/a466622` 完成定向隔离验收，均给出**不阻断 `0.51.0` 定版**结论：
+- **Smart Seating**（`2e28c4a`）：`admin-web`（66/66 文件、346 项、`test:sites` 4/4）与 `h5-web`（9/9 文件、32 项）通过；`REQ-037`/`REQ-021`（Three 挂载 `labels(40, "feature")` 与 `switchFloor`）与 `BUG-002`（`4×/8×` 高倍短座号 `2-2`/`A1`/`VIP-1`）桌面 Chromium 验收通过；新诉求 `REQ-042` 顺延至 `0.52.0`。
+- **EasyEvents**（`40ba410`）：全量基础回归、`BUG-005`（`demo-arena` 4 组组合均保持 `mixed` / `rowRasterChunks: 28`）与 `REQ-031～038` 通过；同意 `REQ-039` ①③、`REQ-040`、`REQ-041` 顺延至 `0.52.0`；报出边缘缺陷 **`BUG-006`**。
+
+**`BUG-006` 修复**：`packages/venue-placement/src/placement.ts` 的 `synchronizeFills` 改为仅在边界或关联排发生位移或重排时才写回 `grid` 位姿（`if (bMoved || gMoved || reshaped)`），且仅在 `!grid.locked` 时清理悬空 `boundaryId`。不影响 `./viewer` 预算（保持 `51,538 B`），回归测试见 `tests/vitest/block-lock.test.ts`。

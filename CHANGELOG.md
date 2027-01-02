@@ -4,6 +4,7 @@
 
 ## 未发布（0.51.0 开发中）
 
+- 修复 `synchronizeFills` 在无关编辑时无条件写回已偏移锁定关联排块位姿导致误报 `ENTITY_LOCKED` 的问题，并保护锁定块上的既有悬空 `boundaryId` 不被静默清除（BUG-006）。
 - 解耦 Viewer 专用的总览增量修补模块（`overview-patch.ts`）并在构建配置中加入依赖边界检查，`./editor` 与 `./objects` 包体余量显著释放。
 - 强化块级几何锁保护：混选移动跳过锁定项、关联边界收缩在重算前拦截 `ENTITY_LOCKED`、扇区手柄与拆合排补齐锁校验，并新增 `isLocked` / `isBlockLocked` / `selectAll`。
 - 新增受控 `op: "block"` 命令与扩展 `op: "rows"` 参数（`curve`、`fanAngle`、`layout`、`letters`、`rowMode`），新增只读 `getBlock(blockId)`、`VenueEditor.pickTarget(event)`，并将只读函数参数放宽至 `VenueDocumentView`。
