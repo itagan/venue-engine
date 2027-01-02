@@ -39,7 +39,7 @@ export function rowRaster(bytes: number, compact: boolean) {
     shape: DrawShape,
     bands: Palette,
     detail: boolean,
-    selection: Set<string>,
+    selection: ReadonlySet<string>,
     scale: number,
     hideLabels: boolean,
     reuse?: Container,

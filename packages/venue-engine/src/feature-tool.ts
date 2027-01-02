@@ -154,12 +154,14 @@ export function createFeatureTool(editor: Editor, options: FeatureToolOptions) {
   return {
     handles() {
       if (options.mode === "vertex")
-        return current().find(
-          (f) =>
-            f.floorId === editor.area.value.id &&
-            f.id === options.id &&
-            !f.locked,
-        )?.outline;
+        return current()
+          .find(
+            (f) =>
+              f.floorId === editor.area.value.id &&
+              f.id === options.id &&
+              !f.locked,
+          )
+          ?.outline?.map((v) => ({ ...v }));
     },
     start(point: Point & { metersPerPixel?: number }) {
       cancel();
@@ -199,7 +201,7 @@ export function createFeatureTool(editor: Editor, options: FeatureToolOptions) {
           if (vertex < 0) return;
         }
       }
-      start = point;
+      start = { x: point.x, z: point.z };
       tx = editor.beginTransaction("feature:" + options.mode);
     },
     move(point: Point) {

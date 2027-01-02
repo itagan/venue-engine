@@ -76,7 +76,7 @@ export function createLayer(
     view: CameraContainer,
     blocks: T[],
     bands: Palette,
-    selection: Set<string>,
+    selection: ReadonlySet<string>,
     detail: boolean,
     sameRing?: (a: T["b"], b: T["b"]) => boolean,
     hideLabels = false,

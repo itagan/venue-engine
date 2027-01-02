@@ -48,7 +48,7 @@ function orderByCenter<T extends DrawShape>(blocks: T[], center: PointXY) {
 // Ordinary seat numbers can disappear during motion without invalidating the seat surface.
 function paintSeatNumbers(
   o: DrawShape,
-  selection: Set<string>,
+  selection: ReadonlySet<string>,
   colors: ReadonlyMap<string, string>,
   theme?: ViewerTheme,
   format?: FormatRun,

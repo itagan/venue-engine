@@ -226,7 +226,7 @@ export function createOverview(
   function draw(
     shapes: DrawShape[],
     palette: Palette,
-    exclude: Set<string>,
+    exclude: ReadonlySet<string>,
     versionKey?: string,
     theme?: ViewerTheme,
   ) {

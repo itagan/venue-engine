@@ -75,8 +75,8 @@ export interface InteractionHost {
   tool: Value<Kind | "select" | "seat" | "brush" | "pan" | "measure">;
   plan: Value<{ metersPerUnit: number; bands: { id: string; name: string }[] }>;
   shapes: Value<Shape[]>;
-  chosen: Value<Set<string>>;
-  ids: Value<string[]>;
+  chosen: Value<ReadonlySet<string>>;
+  ids: Value<readonly string[]>;
   area: Value<{ blocks: Block[] }>;
   selected: Value<Block[]>;
   picks: Value<{ b: Block; s: Seat }[]>;
@@ -360,7 +360,7 @@ export function createInteraction(ed: InteractionHost, port: InteractionPort) {
       to: p,
       screen: { x: e.clientX, y: e.clientY },
       poses: [],
-      base: e.shiftKey ? ids.value : [],
+      base: e.shiftKey ? [...ids.value] : [],
       id: e.pointerId,
     };
     let d: Gesture | null;

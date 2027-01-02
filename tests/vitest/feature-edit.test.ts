@@ -471,3 +471,27 @@ it("cancels invalid XZ gestures", () => {
     expect(ed.plan.value.features).toEqual([zone()]);
   }
 });
+
+it("does not lend live feature vertices or retain pointer inputs", () => {
+  const p = plan();
+  const outline = [
+    { x: -2, y: 0, z: -1 },
+    { x: 2, y: 0, z: -1 },
+    { x: 2, y: 0, z: 1 },
+    { x: -2, y: 0, z: 1 },
+  ];
+  p.features = [{ ...zone(), outline }];
+  const ed = createEditor(p);
+  const vertex = createFeatureTool(ed, { mode: "vertex", id: "z" });
+  const handles = vertex.handles()!;
+  handles[0].x = 30;
+  expect(ed.exportPlan()).toEqual(p);
+  const tool = createFeatureTool(ed, { mode: "move", id: "z" });
+  const point = { x: 1, z: 1 };
+  tool.start(point);
+  point.x = 5;
+  tool.end(point);
+  expect(ed.plan.value.features![0].position.x).toBe(4);
+  ed.undo();
+  expect(ed.exportPlan()).toEqual(p);
+});

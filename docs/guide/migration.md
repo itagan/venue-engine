@@ -8,6 +8,8 @@
 
 ## 0.50 开发中
 
+- ids.value、chosen.value 只供读取。请使用 select(ids) 一次替换选区。需要可变副本时使用 Array.from 或 new Set。参考区工具 handles() 返回独立顶点，拖动起点按调用时坐标保存。
+- patchSeats 复制 offset、fit 和 tags，独立调用会执行校验并记录历史。在 edit、preview 或已发起的 snapshot / commit 中仍加入原操作。单次批量修改优先使用同步 edit，避免遗留未提交的 snapshot。
 - 编辑器 add、select 复制输入。添加后按 id 重新读取编辑器中的块，后续修改使用 execute 或同步 edit。past.value、future.value 变为冻结的只读数组，读取 length 判断可撤销性，使用 undo、redo 操作。不要改写内部历史。
 - session.view.document、createPlanProjection 和 createEditorProjection 的 view 提供深只读文档。旧 snapshot、document 保留兼容，运行时同样冻结。querySeats 借用席位，传 view 可获得只读席位。getSeat 返回值及 predicate 入参的 position 只读。策略回调内嵌套 preview、commit、undo、redo 抛出 CONFLICT。
 

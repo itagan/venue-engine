@@ -137,7 +137,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     options.notify?.(message);
   }
   function select(next: readonly string[]) {
-    ids.value = next.slice();
+    ids.value = Object.freeze(next.slice());
     emit("selectionChange");
   }
 
@@ -167,18 +167,27 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
   const index = ref(0),
     area = computed(() => plan.value.areas[index.value]);
   const tool: ToolCell = ref<Tool>("select"),
-    ids = ref<string[]>([]),
+    ids = ref<readonly string[]>(Object.freeze([])),
     band = ref(plan.value.bands[1]?.id || plan.value.bands[0].id);
   const preview = ref(false);
   const shapeFor = createGeometryCache();
   const shapes = computed(() => area.value.blocks.map(shapeFor));
   // The selection is replaced atomically. Reuse the set even without computed caching.
-  let lastIds: string[] | undefined;
-  let selection: Set<string>;
+  let lastIds: readonly string[] | undefined;
+  let selection: ReadonlySet<string>;
+  const deny = () => {
+    throw new VenueError("INVALID_ARGUMENT", "请通过 select 修改选区");
+  };
   const chosen = computed(() => {
     if (ids.value !== lastIds) {
       lastIds = ids.value;
-      selection = new Set(lastIds);
+      selection = Object.freeze(
+        Object.assign(new Set(lastIds), {
+          add: deny,
+          delete: deny,
+          clear: deny,
+        }),
+      );
     }
     return selection;
   });
@@ -498,7 +507,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     return collectBoundarySeats(b, shapes.value);
   }
   function patchSeats(change: Override) {
-    patchPickedSeats(picks.value, change);
+    historyController.patch(() => patchPickedSeats(picks.value, change));
   }
   function applyBand(id: string) {
     assertBand(id);
@@ -711,7 +720,7 @@ export function createEditor(data: Plan, options: EditorOptions = {}) {
     area,
     shapes,
     tool,
-    ids,
+    ids: computed(() => ids.value),
     band,
     preview,
     toggleSeats: !!options.toggleSeats,

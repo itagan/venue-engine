@@ -51,7 +51,7 @@ export function applyBend(
   dy: number,
   shiftKey: boolean,
   blocks: Block[],
-  chosen: Set<string>,
+  chosen: ReadonlySet<string>,
 ): { tooltip: string; redraw: boolean } {
   const { b, ...start } = d.poses[0];
   const { curve } = start;

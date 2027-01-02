@@ -234,3 +234,8 @@ export function readContracts(source: Plan) {
   createEditor(source).past.value.pop();
   viewer.destroy();
 }
+
+// @ts-expect-error selection is changed through select()
+editor.ids.value.pop();
+// @ts-expect-error derived membership must stay consistent with ids
+editor.chosen.value.clear();

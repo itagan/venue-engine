@@ -513,3 +513,57 @@ it("rejects duplicate block identity before placement or editor events", () => {
   expect(selection).not.toHaveBeenCalled();
   expect(ed.past.value).toHaveLength(0);
 });
+
+it("keeps selection and derived membership consistent when consumers try to write", () => {
+  const ed = createEditor(makePlan());
+  const [a, b] = ed.area.value.blocks;
+  ed.select([a.id]);
+  expect(() => Reflect.set(ed.ids.value, 0, b.id)).not.toThrow();
+  expect(ed.ids.value[0]).toBe(a.id);
+  expect(() => (ed.chosen.value as Set<string>).clear()).toThrow();
+  expect(ed.current.value).toBe(a);
+  ed.select([b.id]);
+  expect(ed.current.value).toBe(b);
+});
+
+it("owns nested seat patches, preserving explicit clears and one history entry per transaction", () => {
+  const ed = createEditor(makePlan());
+  ed.choose("seat");
+  ed.select([ed.shapes.value[0].list[0].id, ed.shapes.value[0].list[1].id]);
+  const offset = { x: 2, y: 3 },
+    fit = { x: 4, y: 5, angle: 6 };
+  ed.edit(() => ed.patchSeats({ offset, fit, tags: ["one"] }));
+  const row = ed.area.value.blocks[0];
+  const first = row.overrides["0-0"];
+  offset.x = 99;
+  fit.angle = 90;
+  expect(first.offset!.x).toBe(2);
+  expect(first.fit!.angle).toBe(6);
+  expect(first.fit).not.toBe(row.overrides["0-1"].fit);
+  expect(ed.past.value.length).toBe(1);
+  ed.patchSeats({ offset: undefined });
+  expect(first).not.toBe(row.overrides["0-0"]);
+  expect(row.overrides["0-0"].offset).toBeUndefined();
+  expect(ed.past.value.length).toBe(2);
+  ed.undo();
+  expect(ed.area.value.blocks[0].overrides["0-0"].offset?.x).toBe(2);
+});
+
+it("supports preview, rollback and legacy snapshot seat writes without double commits", () => {
+  const ed = createEditor(makePlan());
+  ed.choose("seat");
+  ed.select([ed.shapes.value[0].list[0].id]);
+  const tx = ed.beginTransaction();
+  tx.preview(() => ed.patchSeats({ offset: { x: 1, y: 2 } }));
+  tx.cancel();
+  expect(ed.past.value).toHaveLength(0);
+  const original = ed.snapshot();
+  ed.patchSeats({ disabled: true });
+  ed.commit(original);
+  expect(ed.past.value).toHaveLength(1);
+  expect(() =>
+    ed.patchSeats({ fit: { x: 0, y: 0, angle: Infinity } }),
+  ).toThrow();
+  expect(ed.past.value).toHaveLength(1);
+  expect(ed.area.value.blocks[0].overrides["0-0"]).toEqual({ disabled: true });
+});

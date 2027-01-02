@@ -239,7 +239,7 @@ export function writeSection(
 export function paintShape(
   o: DrawShape,
   bands: Palette,
-  selection: Set<string>,
+  selection: ReadonlySet<string>,
   showNumbers: boolean,
   joined = false,
   clip?: { x: number; y: number; right: number; bottom: number },

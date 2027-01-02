@@ -88,6 +88,8 @@ export function patchPickedSeats(
     patch[s.key] = {
       ...patch[s.key],
       ...change,
+      ...(change.offset && { offset: { ...change.offset } }),
+      ...(change.fit && { fit: { ...change.fit } }),
       ...(change.tags !== undefined && { tags: change.tags.slice() }),
     };
   }
