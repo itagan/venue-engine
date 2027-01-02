@@ -41,6 +41,8 @@
 | projectFloorOverview | experimental | query，独立组件与轮廓 | 单次计算，XZ 米，详见[楼层投影](./scene) |
 | editor.execute、edit、undo、redo | public | command，编辑器拥有源图和历史 | 同步，Plan 绘图单位，角度为度 |
 | session.preview、commit | public | query 与 command，按文档和修订检查 | 预览不写历史，提交使用绝对米制位姿 |
+| fitFanArc | public，草稿写入 | 只读 base，原地写 next.cols 和 next.gap，不提交历史 | 角度为度，座距为绘图单位，[使用示例](./editing) |
+| Three 挂载实例 labels、switchFloor | public | 标签查询返回独立投影，切层修改当前显示 | 挂载期间，CSS 像素，[参数与换图](./three) |
 | blockDefaults、boundaryStyle | experimental | 创建配置与 extension，回调只收标量 | 实例级，[单位与刷新](./editing) |
 | registerLayer、drawEntity | public | extension，图层容器或绘制上下文可写，实体借用只读 | 回调中使用，注销或销毁后释放 |
 

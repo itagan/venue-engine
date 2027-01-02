@@ -189,7 +189,10 @@ export function uniformRing(blocks: Block[]) {
 
 // Keep the first row on its original circle while fitting whole seats and aisles.
 // Preserve imported blocks wider than the 150-column interactive default.
-export function fitFanArc(base: Block, next: Block) {
+/** Read the original arc and update only cols and gap on the caller's draft.
+ * Invalid spacing throws before either field is written. Does not commit edits.
+ */
+export function fitFanArc(base: Readonly<Block>, next: Block) {
   const length =
     (fanMetrics(base).radius * (next.fanAngle ?? 90) * Math.PI) / 180;
   const cuts = new Set(aisleCuts(base.aisles));
@@ -203,8 +206,9 @@ export function fitFanArc(base: Block, next: Block) {
     slots = count;
     cols++;
   }
-  next.cols = cols;
-  next.gap = length / slots;
-  if (next.gap < 16 - 1e-6 || next.gap > 200)
+  const gap = length / slots;
+  if (!(gap >= 16 - 1e-6 && gap <= 200))
     throw new VenueError("INVALID_ARGUMENT", "已达座距限制");
+  next.cols = cols;
+  next.gap = gap;
 }

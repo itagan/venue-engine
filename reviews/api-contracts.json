@@ -1,11 +1,11 @@
 {
   "declarations": {
-    "packages/venue-engine/dist/core.d.ts": "8bd3bd106cfd3c68704869a64677da3da4be2023aaee7dc7f78ddc6d74d5a212",
+    "packages/venue-engine/dist/core.d.ts": "c62b40faa57c29197906ca48fd945c49c1bb7f93c976daaa05b0c44166719eeb",
     "packages/venue-engine/dist/editor.d.ts": "2f50ef0ad930844aa90114977a7257e9ee2991948d6f1a4610e88019e0b2c051",
     "packages/venue-engine/dist/geometry.d.ts": "1a44d01f52badb4527282df4deab4d21bc5c09247b374215efa4bd8a538f1f77",
     "packages/venue-engine/dist/index.d.ts": "23a6414b8be36919098e54e40849472300890ecc1062203c4e8aeb9ac8db9ff9",
     "packages/venue-engine/dist/interaction.d.ts": "b80589bd4be583a4d499bef755c01a3e39572ce194ae0cb8af8ec6dd6bae7d54",
-    "packages/venue-engine/dist/layout.d.ts": "f66ebcd054b78702b47e7e6a4b4641dc4e4348f77f5ab4583bc1dd753c3a12d6",
+    "packages/venue-engine/dist/layout.d.ts": "84ed3ffc2cb37a7bf9343e5370f95c5ee00d95ffa064739849579ae93abba9d9",
     "packages/venue-engine/dist/objects.d.ts": "413abad37dd22dc6d0b4fb8c3a644ff9e92457ba845339b1cde0a1718806089e",
     "packages/venue-engine/dist/profiles.d.ts": "d37137b75e5abe72c00ce807442f30864c6fe6222f910c16dfc4b6fa88c429fb",
     "packages/venue-engine/dist/routing.d.ts": "3cab75aa8a09fe0bbd59b6688b49e387b3cc0ebef2ec4874cedda9e5a0d52341",
